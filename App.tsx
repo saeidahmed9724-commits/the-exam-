@@ -1065,8 +1065,16 @@ const App: React.FC = () => {
   }, [studentIdentity]);
 
   // Hidden private registrations view (no link anywhere in the site)
-  const hashPath =
-    typeof window !== 'undefined' ? window.location.hash.replace(/^#/, '').split('?')[0] : '';
+  const [hashPath, setHashPath] = useState(() =>
+    typeof window !== 'undefined' ? window.location.hash.replace(/^#/, '').split('?')[0] : ''
+  );
+  useEffect(() => {
+    const onHashChange = () => {
+      setHashPath(window.location.hash.replace(/^#/, '').split('?')[0]);
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
   const isRegistrationsRoute = hashPath === 'registrations' || hashPath.startsWith('registrations/');
   const registrationsKey = hashPath.startsWith('registrations/')
     ? decodeURIComponent(hashPath.slice('registrations/'.length))

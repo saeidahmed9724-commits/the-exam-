@@ -10,6 +10,7 @@ import AdminPanel from './components/AdminPanel';
 import InfoModal from './components/InfoModal';
 import QuestionsViewer from './components/QuestionsViewer';
 import { gradeEssayQuestions } from './services/geminiService';
+import { loadAppState, saveAppState, saveExamResult, supabaseEnabled } from './services/supabaseService';
 
 // Default / Initial Data
 const INITIAL_CONFIG: ExamConfig = {
@@ -1037,6 +1038,7 @@ const App: React.FC = () => {
   const [examQuestions, setExamQuestions] = useState<Question[]>([]);
   const [userAnswers, setUserAnswers] = useState<UserAnswer[]>([]);
   const [result, setResult] = useState<ExamResult | null>(null);
+  const [examMode, setExamMode] = useState<ExamMode | null>(null);
 
   // Manual Question Count
   const [customCount, setCustomCount] = useState<number>(20);
@@ -1086,6 +1088,37 @@ const App: React.FC = () => {
     }
     localStorage.setItem('examConfig', JSON.stringify(config));
   }, [selectedGrade, selectedSubject, questionPool, config]);
+
+  // --- Supabase (shared storage) ---
+  // On first load, pull the shared question bank and exam config from Supabase
+  // so every device sees the same data. localStorage stays as the offline cache.
+  useEffect(() => {
+    if (!supabaseEnabled) return;
+    let cancelled = false;
+    (async () => {
+      const remoteQuestions = await loadAppState<Record<Grade, Question[]>>('custom_grade_questions');
+      if (!cancelled && remoteQuestions && typeof remoteQuestions === 'object') {
+        setAllQuestions(remoteQuestions);
+      }
+      const remoteConfig = await loadAppState<ExamConfig>('examConfig');
+      if (!cancelled && remoteConfig && typeof remoteConfig === 'object') {
+        setConfig(remoteConfig);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
+    if (!supabaseEnabled) return;
+    const timer = setTimeout(() => { void saveAppState('custom_grade_questions', allQuestions); }, 1500);
+    return () => clearTimeout(timer);
+  }, [allQuestions]);
+
+  useEffect(() => {
+    if (!supabaseEnabled) return;
+    const timer = setTimeout(() => { void saveAppState('examConfig', config); }, 1500);
+    return () => clearTimeout(timer);
+  }, [config]);
 
   useEffect(() => {
     if (customCount > displayedQuestionPool.length && displayedQuestionPool.length > 0) {
@@ -1150,6 +1183,7 @@ const App: React.FC = () => {
   };
 
   const startExam = (mode: ExamMode) => {
+    setExamMode(mode);
     let targetMcqCount = 0;
     let targetTfCount = 0;
     let targetEssayCount = 0;
@@ -1297,7 +1331,7 @@ const App: React.FC = () => {
     const percentage = maxScore > 0 ? (totalScore / maxScore) * 100 : 0;
     const isPassed = percentage >= config.passingScore;
 
-    setResult({
+    const finalResult: ExamResult = {
       totalScore,
       maxScore,
       mcqScore,
@@ -1309,6 +1343,13 @@ const App: React.FC = () => {
         wrongCount: (mcqs.length + tfs.length + essays.length) - (correctCount + essayCorrectCount),
         wrongQuestions
       }
+    };
+
+    setResult(finalResult);
+    void saveExamResult(finalResult, {
+      grade: selectedGrade,
+      subject: selectedSubject,
+      mode: examMode
     });
 
     setStep(AppStep.RESULT);

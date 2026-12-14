@@ -1515,29 +1515,17 @@ const App: React.FC = () => {
       <header className="relative z-50 px-2.5 sm:px-3 pt-2.5 sm:pt-3">
         <div className="max-w-5xl mx-auto red-glass-panel rounded-2xl px-3 sm:px-6 py-2.5 sm:py-3 flex justify-between items-center gap-2 sm:gap-3">
           <div className="flex items-center gap-2 sm:gap-4 min-w-0">
-            {/* Brand + Orbiting Avatar */}
+            {/* Brand Logo (EXAM COMMUNITY) */}
             <div
               onClick={() => setStep(AppStep.GRADE_SELECTION)}
-              className="touch-press flex items-center gap-2 sm:gap-3 select-none cursor-pointer group min-w-0"
+              className="touch-press flex items-center select-none cursor-pointer group shrink-0"
               title="العودة للرئيسية"
             >
-              <div className="relative shrink-0">
-                <div className="absolute -inset-1 rounded-full bg-gradient-to-tr from-[#D90D0D] to-[#FF4B4B] opacity-80 blur-[3px] group-hover:opacity-100 transition-opacity animate-orbit" />
-                <img
-                  src="https://res.cloudinary.com/dcj7z3sey/image/upload/v1780403785/ChatGPT_Image_22_%D9%85%D8%A7%D9%8A%D9%88_2026_12_50_07_%D8%B5_dww5dz.png"
-                  alt="Saeed Ahmed"
-                  className="relative w-9 h-9 sm:w-11 sm:h-11 rounded-full object-cover border-2 border-[#0D0102] shrink-0"
-                  referrerPolicy="no-referrer"
-                />
-              </div>
-              <div className="flex flex-col text-right min-w-0">
-                <span className="text-sm sm:text-lg font-black text-white leading-none group-hover:text-[#FF4B4B] transition-colors truncate">
-                  Saeed Ahmed
-                </span>
-                <span className="text-[8px] sm:text-[9px] text-[#FF4B4B] font-black tracking-wider sm:tracking-widest mt-0.5 truncate">
-                  SAEED AHMED DESIGN
-                </span>
-              </div>
+              <img
+                src="/logo.jpg"
+                alt="EXAM COMMUNITY"
+                className="h-10 sm:h-12 w-auto rounded-xl object-contain border border-[#FF4B4B]/25 shadow-[0_0_18px_rgba(217,13,13,0.35)] group-hover:shadow-[0_0_24px_rgba(255,75,75,0.6)] transition-all"
+              />
             </div>
 
             <span className="hidden lg:inline-flex text-[11px] font-bold px-3.5 py-1.5 rounded-2xl border border-[#FF4B4B]/25 select-none items-center gap-1.5 bg-[#2A0306]/70 text-[#E8D6D6]">
@@ -2219,12 +2207,10 @@ const App: React.FC = () => {
 
             <div className="relative mb-4 sm:mb-5 flex items-center justify-center">
               <div className="absolute inset-0 bg-[#D90D0D]/45 rounded-full blur-xl w-20 h-20 sm:w-24 sm:h-24 animate-pulse" />
-              <div className="absolute -inset-2 rounded-full border border-dashed border-[#FF4B4B]/55 animate-orbit" />
               <img
-                src="https://res.cloudinary.com/dcj7z3sey/image/upload/v1780403785/ChatGPT_Image_22_%D9%85%D8%A7%D9%8A%D9%88_2026_12_50_07_%D8%B5_dww5dz.png"
-                alt="WhatsApp"
-                className="w-16 h-16 sm:w-20 sm:h-20 rounded-full object-cover z-10 border-2 border-[#FF4B4B]/70 shadow-[0_0_25px_rgba(217,13,13,0.55)]"
-                referrerPolicy="no-referrer"
+                src="/logo-icon.png"
+                alt="EXAM COMMUNITY"
+                className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl object-contain z-10 border border-[#FF4B4B]/55 shadow-[0_0_25px_rgba(217,13,13,0.55)]"
               />
             </div>
 

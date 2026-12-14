@@ -112,6 +112,13 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
         </div>
 
         <div className="relative z-10 flex flex-col items-center max-w-2xl mx-auto space-y-5 sm:space-y-6">
+          {/* Brand Logo Showcase */}
+          <img
+            src="/logo.jpg"
+            alt="EXAM COMMUNITY"
+            className="h-14 sm:h-20 w-auto rounded-2xl border border-[#FF4B4B]/30 shadow-[0_0_28px_rgba(217,13,13,0.45)] animate-float-slow"
+          />
+
           {/* Creator Community Badge */}
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-2xl bg-[#2A0306]/90 border border-[#FF4B4B]/35 text-xs font-bold text-[#E8D6D6] shadow-[0_0_20px_rgba(217,13,13,0.3)]">
             <span className="w-2 h-2 rounded-full bg-[#FF4B4B] shadow-[0_0_8px_#FF4B4B] animate-pulse" />

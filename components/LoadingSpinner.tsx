@@ -28,10 +28,8 @@ const LoadingSpinner: React.FC = () => {
         <div className="absolute inset-2 rounded-full border-4 border-transparent border-t-[#FF4B4B] border-r-[#D90D0D] animate-orbit-fast shadow-[0_0_25px_rgba(255,75,75,0.45)]" />
         <div className="absolute inset-5 rounded-full border-4 border-transparent border-b-[#F4F0F0] border-l-[#D90D0D] animate-orbit-reverse" />
 
-        <div className="relative w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-[#F4F0F0] text-[#8A0A0A] flex items-center justify-center shadow-[0_0_28px_rgba(255,75,75,0.6)] animate-float-slow">
-          <svg viewBox="0 0 24 24" fill="currentColor" className="w-7 h-7 sm:w-8 sm:h-8">
-            <path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z" />
-          </svg>
+        <div className="relative w-16 h-16 rounded-2xl overflow-hidden border border-[#FF4B4B]/50 shadow-[0_0_28px_rgba(255,75,75,0.6)] animate-float-slow">
+          <img src="/logo-icon.png" alt="EXAM COMMUNITY" className="w-full h-full object-contain" />
         </div>
       </div>
 

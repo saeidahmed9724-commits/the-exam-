@@ -26,9 +26,16 @@ const InfoModal: React.FC<InfoModalProps> = ({ onClose }) => {
 
         {/* Header */}
         <div className="bg-[#2A0306]/90 border-b border-[#FF4B4B]/25 p-4 sm:p-6 text-white flex justify-between items-center">
-          <div className="text-right space-y-0.5">
-            <p className="text-xs font-medium text-[#E8D6D6]">دليلك الذكي للتفوق</p>
-            <h2 className="text-xl sm:text-2xl font-black text-white">عن منصة "الامتحان"</h2>
+          <div className="flex items-center gap-3 text-right">
+            <img
+              src="/logo-icon.png"
+              alt="EXAM COMMUNITY"
+              className="w-11 h-11 rounded-2xl border border-[#FF4B4B]/40 shadow-[0_0_16px_rgba(217,13,13,0.45)] shrink-0"
+            />
+            <div className="space-y-0.5">
+              <p className="text-xs font-medium text-[#E8D6D6]">دليلك الذكي للتفوق</p>
+              <h2 className="text-xl sm:text-2xl font-black text-white">عن منصة "الامتحان"</h2>
+            </div>
           </div>
           <button
             onClick={onClose}

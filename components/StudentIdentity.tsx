@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { StudentIdentity } from '../services/registrationService';
 import { normalizeDigits, validateCommittee, validateName } from '../services/studentValidation';
-import Glossy3DObject from './Glossy3DObject';
 
 interface StudentIdentityGateProps {
   onSave: (identity: StudentIdentity) => void;
@@ -40,9 +39,11 @@ const StudentIdentityGate: React.FC<StudentIdentityGateProps> = ({ onSave }) => 
         </div>
 
         <div className="bg-gradient-to-b from-[#2A0306] to-[#0D0102]/90 border-b border-[#FF4B4B]/25 p-5 sm:p-6 text-white text-center relative overflow-hidden">
-          <div className="w-16 h-16 mx-auto mb-2">
-            <Glossy3DObject type="shield" className="w-full h-full" />
-          </div>
+          <img
+            src="/logo-icon.png"
+            alt="EXAM COMMUNITY"
+            className="w-16 h-16 mx-auto mb-2.5 rounded-2xl border border-[#FF4B4B]/50 shadow-[0_0_24px_rgba(217,13,13,0.5)]"
+          />
           <p className="text-xs font-medium text-[#E8D6D6]">تسجيل الدخول السريع</p>
           <h2 className="text-2xl font-black text-white mt-0.5">قبل ما تبدأ</h2>
           <p className="text-[#E8D6D6]/85 text-xs font-medium mt-1">

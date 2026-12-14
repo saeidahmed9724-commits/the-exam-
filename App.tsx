@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { AppStep, Question, ExamConfig, UserAnswer, ExamResult, ExamMode, Grade, Subject } from './types';
-import IntroCard from './components/IntroCard';
 import GradeSelection from './components/GradeSelection';
 import SubjectSelection from './components/SubjectSelection';
 import LoadingSpinner from './components/LoadingSpinner';
@@ -962,7 +961,7 @@ const CANCELLED_ENGLISH_MCQ_IDS = new Set<string>([
 
 const App: React.FC = () => {
   // --- STATE ---
-  const [step, setStep] = useState<AppStep>(AppStep.INTRO);
+  const [step, setStep] = useState<AppStep>(AppStep.GRADE_SELECTION);
   const [selectedGrade, setSelectedGrade] = useState<Grade | null>(null);
   const [selectedSubject, setSelectedSubject] = useState<Subject | null>(null);
   const [showInfoModal, setShowInfoModal] = useState(false);
@@ -1128,7 +1127,7 @@ const App: React.FC = () => {
 
   useEffect(() => {
     let timer: NodeJS.Timeout;
-    if (step === AppStep.INTRO && !popupDismissed) {
+    if (step === AppStep.GRADE_SELECTION && !popupDismissed) {
       timer = setTimeout(() => {
         setShowWhatsAppPopup(true);
       }, 3000);
@@ -1408,7 +1407,7 @@ const App: React.FC = () => {
     return false;
   })();
 
-  const isIntro = step === AppStep.INTRO;
+  const isIntro = step === AppStep.GRADE_SELECTION;
 
   return (
     <div className="min-h-screen font-sans flex flex-col transition-all duration-300 bg-transparent text-[#C7D4F5]">
@@ -1477,7 +1476,7 @@ const App: React.FC = () => {
           </span>
         </div>
         
-        {step === AppStep.INTRO && (
+        {step === AppStep.GRADE_SELECTION && (
           <div className="relative">
              {!showAdminLogin ? (
                <button onClick={() => setShowAdminLogin(true)} className="text-sm font-bold hover:underline text-slate-400 hover:text-white transition-colors">الإدارة</button>
@@ -1500,10 +1499,6 @@ const App: React.FC = () => {
 
       <main className="flex-1 flex flex-col items-center justify-center p-4 overflow-hidden relative min-h-[85vh]">
         
-        {step === AppStep.INTRO && (
-          <IntroCard onComplete={() => setStep(AppStep.GRADE_SELECTION)} />
-        )}
-
         {step === AppStep.GRADE_SELECTION && (
           <GradeSelection 
             onSelect={handleGradeSelect} 
@@ -1947,7 +1942,7 @@ const App: React.FC = () => {
               }
             }}
             onUpdateConfig={setConfig}
-            onClose={() => setStep(AppStep.INTRO)}
+            onClose={() => setStep(AppStep.GRADE_SELECTION)}
           />
         )}
 

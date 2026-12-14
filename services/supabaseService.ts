@@ -48,7 +48,6 @@ export async function saveAppState(key: string, value: unknown): Promise<void> {
 }
 
 export interface ResultMeta {
-  studentName?: string | null;
   grade?: Grade | null;
   subject?: Subject | null;
   mode?: ExamMode | null;
@@ -58,7 +57,6 @@ export async function saveExamResult(result: ExamResult, meta: ResultMeta = {}):
   if (!supabase) return;
   try {
     await supabase.from('exam_results').insert({
-      student_name: meta.studentName ?? null,
       grade: meta.grade ?? null,
       subject: meta.subject ?? null,
       mode: meta.mode ?? null,

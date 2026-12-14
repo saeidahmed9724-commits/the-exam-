@@ -8,6 +8,9 @@ import ResultCard from './components/ResultCard';
 import AdminPanel from './components/AdminPanel';
 import InfoModal from './components/InfoModal';
 import QuestionsViewer from './components/QuestionsViewer';
+import StudentIdentityGate from './components/StudentIdentity';
+import RegistrationsView from './components/RegistrationsView';
+import { loadIdentity, saveIdentity, recordSignin, StudentIdentity } from './services/registrationService';
 import { gradeEssayQuestions } from './services/geminiService';
 import { loadAppState, saveAppState, saveExamResult, supabaseEnabled } from './services/supabaseService';
 
@@ -1039,6 +1042,36 @@ const App: React.FC = () => {
   const [result, setResult] = useState<ExamResult | null>(null);
   const [examMode, setExamMode] = useState<ExamMode | null>(null);
 
+  // Student identity (name + committee number), saved once per device
+  const [studentIdentity, setStudentIdentity] = useState<StudentIdentity | null>(() => loadIdentity());
+
+  // Record one sign-in per browser session
+  useEffect(() => {
+    if (!studentIdentity) return;
+    if (studentIdentity.id) {
+      void recordSignin(studentIdentity);
+      return;
+    }
+    let cancelled = false;
+    void recordSignin(studentIdentity).then((id) => {
+      if (!id || cancelled) return;
+      const next = { ...studentIdentity, id };
+      saveIdentity(next);
+      setStudentIdentity(next);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [studentIdentity]);
+
+  // Hidden private registrations view (no link anywhere in the site)
+  const hashPath =
+    typeof window !== 'undefined' ? window.location.hash.replace(/^#/, '').split('?')[0] : '';
+  const isRegistrationsRoute = hashPath === 'registrations' || hashPath.startsWith('registrations/');
+  const registrationsKey = hashPath.startsWith('registrations/')
+    ? decodeURIComponent(hashPath.slice('registrations/'.length))
+    : undefined;
+
   // Manual Question Count
   const [customCount, setCustomCount] = useState<number>(20);
 
@@ -1346,6 +1379,7 @@ const App: React.FC = () => {
 
     setResult(finalResult);
     void saveExamResult(finalResult, {
+      studentId: studentIdentity?.id ?? null,
       grade: selectedGrade,
       subject: selectedSubject,
       mode: examMode
@@ -1407,6 +1441,10 @@ const App: React.FC = () => {
     return false;
   })();
 
+  if (isRegistrationsRoute) {
+    return <RegistrationsView accessKey={registrationsKey} />;
+  }
+
   const isIntro = step === AppStep.GRADE_SELECTION;
 
   return (
@@ -1428,6 +1466,15 @@ const App: React.FC = () => {
           <span>✨</span>
         </a>
       </div>
+
+      {!studentIdentity && (
+        <StudentIdentityGate
+          onSave={(identity) => {
+            saveIdentity(identity);
+            setStudentIdentity(identity);
+          }}
+        />
+      )}
 
       {showInfoModal && <InfoModal onClose={() => setShowInfoModal(false)} />}
 

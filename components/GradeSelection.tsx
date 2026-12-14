@@ -1,5 +1,6 @@
 import React from 'react';
-import { Grade } from '../types';
+import { Grade, SiteSettings } from '../types';
+import { DEFAULT_SITE_SETTINGS } from '../services/siteSettings';
 import TiltCard from './TiltCard';
 import Glossy3DObject from './Glossy3DObject';
 
@@ -8,6 +9,7 @@ interface GradeSelectionProps {
   availableGrades: Grade[];
   onOpenInfo?: () => void;
   totalBankCount?: number;
+  siteSettings?: SiteSettings;
 }
 
 const SparkleBullet: React.FC<{ children: React.ReactNode }> = ({ children }) => (
@@ -72,24 +74,21 @@ const FEATURE_TILES: { label: string; icon: React.ReactNode }[] = [
   },
 ];
 
-const GRADE_ITEMS: {
-  grade: Grade;
-  title: string;
-  subtitle: string;
-}[] = [
-  { grade: '1', title: 'الصف الأول', subtitle: 'بنك أسئلة الفرقة الأولى' },
-  { grade: '2', title: 'الصف الثاني 25/26', subtitle: '6 مواد كاملة • PDF • شرح فيديو' },
-  { grade: '3', title: 'الصف الثالث', subtitle: 'بنك أسئلة الفرقة الثالثة' },
-];
-
 const GradeSelection: React.FC<GradeSelectionProps> = ({
   onSelect,
   availableGrades,
   onOpenInfo,
   totalBankCount = 0,
+  siteSettings = DEFAULT_SITE_SETTINGS,
 }) => {
-  const isAvailable = (grade: Grade) => availableGrades.includes(grade);
-  const primaryAvailableGrade = availableGrades[0] || '2';
+  const gradeItems = siteSettings.gradesSection.items;
+  const isAvailable = (grade: Grade) => {
+    const found = gradeItems.find((g) => g.grade === grade);
+    return found ? found.enabled : availableGrades.includes(grade);
+  };
+  const primaryAvailableGrade =
+    gradeItems.find((g) => g.enabled)?.grade || availableGrades[0] || '2';
+  const { hero, about, features, gradesSection } = siteSettings;
 
   return (
     <div className="w-full max-w-4xl mx-auto flex flex-col gap-12 sm:gap-20 py-4 sm:py-8 px-2 pb-safe">
@@ -122,22 +121,22 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
           {/* Creator Community Badge */}
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-2xl bg-[#2A0306]/90 border border-[#FF4B4B]/35 text-xs font-bold text-[#E8D6D6] shadow-[0_0_20px_rgba(217,13,13,0.3)]">
             <span className="w-2 h-2 rounded-full bg-[#FF4B4B] shadow-[0_0_8px_#FF4B4B] animate-pulse" />
-            <span>مجتمع طلاب الامتحان • +{totalBankCount || 700} سؤال تفاعلي</span>
+            <span>{hero.badgePrefix} • +{totalBankCount || 700} سؤال تفاعلي</span>
           </div>
 
           {/* Two-level Headline */}
           <div className="space-y-2 sm:space-y-3">
             <p className="text-sm sm:text-lg font-medium text-[#E8D6D6] tracking-tight">
-              منصة المحاكاة الذكية لطلاب التجارة
+              {hero.eyebrow}
             </p>
             <h1 className="text-3xl sm:text-5xl md:text-6xl font-black text-white leading-tight tracking-tight">
-              اختبر نفسك{' '}
-              <span className="red-glow-underline">وقفل الامتحان</span>
+              {hero.titleStart}{' '}
+              <span className="red-glow-underline">{hero.titleHighlight}</span>
             </h1>
           </div>
 
           <p className="text-sm sm:text-base text-[#E8D6D6] leading-relaxed max-w-lg font-medium">
-            تجربة امتحان حقيقية بأسئلة متجددة ومؤقت ذكي وتصحيح فوري، مصممة خصيصاً عشان تدخل لجنتك بأعلى ثقة.
+            {hero.description}
           </p>
 
           {/* Off-white Main CTA Button */}
@@ -147,7 +146,7 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
               onClick={() => onSelect(primaryAvailableGrade)}
               className="touch-press main-cta-btn shine-sweep shine-auto w-full sm:w-auto px-8 py-4 text-base sm:text-lg flex items-center justify-center gap-2.5 cursor-pointer"
             >
-              <span>ابدأ الامتحان الآن</span>
+              <span>{hero.primaryBtn}</span>
               <span>←</span>
             </button>
             {onOpenInfo && (
@@ -156,7 +155,7 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
                 onClick={onOpenInfo}
                 className="touch-press w-full sm:w-auto px-6 py-4 rounded-2xl bg-[#2A0306]/80 hover:bg-[#6E0508]/60 border border-[#FF4B4B]/30 text-sm sm:text-base font-bold text-white transition-all cursor-pointer"
               >
-                كيف تعمل المنصة؟
+                {hero.secondaryBtn}
               </button>
             )}
           </div>
@@ -181,27 +180,18 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
         <div className="relative z-10 max-w-2xl mx-auto text-center space-y-6">
           <div className="space-y-2">
             <p className="text-sm sm:text-base font-medium text-[#E8D6D6]">
-              عن منصة الامتحان
+              {about.eyebrow}
             </p>
             <h2 className="text-2xl sm:text-4xl font-black text-white tracking-tight">
-              تدريب عملي{' '}
-              <span className="red-glow-underline">قبل اللجنة</span>
+              {about.titleStart}{' '}
+              <span className="red-glow-underline">{about.titleHighlight}</span>
             </h2>
           </div>
 
           <ul className="space-y-4 text-right max-w-xl mx-auto pt-2">
-            <SparkleBullet>
-              مصممة لطلاب الفرقة الثانية تجارة عشان تتدرب على شكل أسئلة الامتحان الفعلي خطوة بخطوة.
-            </SparkleBullet>
-            <SparkleBullet>
-              كل محاولة بتعيد ترتيب الأسئلة والاختيارات عشوائياً عشان تقيس فهمك الحقيقي مش الحفظ.
-            </SparkleBullet>
-            <SparkleBullet>
-              مراجعة شاملة لأخطائك مع إمكانية إعادة الامتحان على الأسئلة اللي غلطت فيها بس.
-            </SparkleBullet>
-            <SparkleBullet>
-              ملخصات PDF وشروحات فيديو وحلول تفصيلية لمسائل المحاسبة الإدارية وتحليلات الأعمال.
-            </SparkleBullet>
+            {about.bullets.map((bullet, idx) => (
+              <SparkleBullet key={idx}>{bullet}</SparkleBullet>
+            ))}
           </ul>
         </div>
       </section>
@@ -224,12 +214,12 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
         <div className="relative z-10 max-w-2xl mx-auto text-center space-y-7">
           <div className="space-y-2">
             <p className="text-sm sm:text-base font-medium text-[#E8D6D6]">
-              مميزات النظام الذكي
+              {features.eyebrow}
             </p>
             <h2 className="text-2xl sm:text-4xl font-black text-white tracking-tight leading-snug">
-              كل أدوات{' '}
-              <span className="red-glow-underline whitespace-nowrap">التفوق</span>
-              <span className="hidden sm:inline"> في مكان واحد</span>
+              {features.titleStart}{' '}
+              <span className="red-glow-underline whitespace-nowrap">{features.titleHighlight}</span>
+              {features.titleEnd && <span className="hidden sm:inline"> {features.titleEnd}</span>}
             </h2>
           </div>
 
@@ -242,7 +232,7 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
               >
                 <div className="text-[#8A0A0A]">{tile.icon}</div>
                 <span className="text-sm sm:text-base font-black text-[#8A0A0A] text-center leading-tight">
-                  {tile.label}
+                  {features.labels[idx] || tile.label}
                 </span>
               </div>
             ))}
@@ -268,16 +258,16 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
         <div className="relative z-10 max-w-2xl mx-auto text-center space-y-7">
           <div className="space-y-2">
             <p className="text-sm sm:text-base font-medium text-[#E8D6D6]">
-              جاهز للتحدي؟
+              {gradesSection.eyebrow}
             </p>
             <h2 className="text-2xl sm:text-4xl font-black text-white tracking-tight">
-              اختر{' '}
-              <span className="red-glow-underline">صفك الدراسي</span>
+              {gradesSection.titleStart}{' '}
+              <span className="red-glow-underline">{gradesSection.titleHighlight}</span>
             </h2>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-4 text-right">
-            {GRADE_ITEMS.map((item) => {
+            {gradeItems.map((item) => {
               const unlocked = isAvailable(item.grade);
               return (
                 <TiltCard
@@ -321,7 +311,7 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
               onClick={() => onSelect(primaryAvailableGrade)}
               className="touch-press main-cta-btn shine-sweep w-full sm:w-auto px-10 py-4 text-base sm:text-lg inline-flex items-center justify-center gap-2 cursor-pointer"
             >
-              <span>دخول الصف الثاني 25/26</span>
+              <span>{gradesSection.ctaButtonText}</span>
               <span>←</span>
             </button>
           </div>

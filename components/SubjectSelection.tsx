@@ -1,5 +1,6 @@
 import React from 'react';
-import { Subject } from '../types';
+import { Subject, SiteSettings } from '../types';
+import { DEFAULT_SITE_SETTINGS } from '../services/siteSettings';
 import TiltCard from './TiltCard';
 import Glossy3DObject from './Glossy3DObject';
 
@@ -7,6 +8,8 @@ interface SubjectSelectionProps {
   onSelect: (subject: Subject) => void;
   onBack: () => void;
   subjectCounts?: Partial<Record<Subject, number>>;
+  siteSettings?: SiteSettings;
+  gradeTitle?: string;
 }
 
 const SUBJECT_CARDS: {
@@ -88,7 +91,25 @@ const SubjectSelection: React.FC<SubjectSelectionProps> = ({
   onSelect,
   onBack,
   subjectCounts = {},
+  siteSettings = DEFAULT_SITE_SETTINGS,
+  gradeTitle,
 }) => {
+  const { subjectsSection, gradesSection } = siteSettings;
+  const resolvedGradeTitle =
+    gradeTitle ||
+    gradesSection.items.find((g) => g.grade === '2')?.title ||
+    'الصف الثاني 25/26';
+  const resolvedSubjects = SUBJECT_CARDS.map((card) => {
+    const override = subjectsSection.items.find((s) => s.id === card.id);
+    return {
+      ...card,
+      title: override?.title || card.title,
+      desc: override?.desc || card.desc,
+      badge: override?.badge || card.badge,
+      enabled: override ? override.enabled : true,
+    };
+  }).filter((s) => s.enabled);
+
   return (
     <div className="w-full max-w-4xl mx-auto flex flex-col gap-6 sm:gap-8 py-2 sm:py-4 px-1 sm:px-2 pb-safe">
       {/* Header Section with Glossy 3D Folder */}
@@ -114,10 +135,12 @@ const SubjectSelection: React.FC<SubjectSelectionProps> = ({
           </button>
 
           <div className="text-center flex-1 space-y-0.5 sm:space-y-1">
-            <p className="text-xs sm:text-sm font-medium text-[#E8D6D6]">الصف الثاني 25/26 • 6 مواد متاحة</p>
+            <p className="text-xs sm:text-sm font-medium text-[#E8D6D6]">
+              {resolvedGradeTitle} • {resolvedSubjects.length} {subjectsSection.eyebrowSuffix}
+            </p>
             <h2 className="text-xl sm:text-3xl font-black text-white tracking-tight">
-              اختر{' '}
-              <span className="red-glow-underline">المادة الدراسية</span>
+              {subjectsSection.titleStart}{' '}
+              <span className="red-glow-underline">{subjectsSection.titleHighlight}</span>
             </h2>
           </div>
 
@@ -127,7 +150,7 @@ const SubjectSelection: React.FC<SubjectSelectionProps> = ({
 
       {/* 2-Column Mobile / 3-Column Desktop Subject Grid */}
       <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-5">
-        {SUBJECT_CARDS.map((subj, idx) => {
+        {resolvedSubjects.map((subj, idx) => {
           const count = subjectCounts[subj.id];
           return (
             <TiltCard

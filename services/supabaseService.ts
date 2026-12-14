@@ -9,6 +9,11 @@ const SUPABASE_ANON_KEY: string | undefined = env.VITE_SUPABASE_ANON_KEY;
 
 export const supabaseEnabled = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
 
+export function getSupabaseCredentials(): { url: string; anonKey: string } | null {
+  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) return null;
+  return { url: SUPABASE_URL, anonKey: SUPABASE_ANON_KEY };
+}
+
 export const supabase: SupabaseClient | null = supabaseEnabled
   ? createClient(SUPABASE_URL as string, SUPABASE_ANON_KEY as string, {
       auth: { persistSession: false },

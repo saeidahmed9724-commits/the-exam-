@@ -63,3 +63,85 @@ export interface ExamResult {
   };
   feedback?: string;
 }
+
+export type NotificationLevel = 'info' | 'exam' | 'urgent';
+
+export interface AppNotification {
+  id: string;
+  title: string;
+  body: string;
+  level: NotificationLevel;
+  link?: string;
+  createdAt: string;
+}
+
+export interface GradeSettingItem {
+  grade: Grade;
+  title: string;
+  subtitle: string;
+  enabled: boolean;
+}
+
+export interface SubjectSettingItem {
+  id: Subject;
+  title: string;
+  desc: string;
+  badge: string;
+  enabled: boolean;
+}
+
+export interface SiteSettings {
+  topBar: {
+    enabled: boolean;
+    text: string;
+    buttonText: string;
+    link: string;
+  };
+  header: {
+    noticeText: string;
+    whatsappLabel: string;
+    whatsappUrl: string;
+  };
+  whatsappPopup: {
+    enabled: boolean;
+    title: string;
+    description: string;
+    buttonText: string;
+    link: string;
+  };
+  hero: {
+    badgePrefix: string;
+    eyebrow: string;
+    titleStart: string;
+    titleHighlight: string;
+    description: string;
+    primaryBtn: string;
+    secondaryBtn: string;
+  };
+  about: {
+    eyebrow: string;
+    titleStart: string;
+    titleHighlight: string;
+    bullets: string[];
+  };
+  features: {
+    eyebrow: string;
+    titleStart: string;
+    titleHighlight: string;
+    titleEnd: string;
+    labels: string[];
+  };
+  gradesSection: {
+    eyebrow: string;
+    titleStart: string;
+    titleHighlight: string;
+    ctaButtonText: string;
+    items: GradeSettingItem[];
+  };
+  subjectsSection: {
+    eyebrowSuffix: string;
+    titleStart: string;
+    titleHighlight: string;
+    items: SubjectSettingItem[];
+  };
+}

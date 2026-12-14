@@ -1,0 +1,160 @@
+import { SiteSettings } from '../types';
+
+export const DEFAULT_SITE_SETTINGS: SiteSettings = {
+  topBar: {
+    enabled: true,
+    text: 'تابع التحديثات والامتحانات من القناة الرسمية',
+    buttonText: 'انضم الآن',
+    link: 'https://chat.whatsapp.com/CQ2Q9tCKEya23tC89UCNEE',
+  },
+  header: {
+    noticeText: 'الرابط مبيتغيرش في كل المواد، كل الامتحانات بنفس الرابط',
+    whatsappLabel: 'SA',
+    whatsappUrl: 'https://wa.me/+201225854231',
+  },
+  whatsappPopup: {
+    enabled: true,
+    title: 'اشترك في قناة التحديثات',
+    description:
+      'انضم للقناة الرسمية على الواتساب عشان توصلك أحدث الامتحانات والملخصات أول بأول.',
+    buttonText: 'انضم للقناة الآن',
+    link: 'https://chat.whatsapp.com/CQ2Q9tCKEya23tC89UCNEE',
+  },
+  hero: {
+    badgePrefix: 'مجتمع طلاب الامتحان',
+    eyebrow: 'منصة المحاكاة الذكية لطلاب التجارة',
+    titleStart: 'اختبر نفسك',
+    titleHighlight: 'وقفل الامتحان',
+    description:
+      'تجربة امتحان حقيقية بأسئلة متجددة ومؤقت ذكي وتصحيح فوري، مصممة خصيصاً عشان تدخل لجنتك بأعلى ثقة.',
+    primaryBtn: 'ابدأ الامتحان الآن',
+    secondaryBtn: 'كيف تعمل المنصة؟',
+  },
+  about: {
+    eyebrow: 'عن منصة الامتحان',
+    titleStart: 'تدريب عملي',
+    titleHighlight: 'قبل اللجنة',
+    bullets: [
+      'مصممة لطلاب الفرقة الثانية تجارة عشان تتدرب على شكل أسئلة الامتحان الفعلي خطوة بخطوة.',
+      'كل محاولة بتعيد ترتيب الأسئلة والاختيارات عشوائياً عشان تقيس فهمك الحقيقي مش الحفظ.',
+      'مراجعة شاملة لأخطائك مع إمكانية إعادة الامتحان على الأسئلة اللي غلطت فيها بس.',
+      'ملخصات PDF وشروحات فيديو وحلول تفصيلية لمسائل المحاسبة الإدارية وتحليلات الأعمال.',
+    ],
+  },
+  features: {
+    eyebrow: 'مميزات النظام الذكي',
+    titleStart: 'كل أدوات',
+    titleHighlight: 'التفوق',
+    titleEnd: 'في مكان واحد',
+    labels: [
+      'تصحيح فوري',
+      'مؤقت ذكي',
+      'أسئلة متجددة',
+      'شرح بالخطوات',
+      'امتحن أخطاءك',
+      'ملخصات PDF',
+    ],
+  },
+  gradesSection: {
+    eyebrow: 'جاهز للتحدي؟',
+    titleStart: 'اختر',
+    titleHighlight: 'صفك الدراسي',
+    ctaButtonText: 'دخول الصف الثاني 25/26',
+    items: [
+      { grade: '1', title: 'الصف الأول', subtitle: 'بنك أسئلة الفرقة الأولى', enabled: false },
+      { grade: '2', title: 'الصف الثاني 25/26', subtitle: '6 مواد كاملة • PDF • شرح فيديو', enabled: true },
+      { grade: '3', title: 'الصف الثالث', subtitle: 'بنك أسئلة الفرقة الثالثة', enabled: false },
+    ],
+  },
+  subjectsSection: {
+    eyebrowSuffix: 'مواد متاحة',
+    titleStart: 'اختر',
+    titleHighlight: 'المادة الدراسية',
+    items: [
+      {
+        id: 'PRODUCTION_OPERATIONS',
+        title: 'إدارة الإنتاج والعمليات',
+        desc: 'العمليات الإنتاجية والجودة وتخطيط الطاقة',
+        badge: 'أسئلة + PDF',
+        enabled: true,
+      },
+      {
+        id: 'ENGLISH',
+        title: 'اللغة الانجليزية',
+        desc: 'اختيارات، صح وغلط، ترجمة، وملخص PDF',
+        badge: 'ترجمة + PDF',
+        enabled: true,
+      },
+      {
+        id: 'FINANCIAL_ACCOUNTING',
+        title: 'مبادئ المحاسبة الإدارية',
+        desc: 'التعادل والموازنات مع شرح الحل بالخطوات',
+        badge: 'حل + فيديو',
+        enabled: true,
+      },
+      {
+        id: 'BUSINESS_ANALYTICS',
+        title: 'تحليلات الأعمال',
+        desc: 'مصفوفة ماكنزي وهوفر وشرح بالفيديو',
+        badge: 'فيديو + PDF',
+        enabled: true,
+      },
+      {
+        id: 'MIS',
+        title: 'نظم المعلومات الإدارية',
+        desc: 'بنك أسئلة نظم المعلومات وتطبيقاتها',
+        badge: 'بنك أسئلة',
+        enabled: true,
+      },
+      {
+        id: 'FINANCIAL_MANAGEMENT',
+        title: 'مبادئ الإدارة المالية',
+        desc: 'القوائم المالية والتحليل المالي',
+        badge: 'بنك أسئلة',
+        enabled: true,
+      },
+    ],
+  },
+};
+
+export function mergeSiteSettings(partial?: Partial<SiteSettings> | null): SiteSettings {
+  if (!partial || typeof partial !== 'object') return DEFAULT_SITE_SETTINGS;
+  return {
+    topBar: { ...DEFAULT_SITE_SETTINGS.topBar, ...(partial.topBar || {}) },
+    header: { ...DEFAULT_SITE_SETTINGS.header, ...(partial.header || {}) },
+    whatsappPopup: { ...DEFAULT_SITE_SETTINGS.whatsappPopup, ...(partial.whatsappPopup || {}) },
+    hero: { ...DEFAULT_SITE_SETTINGS.hero, ...(partial.hero || {}) },
+    about: {
+      ...DEFAULT_SITE_SETTINGS.about,
+      ...(partial.about || {}),
+      bullets:
+        Array.isArray(partial.about?.bullets) && partial.about!.bullets.length > 0
+          ? partial.about!.bullets
+          : DEFAULT_SITE_SETTINGS.about.bullets,
+    },
+    features: {
+      ...DEFAULT_SITE_SETTINGS.features,
+      ...(partial.features || {}),
+      labels:
+        Array.isArray(partial.features?.labels) && partial.features!.labels.length > 0
+          ? partial.features!.labels
+          : DEFAULT_SITE_SETTINGS.features.labels,
+    },
+    gradesSection: {
+      ...DEFAULT_SITE_SETTINGS.gradesSection,
+      ...(partial.gradesSection || {}),
+      items:
+        Array.isArray(partial.gradesSection?.items) && partial.gradesSection!.items.length > 0
+          ? partial.gradesSection!.items
+          : DEFAULT_SITE_SETTINGS.gradesSection.items,
+    },
+    subjectsSection: {
+      ...DEFAULT_SITE_SETTINGS.subjectsSection,
+      ...(partial.subjectsSection || {}),
+      items:
+        Array.isArray(partial.subjectsSection?.items) && partial.subjectsSection!.items.length > 0
+          ? partial.subjectsSection!.items
+          : DEFAULT_SITE_SETTINGS.subjectsSection.items,
+    },
+  };
+}

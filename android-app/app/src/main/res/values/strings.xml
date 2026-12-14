@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">EXAM COMMUNITY</string>
+    <string name="site_url">https://the-exam-six.vercel.app/</string>
+    <string name="offline_title">لا يوجد اتصال بالإنترنت</string>
+    <string name="offline_message">تأكد من اتصالك بالإنترنت ثم اضغط إعادة المحاولة</string>
+    <string name="retry_btn">إعادة المحاولة</string>
+</resources>

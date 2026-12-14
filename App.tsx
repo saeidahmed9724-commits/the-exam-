@@ -1,5 +1,5 @@
 import React, { useState, useEffect , useRef} from 'react';
-import { AppStep, Question, ExamConfig, UserAnswer, ExamResult, ExamMode, Grade, Subject } from './types';
+import { AppStep, Question, ExamConfig, UserAnswer, ExamResult, ExamMode, Grade, Subject, SiteSettings, AppNotification } from './types';
 import GradeSelection from './components/GradeSelection';
 import SubjectSelection from './components/SubjectSelection';
 import LoadingSpinner from './components/LoadingSpinner';
@@ -15,7 +15,16 @@ import TiltCard from './components/TiltCard';
 import Glossy3DObject from './components/Glossy3DObject';
 import { loadIdentity, saveIdentity, recordSignin, StudentIdentity } from './services/registrationService';
 import { gradeEssayQuestions } from './services/geminiService';
-import { loadAppState, saveAppState, saveExamResult, supabaseEnabled } from './services/supabaseService';
+import { loadAppState, saveAppState, saveExamResult, supabaseEnabled, getSupabaseCredentials } from './services/supabaseService';
+import { DEFAULT_SITE_SETTINGS, mergeSiteSettings } from './services/siteSettings';
+import {
+  fetchLatestNotification,
+  fetchNotificationHistory,
+  getSeenNotificationIds,
+  loadLocalNotificationHistory,
+  markNotificationSeen,
+  triggerDeviceNotification,
+} from './services/notificationService';
 
 // Default / Initial Data
 const INITIAL_CONFIG: ExamConfig = {
@@ -1099,6 +1108,20 @@ const App: React.FC = () => {
   const [showAdminLogin, setShowAdminLogin] = useState(false);
   const [adminPass, setAdminPass] = useState('');
 
+  // Site CMS Settings & Live Notifications
+  const [siteSettings, setSiteSettings] = useState<SiteSettings>(() => {
+    try {
+      const raw = localStorage.getItem('site_settings');
+      return raw ? mergeSiteSettings(JSON.parse(raw)) : DEFAULT_SITE_SETTINGS;
+    } catch {
+      return DEFAULT_SITE_SETTINGS;
+    }
+  });
+  const [notifications, setNotifications] = useState<AppNotification[]>(() => loadLocalNotificationHistory());
+  const [activeToastNotif, setActiveToastNotif] = useState<AppNotification | null>(null);
+  const [showNotifDrawer, setShowNotifDrawer] = useState(false);
+  const [hasUnreadNotifs, setHasUnreadNotifs] = useState(false);
+
   // --- EFFECTS ---
   useEffect(() => {
     const savedGrade = localStorage.getItem('selectedGrade') as Grade | null;
@@ -1120,7 +1143,11 @@ const App: React.FC = () => {
 
     const savedConfig = localStorage.getItem('examConfig');
     if (savedConfig) {
-       setConfig(INITIAL_CONFIG); 
+      try {
+        setConfig(JSON.parse(savedConfig));
+      } catch {
+        setConfig(INITIAL_CONFIG);
+      }
     }
   }, []);
 
@@ -1142,9 +1169,18 @@ const App: React.FC = () => {
   }, [selectedGrade, selectedSubject, questionPool, config]);
 
   // --- Supabase (shared storage) ---
-  // On first load, pull the shared question bank and exam config from Supabase
+  // On first load, pull the shared question bank, exam config, and site CMS settings from Supabase
   // so every device sees the same data. localStorage stays as the offline cache.
   useEffect(() => {
+    const creds = getSupabaseCredentials();
+    if (creds) {
+      try {
+        window.AndroidBridge?.saveSupabaseConfig?.(creds.url, creds.anonKey);
+      } catch {
+        // ignore if not inside Android APK
+      }
+    }
+
     if (!supabaseEnabled) return;
     let cancelled = false;
     (async () => {
@@ -1156,9 +1192,62 @@ const App: React.FC = () => {
       if (!cancelled && remoteConfig && typeof remoteConfig === 'object') {
         setConfig(remoteConfig);
       }
+      const remoteSite = await loadAppState<Partial<SiteSettings>>('site_settings');
+      if (!cancelled && remoteSite && typeof remoteSite === 'object') {
+        const merged = mergeSiteSettings(remoteSite);
+        setSiteSettings(merged);
+        try {
+          localStorage.setItem('site_settings', JSON.stringify(merged));
+        } catch {
+          // ignore
+        }
+      }
     })();
     return () => { cancelled = true; };
   }, []);
+
+  // Poll notifications from Supabase (or local fallback) every 25s + on mount
+  useEffect(() => {
+    let cancelled = false;
+    const syncNotifications = async () => {
+      const [latest, history] = await Promise.all([
+        fetchLatestNotification(),
+        fetchNotificationHistory(),
+      ]);
+      if (cancelled) return;
+      if (history.length > 0) setNotifications(history);
+      if (latest && latest.id) {
+        const seen = getSeenNotificationIds();
+        if (!seen.includes(latest.id)) {
+          markNotificationSeen(latest.id);
+          setActiveToastNotif(latest);
+          setHasUnreadNotifs(true);
+          triggerDeviceNotification(latest);
+        }
+      }
+    };
+
+    void syncNotifications();
+    const interval = setInterval(() => {
+      void syncNotifications();
+    }, 25000);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, []);
+
+  const handleUpdateSiteSettings = (next: SiteSettings) => {
+    setSiteSettings(next);
+    try {
+      localStorage.setItem('site_settings', JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+    if (supabaseEnabled) {
+      void saveAppState('site_settings', next);
+    }
+  };
 
   useEffect(() => {
     if (!supabaseEnabled) return;
@@ -1184,7 +1273,7 @@ const App: React.FC = () => {
 
   useEffect(() => {
     let timer: NodeJS.Timeout;
-    if (step === AppStep.GRADE_SELECTION && !popupDismissed) {
+    if (step === AppStep.GRADE_SELECTION && !popupDismissed && siteSettings.whatsappPopup.enabled) {
       timer = setTimeout(() => {
         setShowWhatsAppPopup(true);
       }, 3000);
@@ -1194,7 +1283,7 @@ const App: React.FC = () => {
     return () => {
       if (timer) clearTimeout(timer);
     };
-  }, [step, popupDismissed]);
+  }, [step, popupDismissed, siteSettings.whatsappPopup.enabled]);
 
   const handleGradeSelect = (grade: Grade) => {
     setSelectedGrade(grade);
@@ -1413,12 +1502,12 @@ const App: React.FC = () => {
   };
 
   const checkAdmin = () => {
-    if (adminPass === 'Admin') {
+    if (adminPass.trim() === '9933') {
       setStep(AppStep.ADMIN);
       setShowAdminLogin(false);
       setAdminPass('');
     } else {
-      alert("كلمة المرور خاطئة");
+      alert('كلمة المرور خاطئة');
     }
   };
 
@@ -1481,24 +1570,26 @@ const App: React.FC = () => {
       <AnimatedBackdrop />
 
       {/* Sticky Top Bar for WhatsApp Channel */}
-      <div
-        id="sticky-whatsapp-bar"
-        className="sticky top-0 z-[60] w-full bg-gradient-to-r from-[#2A0306] via-[#D90D0D] to-[#2A0306] animate-gradient-flow text-white py-1.5 sm:py-2 px-3 sm:px-4 shadow-[0_4px_25px_rgba(217,13,13,0.4)] flex items-center justify-between sm:justify-center gap-2 sm:gap-3 text-right sm:text-center select-none border-b border-[#FF4B4B]/25 pt-safe"
-      >
-        <div className="flex items-center gap-1.5 sm:gap-2 font-black text-[11px] sm:text-sm min-w-0">
-          <span className="text-white text-xs sm:text-sm shrink-0">✦</span>
-          <span className="truncate">تابع التحديثات والامتحانات من القناة الرسمية</span>
-        </div>
-        <a
-          href="https://chat.whatsapp.com/CQ2Q9tCKEya23tC89UCNEE"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="touch-press shine-sweep shine-auto bg-[#F4F0F0] text-[#8A0A0A] hover:bg-white px-3 sm:px-4 py-1 rounded-2xl text-[11px] sm:text-xs font-black shadow-[0_0_16px_rgba(255,75,75,0.45)] transition-all duration-300 inline-flex items-center gap-1 shrink-0"
+      {siteSettings.topBar.enabled && (
+        <div
+          id="sticky-whatsapp-bar"
+          className="sticky top-0 z-[60] w-full bg-gradient-to-r from-[#2A0306] via-[#D90D0D] to-[#2A0306] animate-gradient-flow text-white py-1.5 sm:py-2 px-3 sm:px-4 shadow-[0_4px_25px_rgba(217,13,13,0.4)] flex items-center justify-between sm:justify-center gap-2 sm:gap-3 text-right sm:text-center select-none border-b border-[#FF4B4B]/25 pt-safe"
         >
-          <span>انضم الآن</span>
-          <span>←</span>
-        </a>
-      </div>
+          <div className="flex items-center gap-1.5 sm:gap-2 font-black text-[11px] sm:text-sm min-w-0">
+            <span className="text-white text-xs sm:text-sm shrink-0">✦</span>
+            <span className="truncate">{siteSettings.topBar.text}</span>
+          </div>
+          <a
+            href={siteSettings.topBar.link}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="touch-press shine-sweep shine-auto bg-[#F4F0F0] text-[#8A0A0A] hover:bg-white px-3 sm:px-4 py-1 rounded-2xl text-[11px] sm:text-xs font-black shadow-[0_0_16px_rgba(255,75,75,0.45)] transition-all duration-300 inline-flex items-center gap-1 shrink-0"
+          >
+            <span>{siteSettings.topBar.buttonText}</span>
+            <span>←</span>
+          </a>
+        </div>
+      )}
 
       {!studentIdentity && (
         <StudentIdentityGate
@@ -1530,31 +1621,54 @@ const App: React.FC = () => {
 
             <span className="hidden lg:inline-flex text-[11px] font-bold px-3.5 py-1.5 rounded-2xl border border-[#FF4B4B]/25 select-none items-center gap-1.5 bg-[#2A0306]/70 text-[#E8D6D6]">
               <span className="text-white">✦</span>
-              <span>الرابط مبيتغيرش في كل المواد، كل الامتحانات بنفس الرابط</span>
+              <span>{siteSettings.header.noticeText}</span>
             </span>
           </div>
 
-          {/* Left side (RTL end): Actions + Student Badge + Admin Login */}
-          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+          {/* Left side (RTL end): Actions + Notification Bell + Student Badge + Admin Login */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <a
-              href="https://wa.me/+201225854231"
+              href={siteSettings.header.whatsappUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="touch-press px-2.5 py-1.5 rounded-2xl bg-[#2A0306]/90 border border-[#FF4B4B]/35 text-[#F4F0F0] hover:bg-[#D90D0D] transition-all text-[11px] sm:text-xs font-black flex items-center gap-1 shrink-0"
-              title="WhatsApp Saeed Ahmed"
+              title="WhatsApp"
             >
-              <span>SA</span>
+              <span>{siteSettings.header.whatsappLabel}</span>
               <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
                 <path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981zm11.387-5.464c-.074-.124-.272-.198-.57-.347-.297-.149-1.758-.868-2.031-.967-.272-.099-.47-.149-.669.149-.198.297-.768.967-.941 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.521.151-.172.2-.296.3-.495.099-.198.05-.372-.025-.521-.075-.148-.669-1.611-.916-2.206-.242-.579-.487-.501-.669-.51l-.57-.01c-.198 0-.52.074-.792.372-.272.297-1.04 1.017-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.095 3.2 5.076 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.695.248-1.29.173-1.414z" />
               </svg>
             </a>
 
             <button
+              type="button"
+              onClick={() => {
+                setShowNotifDrawer(true);
+                setHasUnreadNotifs(false);
+              }}
+              className="touch-press relative p-1.5 sm:p-2 rounded-2xl bg-[#2A0306]/90 hover:bg-[#D90D0D] border border-[#FF4B4B]/35 text-white transition-all cursor-pointer"
+              title="الإشعارات"
+              aria-label="الإشعارات"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+              </svg>
+              {(hasUnreadNotifs || notifications.length > 0) && (
+                <span
+                  className={`absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#FF4B4B] border border-[#0D0102] ${
+                    hasUnreadNotifs ? 'animate-ping' : ''
+                  }`}
+                />
+              )}
+            </button>
+
+            <button
               onClick={() => setShowInfoModal(true)}
               className="touch-press p-1.5 sm:p-2 rounded-2xl bg-[#2A0306]/90 hover:bg-[#D90D0D] border border-[#FF4B4B]/35 text-white transition-all cursor-pointer"
               title="عن المنصة"
             >
-              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                 <circle cx="12" cy="12" r="10"></circle>
                 <line x1="12" y1="16" x2="12" y2="12"></line>
                 <line x1="12" y1="8" x2="12.01" y2="8"></line>
@@ -1569,34 +1683,14 @@ const App: React.FC = () => {
               </div>
             )}
 
-            {step === AppStep.GRADE_SELECTION && (
-              <div className="relative">
-                {!showAdminLogin ? (
-                  <button
-                    onClick={() => setShowAdminLogin(true)}
-                    className="touch-press px-2.5 sm:px-3.5 py-1.5 rounded-2xl bg-[#2A0306]/90 hover:bg-[#D90D0D] border border-[#FF4B4B]/25 text-[11px] sm:text-xs font-bold text-[#E8D6D6] hover:text-white transition-all cursor-pointer"
-                  >
-                    الإدارة
-                  </button>
-                ) : (
-                  <div className="flex gap-1.5 animate-fade-in items-center">
-                    <input
-                      type="password"
-                      value={adminPass}
-                      onChange={e => setAdminPass(e.target.value)}
-                      onKeyDown={e => e.key === 'Enter' && checkAdmin()}
-                      className="border rounded-2xl px-2.5 py-1 text-xs w-20 sm:w-28 bg-[#0D0102] border-[#FF4B4B]/40 text-white placeholder:text-[#E8D6D6]/40 focus:outline-none focus:border-[#FF4B4B]"
-                      placeholder="Pass"
-                    />
-                    <button onClick={checkAdmin} className="main-cta-btn px-2.5 py-1 rounded-xl text-xs font-black cursor-pointer">
-                      دخول
-                    </button>
-                    <button onClick={() => setShowAdminLogin(false)} className="text-[#FF4B4B] hover:text-white text-xs font-black px-1 cursor-pointer">
-                      ✕
-                    </button>
-                  </div>
-                )}
-              </div>
+            {step !== AppStep.ADMIN && (
+              <button
+                type="button"
+                onClick={() => setShowAdminLogin(true)}
+                className="touch-press px-2.5 sm:px-3.5 py-1.5 rounded-2xl bg-[#2A0306]/90 hover:bg-[#D90D0D] border border-[#FF4B4B]/25 text-[11px] sm:text-xs font-bold text-[#E8D6D6] hover:text-white transition-all cursor-pointer"
+              >
+                الإدارة
+              </button>
             )}
           </div>
         </div>
@@ -1607,9 +1701,10 @@ const App: React.FC = () => {
         {step === AppStep.GRADE_SELECTION && (
           <GradeSelection
             onSelect={handleGradeSelect}
-            availableGrades={['2']}
+            availableGrades={siteSettings.gradesSection.items.filter(g => g.enabled).map(g => g.grade)}
             onOpenInfo={() => setShowInfoModal(true)}
             totalBankCount={totalGrade2Count}
+            siteSettings={siteSettings}
           />
         )}
 
@@ -1618,6 +1713,8 @@ const App: React.FC = () => {
             onSelect={handleSubjectSelect}
             onBack={() => setStep(AppStep.GRADE_SELECTION)}
             subjectCounts={grade2SubjectCounts}
+            siteSettings={siteSettings}
+            gradeTitle={siteSettings.gradesSection.items.find(g => g.grade === (selectedGrade || '2'))?.title}
           />
         )}
 
@@ -1647,7 +1744,10 @@ const App: React.FC = () => {
                 <div className="text-right min-w-0">
                   <span className="text-[11px] font-medium text-[#E8D6D6] block">إعداد الامتحان</span>
                   <h2 className="text-lg sm:text-2xl font-black text-white truncate">
-                    {selectedSubject ? SUBJECT_NAMES_AR[selectedSubject] : 'بنك الأسئلة'}
+                    {selectedSubject
+                      ? siteSettings.subjectsSection.items.find((s) => s.id === selectedSubject)?.title ||
+                        SUBJECT_NAMES_AR[selectedSubject]
+                      : 'بنك الأسئلة'}
                   </h2>
                 </div>
               </div>
@@ -2153,15 +2253,12 @@ const App: React.FC = () => {
 
         {step === AppStep.ADMIN && (
           <AdminPanel
-            questions={allQuestions[selectedGrade || '2'] || []}
-            config={config}
-            onUpdateQuestions={(qs) => {
-              setAllQuestions(prev => ({
-                ...prev,
-                [selectedGrade || '2']: qs
-              }));
-
-              if (selectedGrade === '2' && selectedSubject) {
+            allQuestions={allQuestions}
+            onUpdateAllQuestions={(nextAll) => {
+              setAllQuestions(nextAll);
+              const g = selectedGrade || '2';
+              const qs = nextAll[g] || [];
+              if (g === '2' && selectedSubject) {
                 setQuestionPool(qs.filter(q => {
                   if (selectedSubject === 'FINANCIAL_ACCOUNTING') {
                     return q.subject === 'FINANCIAL_ACCOUNTING';
@@ -2175,7 +2272,12 @@ const App: React.FC = () => {
                 setQuestionPool(qs);
               }
             }}
+            config={config}
             onUpdateConfig={setConfig}
+            siteSettings={siteSettings}
+            onUpdateSiteSettings={handleUpdateSiteSettings}
+            notifications={notifications}
+            onNotificationsChange={setNotifications}
             onClose={() => setStep(AppStep.GRADE_SELECTION)}
           />
         )}
@@ -2214,15 +2316,17 @@ const App: React.FC = () => {
               />
             </div>
 
-            <h3 className="text-xl sm:text-2xl font-black text-white mb-2 text-center">انضم معانا على واتساب</h3>
+            <h3 className="text-xl sm:text-2xl font-black text-white mb-2 text-center">
+              {siteSettings.whatsappPopup.title}
+            </h3>
             <p className="text-[#E8D6D6] text-xs sm:text-sm leading-relaxed text-center mb-5 sm:mb-6">
-              تابع التحديثات أولاً بأول، واحصل على إشعارات فورية عند إضافة أسئلة أو امتحانات جديدة على الموقع الرسمي.
+              {siteSettings.whatsappPopup.description}
             </p>
 
             <div className="flex flex-col gap-2.5 sm:gap-3 w-full">
               <a
                 id="whatsapp-join-btn"
-                href="https://chat.whatsapp.com/CQ2Q9tCKEya23tC89UCNEE"
+                href={siteSettings.whatsappPopup.link}
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => {
@@ -2231,7 +2335,7 @@ const App: React.FC = () => {
                 }}
                 className="touch-press w-full main-cta-btn shine-sweep font-black text-center py-3.5 px-6 flex items-center justify-center gap-2 text-sm"
               >
-                <span>انضمام للقناة الآن</span>
+                <span>{siteSettings.whatsappPopup.buttonText}</span>
                 <span>←</span>
               </a>
               <button
@@ -2245,6 +2349,156 @@ const App: React.FC = () => {
                 تخطي لاحقاً
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Admin Password Login Modal */}
+      {showAdminLogin && (
+        <div className="fixed inset-0 bg-[#0D0102]/90 backdrop-blur-md flex items-end sm:items-center justify-center z-[110] p-0 sm:p-4 animate-fade-in">
+          <div className="w-full max-w-sm red-glass-panel holo-border rounded-t-2xl sm:rounded-2xl p-6 pb-safe sm:pb-6 space-y-4 animate-sheet-up sm:animate-card-3d-in text-right">
+            <div className="sm:hidden w-12 h-1.5 rounded-full bg-[#FF4B4B]/45 mx-auto" />
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-black text-white">دخول لوحة الإدارة</h3>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowAdminLogin(false);
+                  setAdminPass('');
+                }}
+                className="p-2 rounded-xl bg-[#2A0306] text-[#FF4B4B] hover:text-white text-xs font-black cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+            <input
+              type="password"
+              inputMode="numeric"
+              autoFocus
+              value={adminPass}
+              onChange={(e) => setAdminPass(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && checkAdmin()}
+              className="w-full px-4 py-3 rounded-xl bg-[#0D0102] border border-[#FF4B4B]/40 text-white text-center text-lg tracking-widest focus:outline-none focus:border-[#FF4B4B]"
+              placeholder="كلمة مرور الإدارة"
+            />
+            <button
+              type="button"
+              onClick={checkAdmin}
+              className="touch-press main-cta-btn shine-sweep w-full py-3.5 text-sm font-black cursor-pointer"
+            >
+              دخول لوحة التحكم ←
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Live Notification Toast */}
+      {activeToastNotif && (
+        <div className="fixed bottom-4 left-3 right-3 sm:left-auto sm:right-5 sm:max-w-sm z-[95] animate-sheet-up">
+          <div className="red-glass-panel holo-border rounded-2xl p-4 shadow-[0_12px_40px_rgba(217,13,13,0.55)] flex items-start gap-3">
+            <img
+              src="/logo-icon.png"
+              alt="EXAM COMMUNITY"
+              className="w-10 h-10 rounded-xl border border-[#FF4B4B]/40 shrink-0"
+            />
+            <div className="flex-1 min-w-0 text-right space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-black text-[#FF4B4B]">
+                  {activeToastNotif.level === 'urgent' ? '🔥 تنبيه عاجل' : '🔔 إشعار جديد'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setActiveToastNotif(null)}
+                  className="text-xs text-[#E8D6D6]/70 hover:text-white font-black cursor-pointer"
+                >
+                  ✕
+                </button>
+              </div>
+              <h4 className="text-sm font-black text-white leading-snug">{activeToastNotif.title}</h4>
+              <p className="text-xs text-[#E8D6D6]/90 leading-relaxed">{activeToastNotif.body}</p>
+              {activeToastNotif.link && (
+                <a
+                  href={activeToastNotif.link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 mt-1 px-3 py-1 rounded-xl bg-[#F4F0F0] text-[#8A0A0A] text-xs font-black"
+                >
+                  فتح الرابط ←
+                </a>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Notification History Drawer Modal */}
+      {showNotifDrawer && (
+        <div className="fixed inset-0 bg-[#0D0102]/90 backdrop-blur-md flex items-end sm:items-center justify-center z-[110] p-0 sm:p-4 animate-fade-in">
+          <div className="w-full max-w-md red-glass-panel holo-border rounded-t-2xl sm:rounded-2xl p-5 pb-safe sm:pb-6 space-y-4 max-h-[82dvh] overflow-y-auto animate-sheet-up sm:animate-card-3d-in text-right">
+            <div className="sm:hidden w-12 h-1.5 rounded-full bg-[#FF4B4B]/45 mx-auto" />
+            <div className="flex items-center justify-between border-b border-[#FF4B4B]/20 pb-3">
+              <div className="flex items-center gap-2">
+                <img src="/logo-icon.png" alt="EXAM COMMUNITY" className="w-8 h-8 rounded-lg" />
+                <h3 className="text-base sm:text-lg font-black text-white">الإشعارات والتنبيهات</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowNotifDrawer(false)}
+                className="p-2 rounded-xl bg-[#2A0306] text-[#FF4B4B] hover:text-white text-xs font-black cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            {typeof Notification !== 'undefined' && Notification.permission === 'default' && !window.AndroidBridge && (
+              <button
+                type="button"
+                onClick={() => {
+                  void Notification.requestPermission();
+                }}
+                className="w-full py-2.5 px-4 rounded-xl bg-[#2A0306] border border-[#FF4B4B]/40 text-xs font-black text-white hover:bg-[#D90D0D] transition-colors cursor-pointer"
+              >
+                🔔 تفعيل إشعارات المتصفح للتنبيهات الجديدة
+              </button>
+            )}
+
+            {notifications.length === 0 ? (
+              <p className="text-center text-xs text-[#E8D6D6]/70 py-8">
+                لا توجد إشعارات جديدة حالياً.
+              </p>
+            ) : (
+              <div className="space-y-2.5">
+                {notifications.map((n) => (
+                  <div
+                    key={n.id}
+                    className="bg-[#2A0306]/55 border border-[#FF4B4B]/25 rounded-xl p-3.5 space-y-1"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-black text-white">{n.title}</span>
+                      <span className="text-[10px] px-2 py-0.5 rounded-lg bg-[#D90D0D]/30 border border-[#FF4B4B]/40 text-white font-black">
+                        {n.level === 'urgent' ? 'عاجل' : n.level === 'exam' ? 'امتحان' : 'إعلان'}
+                      </span>
+                    </div>
+                    <p className="text-xs text-[#E8D6D6]/90 leading-relaxed">{n.body}</p>
+                    <div className="flex items-center justify-between pt-1">
+                      <span className="text-[10px] text-[#E8D6D6]/50" dir="ltr">
+                        {new Date(n.createdAt).toLocaleString('ar-EG')}
+                      </span>
+                      {n.link && (
+                        <a
+                          href={n.link}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-xs font-black text-[#FF4B4B] hover:text-white"
+                        >
+                          فتح ←
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}

@@ -6,12 +6,6 @@ interface StudentIdentityGateProps {
   onSave: (identity: StudentIdentity) => void;
 }
 
-/**
- * Asked once per device: the student writes his name and his committee number
- * (رقم اللجنة). It is saved in this browser so he never types it again, and
- * there is no way to change it from the site. Nothing gets through until the
- * name is letters only and the committee number is digits only.
- */
 const StudentIdentityGate: React.FC<StudentIdentityGateProps> = ({ onSave }) => {
   const [name, setName] = useState('');
   const [committee, setCommittee] = useState('');
@@ -33,73 +27,79 @@ const StudentIdentityGate: React.FC<StudentIdentityGateProps> = ({ onSave }) => 
 
   return (
     <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-slate-950/85 backdrop-blur-md animate-fade-in"></div>
+      <div className="absolute inset-0 bg-[#030817]/90 backdrop-blur-lg animate-fade-in" />
 
       <form
         onSubmit={submit}
         noValidate
-        className="bg-[#081A3A]/95 border border-white/10 backdrop-blur-xl rounded-3xl shadow-2xl w-full max-w-md relative overflow-hidden animate-enter-card"
+        className="glass-panel holo-border rounded-[2rem] shadow-2xl w-full max-w-md relative overflow-hidden animate-card-3d-in"
       >
-        <div className="bg-[#071B3D]/90 border-b border-white/10 p-6 text-white text-center">
-          <div className="text-4xl mb-2">🎓</div>
+        <div className="bg-gradient-to-b from-[#071B3D] to-[#081A3A]/90 border-b border-[#2EA8FF]/25 p-6 text-white text-center relative overflow-hidden">
+          <div className="w-16 h-16 mx-auto mb-3 rounded-2xl bg-gradient-to-br from-[#1E6DFF] to-[#00C8FF] flex items-center justify-center text-3xl shadow-[0_0_25px_rgba(0,200,255,0.5)] animate-float-slow">
+            🎓
+          </div>
           <h2 className="text-2xl font-black">قبل ما تبدأ</h2>
-          <p className="text-[#00C8FF] text-sm font-bold opacity-90 mt-1">
+          <p className="text-[#63D6FF] text-xs md:text-sm font-bold mt-1">
             اكتب اسمك ورقم اللجنة — بيتحفظوا مرة واحدة بس ومش هيتغيروا تاني
           </p>
         </div>
 
-        <div className="p-6 space-y-4 text-right">
+        <div className="p-6 space-y-4 text-right bg-[#071B3D]/55">
           <div>
-            <label className="block text-sm font-bold text-[#C7D4F5] mb-2">الاسم</label>
+            <label className="block text-sm font-black text-white mb-2">الاسم بالكامل</label>
             <input
               value={name}
               onChange={(e) => {
                 setName(e.target.value);
                 setNameError('');
               }}
-              placeholder="اسمك الكامل"
+              placeholder="اكتب اسمك الكامل"
               autoComplete="off"
-              className={`w-full bg-white/5 border rounded-xl px-4 py-3 text-white placeholder-slate-500 focus:outline-none ${
-                nameError ? 'border-[#FF4A70]/70' : 'border-white/10 focus:border-[#00C8FF]/60'
+              className={`w-full bg-[#030817]/85 border rounded-2xl px-4 py-3.5 text-white placeholder-[#C7D4F5]/45 focus:outline-none transition-all ${
+                nameError
+                  ? 'border-[#FF4A70] ring-2 ring-[#FF4A70]/25'
+                  : 'border-[#2EA8FF]/40 focus:border-[#00C8FF] focus:ring-2 focus:ring-[#00C8FF]/25'
               }`}
             />
             {nameError ? (
               <p className="text-[#FF4A70] text-xs font-bold mt-2">{nameError}</p>
             ) : (
-              <p className="text-slate-500 text-[11px] font-bold mt-2">حروف عربي أو إنجليزي بس</p>
+              <p className="text-[#C7D4F5]/80 text-[11px] font-bold mt-1.5">حروف عربي أو إنجليزي فقط</p>
             )}
           </div>
 
           <div>
-            <label className="block text-sm font-bold text-[#C7D4F5] mb-2">رقم اللجنة</label>
+            <label className="block text-sm font-black text-white mb-2">رقم اللجنة</label>
             <input
               value={committee}
               onChange={(e) => {
                 setCommittee(e.target.value);
                 setCommitteeError('');
               }}
-              placeholder="رقم اللجنة"
+              placeholder="مثال: 12"
               inputMode="numeric"
               autoComplete="off"
-              className={`w-full bg-white/5 border rounded-xl px-4 py-3 text-white placeholder-slate-500 focus:outline-none ${
-                committeeError ? 'border-[#FF4A70]/70' : 'border-white/10 focus:border-[#00C8FF]/60'
+              className={`w-full bg-[#030817]/85 border rounded-2xl px-4 py-3.5 text-white placeholder-[#C7D4F5]/45 focus:outline-none transition-all ${
+                committeeError
+                  ? 'border-[#FF4A70] ring-2 ring-[#FF4A70]/25'
+                  : 'border-[#2EA8FF]/40 focus:border-[#00C8FF] focus:ring-2 focus:ring-[#00C8FF]/25'
               }`}
             />
             {committeeError ? (
               <p className="text-[#FF4A70] text-xs font-bold mt-2">{committeeError}</p>
             ) : (
-              <p className="text-slate-500 text-[11px] font-bold mt-2">أرقام بس</p>
+              <p className="text-[#C7D4F5]/80 text-[11px] font-bold mt-1.5">أرقام فقط</p>
             )}
           </div>
 
           <button
             type="submit"
-            className="w-full neon-glow-btn-primary rounded-xl py-3 font-black text-lg"
+            className="w-full neon-glow-btn-primary shine-sweep rounded-2xl py-3.5 font-black text-lg cursor-pointer mt-2"
           >
-            يلا نبدأ
+            يلا نبدأ 🚀
           </button>
 
-          <p className="text-[11px] text-slate-400 font-bold text-center leading-relaxed">
+          <p className="text-[11px] text-[#C7D4F5]/85 font-bold text-center leading-relaxed">
             راجع الاسم ورقم اللجنة قبل ما تدوس — مش هتقدر تعدّلهم بعد كده.
           </p>
         </div>

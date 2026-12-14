@@ -71,94 +71,106 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
   };
 
   return (
-    <div className="w-full max-w-4xl mx-auto animate-enter-card flex flex-col gap-6 h-full pb-10 text-right">
-      <div className="flex items-center justify-between bg-[#081A3A]/90 backdrop-blur-md p-4 rounded-2xl border border-white/15 shadow-xl">
+    <div className="w-full max-w-5xl mx-auto animate-pop-spring flex flex-col gap-6 h-full pb-10 px-2 text-right">
+      {/* Top Toolbar */}
+      <div className="glass-panel holo-border p-4 md:p-5 rounded-3xl flex flex-wrap items-center justify-between gap-4">
         <button 
           onClick={onBack}
-          className="flex items-center gap-2 text-white hover:text-[#00C8FF] transition-colors bg-white/5 border border-white/10 px-4 py-2 rounded-xl cursor-pointer"
+          className="group flex items-center gap-2 text-[#C7D4F5] hover:text-white transition-all bg-[#081A3A] hover:bg-[#1E6DFF]/25 border border-[#2EA8FF]/35 hover:border-[#00C8FF] px-4 py-2.5 rounded-2xl cursor-pointer"
         >
-          <svg xmlns="http://www.w3.org/2500/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="group-hover:translate-x-1 transition-transform">
             <line x1="19" y1="12" x2="5" y2="12"></line>
             <polyline points="12 19 5 12 12 5"></polyline>
           </svg>
-          <span className="font-bold">رجوع</span>
+          <span className="font-black text-sm">رجوع</span>
         </button>
-        <h2 className="text-2xl font-black text-white">بنك الأسئلة بالإجابات</h2>
-        <div className="w-20"></div> {/* Spacer */}
-      </div>
 
-      <div className="flex bg-white/5 p-1 rounded-2xl border border-white/10 backdrop-blur-sm self-center">
-        {grade !== '3' && (
-          <button
-            onClick={() => setActiveTab('MCQ')}
-            className={`px-8 py-3 rounded-xl font-bold transition-all cursor-pointer ${
-              activeTab === 'MCQ' 
-              ? 'bg-[#1E6DFF] text-white shadow-lg shadow-[#1E6DFF]/30' 
-              : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            الاختيارات (MCQ)
-          </button>
-        )}
-        <button
-          onClick={() => setActiveTab('TF')}
-          className={`px-8 py-3 rounded-xl font-bold transition-all cursor-pointer ${
-            activeTab === 'TF' 
-            ? 'bg-[#1E6DFF] text-white shadow-lg shadow-[#1E6DFF]/30' 
-            : 'text-slate-400 hover:text-white'
-          }`}
-        >
-          صح و غلط (T/F)
-        </button>
-        {questions.some(q => q.type === 'ESSAY') && (
-          <button
-            onClick={() => setActiveTab('ESSAY')}
-            className={`px-8 py-3 rounded-xl font-bold transition-all cursor-pointer ${
-              activeTab === 'ESSAY' 
-              ? 'bg-[#1E6DFF] text-white shadow-lg shadow-[#1E6DFF]/30' 
-              : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            {subject === 'ENGLISH' ? 'الترجمة' : 'الأسئلة المقالية'}
-          </button>
-        )}
-      </div>
-
-      {/* Search Input */}
-      <div className="w-full max-w-xl mx-auto relative group px-4 md:px-0">
-        <div className="absolute inset-y-0 right-0 flex items-center pr-4 md:pr-5 pointer-events-none text-slate-400 group-focus-within:text-[#00C8FF] transition-colors">
-          <svg className="w-5 h-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-          </svg>
+        <div className="text-center flex-1">
+          <h2 className="text-xl md:text-2xl font-black text-white">بنك الأسئلة بالإجابات</h2>
+          <p className="text-[11px] font-bold text-[#63D6FF]">عرض {filteredQuestions.length} سؤال في القسم المحدد</p>
         </div>
-        <input
-          type="text"
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          placeholder="ابحث بكلمة أو حرف من السؤال أو الخيارات..."
-          className="w-full bg-[#081A3A]/80 border border-white/10 rounded-2xl py-3.5 pr-12 pl-12 text-white placeholder-slate-400 focus:outline-none focus:border-[#00C8FF] focus:ring-2 focus:ring-[#00C8FF]/20 text-right font-medium transition-all duration-300 shadow-lg text-sm md:text-base"
-        />
-        {searchTerm && (
-          <button
-            onClick={() => setSearchTerm('')}
-            className="absolute inset-y-0 left-0 flex items-center pl-4 text-slate-400 hover:text-white transition-colors cursor-pointer hover:bg-white/5 px-3 rounded-l-2xl"
-          >
-            ✕
-          </button>
-        )}
+
+        <div className="hidden sm:flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-[#030817]/80 border border-[#00C8FF]/30 text-xs font-black text-[#00C8FF]">
+          <span>📚</span>
+          <span>وضع المراجعة</span>
+        </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto pr-2 space-y-4 custom-scrollbar max-h-[65vh]">
+      {/* Filter Tabs + Search Row */}
+      <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+        <div className="flex bg-[#081A3A]/85 p-1.5 rounded-2xl border border-[#2EA8FF]/30 backdrop-blur-md shadow-lg">
+          {grade !== '3' && (
+            <button
+              onClick={() => setActiveTab('MCQ')}
+              className={`px-6 py-2.5 rounded-xl font-black text-sm transition-all cursor-pointer ${
+                activeTab === 'MCQ' 
+                ? 'neon-glow-btn-primary text-white' 
+                : 'text-[#C7D4F5]/75 hover:text-white'
+              }`}
+            >
+              الاختيارات (MCQ)
+            </button>
+          )}
+          <button
+            onClick={() => setActiveTab('TF')}
+            className={`px-6 py-2.5 rounded-xl font-black text-sm transition-all cursor-pointer ${
+              activeTab === 'TF' 
+              ? 'neon-glow-btn-primary text-white' 
+              : 'text-[#C7D4F5]/75 hover:text-white'
+            }`}
+          >
+            صح و غلط (T/F)
+          </button>
+          {questions.some(q => q.type === 'ESSAY') && (
+            <button
+              onClick={() => setActiveTab('ESSAY')}
+              className={`px-6 py-2.5 rounded-xl font-black text-sm transition-all cursor-pointer ${
+                activeTab === 'ESSAY' 
+                ? 'neon-glow-btn-primary text-white' 
+                : 'text-[#C7D4F5]/75 hover:text-white'
+              }`}
+            >
+              {subject === 'ENGLISH' ? 'الترجمة' : 'الأسئلة المقالية'}
+            </button>
+          )}
+        </div>
+
+        {/* Search Input */}
+        <div className="w-full md:max-w-md relative group">
+          <div className="absolute inset-y-0 right-0 flex items-center pr-4 pointer-events-none text-slate-400 group-focus-within:text-[#00C8FF] transition-colors">
+            <svg className="w-5 h-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+          </div>
+          <input
+            type="text"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder="ابحث بكلمة أو حرف من السؤال أو الخيارات..."
+            className="w-full bg-[#081A3A]/85 border border-[#2EA8FF]/30 rounded-2xl py-3 pr-12 pl-11 text-white placeholder-slate-400 focus:outline-none focus:border-[#00C8FF] focus:ring-2 focus:ring-[#00C8FF]/20 text-right font-medium transition-all duration-300 shadow-lg text-sm"
+          />
+          {searchTerm && (
+            <button
+              onClick={() => setSearchTerm('')}
+              className="absolute inset-y-0 left-0 flex items-center pl-4 text-slate-400 hover:text-white transition-colors cursor-pointer"
+            >
+              ✕
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="flex-1 overflow-y-auto pr-1 space-y-4 custom-scrollbar max-h-[66vh]">
         {filteredQuestions.length === 0 ? (
-          <div className="text-center py-20 text-slate-400 bg-white/5 border border-white/5 rounded-2xl p-6">
+          <div className="glass-card text-center py-16 text-slate-300 rounded-3xl p-6">
             {searchTerm.trim() ? (
               <div className="space-y-3">
-                <span className="text-4xl">🔍</span>
-                <p className="text-lg font-black text-slate-300">لا توجد نتائج تطابق بحثك عن "{searchTerm}"</p>
-                <p className="text-sm text-slate-500">تأكد من كتابة الكلمات بشكل صحيح أو جرب كلمات بحث أخرى</p>
+                <span className="text-5xl block">🔍</span>
+                <p className="text-lg font-black text-white">لا توجد نتائج تطابق بحثك عن "{searchTerm}"</p>
+                <p className="text-sm text-[#C7D4F5]/75">تأكد من كتابة الكلمات بشكل صحيح أو جرب كلمات بحث أخرى</p>
                 <button 
                   onClick={() => setSearchTerm('')}
-                  className="mt-2 text-xs text-[#00C8FF] hover:underline font-bold"
+                  className="mt-2 px-5 py-2 rounded-xl neon-glow-btn-primary text-xs font-black cursor-pointer"
                 >
                   إعادة تعيين البحث
                 </button>
@@ -168,16 +180,16 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
             )}
           </div>
         ) : (
-          filteredQuestions.map((q, idx) => (
-            <div key={q.id} className="bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl p-6 shadow-lg hover:border-white/20 transition-all group max-w-full">
+          filteredQuestions.map((q) => (
+            <div key={q.id} className="glass-card rounded-3xl p-6 hover:border-[#00C8FF]/60 transition-all duration-300 group max-w-full">
               <div className="flex gap-4 items-start">
-                <span className="bg-white/5 border border-white/10 text-[#00C8FF] rounded-lg w-8 h-8 flex items-center justify-center text-sm font-mono shrink-0">
+                <span className="bg-gradient-to-br from-[#1E6DFF]/35 to-[#00C8FF]/20 border border-[#00C8FF]/40 text-[#63D6FF] rounded-xl w-9 h-9 flex items-center justify-center text-sm font-black shrink-0 shadow-[0_0_12px_rgba(0,200,255,0.2)]">
                   {getOriginalIndex(q.id)}
                 </span>
                 <div className="flex-1 space-y-4 text-right">
                   {q.context && (
-                    <div className="p-4 bg-[#00C8FF]/10 border-r-4 border-[#00C8FF] rounded-xl text-[#C7D4F5] text-sm leading-relaxed whitespace-pre-wrap">
-                      <div className="flex items-center gap-2 mb-1 opacity-75 font-bold">
+                    <div className="p-4 bg-[#00C8FF]/10 border-r-4 border-[#00C8FF] rounded-2xl text-[#C7D4F5] text-sm leading-relaxed whitespace-pre-wrap">
+                      <div className="flex items-center gap-2 mb-1 text-[#63D6FF] font-black">
                         <span>📋</span>
                         <span>معطيات السؤال:</span>
                       </div>
@@ -185,9 +197,9 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
                     </div>
                   )}
                   <div className="flex items-center gap-3">
-                    <h4 className="text-xl font-bold text-white leading-relaxed flex-1">{q.text}</h4>
+                    <h4 className="text-lg md:text-xl font-black text-white leading-relaxed flex-1">{q.text}</h4>
                     {q.isImportant && (
-                      <span className="shrink-0 bg-rose-500 text-white text-[10px] font-black px-2.5 py-1 rounded-full animate-pulse shadow-lg shadow-rose-500/20 border border-white/10">مهم</span>
+                      <span className="shrink-0 bg-[#FF4A70]/20 text-[#FF4A70] text-[10px] font-black px-3 py-1 rounded-full animate-pulse border border-[#FF4A70]/40">⭐ مهم</span>
                     )}
                   </div>
                   
@@ -198,14 +210,14 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
                         return (
                           <div 
                             key={i} 
-                            className={`p-3.6 rounded-xl border text-right transition-all flex justify-between items-center ${
+                            className={`p-3.5 rounded-2xl border text-right transition-all flex justify-between items-center ${
                               isCorrect 
-                              ? 'bg-emerald-950/20 border-emerald-500/50 text-emerald-300 ring-1 ring-emerald-500/30' 
-                              : 'bg-white/5 border-white/10 text-[#C7D4F5]'
+                              ? 'bg-emerald-500/15 border-emerald-400/60 text-emerald-200 shadow-[0_0_15px_rgba(16,185,129,0.2)] font-bold' 
+                              : 'bg-[#030817]/55 border-[#2EA8FF]/20 text-[#C7D4F5]'
                             }`}
                           >
                             <span>
-                              <span className="ml-2 opacity-50 text-xs">[{'ABCD'[i]}]</span>
+                              <span className="ml-2 opacity-60 text-xs font-black">[{'ABCD'[i]}]</span>
                               {opt}
                             </span>
                             {isCorrect && <span className="mr-2">✅</span>}
@@ -216,19 +228,19 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
                   )}
 
                   {q.type === 'TF' && (
-                    <div className="flex gap-4">
-                      <div className={`px-6 py-3 rounded-xl border font-bold flex items-center gap-2 ${
+                    <div className="flex gap-3.5">
+                      <div className={`px-6 py-2.5 rounded-2xl border font-black flex items-center gap-2 ${
                         q.correctAnswer === 'true' 
-                        ? 'bg-emerald-950/20 border-emerald-500/50 text-emerald-300' 
-                        : 'bg-white/5 border-white/10 text-[#C7D4F5] opacity-50 shrink-0'
+                        ? 'bg-emerald-500/15 border-emerald-400/60 text-emerald-200 shadow-[0_0_15px_rgba(16,185,129,0.2)]' 
+                        : 'bg-[#030817]/50 border-white/10 text-[#C7D4F5] opacity-45 shrink-0'
                       }`}>
                         <span>صح</span>
                         {q.correctAnswer === 'true' && <span>✅</span>}
                       </div>
-                      <div className={`px-6 py-3 rounded-xl border font-bold flex items-center gap-2 ${
+                      <div className={`px-6 py-2.5 rounded-2xl border font-black flex items-center gap-2 ${
                         q.correctAnswer === 'false' 
-                        ? 'bg-emerald-950/20 border-emerald-500/50 text-emerald-300' 
-                        : 'bg-white/5 border-white/10 text-[#C7D4F5] opacity-50 shrink-0'
+                        ? 'bg-emerald-500/15 border-emerald-400/60 text-emerald-200 shadow-[0_0_15px_rgba(16,185,129,0.2)]' 
+                        : 'bg-[#030817]/50 border-white/10 text-[#C7D4F5] opacity-45 shrink-0'
                       }`}>
                         <span>خطأ</span>
                         {q.correctAnswer === 'false' && <span>✅</span>}
@@ -238,16 +250,16 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
 
                   {q.type === 'ESSAY' && (
                     <div className="space-y-4">
-                      <div className="p-5 rounded-2xl bg-emerald-950/20 border border-emerald-500/30 text-[#C7D4F5] font-sans">
-                        <div className="flex items-center gap-2 mb-2 text-emerald-400 font-bold">
+                      <div className="p-5 rounded-2xl bg-emerald-500/10 border border-emerald-400/35 text-[#C7D4F5] font-sans">
+                        <div className="flex items-center gap-2 mb-2 text-emerald-300 font-black">
                           <span>📝</span>
                           <span>{subject === 'ENGLISH' ? 'الترجمة النموذجية لتقييم الـ AI:' : 'الإجابة النموذجية المعتمدة:'}</span>
                         </div>
-                        <div className="text-lg leading-relaxed whitespace-pre-wrap">{q.correctAnswer}</div>
+                        <div className="text-base md:text-lg leading-relaxed whitespace-pre-wrap text-white/95">{q.correctAnswer}</div>
                       </div>
                       {q.modelAnswer && q.modelAnswer !== q.correctAnswer && (
-                        <div className="p-5 rounded-2xl bg-white/5 border border-white/10 text-slate-300 font-sans">
-                          <div className="flex items-center gap-2 mb-2 text-indigo-300 font-bold">
+                        <div className="p-5 rounded-2xl bg-[#030817]/60 border border-[#2EA8FF]/25 text-[#C7D4F5] font-sans">
+                          <div className="flex items-center gap-2 mb-2 text-[#63D6FF] font-black">
                             <span>💡</span>
                             <span>شرح أو إجابة نموذجية إضافية:</span>
                           </div>

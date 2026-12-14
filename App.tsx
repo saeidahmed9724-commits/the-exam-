@@ -10,6 +10,8 @@ import InfoModal from './components/InfoModal';
 import QuestionsViewer from './components/QuestionsViewer';
 import StudentIdentityGate from './components/StudentIdentity';
 import RegistrationsView from './components/RegistrationsView';
+import AnimatedBackdrop from './components/AnimatedBackdrop';
+import TiltCard from './components/TiltCard';
 import { loadIdentity, saveIdentity, recordSignin, StudentIdentity } from './services/registrationService';
 import { gradeEssayQuestions } from './services/geminiService';
 import { loadAppState, saveAppState, saveExamResult, supabaseEnabled } from './services/supabaseService';
@@ -1035,6 +1037,21 @@ const App: React.FC = () => {
     }
     return pool;
   }, [questionPool, selectedGrade, selectedSubject, includeCancelledQuestions, importantOnly]);
+
+  const grade2SubjectCounts = React.useMemo(() => {
+    const counts: Partial<Record<Subject, number>> = {};
+    const grade2Qs = allQuestions['2'] || [];
+    (Object.keys(SUBJECT_NAMES_AR) as Subject[]).forEach((subj) => {
+      counts[subj] = grade2Qs.filter(q => {
+        if (subj === 'FINANCIAL_ACCOUNTING') return q.subject === 'FINANCIAL_ACCOUNTING';
+        if (subj === 'FINANCIAL_MANAGEMENT') return q.subject === 'FINANCIAL_MANAGEMENT' || (!q.subject && !q.id.startsWith('g1'));
+        return q.subject === subj;
+      }).length;
+    });
+    return counts;
+  }, [allQuestions]);
+
+  const totalGrade2Count = React.useMemo(() => (allQuestions['2'] || []).length, [allQuestions]);
   
   // Current Exam Session
   const [examQuestions, setExamQuestions] = useState<Question[]>([]);
@@ -1159,6 +1176,10 @@ const App: React.FC = () => {
       setCustomCount(displayedQuestionPool.length);
     }
   }, [displayedQuestionPool, customCount]);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [step]);
 
   useEffect(() => {
     let timer: NodeJS.Timeout;
@@ -1447,22 +1468,31 @@ const App: React.FC = () => {
     return <RegistrationsView accessKey={registrationsKey} />;
   }
 
-  const isIntro = step === AppStep.GRADE_SELECTION;
+  const hasPdfSummary =
+    selectedSubject === 'BUSINESS_ANALYTICS' ||
+    selectedSubject === 'FINANCIAL_ACCOUNTING' ||
+    selectedSubject === 'ENGLISH' ||
+    selectedSubject === 'PRODUCTION_OPERATIONS';
 
   return (
-    <div className="min-h-screen font-sans flex flex-col transition-all duration-300 bg-transparent text-[#C7D4F5]">
-      
+    <div className="min-h-screen font-sans flex flex-col transition-all duration-300 bg-[#030817] text-[#C7D4F5] relative">
+      {/* Interactive Particle Constellation + Aurora + Cyber Grid Backdrop */}
+      <AnimatedBackdrop />
+
       {/* Sticky Top Bar for WhatsApp Channel */}
-      <div id="sticky-whatsapp-bar" className="sticky top-0 z-[60] w-full bg-gradient-to-r from-[#1E6DFF] via-[#00C8FF] to-[#1E6DFF] text-white py-2 px-4 shadow-xl flex items-center justify-center gap-3 text-center flex-wrap select-none border-b border-white/10">
-        <div className="flex items-center gap-1.5 font-black text-xs md:text-sm">
+      <div
+        id="sticky-whatsapp-bar"
+        className="sticky top-0 z-[60] w-full bg-gradient-to-r from-[#1E6DFF] via-[#00C8FF] to-[#1E6DFF] animate-gradient-flow text-white py-2 px-4 shadow-[0_4px_25px_rgba(0,200,255,0.3)] flex items-center justify-center gap-3 text-center flex-wrap select-none border-b border-white/15"
+      >
+        <div className="flex items-center gap-2 font-black text-xs md:text-sm">
           <span className="animate-bounce inline-block text-[15px]">📢</span>
           <span>تابع التحديثات والامتحانات الجديدة من القناة الرسمية</span>
         </div>
-        <a 
+        <a
           href="https://chat.whatsapp.com/CQ2Q9tCKEya23tC89UCNEE"
           target="_blank"
           rel="noopener noreferrer"
-          className="bg-[#030817] text-[#00C8FF] hover:bg-[#00C8FF] hover:text-white border border-[#00C8FF]/30 px-3.5 py-1 rounded-full text-xs font-black shadow-lg transition-all duration-300 transform hover:scale-105 active:scale-95 inline-flex items-center gap-1 shrink-0 animate-pulse-scale"
+          className="shine-sweep shine-auto bg-[#030817] text-[#63D6FF] hover:bg-[#081A3A] hover:text-white border border-white/25 px-4 py-1 rounded-full text-xs font-black shadow-lg transition-all duration-300 hover:scale-105 active:scale-95 inline-flex items-center gap-1.5 shrink-0"
         >
           <span>انضم الآن</span>
           <span>✨</span>
@@ -1480,460 +1510,597 @@ const App: React.FC = () => {
 
       {showInfoModal && <InfoModal onClose={() => setShowInfoModal(false)} />}
 
-      <header className={`p-4 flex justify-between items-center shadow-lg z-50 backdrop-blur-md transition-colors duration-300 ${isIntro ? 'bg-[#081A3A]/45 border-b border-white/10 text-white' : 'bg-[#081A3A]/45 border-b border-white/10 text-slate-100'}`}>
-        <div className="flex flex-col sm:flex-row sm:items-center gap-2 md:gap-4">
-          <div className="flex items-center gap-3">
-             <div className="flex items-center gap-2 select-none">
-               <img 
-                 src="https://res.cloudinary.com/dcj7z3sey/image/upload/v1780403785/ChatGPT_Image_22_%D9%85%D8%A7%D9%8A%D9%88_2026_12_50_07_%D8%B5_dww5dz.png" 
-                 alt="Saeed Ahmed" 
-                 className="w-11 h-11 rounded-full object-cover shadow-[0_0_15px_rgba(30,109,255,0.6)] border border-white/20 shrink-0"
-                 referrerPolicy="no-referrer"
-               />
-               <div className="flex flex-col text-right">
-                 <span className="text-sm md:text-lg font-black text-white leading-none">Saeed Ahmed</span>
-                 <span className="text-[9px] text-[#00C8FF] font-black tracking-wider">SAEED AHMED DESIGN</span>
-               </div>
-             </div>
-             <a 
-               href="https://wa.me/+201225854231" 
-               target="_blank" 
-               rel="noopener noreferrer"
-               className="p-1 px-2.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 hover:text-white hover:bg-emerald-500/35 transition-colors text-xs font-bold flex items-center gap-1 shrink-0"
-               title="WhatsApp Saeed Ahmed"
-             >
-               <span>SA</span>
-               <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-                 <path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981zm11.387-5.464c-.074-.124-.272-.198-.57-.347-.297-.149-1.758-.868-2.031-.967-.272-.099-.47-.149-.669.149-.198.297-.768.967-.941 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.521.151-.172.2-.296.3-.495.099-.198.05-.372-.025-.521-.075-.148-.669-1.611-.916-2.206-.242-.579-.487-.501-.669-.51l-.57-.01c-.198 0-.52.074-.792.372-.272.297-1.04 1.017-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.095 3.2 5.076 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.695.248-1.29.173-1.414z"/>
-               </svg>
-             </a>
+      {/* Floating Glass Header */}
+      <header className="relative z-50 px-3 pt-3">
+        <div className="max-w-6xl mx-auto glass-panel rounded-3xl px-4 md:px-6 py-3 flex flex-wrap justify-between items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3 md:gap-4">
+            {/* Brand + Orbiting Avatar */}
+            <div
+              onClick={() => setStep(AppStep.GRADE_SELECTION)}
+              className="flex items-center gap-3 select-none cursor-pointer group"
+              title="العودة للرئيسية"
+            >
+              <div className="relative">
+                <div className="absolute -inset-1 rounded-full bg-gradient-to-tr from-[#1E6DFF] to-[#00C8FF] opacity-75 blur-[3px] group-hover:opacity-100 transition-opacity animate-orbit" />
+                <img
+                  src="https://res.cloudinary.com/dcj7z3sey/image/upload/v1780403785/ChatGPT_Image_22_%D9%85%D8%A7%D9%8A%D9%88_2026_12_50_07_%D8%B5_dww5dz.png"
+                  alt="Saeed Ahmed"
+                  className="relative w-11 h-11 rounded-full object-cover border-2 border-[#030817] shrink-0"
+                  referrerPolicy="no-referrer"
+                />
+              </div>
+              <div className="flex flex-col text-right">
+                <span className="text-sm md:text-lg font-black text-white leading-none group-hover:text-[#63D6FF] transition-colors">
+                  Saeed Ahmed
+                </span>
+                <span className="text-[9px] text-[#00C8FF] font-black tracking-widest mt-0.5">
+                  SAEED AHMED DESIGN
+                </span>
+              </div>
+            </div>
 
-             <button 
-               onClick={() => setShowInfoModal(true)}
-               className="p-2 rounded-full hover:bg-white/10 text-[#00C8FF] hover:text-white transition-colors"
-             >
-               <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                 <circle cx="12" cy="12" r="10"></circle>
-                 <line x1="12" y1="16" x2="12" y2="12"></line>
-                 <line x1="12" y1="8" x2="12.01" y2="8"></line>
-               </svg>
-             </button>
+            {/* Quick Action Pills */}
+            <div className="flex items-center gap-2">
+              <a
+                href="https://wa.me/+201225854231"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-400/30 text-emerald-300 hover:text-white hover:bg-emerald-500/30 transition-all text-xs font-black flex items-center gap-1.5 shrink-0 hover:scale-105"
+                title="WhatsApp Saeed Ahmed"
+              >
+                <span>SA</span>
+                <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981zm11.387-5.464c-.074-.124-.272-.198-.57-.347-.297-.149-1.758-.868-2.031-.967-.272-.099-.47-.149-.669.149-.198.297-.768.967-.941 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.521.151-.172.2-.296.3-.495.099-.198.05-.372-.025-.521-.075-.148-.669-1.611-.916-2.206-.242-.579-.487-.501-.669-.51l-.57-.01c-.198 0-.52.074-.792.372-.272.297-1.04 1.017-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.095 3.2 5.076 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.695.248-1.29.173-1.414z" />
+                </svg>
+              </a>
+
+              <button
+                onClick={() => setShowInfoModal(true)}
+                className="p-2 rounded-full bg-[#081A3A] hover:bg-[#1E6DFF]/30 border border-[#2EA8FF]/30 text-[#00C8FF] hover:text-white transition-all cursor-pointer hover:scale-110"
+                title="عن المنصة"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <line x1="12" y1="16" x2="12" y2="12"></line>
+                  <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                </svg>
+              </button>
+            </div>
+
+            <span className="hidden lg:inline-flex text-[11px] font-bold px-3.5 py-1.5 rounded-full border border-[#00C8FF]/25 select-none items-center gap-1.5 bg-[#00C8FF]/10 text-[#63D6FF]">
+              <span>🔗</span>
+              <span>الرابط مبيتغيرش في كل المواد، كل الامتحانات بنفس الرابط</span>
+            </span>
           </div>
 
-          <span className="text-[10px] md:text-xs font-bold px-3 py-1.5 rounded-xl border border-[#00C8FF]/20 select-none inline-flex items-center gap-1.5 bg-[#00C8FF]/10 text-[#00C8FF]">
-             الرابط مبيتغيرش في كل المواد، كل الامتحانات بتكون بنفس الرابط
-          </span>
+          {/* Right side: Breadcrumb / Admin Login */}
+          <div className="flex items-center gap-2.5">
+            {studentIdentity && (
+              <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#030817]/75 border border-[#2EA8FF]/25 text-xs font-bold text-[#C7D4F5]">
+                <span className="w-2 h-2 rounded-full bg-[#00C8FF]" />
+                <span>{studentIdentity.name}</span>
+                <span className="text-[#63D6FF] font-black">#{studentIdentity.committee}</span>
+              </div>
+            )}
+
+            {step === AppStep.GRADE_SELECTION && (
+              <div className="relative">
+                {!showAdminLogin ? (
+                  <button
+                    onClick={() => setShowAdminLogin(true)}
+                    className="px-3.5 py-1.5 rounded-xl bg-[#081A3A]/80 hover:bg-[#1E6DFF]/25 border border-white/10 hover:border-[#00C8FF]/40 text-xs font-bold text-[#C7D4F5] hover:text-white transition-all cursor-pointer"
+                  >
+                    ⚙️ الإدارة
+                  </button>
+                ) : (
+                  <div className="flex gap-2 animate-fade-in items-center">
+                    <input
+                      type="password"
+                      value={adminPass}
+                      onChange={e => setAdminPass(e.target.value)}
+                      onKeyDown={e => e.key === 'Enter' && checkAdmin()}
+                      className="border rounded-xl px-3 py-1.5 text-xs w-28 bg-[#030817] border-[#2EA8FF]/40 text-white placeholder:text-slate-500 focus:outline-none focus:border-[#00C8FF]"
+                      placeholder="كلمة المرور"
+                    />
+                    <button onClick={checkAdmin} className="neon-glow-btn-primary px-3 py-1.5 rounded-xl text-xs font-black cursor-pointer">
+                      دخول
+                    </button>
+                    <button onClick={() => setShowAdminLogin(false)} className="text-[#FF4A70] hover:text-white text-xs font-black px-1.5 cursor-pointer">
+                      ✕
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         </div>
-        
-        {step === AppStep.GRADE_SELECTION && (
-          <div className="relative">
-             {!showAdminLogin ? (
-               <button onClick={() => setShowAdminLogin(true)} className="text-sm font-bold hover:underline text-slate-400 hover:text-white transition-colors">الإدارة</button>
-             ) : (
-               <div className="flex gap-2 animate-fade-in">
-                 <input 
-                   type="password" 
-                   value={adminPass} 
-                   onChange={e => setAdminPass(e.target.value)}
-                   className="border rounded px-2.5 py-1 text-sm w-24 bg-[#081A3A] border-white/20 text-white placeholder:text-slate-500 focus:outline-none focus:border-[#00C8FF]"
-                   placeholder="Pass"
-                 />
-                 <button onClick={checkAdmin} className="neon-glow-btn-primary px-3 py-1 rounded-lg text-xs font-black">دخول</button>
-                 <button onClick={() => setShowAdminLogin(false)} className="text-red-500 text-xs font-bold">x</button>
-               </div>
-             )}
-          </div>
-        )}
       </header>
 
-      <main className="flex-1 flex flex-col items-center justify-center p-4 overflow-hidden relative min-h-[85vh]">
-        
+      <main className="flex-1 flex flex-col items-center justify-center p-3 sm:p-5 relative z-10 min-h-[82vh]">
+
         {step === AppStep.GRADE_SELECTION && (
-          <GradeSelection 
-            onSelect={handleGradeSelect} 
-            availableGrades={['2']} // Only Grade 2 is available as per request to lock 1 and 3
+          <GradeSelection
+            onSelect={handleGradeSelect}
+            availableGrades={['2']}
+            onOpenInfo={() => setShowInfoModal(true)}
+            totalBankCount={totalGrade2Count}
           />
         )}
 
         {step === AppStep.SUBJECT_SELECTION && (
-          <SubjectSelection 
+          <SubjectSelection
             onSelect={handleSubjectSelect}
             onBack={() => setStep(AppStep.GRADE_SELECTION)}
+            subjectCounts={grade2SubjectCounts}
           />
         )}
 
         {step === AppStep.MODE_SELECTION && (
-          <div className="w-full max-w-lg mx-auto animate-fade-in flex flex-col gap-6">
-            
-            <button 
-              onClick={() => {
-                if (selectedGrade === '2') setStep(AppStep.SUBJECT_SELECTION);
-                else setStep(AppStep.GRADE_SELECTION);
-              }}
-              className="flex items-center gap-2 text-white/70 hover:text-white transition-colors self-start mb-[-10px] bg-white/5 px-3 py-1.5 rounded-lg border border-white/10"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <line x1="19" y1="12" x2="5" y2="12"></line>
-                <polyline points="12 19 5 12 12 5"></polyline>
-              </svg>
-              <span className="text-sm font-bold">تغيير المادة</span>
-            </button>
+          <div className="w-full max-w-5xl mx-auto flex flex-col gap-6 py-2 px-1">
+            {/* Top Subject Mission Bar */}
+            <div className="glass-panel holo-border rounded-3xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4 animate-pop-spring">
+              <div className="flex items-center gap-3.5">
+                <button
+                  onClick={() => {
+                    if (selectedGrade === '2') setStep(AppStep.SUBJECT_SELECTION);
+                    else setStep(AppStep.GRADE_SELECTION);
+                  }}
+                  className="group flex items-center gap-2 text-[#C7D4F5] hover:text-white transition-all bg-[#081A3A] hover:bg-[#1E6DFF]/25 border border-[#2EA8FF]/35 hover:border-[#00C8FF] px-4 py-2.5 rounded-2xl cursor-pointer"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="group-hover:translate-x-1 transition-transform">
+                    <line x1="19" y1="12" x2="5" y2="12"></line>
+                    <polyline points="12 19 5 12 12 5"></polyline>
+                  </svg>
+                  <span className="text-sm font-black">تغيير المادة</span>
+                </button>
+
+                <div className="text-right">
+                  <span className="text-[11px] font-black text-[#00C8FF] block">غرفة إعداد الامتحان</span>
+                  <h2 className="text-xl sm:text-2xl font-black text-white">
+                    {selectedSubject ? SUBJECT_NAMES_AR[selectedSubject] : 'بنك الأسئلة'}
+                  </h2>
+                </div>
+              </div>
+
+              {questionPool.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2 text-xs font-black">
+                  <span className="px-3 py-1.5 rounded-xl bg-[#030817]/80 border border-[#2EA8FF]/30 text-[#63D6FF]">
+                    الإجمالي: {displayedQuestionPool.length} سؤال
+                  </span>
+                  <span className="px-3 py-1.5 rounded-xl bg-[#081A3A]/80 border border-white/10 text-[#C7D4F5]">
+                    {displayedQuestionPool.filter(q => q.type === 'MCQ').length} اختيارات
+                  </span>
+                  <span className="px-3 py-1.5 rounded-xl bg-[#081A3A]/80 border border-white/10 text-[#C7D4F5]">
+                    {displayedQuestionPool.filter(q => q.type === 'TF').length} صح وغلط
+                  </span>
+                  {displayedQuestionPool.some(q => q.type === 'ESSAY') && (
+                    <span className="px-3 py-1.5 rounded-xl bg-[#081A3A]/80 border border-white/10 text-[#C7D4F5]">
+                      {displayedQuestionPool.filter(q => q.type === 'ESSAY').length} ترجمة
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
 
             {questionPool.length === 0 ? (
-              <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-8 shadow-xl text-center space-y-6 flex flex-col items-center">
-                 <span className="text-6xl bg-gradient-to-br from-amber-400 to-orange-600 rounded-full w-20 h-20 flex items-center justify-center shadow-lg">📊</span>
-                 <h3 className="text-2xl font-bold text-white">{selectedSubject ? SUBJECT_NAMES_AR[selectedSubject] : 'تحليلات الأعمال'}</h3>
-                 <p className="text-slate-300 leading-relaxed text-center">
-                   عذراً، لا توجد أسئلة مضافة حالياً في مادة "{selectedSubject ? SUBJECT_NAMES_AR[selectedSubject] : 'تحليلات الأعمال'}". <br/> سيتم إضافتها وتحديث بنك الأسئلة قريباً!
-                 </p>
-                 <button 
-                   onClick={() => setStep(AppStep.SUBJECT_SELECTION)}
-                   className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-6 rounded-xl transition-all transform hover:scale-105 shadow-md w-full"
-                 >
-                   العودة لاختيار مادة أخرى
-                 </button>
+              <div className="glass-panel holo-border rounded-3xl p-10 text-center space-y-6 flex flex-col items-center max-w-xl mx-auto animate-pop-spring">
+                <span className="text-6xl bg-gradient-to-br from-[#1E6DFF] to-[#00C8FF] rounded-3xl w-24 h-24 flex items-center justify-center shadow-[0_0_30px_rgba(0,200,255,0.45)] animate-float-slow">📊</span>
+                <h3 className="text-2xl font-black text-white">{selectedSubject ? SUBJECT_NAMES_AR[selectedSubject] : 'تحليلات الأعمال'}</h3>
+                <p className="text-[#C7D4F5] leading-relaxed text-center">
+                  عذراً، لا توجد أسئلة مضافة حالياً في مادة "{selectedSubject ? SUBJECT_NAMES_AR[selectedSubject] : 'تحليلات الأعمال'}". <br /> سيتم إضافتها وتحديث بنك الأسئلة قريباً!
+                </p>
+                <button
+                  onClick={() => setStep(AppStep.SUBJECT_SELECTION)}
+                  className="neon-glow-btn-primary shine-sweep font-black py-3.5 px-8 rounded-2xl w-full cursor-pointer"
+                >
+                  العودة لاختيار مادة أخرى
+                </button>
               </div>
             ) : (
-              <>
-                <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-4 shadow-xl space-y-4">
-                   <div>
-                     <h3 className="text-white text-center font-bold mb-3 flex items-center justify-center gap-2">
-                       <span>⏱️</span>
-                       <span>اختر وقت السؤال (بالثواني)</span>
-                     </h3>
-                     <div className="flex justify-center gap-2 flex-wrap">
-                       {[0, 5, 10, 15, 20, 30].map(time => (
-                         <button
-                           key={time}
-                           onClick={() => setConfig({...config, questionTimer: time})}
-                           className={`px-3 py-2 rounded-lg font-bold transition-all transform hover:scale-105 text-sm ${
-                             config.questionTimer === time 
-                             ? 'bg-amber-400 text-slate-900 shadow-lg scale-105 ring-2 ring-white/50' 
-                             : 'bg-white/10 text-slate-300 hover:bg-white/20'
-                           }`}
-                         >
-                           {time === 0 ? "بدون وقت" : `${time} ثانية`}
-                         </button>
-                       ))}
-                     </div>
-                   </div>
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                {/* LEFT/TOP: Configuration Control Deck */}
+                <div className="lg:col-span-5 flex flex-col gap-5 animate-pop-spring" style={{ animationDelay: '80ms' }}>
+                  {/* Timer & Question Count Panel */}
+                  <div className="glass-panel holo-border rounded-[2rem] p-6 space-y-6">
+                    {/* Timer Selector */}
+                    <div>
+                      <div className="flex items-center justify-between mb-3">
+                        <span className="text-xs font-black text-[#00C8FF] bg-[#00C8FF]/10 border border-[#00C8FF]/30 px-2.5 py-1 rounded-full">
+                          {config.questionTimer === 0 ? 'مفتوح ∞' : `${config.questionTimer} ثانية`}
+                        </span>
+                        <h3 className="text-white font-black text-base flex items-center gap-2">
+                          <span>وقت السؤال</span>
+                          <span>⏱️</span>
+                        </h3>
+                      </div>
 
-                   <div className="pt-4 border-t border-white/10">
-                     <h3 className="text-white text-center font-bold mb-3 flex items-center justify-center gap-2">
-                       <span>📊</span>
-                       <span>عدد الأسئلة المطلوبة</span>
-                     </h3>
-                     <div className="flex items-center justify-center gap-4">
-                       <div className="relative">
-                         <input 
-                           type="number" 
-                           min="1"
-                           max={displayedQuestionPool.length}
-                           value={customCount}
-                           onChange={(e) => {
-                             const val = parseInt(e.target.value);
-                             if (!isNaN(val)) setCustomCount(Math.min(Math.max(1, val), displayedQuestionPool.length));
-                           }}
-                           className="bg-white/10 border border-white/30 text-white rounded-xl px-4 py-3 w-32 text-center text-xl font-bold focus:ring-2 focus:ring-indigo-500 outline-none"
-                         />
-                         <div className="absolute -bottom-6 left-0 right-0 text-center text-indigo-200 text-[10px] font-bold">
-                           أقصى عدد: {displayedQuestionPool.length}
-                         </div>
-                       </div>
-                       <div className="text-slate-400 text-sm text-right px-2">
-                         <p>إجمالي البنك:</p>
-                         <p className="text-white font-bold">{displayedQuestionPool.length} سؤال</p>
-                         <p className="text-[10px]">({displayedQuestionPool.filter(q => q.type === 'MCQ').length} اختيارات | {displayedQuestionPool.filter(q => q.type === 'TF').length} صح وخطأ{displayedQuestionPool.some(q => q.type === 'ESSAY') ? ` | ${displayedQuestionPool.filter(q => q.type === 'ESSAY').length} ترجمة` : ''})</p>
-                       </div>
-                     </div>
-                   </div>
+                      <div className="grid grid-cols-3 gap-2">
+                        {[0, 5, 10, 15, 20, 30].map(time => {
+                          const active = config.questionTimer === time;
+                          return (
+                            <button
+                              key={time}
+                              onClick={() => setConfig({ ...config, questionTimer: time })}
+                              className={`py-2.5 px-2 rounded-xl font-black text-xs transition-all cursor-pointer ${
+                                active
+                                  ? 'neon-glow-btn-primary scale-[1.03]'
+                                  : 'bg-[#030817]/75 border border-[#2EA8FF]/25 text-[#C7D4F5] hover:border-[#00C8FF] hover:text-white'
+                              }`}
+                            >
+                              {time === 0 ? 'بدون وقت ∞' : `${time} ثانية`}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Question Count Slider + Stepper + Presets */}
+                    <div className="pt-5 border-t border-[#2EA8FF]/20 space-y-4">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-black text-[#63D6FF]">
+                          الحد الأقصى: {displayedQuestionPool.length}
+                        </span>
+                        <h3 className="text-white font-black text-base flex items-center gap-2">
+                          <span>عدد الأسئلة</span>
+                          <span>📊</span>
+                        </h3>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-3 bg-[#030817]/80 border border-[#2EA8FF]/30 rounded-2xl p-2.5">
+                        <button
+                          type="button"
+                          onClick={() => setCustomCount(c => Math.max(1, c - 1))}
+                          className="w-11 h-11 rounded-xl bg-[#081A3A] hover:bg-[#1E6DFF] border border-[#2EA8FF]/35 text-white font-black text-xl transition-all cursor-pointer active:scale-90"
+                        >
+                          −
+                        </button>
+                        <input
+                          type="number"
+                          min="1"
+                          max={displayedQuestionPool.length}
+                          value={customCount}
+                          onChange={(e) => {
+                            const val = parseInt(e.target.value);
+                            if (!isNaN(val)) setCustomCount(Math.min(Math.max(1, val), displayedQuestionPool.length));
+                          }}
+                          className="bg-transparent text-white w-20 text-center text-2xl font-black outline-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setCustomCount(c => Math.min(displayedQuestionPool.length, c + 1))}
+                          className="w-11 h-11 rounded-xl bg-[#081A3A] hover:bg-[#1E6DFF] border border-[#2EA8FF]/35 text-white font-black text-xl transition-all cursor-pointer active:scale-90"
+                        >
+                          +
+                        </button>
+                      </div>
+
+                      <input
+                        type="range"
+                        min={1}
+                        max={Math.max(1, displayedQuestionPool.length)}
+                        value={customCount}
+                        onChange={(e) => setCustomCount(parseInt(e.target.value) || 1)}
+                        className="w-full cyber-range cursor-pointer"
+                      />
+
+                      <div className="flex flex-wrap gap-2 justify-center">
+                        {[10, 20, 30, displayedQuestionPool.length]
+                          .filter((v, i, arr) => v > 0 && v <= displayedQuestionPool.length && arr.indexOf(v) === i)
+                          .map(preset => (
+                            <button
+                              key={preset}
+                              type="button"
+                              onClick={() => setCustomCount(preset)}
+                              className={`px-3 py-1 rounded-full text-[11px] font-black transition-all cursor-pointer border ${
+                                customCount === preset
+                                  ? 'bg-[#00C8FF] text-[#030817] border-[#63D6FF]'
+                                  : 'bg-[#081A3A] text-[#C7D4F5] border-[#2EA8FF]/25 hover:border-[#00C8FF]'
+                              }`}
+                            >
+                              {preset === displayedQuestionPool.length ? `الكل (${preset})` : `${preset} سؤال`}
+                            </button>
+                          ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Filters & Toggles */}
+                  {(questionPool.some(q => q.isImportant) || (selectedGrade === '2' && selectedSubject === 'ENGLISH')) && (
+                    <div className="glass-panel rounded-[2rem] p-5 space-y-3">
+                      {questionPool.some(q => q.isImportant) && (
+                        <div id="important-questions-toggle-card" className="flex items-center justify-between bg-amber-500/10 p-3.5 rounded-2xl border border-amber-400/35">
+                          <div className="text-right pr-1">
+                            <span className="text-amber-300 font-black text-sm flex items-center gap-1.5">
+                              <span>⭐</span>
+                              <span>الأسئلة الهامّة فقط</span>
+                            </span>
+                            <span className="text-[11px] text-[#C7D4F5]/80 block mt-0.5">
+                              تصفية الامتحان للأسئلة المهمة فقط
+                            </span>
+                          </div>
+                          <button
+                            id="important-questions-toggle-btn"
+                            type="button"
+                            onClick={() => setImportantOnly(!importantOnly)}
+                            className={`w-14 h-7 rounded-full transition-colors relative focus:outline-none shrink-0 cursor-pointer ${
+                              importantOnly ? 'bg-amber-400' : 'bg-[#030817] border border-white/20'
+                            }`}
+                          >
+                            <span
+                              className={`absolute top-0.5 left-0.5 w-6 h-6 rounded-full bg-white shadow-md transition-transform duration-200 ${
+                                importantOnly ? 'translate-x-7' : ''
+                              }`}
+                            />
+                          </button>
+                        </div>
+                      )}
+
+                      {selectedGrade === '2' && selectedSubject === 'ENGLISH' && (
+                        <>
+                          <div className="flex items-center justify-between bg-[#081A3A]/80 p-3.5 rounded-2xl border border-[#2EA8FF]/20">
+                            <div className="text-right pr-1">
+                              <span className="text-white font-black text-sm block">الأسئلة الملغية 🚫</span>
+                              <span className="text-[11px] text-[#C7D4F5]/75">إدراج الأسئلة الملغية في الامتحان</span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setIncludeCancelledQuestions(!includeCancelledQuestions)}
+                              className={`w-14 h-7 rounded-full transition-colors relative focus:outline-none shrink-0 cursor-pointer ${
+                                includeCancelledQuestions ? 'bg-[#1E6DFF]' : 'bg-[#030817] border border-white/20'
+                              }`}
+                            >
+                              <span
+                                className={`absolute top-0.5 left-0.5 w-6 h-6 rounded-full bg-white shadow-md transition-transform duration-200 ${
+                                  includeCancelledQuestions ? 'translate-x-7' : ''
+                                }`}
+                              />
+                            </button>
+                          </div>
+
+                          <div className="flex items-center justify-between bg-[#081A3A]/80 p-3.5 rounded-2xl border border-[#2EA8FF]/20">
+                            <div className="text-right pr-1">
+                              <span className="text-white font-black text-sm block">الأسئلة المقالية (الترجمة) 📝</span>
+                              <span className="text-[11px] text-[#C7D4F5]/75">تضمين سؤالين ترجمة في الامتحان الشامل</span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setIncludeEssayQuestions(!includeEssayQuestions)}
+                              className={`w-14 h-7 rounded-full transition-colors relative focus:outline-none shrink-0 cursor-pointer ${
+                                includeEssayQuestions ? 'bg-[#1E6DFF]' : 'bg-[#030817] border border-white/20'
+                              }`}
+                            >
+                              <span
+                                className={`absolute top-0.5 left-0.5 w-6 h-6 rounded-full bg-white shadow-md transition-transform duration-200 ${
+                                  includeEssayQuestions ? 'translate-x-7' : ''
+                                }`}
+                              />
+                            </button>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )}
                 </div>
 
-                {questionPool.some(q => q.isImportant) && (
-                  <div id="important-questions-toggle-card" className="bg-gradient-to-r from-amber-500/20 to-purple-600/20 backdrop-blur-md border border-amber-500/35 rounded-2xl p-4 shadow-xl space-y-3 my-4 animate-fade-in">
-                    <div className="flex items-center justify-between bg-white/5 p-3.5 rounded-xl border border-white/10">
-                      <div className="text-right">
-                        <span className="text-amber-300 font-extrabold text-base flex items-center gap-1.5 justify-end">
-                          <span>الأسئلة الهامّة فقط ⭐</span>
+                {/* RIGHT/MAIN: Exam Modes Bento + Resources */}
+                <div className="lg:col-span-7 flex flex-col gap-5">
+                  <div className="flex items-center justify-between px-1 animate-pop-spring" style={{ animationDelay: '120ms' }}>
+                    <h3 className="text-xl sm:text-2xl font-black text-white flex items-center gap-2">
+                      <span className="w-1.5 h-6 rounded-full bg-[#00C8FF] shadow-[0_0_10px_#00C8FF]" />
+                      <span>اختر نوع الامتحان</span>
+                    </h3>
+                    <span className="text-xs font-bold text-[#63D6FF]">اضغط لبدء المحاكاة فوراً</span>
+                  </div>
+
+                  {/* 2x2 Exam Mode Bento Grid */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <TiltCard
+                      onClick={() => startExam('FULL')}
+                      maxTilt={9}
+                      style={{ animationDelay: '150ms' }}
+                      className="animate-pop-spring glass-card holo-border glass-card-hover shine-sweep shine-auto rounded-[1.75rem] p-6 text-right flex flex-col justify-between min-h-[168px] cursor-pointer group overflow-hidden"
+                    >
+                      <div className="flex items-start justify-between relative z-10">
+                        <span className="text-3xl bg-gradient-to-br from-[#1E6DFF] to-[#00C8FF] rounded-2xl w-14 h-14 flex items-center justify-center shadow-[0_0_22px_rgba(0,200,255,0.45)] group-hover:scale-110 group-hover:rotate-6 transition-all duration-300">
+                          🚀
                         </span>
-                        <span className="text-xs text-slate-300 block mt-1">
-                          تفعيل هذا الخيار لتصفية الامتحان لعرض الأسئلة الهامة فقط في القسم الحالي
+                        <span className="px-2.5 py-1 rounded-full bg-[#00C8FF]/15 border border-[#00C8FF]/40 text-[#63D6FF] text-[10px] font-black">
+                          الأكثر شمولاً
                         </span>
                       </div>
-                      <button
-                        id="important-questions-toggle-btn"
-                        type="button"
-                        onClick={() => setImportantOnly(!importantOnly)}
-                        className={`w-14 h-7 rounded-full transition-colors relative focus:outline-none shrink-0 cursor-pointer ${
-                          importantOnly ? 'bg-amber-400' : 'bg-slate-700'
-                        }`}
+                      <div className="relative z-10 mt-4">
+                        <h4 className="text-xl font-black text-white group-hover:text-[#63D6FF] transition-colors">امتحان شامل</h4>
+                        <p className="text-[#C7D4F5]/80 text-xs mt-1">كوكتيل أسئلة (اختيارات + صح وغلط + مقالي)</p>
+                      </div>
+                    </TiltCard>
+
+                    <TiltCard
+                      onClick={() => startExam('MCQ')}
+                      maxTilt={9}
+                      style={{ animationDelay: '210ms' }}
+                      className="animate-pop-spring glass-card glass-card-hover shine-sweep rounded-[1.75rem] p-6 text-right flex flex-col justify-between min-h-[168px] cursor-pointer group overflow-hidden"
+                    >
+                      <div className="flex items-start justify-between relative z-10">
+                        <span className="text-3xl bg-gradient-to-br from-[#00C8FF] to-[#10B981] rounded-2xl w-14 h-14 flex items-center justify-center shadow-[0_0_20px_rgba(0,200,255,0.35)] group-hover:scale-110 group-hover:-rotate-6 transition-all duration-300">
+                          🔢
+                        </span>
+                        <span className="px-2.5 py-1 rounded-full bg-[#030817]/70 border border-[#2EA8FF]/30 text-[#C7D4F5] text-[10px] font-black">
+                          MCQ
+                        </span>
+                      </div>
+                      <div className="relative z-10 mt-4">
+                        <h4 className="text-xl font-black text-white group-hover:text-[#63D6FF] transition-colors">اختيارات فقط</h4>
+                        <p className="text-[#C7D4F5]/80 text-xs mt-1">ركز ودرب نفسك على أسئلة الاختيار من متعدد</p>
+                      </div>
+                    </TiltCard>
+
+                    <TiltCard
+                      onClick={() => startExam('TF')}
+                      maxTilt={9}
+                      style={{ animationDelay: '270ms' }}
+                      className="animate-pop-spring glass-card glass-card-hover shine-sweep rounded-[1.75rem] p-6 text-right flex flex-col justify-between min-h-[168px] cursor-pointer group overflow-hidden"
+                    >
+                      <div className="flex items-start justify-between relative z-10">
+                        <span className="text-3xl bg-gradient-to-br from-amber-400 to-[#1E6DFF] rounded-2xl w-14 h-14 flex items-center justify-center shadow-[0_0_20px_rgba(30,109,255,0.35)] group-hover:scale-110 group-hover:rotate-6 transition-all duration-300">
+                          ✅
+                        </span>
+                        <span className="px-2.5 py-1 rounded-full bg-[#030817]/70 border border-[#2EA8FF]/30 text-[#C7D4F5] text-[10px] font-black">
+                          True / False
+                        </span>
+                      </div>
+                      <div className="relative z-10 mt-4">
+                        <h4 className="text-xl font-black text-white group-hover:text-[#63D6FF] transition-colors">صح و غلط فقط</h4>
+                        <p className="text-[#C7D4F5]/80 text-xs mt-1">اختبر سرعة بديهتك في أسئلة الصواب والخطأ</p>
+                      </div>
+                    </TiltCard>
+
+                    {questionPool.some(q => q.type === 'ESSAY') && (
+                      <TiltCard
+                        onClick={() => startExam('TRANSLATION')}
+                        maxTilt={9}
+                        style={{ animationDelay: '330ms' }}
+                        className="animate-pop-spring glass-card glass-card-hover shine-sweep rounded-[1.75rem] p-6 text-right flex flex-col justify-between min-h-[168px] cursor-pointer group overflow-hidden"
                       >
-                        <span
-                          className={`absolute top-0.5 left-0.5 w-6 h-6 rounded-full bg-white shadow-md transition-transform duration-200 ${
-                            importantOnly ? 'translate-x-7' : ''
-                          }`}
-                        />
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                <h2 className="text-3xl font-bold text-center mb-1 text-white drop-shadow-lg">اختر نوع الامتحان</h2>
-
-                 {selectedGrade === '2' && selectedSubject === 'ENGLISH' && (
-                   <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-4 shadow-xl space-y-3 my-4">
-                     <div className="flex items-center justify-between bg-white/5 p-3 rounded-xl border border-white/10">
-                       <div className="text-right">
-                         <span className="text-white font-bold text-sm block">الأسئلة الملغية 🚫</span>
-                         <span className="text-xs text-slate-400">تمكين أو تعطيل إدراج الأسئلة الملغية في الامتحان</span>
-                       </div>
-                       <button
-                         type="button"
-                         onClick={() => setIncludeCancelledQuestions(!includeCancelledQuestions)}
-                         className={`w-14 h-7 rounded-full transition-colors relative focus:outline-none shrink-0 cursor-pointer ${
-                           includeCancelledQuestions ? 'bg-indigo-600' : 'bg-slate-700'
-                         }`}
-                       >
-                         <span
-                           className={`absolute top-0.5 left-0.5 w-6 h-6 rounded-full bg-white shadow-md transition-transform duration-200 ${
-                             includeCancelledQuestions ? 'translate-x-7' : ''
-                           }`}
-                         />
-                       </button>
-                     </div>
-
-                     <div className="flex items-center justify-between bg-white/5 p-3 rounded-xl border border-white/10">
-                       <div className="text-right">
-                         <span className="text-white font-bold text-sm block">الأسئلة المقالية (الترجمة) 📝</span>
-                         <span className="text-xs text-slate-400">تضمين سؤالين ترجمة للمحاكاة العملية</span>
-                       </div>
-                       <button
-                         type="button"
-                         onClick={() => setIncludeEssayQuestions(!includeEssayQuestions)}
-                         className={`w-14 h-7 rounded-full transition-colors relative focus:outline-none shrink-0 cursor-pointer ${
-                           includeEssayQuestions ? 'bg-indigo-600' : 'bg-slate-700'
-                         }`}
-                       >
-                         <span
-                           className={`absolute top-0.5 left-0.5 w-6 h-6 rounded-full bg-white shadow-md transition-transform duration-200 ${
-                             includeEssayQuestions ? 'translate-x-7' : ''
-                           }`}
-                         />
-                       </button>
-                     </div>
-                   </div>
-                 )}
-                
-                <button 
-                  onClick={() => startExam('FULL')}
-                  className="group relative bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/30 rounded-2xl p-6 transition-all duration-300 hover:-translate-y-2 hover:shadow-2xl flex items-center justify-between overflow-hidden"
-                >
-                  <div className="flex items-center gap-4 z-10 w-full">
-                    <span className="text-4xl bg-gradient-to-br from-indigo-500 to-purple-500 rounded-full w-16 h-16 flex items-center justify-center shadow-lg">🚀</span>
-                    <div className="text-right flex-1">
-                      <h3 className="text-xl font-bold text-white">امتحان شامل</h3>
-                      <p className="text-slate-300 text-sm">كوكتيل أسئلة (اختيارات + صح وغلط + مقالي)</p>
-                    </div>
-                  </div>
-                </button>
-
-                <button 
-                  onClick={() => startExam('MCQ')}
-                  className="group relative bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/30 rounded-2xl p-6 transition-all duration-300 hover:-translate-y-2 hover:shadow-2xl flex items-center justify-between overflow-hidden"
-                >
-                   <div className="flex items-center gap-4 z-10 w-full">
-                    <span className="text-4xl bg-gradient-to-br from-emerald-500 to-teal-500 rounded-full w-16 h-16 flex items-center justify-center shadow-lg">🔢</span>
-                    <div className="text-right flex-1">
-                      <h3 className="text-xl font-bold text-white">اختيارات فقط</h3>
-                      <p className="text-slate-300 text-sm">MCQ - ركز في الاختيارات</p>
-                    </div>
-                  </div>
-                </button>
-
-                <button 
-                  onClick={() => startExam('TF')}
-                  className="group relative bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/30 rounded-2xl p-6 transition-all duration-300 hover:-translate-y-2 hover:shadow-2xl flex items-center justify-between overflow-hidden"
-                >
-                   <div className="flex items-center gap-4 z-10">
-                    <span className="text-4xl bg-gradient-to-br from-orange-500 to-amber-500 rounded-full w-16 h-16 flex items-center justify-center shadow-lg">✅</span>
-                    <div className="text-right">
-                      <h3 className="text-xl font-bold text-white">صح و غلط فقط</h3>
-                      <p className="text-slate-300 text-sm">True / False - سرعة بديهة</p>
-                    </div>
-                  </div>
-                </button>
-
-                {questionPool.some(q => q.type === 'ESSAY') && (
-                  <button 
-                    onClick={() => startExam('TRANSLATION')}
-                    className="group relative bg-white/10 hover:bg-white/20 backdrop-blur-md border border-emerald-500/30 rounded-2xl p-6 transition-all duration-300 hover:-translate-y-2 hover:shadow-2xl flex items-center justify-between overflow-hidden"
-                  >
-                     <div className="flex items-center gap-4 z-10 w-full">
-                      <span className="text-4xl bg-gradient-to-br from-teal-500 to-emerald-600 rounded-full w-16 h-16 flex items-center justify-center shadow-lg">🗣️</span>
-                      <div className="text-right flex-1 select-none">
-                        <h3 className="text-xl font-bold text-white">امتحان ترجمة فقط</h3>
-                        <p className="text-slate-300 text-sm">ترجمة الجمل من الإنجليزية إلى العربية</p>
-                      </div>
-                    </div>
-                  </button>
-                )}
-
-                {/* Buttons Container for View Questions & PDF */}
-                {selectedSubject === 'BUSINESS_ANALYTICS' || selectedSubject === 'FINANCIAL_ACCOUNTING' || selectedSubject === 'ENGLISH' || selectedSubject === 'PRODUCTION_OPERATIONS' ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 w-full">
-                    {/* Questions Viewer Button */}
-                    <button 
-                      onClick={() => setStep(AppStep.VIEW_QUESTIONS)}
-                      style={{ width: "100%", maxWidth: "100%" }}
-                      className="group relative bg-indigo-600 hover:bg-indigo-700 backdrop-blur-md border border-indigo-400 rounded-2xl p-6 transition-all duration-300 hover:-translate-y-2 hover:shadow-2xl shadow-indigo-500/30 flex items-center justify-between overflow-hidden text-right"
-                    >
-                      <div className="flex items-center gap-4 z-10 w-full">
-                        <span className="text-4xl bg-white text-indigo-600 rounded-full w-16 h-16 flex items-center justify-center shadow-lg shrink-0">📚</span>
-                        <div className="text-right flex-1 select-none">
-                          <h3 className="text-xl font-bold text-white">الأسئلة بالاجابات</h3>
-                          <p className="text-indigo-200 text-sm">راجع كل الأسئلة وافهم الأجوبة!</p>
+                        <div className="flex items-start justify-between relative z-10">
+                          <span className="text-3xl bg-gradient-to-br from-emerald-400 to-[#00C8FF] rounded-2xl w-14 h-14 flex items-center justify-center shadow-[0_0_20px_rgba(0,200,255,0.35)] group-hover:scale-110 group-hover:-rotate-6 transition-all duration-300">
+                            🗣️
+                          </span>
+                          <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 text-[10px] font-black">
+                            تقييم AI
+                          </span>
                         </div>
-                      </div>
-                    </button>
-
-                    {/* PDF Subject Button */}
-                    <button 
-                      onClick={() => setShowPdfModal(true)}
-                      className="group relative bg-gradient-to-r from-red-600 via-rose-600 to-red-700 hover:from-red-500 hover:to-rose-500 backdrop-blur-md border border-red-400 rounded-2xl p-6 transition-all duration-300 hover:-translate-y-2 hover:shadow-2xl shadow-red-500/30 flex items-center justify-between overflow-hidden text-right w-full"
-                    >
-                      <div className="flex items-center gap-4 z-10 w-full">
-                        <span className="text-4xl bg-white text-red-600 rounded-full w-16 h-16 flex items-center justify-center shadow-lg shrink-0">📕</span>
-                        <div className="text-right flex-1 select-none">
-                          <h3 className="text-xl font-bold text-white">PDF المادة</h3>
-                          <p className="text-red-200 text-sm">ملخص رائع وشامل لمعايير وتصنيفات المنهج!</p>
+                        <div className="relative z-10 mt-4">
+                          <h4 className="text-xl font-black text-white group-hover:text-[#63D6FF] transition-colors">امتحان ترجمة فقط</h4>
+                          <p className="text-[#C7D4F5]/80 text-xs mt-1">ترجمة الجمل من الإنجليزية إلى العربية</p>
                         </div>
-                      </div>
-                    </button>
-                  </div>
-                ) : (
-                  /* Questions Viewer Button */
-                  <button 
-                    onClick={() => setStep(AppStep.VIEW_QUESTIONS)}
-                    style={{ width: "506.984px", maxWidth: "100%" }}
-                    className="group relative bg-indigo-600 hover:bg-indigo-700 backdrop-blur-md border border-indigo-400 rounded-2xl p-6 transition-all duration-300 hover:-translate-y-2 hover:shadow-2xl shadow-indigo-500/30 flex items-center justify-between overflow-hidden text-right"
-                  >
-                     <div className="flex items-center gap-4 z-10 w-full">
-                      <span className="text-4xl bg-white text-indigo-600 rounded-full w-16 h-16 flex items-center justify-center shadow-lg shrink-0">📚</span>
-                      <div className="text-right flex-1 select-none">
-                        <h3 className="text-xl font-bold text-white">الأسئلة بالاجابات</h3>
-                        <p className="text-indigo-200 text-sm">راجع كل الأسئلة وافهم الأجوبة الصح!</p>
-                      </div>
-                    </div>
-                  </button>
-                )}
-
-                {/* شرح المقالي Section for Grade 2 - Business Analytics */}
-                {selectedGrade === '2' && (selectedSubject === 'BUSINESS_ANALYTICS' || selectedSubject === 'FINANCIAL_ACCOUNTING') && (
-                  <div id="essay-videos-section" className="bg-white/10 backdrop-blur-md border border-white/15 rounded-2xl p-6 shadow-xl space-y-4 animate-fade-in mt-2 relative overflow-hidden">
-                    {selectedSubject === 'FINANCIAL_ACCOUNTING' ? (
-                      <>
-                        <div className="flex items-center gap-3 border-b border-white/10 pb-3">
-                          <span className="text-2xl">📺</span>
-                          <div className="text-right">
-                            <h3 className="text-base font-black text-white">شرح الأسئلة المقالية بالفيديو</h3>
-                            <p className="text-[11px] text-slate-300 font-medium">اضغط على الدرس أدناه لمشاهدة شرح مسائل المحاسبة الإدارية</p>
-                          </div>
-                        </div>
-                        
-                        <div className="grid grid-cols-1 gap-3.5">
-                          {/* Essay First & Second Problem Video Link Card */}
-                          <a 
-                            href="https://drive.google.com/file/d/15-mpAjhgZOIMQxvBSOSFWSG1oZ_EU0vB/view?usp=sharing"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="group relative overflow-hidden bg-gradient-to-r from-purple-950/40 via-slate-900/80 to-slate-950/90 border border-white/10 hover:border-purple-500/50 rounded-xl p-4 shadow-lg transition-all duration-300 hover:scale-[1.01] active:scale-[0.99] flex justify-between items-center"
-                          >
-                            <div className="absolute top-0 right-0 w-24 h-24 bg-purple-500/10 rounded-full blur-2xl group-hover:bg-purple-500/20 transition-all duration-300"></div>
-                            
-                            <div className="flex items-center gap-3.5 z-10 text-right">
-                              <div className="bg-purple-600 text-white rounded-full w-11 h-11 flex items-center justify-center shrink-0 shadow-md group-hover:bg-purple-500 group-hover:scale-105 transition-all duration-300 text-base font-black">
-                                ▶
-                              </div>
-                              <div className="space-y-0.5">
-                                <span className="inline-block bg-purple-500/25 text-purple-300 text-[9px] font-black px-2 py-0.5 rounded-full">الدرس الأول</span>
-                                <h4 className="text-sm font-black text-white group-hover:text-purple-300 transition-colors">شرح أول وثاني مسألة في المقالي</h4>
-                                <p className="text-[10px] text-slate-400">فيديو شرح تفصيلي لأول وثاني مسألة من القسم المقالي بمبادئ المحاسبة الإدارية</p>
-                              </div>
-                            </div>
-
-                            <span className="text-purple-300/80 group-hover:text-purple-200 transition-colors z-10 text-sm">◀</span>
-                          </a>
-                        </div>
-                      </>
-                    ) : (
-                      <>
-                        <div className="flex items-center gap-3 border-b border-white/10 pb-3">
-                          <span className="text-2xl">📺</span>
-                          <div className="text-right">
-                            <h3 className="text-base font-black text-white">شرح الأسئلة المقالية بالفيديو</h3>
-                            <p className="text-[11px] text-slate-300 font-medium">اضغط على الدرس أدناه لمشاهدة شرح مصفوفات المنهج</p>
-                          </div>
-                        </div>
-                        
-                        <div className="grid grid-cols-1 gap-3.5">
-                          {/* McKinsey Matrix Video Link Card */}
-                          <a 
-                            href="https://drive.google.com/file/d/1SdZuG42VFxeiccmZ0RCMy9zUPiGQG0Ol/view?usp=drive_link"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="group relative overflow-hidden bg-gradient-to-r from-indigo-950/40 via-slate-900/80 to-slate-950/90 border border-white/10 hover:border-indigo-500/50 rounded-xl p-4 shadow-lg transition-all duration-300 hover:scale-[1.01] active:scale-[0.99] flex justify-between items-center"
-                          >
-                            <div className="absolute top-0 right-0 w-24 h-24 bg-indigo-500/10 rounded-full blur-2xl group-hover:bg-indigo-500/20 transition-all duration-300"></div>
-                            
-                            <div className="flex items-center gap-3.5 z-10 text-right">
-                              <div className="bg-indigo-600 text-white rounded-full w-11 h-11 flex items-center justify-center shrink-0 shadow-md group-hover:bg-indigo-500 group-hover:scale-105 transition-all duration-300 text-base font-black">
-                                ▶
-                              </div>
-                              <div className="space-y-0.5">
-                                <span className="inline-block bg-indigo-500/25 text-indigo-300 text-[9px] font-black px-2 py-0.5 rounded-full">الدرس الأول</span>
-                                <h4 className="text-sm font-black text-white group-hover:text-indigo-300 transition-colors">مصفوفة ماكنزي</h4>
-                                <p className="text-[10px] text-slate-400">فيديو شرح تفاعلي لأسئلة المقالي بمصفوفة ماكنزي</p>
-                              </div>
-                            </div>
-
-                            <span className="text-indigo-300/80 group-hover:text-indigo-200 transition-colors z-10 text-sm">◀</span>
-                          </a>
-
-                          {/* Hofer Matrix Video Link Card */}
-                          <a 
-                            href="https://drive.google.com/file/d/1e_YwXlOM8r3uWZhSbl_Fu158lkG5ZXzw/view?usp=drive_link"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="group relative overflow-hidden bg-gradient-to-r from-emerald-950/40 via-slate-900/80 to-slate-950/90 border border-white/10 hover:border-emerald-500/50 rounded-xl p-4 shadow-lg transition-all duration-300 hover:scale-[1.01] active:scale-[0.99] flex justify-between items-center"
-                          >
-                            <div className="absolute top-0 right-0 w-24 h-24 bg-emerald-500/10 rounded-full blur-2xl group-hover:bg-emerald-500/20 transition-all duration-300"></div>
-                            
-                            <div className="flex items-center gap-3.5 z-10 text-right">
-                              <div className="bg-emerald-600 text-white rounded-full w-11 h-11 flex items-center justify-center shrink-0 shadow-md group-hover:bg-emerald-500 group-hover:scale-105 transition-all duration-300 text-base font-black">
-                                ▶
-                              </div>
-                              <div className="space-y-0.5">
-                                <span className="inline-block bg-emerald-500/25 text-emerald-300 text-[9px] font-black px-2 py-0.5 rounded-full">الدرس الثاني</span>
-                                <h4 className="text-sm font-black text-white group-hover:text-emerald-300 transition-colors">مصفوفة هوفر</h4>
-                                <p className="text-[10px] text-slate-400">فيديو شرح تفاعلي لأسئلة المقالي بمصفوفة هوفر</p>
-                              </div>
-                            </div>
-
-                            <span className="text-emerald-300/80 group-hover:text-emerald-200 transition-colors z-10 text-sm">◀</span>
-                          </a>
-                        </div>
-                      </>
+                      </TiltCard>
                     )}
                   </div>
-                )}
-              </>
-            )}
 
+                  {/* Study Resources Dock (Questions Viewer + PDF) */}
+                  <div className={`grid grid-cols-1 ${hasPdfSummary ? 'sm:grid-cols-2' : ''} gap-4 animate-pop-spring`} style={{ animationDelay: '360ms' }}>
+                    <button
+                      onClick={() => setStep(AppStep.VIEW_QUESTIONS)}
+                      className="group relative neon-glow-btn-primary shine-sweep rounded-3xl p-5 flex items-center gap-4 text-right cursor-pointer"
+                    >
+                      <span className="text-3xl bg-[#030817]/30 border border-white/25 rounded-2xl w-14 h-14 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
+                        📚
+                      </span>
+                      <div className="flex-1 select-none">
+                        <h4 className="text-lg font-black text-white">الأسئلة بالإجابات</h4>
+                        <p className="text-white/85 text-xs mt-0.5">راجع كل الأسئلة وافهم الأجوبة الصح!</p>
+                      </div>
+                    </button>
+
+                    {hasPdfSummary && (
+                      <button
+                        onClick={() => setShowPdfModal(true)}
+                        className="group relative neon-glow-btn-danger shine-sweep rounded-3xl p-5 flex items-center gap-4 text-right cursor-pointer"
+                      >
+                        <span className="text-3xl bg-[#030817]/30 border border-white/25 rounded-2xl w-14 h-14 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
+                          📕
+                        </span>
+                        <div className="flex-1 select-none">
+                          <h4 className="text-lg font-black text-white">PDF المادة</h4>
+                          <p className="text-white/85 text-xs mt-0.5">ملخص رائع وشامل لمعايير وتصنيفات المنهج!</p>
+                        </div>
+                      </button>
+                    )}
+                  </div>
+
+                  {/* شرح المقالي Section */}
+                  {selectedGrade === '2' && (selectedSubject === 'BUSINESS_ANALYTICS' || selectedSubject === 'FINANCIAL_ACCOUNTING') && (
+                    <div id="essay-videos-section" className="glass-panel rounded-3xl p-5 space-y-4 animate-pop-spring relative overflow-hidden" style={{ animationDelay: '410ms' }}>
+                      {selectedSubject === 'FINANCIAL_ACCOUNTING' ? (
+                        <>
+                          <div className="flex items-center gap-3 border-b border-[#2EA8FF]/20 pb-3">
+                            <span className="text-2xl">📺</span>
+                            <div className="text-right">
+                              <h3 className="text-base font-black text-white">شرح الأسئلة المقالية بالفيديو</h3>
+                              <p className="text-[11px] text-[#C7D4F5]/80 font-medium">اضغط على الدرس أدناه لمشاهدة شرح مسائل المحاسبة الإدارية</p>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-1 gap-3">
+                            <a
+                              href="https://drive.google.com/file/d/15-mpAjhgZOIMQxvBSOSFWSG1oZ_EU0vB/view?usp=sharing"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="group relative overflow-hidden glass-card shine-sweep rounded-2xl p-4 transition-all duration-300 hover:scale-[1.01] flex justify-between items-center"
+                            >
+                              <div className="flex items-center gap-3.5 z-10 text-right">
+                                <div className="relative bg-gradient-to-br from-[#1E6DFF] to-[#00C8FF] text-white rounded-full w-11 h-11 flex items-center justify-center shrink-0 shadow-[0_0_15px_rgba(0,200,255,0.45)] group-hover:scale-110 transition-transform text-sm font-black">
+                                  ▶
+                                </div>
+                                <div className="space-y-0.5">
+                                  <span className="inline-block bg-[#00C8FF]/15 text-[#63D6FF] border border-[#00C8FF]/30 text-[10px] font-black px-2 py-0.5 rounded-full">الدرس الأول</span>
+                                  <h4 className="text-sm font-black text-white group-hover:text-[#63D6FF] transition-colors">شرح أول وثاني مسألة في المقالي</h4>
+                                  <p className="text-[11px] text-[#C7D4F5]/75">فيديو شرح تفصيلي لأول وثاني مسألة من القسم المقالي بمبادئ المحاسبة الإدارية</p>
+                                </div>
+                              </div>
+                              <span className="text-[#00C8FF] group-hover:-translate-x-1 transition-transform z-10 text-sm">◀</span>
+                            </a>
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <div className="flex items-center gap-3 border-b border-[#2EA8FF]/20 pb-3">
+                            <span className="text-2xl">📺</span>
+                            <div className="text-right">
+                              <h3 className="text-base font-black text-white">شرح الأسئلة المقالية بالفيديو</h3>
+                              <p className="text-[11px] text-[#C7D4F5]/80 font-medium">اضغط على الدرس أدناه لمشاهدة شرح مصفوفات المنهج</p>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <a
+                              href="https://drive.google.com/file/d/1SdZuG42VFxeiccmZ0RCMy9zUPiGQG0Ol/view?usp=drive_link"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="group relative overflow-hidden glass-card shine-sweep rounded-2xl p-4 transition-all duration-300 hover:scale-[1.02] flex justify-between items-center"
+                            >
+                              <div className="flex items-center gap-3 z-10 text-right">
+                                <div className="bg-gradient-to-br from-[#1E6DFF] to-[#00C8FF] text-white rounded-full w-10 h-10 flex items-center justify-center shrink-0 shadow-[0_0_15px_rgba(0,200,255,0.45)] group-hover:scale-110 transition-transform text-xs font-black">
+                                  ▶
+                                </div>
+                                <div className="space-y-0.5">
+                                  <span className="inline-block bg-[#1E6DFF]/25 text-[#63D6FF] text-[9px] font-black px-2 py-0.5 rounded-full">الدرس الأول</span>
+                                  <h4 className="text-sm font-black text-white group-hover:text-[#63D6FF] transition-colors">مصفوفة ماكنزي</h4>
+                                  <p className="text-[10px] text-[#C7D4F5]/75">شرح تفاعلي لأسئلة المقالي</p>
+                                </div>
+                              </div>
+                            </a>
+
+                            <a
+                              href="https://drive.google.com/file/d/1e_YwXlOM8r3uWZhSbl_Fu158lkG5ZXzw/view?usp=drive_link"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="group relative overflow-hidden glass-card shine-sweep rounded-2xl p-4 transition-all duration-300 hover:scale-[1.02] flex justify-between items-center"
+                            >
+                              <div className="flex items-center gap-3 z-10 text-right">
+                                <div className="bg-gradient-to-br from-[#00C8FF] to-emerald-500 text-white rounded-full w-10 h-10 flex items-center justify-center shrink-0 shadow-[0_0_15px_rgba(0,200,255,0.45)] group-hover:scale-110 transition-transform text-xs font-black">
+                                  ▶
+                                </div>
+                                <div className="space-y-0.5">
+                                  <span className="inline-block bg-[#00C8FF]/20 text-[#63D6FF] text-[9px] font-black px-2 py-0.5 rounded-full">الدرس الثاني</span>
+                                  <h4 className="text-sm font-black text-white group-hover:text-[#63D6FF] transition-colors">مصفوفة هوفر</h4>
+                                  <p className="text-[10px] text-[#C7D4F5]/75">شرح تفاعلي لأسئلة المقالي</p>
+                                </div>
+                              </div>
+                            </a>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
         )}
 
         {(step === AppStep.EXAM_MCQ || step === AppStep.EXAM_TF || step === AppStep.EXAM_ESSAY) && (
-          <ExamPaper 
+          <ExamPaper
             questions={currentQuestions}
             currentSectionTitle={
               step === AppStep.EXAM_MCQ ? 'أسئلة الاختيار من متعدد' :
@@ -1955,9 +2122,9 @@ const App: React.FC = () => {
         )}
 
         {step === AppStep.RESULT && result && (
-          <ResultCard 
-            result={result} 
-            onRestart={handleRestart} 
+          <ResultCard
+            result={result}
+            onRestart={handleRestart}
             onStartMistakesExam={startMistakesExam}
           />
         )}
@@ -1967,7 +2134,7 @@ const App: React.FC = () => {
         )}
 
         {step === AppStep.ADMIN && (
-          <AdminPanel 
+          <AdminPanel
             questions={allQuestions[selectedGrade || '2'] || []}
             config={config}
             onUpdateQuestions={(qs) => {
@@ -1975,7 +2142,7 @@ const App: React.FC = () => {
                 ...prev,
                 [selectedGrade || '2']: qs
               }));
-              
+
               if (selectedGrade === '2' && selectedSubject) {
                 setQuestionPool(qs.filter(q => {
                   if (selectedSubject === 'FINANCIAL_ACCOUNTING') {
@@ -1997,49 +2164,46 @@ const App: React.FC = () => {
 
       </main>
 
-      {/* WhatsApp Interactive Popup Modal (Glassmorphism + Dark & Light Support) */}
+      {/* WhatsApp Interactive Popup Modal */}
       {showWhatsAppPopup && (
-        <div id="whatsapp-popup-overlay" className="fixed inset-0 bg-slate-950/60 backdrop-blur-md flex items-center justify-center z-[100] p-4 animate-fade-in">
-          <div 
-            id="whatsapp-popup-card" 
-            className="w-full max-w-md bg-white/90 dark:bg-slate-900/95 backdrop-blur-xl border border-white/60 dark:border-slate-800/80 rounded-3xl p-6 shadow-2xl relative text-right flex flex-col items-center justify-center transform transition-all animate-fade-in"
+        <div id="whatsapp-popup-overlay" className="fixed inset-0 bg-[#030817]/85 backdrop-blur-md flex items-center justify-center z-[100] p-4 animate-fade-in">
+          <div
+            id="whatsapp-popup-card"
+            className="w-full max-w-md glass-panel holo-border rounded-[2rem] p-7 relative text-right flex flex-col items-center justify-center animate-card-3d-in"
           >
-            {/* Close button X */}
-            <button 
+            <button
               id="whatsapp-close-btn"
               onClick={() => {
                 setPopupDismissed(true);
                 setShowWhatsAppPopup(false);
               }}
-              className="absolute top-4 left-4 p-2 rounded-full text-slate-400 hover:text-red-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              className="absolute top-4 left-4 p-2 rounded-xl bg-white/5 hover:bg-[#FF4A70]/20 border border-white/10 text-slate-300 hover:text-white transition-all cursor-pointer"
               aria-label="إغلاق"
             >
-              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                 <line x1="18" y1="6" x2="6" y2="18"></line>
                 <line x1="6" y1="6" x2="18" y2="18"></line>
               </svg>
             </button>
 
-            {/* Glowing WhatsApp Badge icon decoration */}
-            <div className="relative mb-4 flex items-center justify-center">
-              <div className="absolute inset-0 bg-[#00C8FF]/30 dark:bg-[#00C8FF]/40 rounded-full blur-xl w-20 h-20 animate-pulse"></div>
-              <img 
-                src="https://res.cloudinary.com/dcj7z3sey/image/upload/v1780403785/ChatGPT_Image_22_%D9%85%D8%A7%D9%8A%D9%88_2026_12_50_07_%D8%B5_dww5dz.png" 
-                alt="WhatsApp" 
-                className="w-20 h-20 rounded-full object-cover z-10 drop-shadow-md border border-[#00C8FF]/35"
+            <div className="relative mb-5 flex items-center justify-center">
+              <div className="absolute inset-0 bg-[#00C8FF]/40 rounded-full blur-xl w-24 h-24 animate-pulse" />
+              <div className="absolute -inset-2 rounded-full border border-dashed border-[#00C8FF]/50 animate-orbit" />
+              <img
+                src="https://res.cloudinary.com/dcj7z3sey/image/upload/v1780403785/ChatGPT_Image_22_%D9%85%D8%A7%D9%8A%D9%88_2026_12_50_07_%D8%B5_dww5dz.png"
+                alt="WhatsApp"
+                className="w-20 h-20 rounded-full object-cover z-10 border-2 border-[#00C8FF]/60 shadow-[0_0_25px_rgba(0,200,255,0.45)]"
                 referrerPolicy="no-referrer"
               />
             </div>
 
-            {/* Content text */}
-            <h3 className="text-xl font-extrabold text-slate-800 dark:text-white mb-2 text-center">انضم معانا على واتساب</h3>
-            <p className="text-slate-600 dark:text-slate-300 text-sm leading-relaxed text-center mb-6">
+            <h3 className="text-2xl font-black text-white mb-2 text-center">انضم معانا على واتساب</h3>
+            <p className="text-[#C7D4F5] text-sm leading-relaxed text-center mb-6">
               تابع التحديثات أولاً بأول، واحصل على إشعارات فورية عند إضافة أسئلة أو امتحانات جديدة على الموقع الرسمي.
             </p>
 
-            {/* Buttons */}
-            <div className="flex flex-col gap-2.5 w-full">
-              <a 
+            <div className="flex flex-col gap-3 w-full">
+              <a
                 id="whatsapp-join-btn"
                 href="https://chat.whatsapp.com/CQ2Q9tCKEya23tC89UCNEE"
                 target="_blank"
@@ -2048,18 +2212,18 @@ const App: React.FC = () => {
                   setPopupDismissed(true);
                   setShowWhatsAppPopup(false);
                 }}
-                className="w-full bg-gradient-to-r from-emerald-500 via-emerald-600 to-teal-600 text-white font-extrabold text-center py-3 px-6 rounded-2xl shadow-lg shadow-emerald-500/25 hover:scale-[1.03] active:scale-[0.97] transition-all duration-300 flex items-center justify-center gap-2 border border-emerald-400/10 text-sm"
+                className="w-full neon-glow-btn-primary shine-sweep font-black text-center py-3.5 px-6 rounded-2xl flex items-center justify-center gap-2 text-sm"
               >
                 <span>انضمام للقناة الآن</span>
                 <span>✨</span>
               </a>
-              <button 
+              <button
                 id="whatsapp-skip-btn"
                 onClick={() => {
                   setPopupDismissed(true);
                   setShowWhatsAppPopup(false);
                 }}
-                className="w-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 py-1.5 text-xs font-bold transition-colors text-center"
+                className="w-full text-[#C7D4F5]/70 hover:text-white py-2 text-xs font-bold transition-colors text-center cursor-pointer"
               >
                 تخطي لاحقاً
               </button>
@@ -2070,38 +2234,36 @@ const App: React.FC = () => {
 
       {/* Large Floating PDF Viewer Modal */}
       {showPdfModal && (
-        <div id="pdf-viewer-overlay" className="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center z-[120] p-4 md:p-6 animate-fade-in">
-          <div 
-            id="pdf-viewer-card" 
-            className="w-full max-w-5xl h-[85vh] bg-slate-900 border border-white/10 rounded-3xl p-4 md:p-6 shadow-2xl relative text-right flex flex-col justify-between transform transition-all animate-fade-in"
+        <div id="pdf-viewer-overlay" className="fixed inset-0 bg-[#030817]/88 backdrop-blur-md flex items-center justify-center z-[120] p-4 md:p-6 animate-fade-in">
+          <div
+            id="pdf-viewer-card"
+            className="w-full max-w-5xl h-[86vh] glass-panel holo-border rounded-[2rem] p-4 md:p-6 shadow-2xl relative text-right flex flex-col justify-between animate-card-3d-in"
           >
-            {/* Header section */}
-            <div className="flex flex-row-reverse justify-between items-center border-b border-white/10 pb-4 mb-4">
+            <div className="flex flex-row-reverse justify-between items-center border-b border-[#2EA8FF]/25 pb-4 mb-4">
               <div className="flex items-center gap-3">
                 <span className="text-3xl">📕</span>
                 <div className="text-right">
-                  <h3 className="text-xl font-extrabold text-white">
+                  <h3 className="text-lg md:text-xl font-black text-white">
                     ملخص وتصنيفات منهج {SUBJECT_NAMES_AR[selectedSubject as keyof typeof SUBJECT_NAMES_AR] || selectedSubject}
                   </h3>
-                  <p className="text-xs text-slate-400">عرض تفاعلي شامل ومُحدث بصيغة PDF</p>
+                  <p className="text-xs text-[#63D6FF] font-bold">عرض تفاعلي شامل ومُحدث بصيغة PDF</p>
                 </div>
               </div>
 
               <div className="flex items-center gap-2">
-                {/* Save/Open in new tab Button */}
-                <a 
+                <a
                   href={
                     selectedSubject === 'PRODUCTION_OPERATIONS'
                       ? "https://drive.google.com/file/d/162dVa3_hQuJWiQ2Q2CUhK4qJLPzbsERA/view?usp=sharing"
-                      : (selectedSubject === 'ENGLISH' 
-                        ? "https://drive.google.com/file/d/1joM5U6kDrMBWeb3Tz-EgsQ6PXomBjZc1/view?usp=sharing" 
-                        : (selectedSubject === 'FINANCIAL_ACCOUNTING' 
-                          ? "https://drive.google.com/file/d/1MZz299Hmhralk5Tqjz0yudD9Vgifux6w/view?usp=drive_link" 
+                      : (selectedSubject === 'ENGLISH'
+                        ? "https://drive.google.com/file/d/1joM5U6kDrMBWeb3Tz-EgsQ6PXomBjZc1/view?usp=sharing"
+                        : (selectedSubject === 'FINANCIAL_ACCOUNTING'
+                          ? "https://drive.google.com/file/d/1MZz299Hmhralk5Tqjz0yudD9Vgifux6w/view?usp=drive_link"
                           : "https://drive.google.com/file/d/1eNvzPqHbOwQEPLqQppQcQ6tSLSMEJpOu/view?usp=drive_link"))
                   }
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="bg-white/5 hover:bg-white/10 text-white text-xs font-bold px-3 py-2 rounded-xl border border-white/10 transition-colors flex items-center gap-1.5"
+                  className="neon-glow-btn-primary text-xs font-black px-3.5 py-2 rounded-xl flex items-center gap-1.5"
                 >
                   <span>فتح في نافذة خارجية</span>
                   <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -2111,11 +2273,10 @@ const App: React.FC = () => {
                   </svg>
                 </a>
 
-                {/* Close Button X */}
-                <button 
+                <button
                   id="pdf-close-btn"
                   onClick={() => setShowPdfModal(false)}
-                  className="p-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 hover:text-red-300 border border-red-500/20 transition-all active:scale-95"
+                  className="p-2 rounded-xl bg-[#FF4A70]/15 hover:bg-[#FF4A70]/30 text-[#FF4A70] border border-[#FF4A70]/35 transition-all active:scale-95 cursor-pointer"
                   aria-label="إغلاق النافذة"
                 >
                   <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -2126,27 +2287,25 @@ const App: React.FC = () => {
               </div>
             </div>
 
-            {/* Embedded Drive Web Viewer Iframe */}
-            <div className="flex-1 w-full bg-slate-950 rounded-2xl overflow-hidden relative border border-white/5 shadow-inner">
-              <iframe 
+            <div className="flex-1 w-full bg-[#030817] rounded-2xl overflow-hidden relative border border-[#2EA8FF]/20 shadow-inner">
+              <iframe
                 src={
                   selectedSubject === 'PRODUCTION_OPERATIONS'
                     ? "https://drive.google.com/file/d/162dVa3_hQuJWiQ2Q2CUhK4qJLPzbsERA/preview"
-                    : (selectedSubject === 'ENGLISH' 
-                      ? "https://drive.google.com/file/d/1joM5U6kDrMBWeb3Tz-EgsQ6PXomBjZc1/preview" 
-                      : (selectedSubject === 'FINANCIAL_ACCOUNTING' 
-                        ? "https://drive.google.com/file/d/1MZz299Hmhralk5Tqjz0yudD9Vgifux6w/preview" 
+                    : (selectedSubject === 'ENGLISH'
+                      ? "https://drive.google.com/file/d/1joM5U6kDrMBWeb3Tz-EgsQ6PXomBjZc1/preview"
+                      : (selectedSubject === 'FINANCIAL_ACCOUNTING'
+                        ? "https://drive.google.com/file/d/1MZz299Hmhralk5Tqjz0yudD9Vgifux6w/preview"
                         : "https://drive.google.com/file/d/1eNvzPqHbOwQEPLqQppQcQ6tSLSMEJpOu/preview"))
-                } 
-                className="w-full h-full border-0 absolute inset-0" 
+                }
+                className="w-full h-full border-0 absolute inset-0"
                 allow="autoplay"
                 title="مستعرض ملخص PDF"
                 referrerPolicy="no-referrer"
               ></iframe>
             </div>
 
-            {/* Bottom guide line */}
-            <div className="text-center pt-3 text-xs md:text-sm text-red-500 dark:text-red-400 font-extrabold flex items-center justify-center gap-1.5 select-none animate-pulse">
+            <div className="text-center pt-3 text-xs md:text-sm text-[#FF4A70] font-extrabold flex items-center justify-center gap-1.5 select-none animate-pulse">
               <span>⚠️</span>
               <span>لفتح الـ PDF بشكل أكبر وأوضح اضغط على زر "فتح في نافذة خارجية" في الأعلى</span>
             </div>

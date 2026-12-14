@@ -78,83 +78,8 @@
     <style>
       body {
         font-family: 'Cairo', sans-serif;
-        background: radial-gradient(circle at 50% 0%, #071B3D 0%, #030817 100%);
+        background-color: #030817;
         color: #FFFFFF;
-        min-height: 100vh;
-        background-attachment: fixed;
-        overflow-x: hidden;
-      }
-      
-      /* Hide scrollbar or style it with custom tech theme */
-      ::-webkit-scrollbar {
-        width: 8px;
-        height: 8px;
-      }
-      ::-webkit-scrollbar-track {
-        background: #030817;
-      }
-      ::-webkit-scrollbar-thumb {
-        background: rgba(46, 168, 255, 0.35);
-        border-radius: 4px;
-        border: 2px solid #030817;
-      }
-      ::-webkit-scrollbar-thumb:hover {
-        background: rgba(0, 200, 255, 0.6);
-      }
-
-      /* Premium Glassmorphism & Neon Glow Styles */
-      .glass-card {
-        background: rgba(8, 26, 58, 0.6) !important;
-        backdrop-filter: blur(16px);
-        -webkit-backdrop-filter: blur(16px);
-        border: 1px solid rgba(46, 168, 255, 0.35) !important;
-        box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.5), 0 0 15px 0 rgba(30, 109, 255, 0.15) !important;
-      }
-      .glass-card-hover:hover {
-        background: rgba(12, 38, 86, 0.7) !important;
-        border-color: rgba(0, 200, 255, 0.5) !important;
-        box-shadow: 0 12px 40px 0 rgba(0, 0, 0, 0.6), 0 0 25px 0 rgba(0, 200, 255, 0.3) !important;
-        transform: translateY(-4px);
-        transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-      }
-      .neon-glow-btn-primary {
-        background: linear-gradient(135deg, #1E6DFF 0%, #00C8FF 100%) !important;
-        color: #FFFFFF !important;
-        border: 1px solid rgba(255, 255, 255, 0.25) !important;
-        box-shadow: 0 4px 15px 0 rgba(30, 109, 255, 0.4) !important;
-        text-shadow: 0 0 8px rgba(255, 255, 255, 0.4);
-        transition: all 0.3s ease;
-      }
-      .neon-glow-btn-primary:hover:not(:disabled) {
-        box-shadow: 0 6px 20px 0 rgba(0, 200, 255, 0.6) !important;
-        transform: scale(1.02);
-      }
-      .neon-glow-btn-primary:active:not(:disabled) {
-        transform: scale(0.98);
-      }
-      .neon-glow-btn-success {
-        background: linear-gradient(135deg, #00C8FF 0%, #009ECB 100%) !important;
-        color: #FFFFFF !important;
-        border: 1px solid rgba(255, 255, 255, 0.25) !important;
-        box-shadow: 0 4px 15px 0 rgba(0, 200, 255, 0.4) !important;
-        text-shadow: 0 0 8px rgba(255, 255, 255, 0.4);
-        transition: all 0.3s ease;
-      }
-      .neon-glow-btn-success:hover:not(:disabled) {
-        box-shadow: 0 6px 20px 0 rgba(0, 200, 255, 0.6) !important;
-        transform: scale(1.02);
-      }
-      .neon-glow-btn-danger {
-        background: linear-gradient(135deg, #FF4A70 0%, #D62E51 100%) !important;
-        color: #FFFFFF !important;
-        border: 1px solid rgba(255, 255, 255, 0.25) !important;
-        box-shadow: 0 4px 15px 0 rgba(255, 74, 112, 0.4) !important;
-        text-shadow: 0 0 8px rgba(255, 255, 255, 0.4);
-        transition: all 0.3s ease;
-      }
-      .neon-glow-btn-danger:hover:not(:disabled) {
-        box-shadow: 0 6px 20px 0 rgba(255, 74, 112, 0.6) !important;
-        transform: scale(1.02);
       }
     </style>
   <script type="importmap">

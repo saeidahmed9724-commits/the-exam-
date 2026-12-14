@@ -188,92 +188,162 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
   }
 
   let animClass = "";
-  if (viewState === 'enter') animClass = "animate-enter-card";
-  else if (viewState === 'exit') animClass = "animate-exit-card";
+  if (viewState === 'enter') animClass = "animate-card-3d-in";
+  else if (viewState === 'exit') animClass = "animate-card-3d-out";
   
   const isFeedbackPhase = viewState === 'feedback' || viewState === 'exit';
   const currentAnswer = answers.find(a => a.questionId === currentQ.id)?.answer;
 
-  const getTimerColor = () => {
-    if (timerSeconds === 0) return 'text-blue-400 border-blue-400/35 shadow-[0_0_15px_rgba(0,200,255,0.3)] bg-blue-950/20';
-    
+  const getTimerTheme = () => {
+    if (timerSeconds === 0) {
+      return {
+        stroke: '#00C8FF',
+        text: 'text-[#63D6FF]',
+        glow: 'shadow-[0_0_24px_rgba(0,200,255,0.4)]',
+        urgent: false,
+      };
+    }
     const halfTime = timerSeconds / 2;
     const quarterTime = timerSeconds / 4;
-    
-    if (timeLeft > halfTime) return 'text-emerald-400 border-emerald-400/35 bg-emerald-950/25 shadow-[0_0_15px_rgba(16,185,129,0.2)]';
-    if (timeLeft > quarterTime) return 'text-amber-400 border-amber-400/35 bg-amber-950/25 shadow-[0_0_15px_rgba(245,158,11,0.2)]';
-    return 'text-rose-450 border-rose-550/50 bg-rose-950/30 shadow-[0_0_15px_rgba(239,68,68,0.3)] animate-pulse';
+    if (timeLeft > halfTime) {
+      return {
+        stroke: '#00C8FF',
+        text: 'text-[#63D6FF]',
+        glow: 'shadow-[0_0_24px_rgba(0,200,255,0.35)]',
+        urgent: false,
+      };
+    }
+    if (timeLeft > quarterTime) {
+      return {
+        stroke: '#F59E0B',
+        text: 'text-amber-400',
+        glow: 'shadow-[0_0_24px_rgba(245,158,11,0.4)]',
+        urgent: false,
+      };
+    }
+    return {
+      stroke: '#FF4A70',
+      text: 'text-[#FF4A70]',
+      glow: 'shadow-[0_0_28px_rgba(255,74,112,0.6)] animate-pulse',
+      urgent: true,
+    };
   };
 
+  const timerTheme = getTimerTheme();
+  const timerRadius = 26;
+  const timerCircumference = 2 * Math.PI * timerRadius;
+  const timerFraction = timerSeconds > 0 ? Math.max(0, timeLeft / timerSeconds) : 1;
+  const timerDashOffset = timerCircumference * (1 - timerFraction);
+
   return (
-    <div className="w-full max-w-3xl mx-auto flex flex-col min-h-[80vh] relative text-right">
+    <div className="w-full max-w-4xl mx-auto flex flex-col min-h-[76vh] relative text-right px-2">
       
-      {/* Header (Progress) */}
-      <div className="bg-[#081A3A]/90 backdrop-blur-xl border border-white/10 px-6 py-4 flex justify-between items-center sticky top-0 z-30 shadow-2xl rounded-b-3xl mb-12 transition-all">
-        <div className="flex items-center gap-3">
+      {/* Top HUD Progress Bar */}
+      <div className="glass-panel holo-border px-5 md:px-7 py-3.5 flex flex-wrap sm:flex-nowrap justify-between items-center gap-4 sticky top-2 z-30 rounded-3xl mb-6 transition-all">
+        <div className="flex items-center gap-3.5">
            <button 
              onClick={onExit}
-             className="p-2 hover:bg-white/10 rounded-full text-white/70 hover:text-white transition-all cursor-pointer"
+             className="p-2.5 bg-[#081A3A] hover:bg-[#FF4A70]/20 border border-[#2EA8FF]/30 hover:border-[#FF4A70]/50 rounded-2xl text-[#C7D4F5] hover:text-white transition-all cursor-pointer group"
              title="خروج"
            >
-             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="group-hover:-translate-x-0.5 transition-transform">
                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
                <polyline points="16 17 21 12 16 7"></polyline>
                <line x1="21" y1="12" x2="9" y2="12"></line>
              </svg>
            </button>
-           <h2 className="text-xl font-extrabold text-white drop-shadow-md">
-             {currentSectionTitle}
-           </h2>
-        </div>
-        <div className="flex flex-col items-end w-1/3">
-           <div className="w-full h-2.5 bg-slate-950/60 rounded-full overflow-hidden border border-white/10">
-              <div 
-                className="h-full bg-gradient-to-r from-[#00C8FF] to-[#1E6DFF] transition-all duration-700 ease-out rounded-full shadow-[0_0_8px_#00C8FF]"
-                style={{ width: `${progressPercent}%` }}
-              ></div>
+           <div>
+             <span className="text-[10px] font-black uppercase tracking-wider text-[#00C8FF] block">القسم الحالي</span>
+             <h2 className="text-lg md:text-xl font-black text-white drop-shadow-md">
+               {currentSectionTitle}
+             </h2>
            </div>
-           <span className="text-xs text-slate-350 mt-1 font-bold">{Math.min(answeredCount, totalQuestionsCount)} / {totalQuestionsCount}</span>
+        </div>
+
+        <div className="flex items-center gap-4 flex-1 sm:max-w-xs justify-end">
+          <div className="flex-1 flex flex-col items-end">
+             <div className="flex items-center justify-between w-full text-[11px] font-black mb-1.5">
+               <span className="text-[#63D6FF]">{progressPercent}%</span>
+               <span className="text-[#C7D4F5]">
+                 سؤال <strong className="text-white">{Math.min(answeredCount + 1, totalQuestionsCount)}</strong> من {totalQuestionsCount}
+               </span>
+             </div>
+             <div className="w-full h-3 bg-[#030817] rounded-full overflow-hidden border border-[#2EA8FF]/30 p-[2px]">
+                <div 
+                  className="h-full bg-gradient-to-r from-[#1E6DFF] via-[#2EA8FF] to-[#00C8FF] transition-all duration-700 ease-out rounded-full shadow-[0_0_12px_#00C8FF] relative"
+                  style={{ width: `${Math.max(4, progressPercent)}%` }}
+                >
+                  <span className="absolute left-0 top-1/2 -translate-y-1/2 w-2 h-2 rounded-full bg-white shadow-[0_0_8px_#FFFFFF]" />
+                </div>
+             </div>
+          </div>
         </div>
       </div>
 
       {/* Main Content */}
-      <div className={`flex-1 px-4 pb-20 flex flex-col justify-center ${animClass}`}>
+      <div className={`flex-1 pb-8 flex flex-col justify-center ${animClass}`}>
         
         {/* Question Card */}
-        <div className="glass-card rounded-[2rem] shadow-2xl border border-white/15 p-8 md:p-10 mb-8 relative overflow-visible">
+        <div className="glass-panel holo-border rounded-[2.25rem] p-5 sm:p-7 md:p-8 mb-5 relative overflow-visible">
           
-          <div className="absolute -top-5 -right-5 w-14 h-14 rounded-full bg-gradient-to-tr from-[#1E6DFF] to-[#00C8FF] text-white font-black flex items-center justify-center shadow-[0_0_15px_rgba(0,200,255,0.4)] border-4 border-[#030817] z-10 text-lg">
-             {localIndex + 1}
+          {/* Holographic Question Number Badge */}
+          <div className="absolute -top-5 -right-2 sm:-right-4 flex items-center gap-2 z-20">
+            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#1E6DFF] to-[#00C8FF] text-white font-black flex flex-col items-center justify-center shadow-[0_0_24px_rgba(0,200,255,0.55)] border-2 border-[#030817] rotate-3">
+               <span className="text-[9px] opacity-80 leading-none">سؤال</span>
+               <span className="text-xl leading-tight">{localIndex + 1}</span>
+            </div>
           </div>
 
+          {/* SVG Circular Countdown Ring Timer */}
           {currentQ.type !== 'ESSAY' && (
-            <div className={`absolute -top-4 -left-2 w-16 h-16 rounded-full border-4 flex items-center justify-center shadow-xl z-20 transition-all duration-500 ${getTimerColor()}`}>
-               <div className="text-center">
-                 {timerSeconds === 0 ? (
-                    <span className="text-3xl font-black block leading-none pb-1">∞</span>
-                 ) : (
-                    <>
-                    <span className="text-xl font-black block leading-none">{timeLeft}</span>
-                    <span className="text-[10px] opacity-70 block">ثانية</span>
-                    </>
-                 )}
-               </div>
+            <div className={`absolute -top-6 -left-2 sm:-left-4 w-16 h-16 rounded-full bg-[#030817]/95 border border-[#2EA8FF]/30 flex items-center justify-center z-20 transition-all duration-300 ${timerTheme.glow}`}>
+              <svg className="w-16 h-16 -rotate-90" viewBox="0 0 64 64">
+                <circle
+                  cx="32"
+                  cy="32"
+                  r={timerRadius}
+                  stroke="rgba(46, 168, 255, 0.16)"
+                  strokeWidth="4.5"
+                  fill="transparent"
+                />
+                <circle
+                  cx="32"
+                  cy="32"
+                  r={timerRadius}
+                  stroke={timerTheme.stroke}
+                  strokeWidth="4.5"
+                  strokeLinecap="round"
+                  fill="transparent"
+                  strokeDasharray={timerCircumference}
+                  strokeDashoffset={timerDashOffset}
+                  style={{ transition: 'stroke-dashoffset 0.9s linear, stroke 0.3s ease' }}
+                />
+              </svg>
+              <div className={`absolute inset-0 flex flex-col items-center justify-center ${timerTheme.text}`}>
+                {timerSeconds === 0 ? (
+                  <span className="text-2xl font-black leading-none">∞</span>
+                ) : (
+                  <>
+                    <span className="text-base font-black leading-none">{timeLeft}</span>
+                    <span className="text-[8px] font-bold opacity-75">ث</span>
+                  </>
+                )}
+              </div>
             </div>
           )}
 
           {/* --- MEDIA DISPLAY AREA --- */}
           {currentQ.media && (
-            <div className="mb-6 flex justify-center w-full relative z-10">
+            <div className="mb-6 mt-2 flex justify-center w-full relative z-10">
               {currentQ.media.type === 'image' && (
-                <img src={currentQ.media.url} alt="Question Attachment" className="max-h-64 rounded-xl shadow-lg border border-white/10 object-contain bg-black/20" />
+                <img src={currentQ.media.url} alt="Question Attachment" className="max-h-64 rounded-2xl shadow-xl border border-[#2EA8FF]/30 object-contain bg-[#030817]/60" />
               )}
               {currentQ.media.type === 'video' && (
-                <video src={currentQ.media.url} controls className="max-h-64 w-full max-w-lg rounded-xl shadow-lg border border-white/10 bg-black/20" />
+                <video src={currentQ.media.url} controls className="max-h-64 w-full max-w-lg rounded-2xl shadow-xl border border-[#2EA8FF]/30 bg-[#030817]/60" />
               )}
               {currentQ.media.type === 'audio' && (
-                <div className="w-full max-w-md bg-white/5 p-4 rounded-xl backdrop-blur-md border border-white/10">
-                   <div className="text-xs text-slate-350 mb-2 flex items-center gap-2">
+                <div className="w-full max-w-md bg-[#081A3A]/80 p-4 rounded-2xl border border-[#2EA8FF]/30">
+                   <div className="text-xs text-[#63D6FF] font-bold mb-2 flex items-center gap-2">
                      <span>🔊</span>
                      <span>استمع للمقطع التالي:</span>
                    </div>
@@ -285,39 +355,36 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
 
           {/* --- CONTEXT AREA --- */}
           {currentQ.context && (
-            <div className="mb-6 p-5 bg-[#00C8FF]/10 border-l-4 border-[#00C8FF] rounded-xl text-indigo-100 flex flex-col gap-2 relative overflow-hidden group">
+            <div className="mb-6 mt-3 p-5 bg-[#00C8FF]/10 border-r-4 border-[#00C8FF] rounded-2xl text-[#C7D4F5] flex flex-col gap-2 relative overflow-hidden group">
                <div className="flex items-center gap-2 mb-1">
-                 <span className="p-1.5 bg-[#00C8FF]/20 rounded-lg">📋</span>
-                 <span className="font-extrabold text-sm uppercase tracking-wider text-[#00C8FF]">معطيات السؤال</span>
+                 <span className="p-1.5 bg-[#00C8FF]/20 rounded-xl">📋</span>
+                 <span className="font-black text-sm uppercase tracking-wider text-[#63D6FF]">معطيات السؤال</span>
                </div>
-               <div className="text-lg font-medium leading-relaxed whitespace-pre-wrap">
+               <div className="text-base md:text-lg font-medium leading-relaxed whitespace-pre-wrap text-white/95">
                  {currentQ.context}
                </div>
-               {/* Decorative background pulse */}
-               <div className="absolute top-0 right-0 w-32 h-32 bg-[#00C8FF]/5 rounded-full -mr-16 -mt-16 blur-2xl group-hover:scale-110 transition-transform duration-1000"></div>
             </div>
           )}
 
           {/* --- IMPORTANT BADGE --- */}
           {currentQ.isImportant && (
-            <div className="mb-4 flex justify-center animate-pulse">
-              <div className="flex items-center gap-1.5 bg-rose-500 text-white px-3.5 py-1.5 rounded-full text-xs font-black shadow-lg shadow-rose-500/40 border border-white/15">
-                <span className="w-2 h-2 rounded-full bg-white shadow-[0_0_8px_white]"></span>
-                <span className="tracking-widest uppercase">سؤال مهم جداً</span>
+            <div className="mb-4 flex justify-center">
+              <div className="flex items-center gap-2 bg-[#FF4A70]/20 text-[#FF4A70] px-4 py-1.5 rounded-full text-xs font-black shadow-[0_0_20px_rgba(255,74,112,0.3)] border border-[#FF4A70]/50 animate-pulse">
+                <span className="w-2 h-2 rounded-full bg-[#FF4A70] shadow-[0_0_8px_#FF4A70]"></span>
+                <span className="tracking-wider">⭐ سؤال مهم جداً</span>
               </div>
             </div>
           )}
 
           {currentSectionTitle === 'الترجمة إلى العربية' && (
             <div className="mb-4 flex justify-center">
-              <div className="flex items-center gap-1.5 bg-emerald-600 text-white px-4 py-1.5 rounded-full text-xs font-black shadow-lg shadow-emerald-500/40 border border-white/15">
-                <span className="w-2 h-2 rounded-full bg-white shadow-[0_0_8px_white]"></span>
-                <span className="tracking-wider">🗣️ ترجم العبارة التالية إلى اللغة العربية</span>
+              <div className="flex items-center gap-2 bg-[#00C8FF]/15 text-[#63D6FF] px-4 py-1.5 rounded-full text-xs font-black border border-[#00C8FF]/40">
+                <span>🗣️ ترجم العبارة التالية إلى اللغة العربية</span>
               </div>
             </div>
           )}
 
-          <h3 className="text-2xl md:text-3xl font-black text-white leading-snug mt-2 relative z-10 text-center drop-shadow-md">
+          <h3 className="text-xl sm:text-2xl md:text-3xl font-black text-white leading-relaxed mt-3 relative z-10 text-center drop-shadow-md">
             {currentQ.text}
           </h3>
 
@@ -627,36 +694,44 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
         </div>
 
         {/* --- OPTIONS --- */}
-        <div className="flex flex-col gap-4 relative">
+        <div className="flex flex-col gap-3 relative">
             
             {/* MCQ Options */}
             {currentQ.type === 'MCQ' && currentQ.options?.map((optText, optIdx) => {
                 const valStr = optIdx.toString();
                 const isSelected = currentAnswer === valStr;
                 const isCorrect = valStr === currentQ.correctAnswer;
+                const letters = ['أ', 'ب', 'ج', 'د', 'هـ', 'و'];
+                const letter = letters[optIdx] || String(optIdx + 1);
                 
                 let cardClass = `
-                  relative w-full p-5 rounded-2xl border flex items-center justify-between
-                  transition-all duration-300 ease-out select-none
+                  group relative w-full p-3.5 sm:p-4 rounded-2xl border-2 flex items-center justify-between gap-4
+                  transition-all duration-300 ease-out select-none overflow-hidden
                 `;
+                let badgeClass = 'w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center font-black text-base shrink-0 transition-all duration-300 border ';
                 let icon = null;
 
                 if (viewState === 'idle' || viewState === 'enter') {
-                  cardClass += " bg-white/5 border-white/10 hover:border-[#00C8FF]/50 hover:bg-[#00C8FF]/5 cursor-pointer active:scale-[0.99] text-white hover:translate-x-[-4px]";
+                  cardClass += " glass-card shine-sweep border-[#2EA8FF]/25 hover:border-[#00C8FF] hover:bg-[#1E6DFF]/15 cursor-pointer active:scale-[0.985] text-white hover:-translate-x-1.5 hover:shadow-[0_12px_30px_rgba(0,200,255,0.2)]";
+                  badgeClass += " bg-[#030817]/80 border-[#2EA8FF]/35 text-[#63D6FF] group-hover:bg-[#00C8FF] group-hover:text-[#030817] group-hover:scale-110";
                 } else if (isFeedbackPhase) {
                   if (isSelected) {
                     if (isCorrect) {
-                       cardClass += " bg-emerald-950/40 border-emerald-500 text-emerald-300 animate-pulse-scale z-10 shadow-[0_0_15px_rgba(16,185,129,0.3)] pr-4";
+                       cardClass += " bg-emerald-500/20 border-emerald-400 text-emerald-100 animate-pulse-scale z-10 shadow-[0_0_30px_rgba(16,185,129,0.45)]";
+                       badgeClass += " bg-emerald-500 border-emerald-300 text-white scale-110";
                        icon = <span className="text-2xl animate-enter-card shrink-0">✅</span>;
                     } else {
-                       cardClass += " bg-rose-950/40 border-rose-500 text-rose-350 animate-shake z-10 shadow-[0_0_15px_rgba(244,63,94,0.3)] pr-4";
+                       cardClass += " bg-[#FF4A70]/20 border-[#FF4A70] text-rose-100 animate-shake z-10 shadow-[0_0_30px_rgba(255,74,112,0.45)]";
+                       badgeClass += " bg-[#FF4A70] border-rose-300 text-white";
                        icon = <span className="text-2xl animate-enter-card shrink-0">❌</span>;
                     }
                   } else if (isCorrect) {
-                     cardClass += " bg-emerald-950/20 border-emerald-500/50 text-emerald-300/85 pr-4";
-                     icon = <span className="text-lg opacity-70 shrink-0">✅</span>;
+                     cardClass += " bg-emerald-500/15 border-emerald-400/75 text-emerald-200 shadow-[0_0_20px_rgba(16,185,129,0.25)]";
+                     badgeClass += " bg-emerald-500/30 border-emerald-400 text-emerald-200";
+                     icon = <span className="text-xl shrink-0">✅</span>;
                   } else {
-                     cardClass += " opacity-30 border-white/5 bg-transparent text-slate-500 line-through";
+                     cardClass += " opacity-30 border-white/5 bg-transparent text-slate-500 scale-[0.98]";
+                     badgeClass += " bg-white/5 border-white/10 text-slate-500";
                   }
                 }
 
@@ -664,18 +739,28 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
                   <div 
                     key={valStr}
                     className={cardClass}
-                    style={{ animationDelay: `${optIdx * 50}ms` }}
+                    style={{ animationDelay: `${optIdx * 55}ms` }}
                     onClick={() => handleOptionClick(currentQ, valStr)}
                   >
-                    <span className="text-lg font-bold pr-1">{optText}</span>
-                    {icon}
+                    {/* Radial flash when selected & correct */}
+                    {isFeedbackPhase && isSelected && isCorrect && (
+                      <span
+                        className="pointer-events-none absolute inset-0 rounded-2xl bg-emerald-400/20"
+                        style={{ animation: 'shockwaveBurst 0.65s ease-out forwards' }}
+                      />
+                    )}
+                    <div className="flex items-center gap-3.5 relative z-10 flex-1">
+                      <span className={badgeClass}>{letter}</span>
+                      <span className="text-base sm:text-lg font-bold leading-snug">{optText}</span>
+                    </div>
+                    <div className="relative z-10">{icon}</div>
                   </div>
                 );
             })}
 
             {/* TF Options */}
             {currentQ.type === 'TF' && (
-              <div className="flex flex-row gap-6 items-center justify-center mt-4 w-full">
+              <div className="grid grid-cols-2 gap-5 items-stretch justify-center mt-2 w-full">
                 {['false', 'true'].map((valStr) => {
                   const label = valStr === 'true' ? 'صح' : 'خطأ';
                   const iconChar = valStr === 'true' ? '✅' : '❌';
@@ -683,33 +768,33 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
                   const isCorrect = valStr === currentQ.correctAnswer;
                   
                   let btnClass = `
-                     flex-1 py-6 px-4 rounded-[1.5rem] border font-black text-2xl flex flex-col items-center gap-2
-                     transition-all duration-300 transform select-none cursor-pointer
+                     group relative py-8 px-5 rounded-[2rem] border font-black text-2xl md:text-3xl flex flex-col items-center justify-center gap-3
+                     transition-all duration-300 transform select-none cursor-pointer overflow-hidden shine-sweep
                   `;
 
                   const colorClass = valStr === 'true' 
-                    ? "bg-white/5 border-white/10 hover:bg-emerald-950/25 hover:border-emerald-500/35 text-emerald-400" 
-                    : "bg-white/5 border-white/10 hover:bg-rose-950/25 hover:border-rose-500/35 text-rose-450";
+                    ? "glass-card border-[#00C8FF]/30 hover:bg-emerald-500/15 hover:border-emerald-400 text-emerald-300" 
+                    : "glass-card border-[#FF4A70]/30 hover:bg-[#FF4A70]/15 hover:border-[#FF4A70] text-[#FF4A70]";
 
                   if (viewState === 'idle' || viewState === 'enter') {
-                     btnClass += ` ${colorClass} hover:-translate-y-1 active:scale-95 shadow-lg`;
+                     btnClass += ` ${colorClass} hover:-translate-y-2 active:scale-95 shadow-xl`;
                   } else if (isFeedbackPhase) {
                      if (isSelected) {
                         if (isCorrect) {
-                           btnClass += " bg-emerald-600 border-emerald-500 text-white animate-pulse-scale shadow-[0_0_15px_rgba(16,185,129,0.55)]";
+                           btnClass += " bg-emerald-600/85 border-emerald-300 text-white animate-pulse-scale shadow-[0_0_35px_rgba(16,185,129,0.65)] scale-[1.03]";
                         } else {
-                           btnClass += " bg-rose-600 border-rose-500 text-white animate-shake shadow-[0_0_15px_rgba(244,63,94,0.55)]";
+                           btnClass += " bg-[#D62E51]/85 border-[#FF4A70] text-white animate-shake shadow-[0_0_35px_rgba(255,74,112,0.65)]";
                         }
                      } else if (isCorrect) {
-                        btnClass += " bg-emerald-950/45 border-emerald-500/50 text-emerald-300 opacity-80 scale-95";
+                        btnClass += " bg-emerald-500/25 border-emerald-400 text-emerald-200 scale-95 shadow-[0_0_20px_rgba(16,185,129,0.3)]";
                      } else {
-                        btnClass += " opacity-20 scale-90 grayscale border-transparent bg-[#081A3A]/40";
+                        btnClass += " opacity-25 scale-90 grayscale border-transparent bg-[#081A3A]/40";
                      }
                   }
 
                   return (
                     <button key={valStr} className={btnClass} onClick={() => handleOptionClick(currentQ, valStr)}>
-                       <span className="text-4xl">{iconChar}</span>
+                       <span className="text-5xl group-hover:scale-125 transition-transform duration-300">{iconChar}</span>
                        <span>{label}</span>
                     </button>
                   );
@@ -719,16 +804,16 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
 
             {/* Essay Input */}
             {currentQ.type === 'ESSAY' && (
-               <div className="flex flex-col gap-4 animate-enter-card w-full">
-                 <div className="bg-slate-950/60 rounded-2xl p-2 border border-white/15 shadow-sm">
+               <div className="flex flex-col gap-4 animate-card-3d-in w-full">
+                 <div className="glass-panel rounded-3xl p-2 border border-[#2EA8FF]/35 focus-within:border-[#00C8FF] focus-within:shadow-[0_0_25px_rgba(0,200,255,0.25)] transition-all">
                     <textarea 
-                      className="w-full bg-transparent p-6 text-xl min-h-[200px] focus:outline-none text-white placeholder:text-slate-500 leading-relaxed text-right"
+                      className="w-full bg-transparent p-6 text-lg md:text-xl min-h-[210px] focus:outline-none text-white placeholder:text-slate-400 leading-relaxed text-right"
                       placeholder={currentSectionTitle === 'الترجمة إلى العربية' ? "اكتب الترجمة العربية للعبارة هنا..." : "اكتب إجابتك هنا..."}
                       onChange={(e) => handleEssayAnswer(currentQ.id, e.target.value)}
                       value={answers.find(a => a.questionId === currentQ.id)?.answer || ''}
                     />
                  </div>
-                 <button onClick={handleNextEssay} className="self-end px-10 py-4 neon-glow-btn-primary rounded-full font-black text-lg shadow-xl cursor-pointer">
+                 <button onClick={handleNextEssay} className="self-end px-10 py-4 neon-glow-btn-primary shine-sweep rounded-2xl font-black text-lg cursor-pointer">
                    التالي ←
                  </button>
                </div>

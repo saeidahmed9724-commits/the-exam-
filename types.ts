@@ -1,0 +1,65 @@
+export enum AppStep {
+  INTRO = 'INTRO',
+  GRADE_SELECTION = 'GRADE_SELECTION',
+  SUBJECT_SELECTION = 'SUBJECT_SELECTION',
+  MODE_SELECTION = 'MODE_SELECTION',
+  EXAM_MCQ = 'EXAM_MCQ',
+  EXAM_TF = 'EXAM_TF',
+  EXAM_ESSAY = 'EXAM_ESSAY',
+  GRADING = 'GRADING',
+  RESULT = 'RESULT',
+  ADMIN = 'ADMIN',
+  VIEW_QUESTIONS = 'VIEW_QUESTIONS'
+}
+
+export type Grade = '1' | '2' | '3';
+export type Subject = 'BUSINESS_ANALYTICS' | 'FINANCIAL_MANAGEMENT' | 'MIS' | 'FINANCIAL_ACCOUNTING' | 'ENGLISH' | 'PRODUCTION_OPERATIONS';
+export type QuestionType = 'MCQ' | 'TF' | 'ESSAY';
+export type ExamMode = 'FULL' | 'MCQ' | 'TF' | 'TRANSLATION';
+
+export interface Question {
+  id: string;
+  text: string;
+  type: QuestionType;
+  subject?: Subject; // Optional for backward compatibility or specifically for Grade 2
+  options?: string[]; // For MCQ
+  correctAnswer: string; // Index for MCQ/TF ("0", "1"...), Text for Essay
+  modelAnswer?: string; // For Essay (to help AI)
+  context?: string;
+  isImportant?: boolean;
+  media?: {
+    type: 'image' | 'video' | 'audio';
+    url: string;
+  };
+}
+
+export interface UserAnswer {
+  questionId: string;
+  answer: string;
+}
+
+export interface ExamConfig {
+  mcqCount: number;
+  tfCount: number;
+  essayCount: number;
+  passingScore: number;
+  questionTimer: number; // Seconds per question
+}
+
+export interface ExamResult {
+  totalScore: number;
+  maxScore: number;
+  mcqScore: number;
+  tfScore: number;
+  essayScore: number;
+  isPassed: boolean;
+  details: {
+    correctCount: number;
+    wrongCount: number;
+    wrongQuestions?: {
+      question: Question;
+      userAnswer: string;
+    }[];
+  };
+  feedback?: string;
+}

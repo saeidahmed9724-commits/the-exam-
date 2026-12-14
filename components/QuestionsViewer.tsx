@@ -1,0 +1,2045 @@
+import React, { useState } from 'react';
+import { Grade, Question, QuestionType, Subject } from '../types';
+
+interface QuestionsViewerProps {
+  questions: Question[];
+  onBack: () => void;
+  grade?: Grade | null;
+  subject?: Subject | null;
+}
+
+const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, grade, subject }) => {
+  const [activeTab, setActiveTab] = useState<QuestionType>(grade === '3' ? 'TF' : 'MCQ');
+  const [showSolutionModal, setShowSolutionModal] = useState<boolean>(false);
+  const [showSolutionModal16, setShowSolutionModal16] = useState<boolean>(false);
+  const [showSolutionModal18, setShowSolutionModal18] = useState<boolean>(false);
+  const [showSolutionModal19, setShowSolutionModal19] = useState<boolean>(false);
+  const [showSolutionModal20, setShowSolutionModal20] = useState<boolean>(false);
+  const [showSolutionModal21, setShowSolutionModal21] = useState<boolean>(false);
+  const [showSolutionModal22, setShowSolutionModal22] = useState<boolean>(false);
+  const [showSolutionModal23, setShowSolutionModal23] = useState<boolean>(false);
+  const [showSolutionModal24, setShowSolutionModal24] = useState<boolean>(false);
+  const [showSolutionModal25, setShowSolutionModal25] = useState<boolean>(false);
+  const [showSolutionModal26, setShowSolutionModal26] = useState<boolean>(false);
+  const [showSolutionModal27, setShowSolutionModal27] = useState<boolean>(false);
+  const [showSolutionModal31, setShowSolutionModal31] = useState<boolean>(false);
+  const [showSolutionModal33, setShowSolutionModal33] = useState<boolean>(false);
+  const [showSolutionModal34, setShowSolutionModal34] = useState<boolean>(false);
+  const [showSolutionModal42, setShowSolutionModal42] = useState<boolean>(false);
+  const [showSolutionModal43, setShowSolutionModal43] = useState<boolean>(false);
+  const [showSolutionModal44, setShowSolutionModal44] = useState<boolean>(false);
+  const [showSolutionModal57, setShowSolutionModal57] = useState<boolean>(false);
+  const [showSolutionModal55, setShowSolutionModal55] = useState<boolean>(false);
+  const [searchTerm, setSearchTerm] = useState<string>('');
+
+  const normalizeArabicText = (text: string): string => {
+    if (!text) return '';
+    return text
+      .replace(/[أإآا]/g, 'ا')
+      .replace(/ة/g, 'ه')
+      .replace(/[ىي]/g, 'ي')
+      .replace(/[\u064B-\u065F]/g, '') // Remove diacritics
+      .trim()
+      .toLowerCase();
+  };
+
+  const filteredQuestions = questions.filter(q => {
+    // 1. Filter by tab category
+    if (q.type !== activeTab) return false;
+    
+    // 2. Filter by search query if present
+    if (!searchTerm.trim()) return true;
+
+    const normalizedQuery = normalizeArabicText(searchTerm);
+    const normalizedText = normalizeArabicText(q.text);
+    const normalizedContext = q.context ? normalizeArabicText(q.context) : '';
+    const normalizedOptions = q.options ? q.options.map(normalizeArabicText).join(' ') : '';
+    
+    return (
+      normalizedText.includes(normalizedQuery) ||
+      normalizedContext.includes(normalizedQuery) ||
+      normalizedOptions.includes(normalizedQuery)
+    );
+  });
+
+  const isBusinessAnalytics = grade === '2' && (subject === 'BUSINESS_ANALYTICS' || subject === 'FINANCIAL_ACCOUNTING');
+
+  const getOriginalIndex = (qId: string): number => {
+    const originalArray = questions.filter(q => q.type === activeTab);
+    const originalIdx = originalArray.findIndex(q => q.id === qId);
+    return originalIdx !== -1 ? originalIdx + 1 : 1;
+  };
+
+  return (
+    <div className="w-full max-w-4xl mx-auto animate-enter-card flex flex-col gap-6 h-full pb-10 text-right">
+      <div className="flex items-center justify-between bg-[#081A3A]/90 backdrop-blur-md p-4 rounded-2xl border border-white/15 shadow-xl">
+        <button 
+          onClick={onBack}
+          className="flex items-center gap-2 text-white hover:text-[#00C8FF] transition-colors bg-white/5 border border-white/10 px-4 py-2 rounded-xl cursor-pointer"
+        >
+          <svg xmlns="http://www.w3.org/2500/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+            <line x1="19" y1="12" x2="5" y2="12"></line>
+            <polyline points="12 19 5 12 12 5"></polyline>
+          </svg>
+          <span className="font-bold">رجوع</span>
+        </button>
+        <h2 className="text-2xl font-black text-white">بنك الأسئلة بالإجابات</h2>
+        <div className="w-20"></div> {/* Spacer */}
+      </div>
+
+      <div className="flex bg-white/5 p-1 rounded-2xl border border-white/10 backdrop-blur-sm self-center">
+        {grade !== '3' && (
+          <button
+            onClick={() => setActiveTab('MCQ')}
+            className={`px-8 py-3 rounded-xl font-bold transition-all cursor-pointer ${
+              activeTab === 'MCQ' 
+              ? 'bg-[#1E6DFF] text-white shadow-lg shadow-[#1E6DFF]/30' 
+              : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            الاختيارات (MCQ)
+          </button>
+        )}
+        <button
+          onClick={() => setActiveTab('TF')}
+          className={`px-8 py-3 rounded-xl font-bold transition-all cursor-pointer ${
+            activeTab === 'TF' 
+            ? 'bg-[#1E6DFF] text-white shadow-lg shadow-[#1E6DFF]/30' 
+            : 'text-slate-400 hover:text-white'
+          }`}
+        >
+          صح و غلط (T/F)
+        </button>
+        {questions.some(q => q.type === 'ESSAY') && (
+          <button
+            onClick={() => setActiveTab('ESSAY')}
+            className={`px-8 py-3 rounded-xl font-bold transition-all cursor-pointer ${
+              activeTab === 'ESSAY' 
+              ? 'bg-[#1E6DFF] text-white shadow-lg shadow-[#1E6DFF]/30' 
+              : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            {subject === 'ENGLISH' ? 'الترجمة' : 'الأسئلة المقالية'}
+          </button>
+        )}
+      </div>
+
+      {/* Search Input */}
+      <div className="w-full max-w-xl mx-auto relative group px-4 md:px-0">
+        <div className="absolute inset-y-0 right-0 flex items-center pr-4 md:pr-5 pointer-events-none text-slate-400 group-focus-within:text-[#00C8FF] transition-colors">
+          <svg className="w-5 h-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
+        </div>
+        <input
+          type="text"
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          placeholder="ابحث بكلمة أو حرف من السؤال أو الخيارات..."
+          className="w-full bg-[#081A3A]/80 border border-white/10 rounded-2xl py-3.5 pr-12 pl-12 text-white placeholder-slate-400 focus:outline-none focus:border-[#00C8FF] focus:ring-2 focus:ring-[#00C8FF]/20 text-right font-medium transition-all duration-300 shadow-lg text-sm md:text-base"
+        />
+        {searchTerm && (
+          <button
+            onClick={() => setSearchTerm('')}
+            className="absolute inset-y-0 left-0 flex items-center pl-4 text-slate-400 hover:text-white transition-colors cursor-pointer hover:bg-white/5 px-3 rounded-l-2xl"
+          >
+            ✕
+          </button>
+        )}
+      </div>
+
+      <div className="flex-1 overflow-y-auto pr-2 space-y-4 custom-scrollbar max-h-[65vh]">
+        {filteredQuestions.length === 0 ? (
+          <div className="text-center py-20 text-slate-400 bg-white/5 border border-white/5 rounded-2xl p-6">
+            {searchTerm.trim() ? (
+              <div className="space-y-3">
+                <span className="text-4xl">🔍</span>
+                <p className="text-lg font-black text-slate-300">لا توجد نتائج تطابق بحثك عن "{searchTerm}"</p>
+                <p className="text-sm text-slate-500">تأكد من كتابة الكلمات بشكل صحيح أو جرب كلمات بحث أخرى</p>
+                <button 
+                  onClick={() => setSearchTerm('')}
+                  className="mt-2 text-xs text-[#00C8FF] hover:underline font-bold"
+                >
+                  إعادة تعيين البحث
+                </button>
+              </div>
+            ) : (
+              'لا توجد أسئلة مضافة لهذا القسم حالياً.'
+            )}
+          </div>
+        ) : (
+          filteredQuestions.map((q, idx) => (
+            <div key={q.id} className="bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl p-6 shadow-lg hover:border-white/20 transition-all group max-w-full">
+              <div className="flex gap-4 items-start">
+                <span className="bg-white/5 border border-white/10 text-[#00C8FF] rounded-lg w-8 h-8 flex items-center justify-center text-sm font-mono shrink-0">
+                  {getOriginalIndex(q.id)}
+                </span>
+                <div className="flex-1 space-y-4 text-right">
+                  {q.context && (
+                    <div className="p-4 bg-[#00C8FF]/10 border-r-4 border-[#00C8FF] rounded-xl text-[#C7D4F5] text-sm leading-relaxed whitespace-pre-wrap">
+                      <div className="flex items-center gap-2 mb-1 opacity-75 font-bold">
+                        <span>📋</span>
+                        <span>معطيات السؤال:</span>
+                      </div>
+                      {q.context}
+                    </div>
+                  )}
+                  <div className="flex items-center gap-3">
+                    <h4 className="text-xl font-bold text-white leading-relaxed flex-1">{q.text}</h4>
+                    {q.isImportant && (
+                      <span className="shrink-0 bg-rose-500 text-white text-[10px] font-black px-2.5 py-1 rounded-full animate-pulse shadow-lg shadow-rose-500/20 border border-white/10">مهم</span>
+                    )}
+                  </div>
+                  
+                  {q.type === 'MCQ' && q.options && (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-right">
+                      {q.options.map((opt, i) => {
+                        const isCorrect = i.toString() === q.correctAnswer;
+                        return (
+                          <div 
+                            key={i} 
+                            className={`p-3.6 rounded-xl border text-right transition-all flex justify-between items-center ${
+                              isCorrect 
+                              ? 'bg-emerald-950/20 border-emerald-500/50 text-emerald-300 ring-1 ring-emerald-500/30' 
+                              : 'bg-white/5 border-white/10 text-[#C7D4F5]'
+                            }`}
+                          >
+                            <span>
+                              <span className="ml-2 opacity-50 text-xs">[{'ABCD'[i]}]</span>
+                              {opt}
+                            </span>
+                            {isCorrect && <span className="mr-2">✅</span>}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {q.type === 'TF' && (
+                    <div className="flex gap-4">
+                      <div className={`px-6 py-3 rounded-xl border font-bold flex items-center gap-2 ${
+                        q.correctAnswer === 'true' 
+                        ? 'bg-emerald-950/20 border-emerald-500/50 text-emerald-300' 
+                        : 'bg-white/5 border-white/10 text-[#C7D4F5] opacity-50 shrink-0'
+                      }`}>
+                        <span>صح</span>
+                        {q.correctAnswer === 'true' && <span>✅</span>}
+                      </div>
+                      <div className={`px-6 py-3 rounded-xl border font-bold flex items-center gap-2 ${
+                        q.correctAnswer === 'false' 
+                        ? 'bg-emerald-950/20 border-emerald-500/50 text-emerald-300' 
+                        : 'bg-white/5 border-white/10 text-[#C7D4F5] opacity-50 shrink-0'
+                      }`}>
+                        <span>خطأ</span>
+                        {q.correctAnswer === 'false' && <span>✅</span>}
+                      </div>
+                    </div>
+                  )}
+
+                  {q.type === 'ESSAY' && (
+                    <div className="space-y-4">
+                      <div className="p-5 rounded-2xl bg-emerald-950/20 border border-emerald-500/30 text-[#C7D4F5] font-sans">
+                        <div className="flex items-center gap-2 mb-2 text-emerald-400 font-bold">
+                          <span>📝</span>
+                          <span>{subject === 'ENGLISH' ? 'الترجمة النموذجية لتقييم الـ AI:' : 'الإجابة النموذجية المعتمدة:'}</span>
+                        </div>
+                        <div className="text-lg leading-relaxed whitespace-pre-wrap">{q.correctAnswer}</div>
+                      </div>
+                      {q.modelAnswer && q.modelAnswer !== q.correctAnswer && (
+                        <div className="p-5 rounded-2xl bg-white/5 border border-white/10 text-slate-300 font-sans">
+                          <div className="flex items-center gap-2 mb-2 text-indigo-300 font-bold">
+                            <span>💡</span>
+                            <span>شرح أو إجابة نموذجية إضافية:</span>
+                          </div>
+                          <div className="text-base leading-relaxed whitespace-pre-wrap">{q.modelAnswer}</div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {q.id === 'fa_mcq_16' && (
+                    <div className="mt-4 flex justify-end">
+                      <button
+                        onClick={() => setShowSolutionModal16(true)}
+                        className="flex items-center gap-2 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs md:text-sm px-5 py-2.5 rounded-xl transition-all duration-300 transform active:scale-95 shadow-lg shadow-cyan-500/20 cursor-pointer border border-[#00C8FF]/20"
+                      >
+                        <span className="text-base">💡</span>
+                        <span>شرح الحل بالخطوات (اضغط هنا)</span>
+                      </button>
+                    </div>
+                  )}
+
+                  {q.id === 'fa_mcq_18' && (
+                    <div className="mt-4 flex justify-end">
+                      <button
+                        onClick={() => setShowSolutionModal18(true)}
+                        className="flex items-center gap-2 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs md:text-sm px-5 py-2.5 rounded-xl transition-all duration-300 transform active:scale-95 shadow-lg shadow-cyan-500/20 cursor-pointer border border-[#00C8FF]/20"
+                      >
+                        <span className="text-base">💡</span>
+                        <span>شرح الحل بالخطوات (اضغط هنا)</span>
+                      </button>
+                    </div>
+                  )}
+
+                  {q.id === 'fa_mcq_19' && (
+                    <div className="mt-4 flex justify-end">
+                      <button
+                        onClick={() => setShowSolutionModal19(true)}
+                        className="flex items-center gap-2 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs md:text-sm px-5 py-2.5 rounded-xl transition-all duration-300 transform active:scale-95 shadow-lg shadow-cyan-500/20 cursor-pointer border border-[#00C8FF]/20"
+                      >
+                        <span className="text-base">💡</span>
+                        <span>شرح الحل بالخطوات (اضغط هنا)</span>
+                      </button>
+                    </div>
+                  )}
+
+                  {q.id === 'fa_mcq_20' && (
+                    <div className="mt-4 flex justify-end">
+                      <button
+                        onClick={() => setShowSolutionModal20(true)}
+                        className="flex items-center gap-2 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs md:text-sm px-5 py-2.5 rounded-xl transition-all duration-300 transform active:scale-95 shadow-lg shadow-cyan-500/20 cursor-pointer border border-[#00C8FF]/20"
+                      >
+                        <span className="text-base">💡</span>
+                        <span>شرح الحل بالخطوات (اضغط هنا)</span>
+                      </button>
+                    </div>
+                  )}
+
+                  {q.id === 'fa_mcq_21' && (
+                    <div className="mt-4 flex justify-end">
+                      <button
+                        onClick={() => setShowSolutionModal21(true)}
+                        className="flex items-center gap-2 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs md:text-sm px-5 py-2.5 rounded-xl transition-all duration-300 transform active:scale-95 shadow-lg shadow-cyan-500/20 cursor-pointer border border-[#00C8FF]/20"
+                      >
+                        <span className="text-base">💡</span>
+                        <span>شرح الحل بالخطوات (اضغط هنا)</span>
+                      </button>
+                    </div>
+                  )}
+
+                  {q.id === 'fa_mcq_22' && (
+                    <div className="mt-4 flex justify-end">
+                      <button
+                        onClick={() => setShowSolutionModal22(true)}
+                        className="flex items-center gap-2 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs md:text-sm px-5 py-2.5 rounded-xl transition-all duration-300 transform active:scale-95 shadow-lg shadow-cyan-500/20 cursor-pointer border border-[#00C8FF]/20"
+                      >
+                        <span className="text-base">💡</span>
+                        <span>شرح الحل بالخطوات (اضغط هنا)</span>
+                      </button>
+                    </div>
+                  )}
+
+                  {q.id === 'fa_mcq_23' && (
+                    <div className="mt-4 flex justify-end">
+                      <button
+                        onClick={() => setShowSolutionModal23(true)}
+                        className="flex items-center gap-2 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs md:text-sm px-5 py-2.5 rounded-xl transition-all duration-300 transform active:scale-95 shadow-lg shadow-cyan-500/20 cursor-pointer border border-[#00C8FF]/20"
+                      >
+                        <span className="text-base">💡</span>
+                        <span>شرح الحل بالخطوات (اضغط هنا)</span>
+                      </button>
+                    </div>
+                  )}
+
+                  {q.id === 'fa_mcq_24' && (
+                    <div className="mt-4 flex justify-end">
+                      <button
+                        onClick={() => setShowSolutionModal24(true)}
+                        className="flex items-center gap-2 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs md:text-sm px-5 py-2.5 rounded-xl transition-all duration-300 transform active:scale-95 shadow-lg shadow-cyan-500/20 cursor-pointer border border-[#00C8FF]/20"
+                      >
+                        <span className="text-base">💡</span>
+                        <span>شرح الحل بالخطوات (اضغط هنا)</span>
+                      </button>
+                    </div>
+                  )}
+
+                  {q.id === 'fa_mcq_25' && (
+                    <div className="mt-4 flex justify-end">
+                      <button
+                        onClick={() => setShowSolutionModal25(true)}
+                        className="flex items-center gap-2 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs md:text-sm px-5 py-2.5 rounded-xl transition-all duration-300 transform active:scale-95 shadow-lg shadow-cyan-500/20 cursor-pointer border border-[#00C8FF]/20"
+                      >
+                        <span className="text-base">💡</span>
+                        <span>شرح الحل بالخطوات (اضغط هنا)</span>
+                      </button>
+                    </div>
+                  )}
+
+                  {q.id === 'fa_mcq_26' && (
+                    <div className="mt-4 flex justify-end">
+                      <button
+                        onClick={() => setShowSolutionModal26(true)}
+                        className="flex items-center gap-2 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs md:text-sm px-5 py-2.5 rounded-xl transition-all duration-300 transform active:scale-95 shadow-lg shadow-cyan-500/20 cursor-pointer border border-[#00C8FF]/20"
+                      >
+                        <span className="text-base">💡</span>
+                        <span>شرح الحل بالخطوات (اضغط هنا)</span>
+                      </button>
+                    </div>
+                  )}
+
+                  {q.id === 'fa_mcq_27' && (
+                    <div className="mt-4 flex justify-end">
+                      <button
+                        onClick={() => setShowSolutionModal27(true)}
+                        className="flex items-center gap-2 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs md:text-sm px-5 py-2.5 rounded-xl transition-all duration-300 transform active:scale-95 shadow-lg shadow-cyan-500/20 cursor-pointer border border-[#00C8FF]/20"
+                      >
+                        <span className="text-base">💡</span>
+                        <span>شرح الحل بالخطوات (اضغط هنا)</span>
+                      </button>
+                    </div>
+                  )}
+
+                  {q.id === 'fa_mcq_31' && (
+                    <div className="mt-4 flex justify-end">
+                      <button
+                        onClick={() => setShowSolutionModal31(true)}
+                        className="flex items-center gap-2 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs md:text-sm px-5 py-2.5 rounded-xl transition-all duration-300 transform active:scale-95 shadow-lg shadow-cyan-500/20 cursor-pointer border border-[#00C8FF]/20"
+                      >
+                        <span className="text-base">💡</span>
+                        <span>شرح الحل بالخطوات (اضغط هنا)</span>
+                      </button>
+                    </div>
+                  )}
+
+                  {q.id === 'fa_mcq_32' && (
+                    <div className="mt-4 flex justify-end">
+                      <button
+                        onClick={() => setShowSolutionModal(true)}
+                        className="flex items-center gap-2 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs md:text-sm px-5 py-2.5 rounded-xl transition-all duration-300 transform active:scale-95 shadow-lg shadow-cyan-500/20 cursor-pointer border border-[#00C8FF]/20"
+                      >
+                        <span className="text-base">💡</span>
+                        <span>شرح الحل بالخطوات (اضغط هنا)</span>
+                      </button>
+                    </div>
+                  )}
+
+                  {q.id === 'fa_mcq_33' && (
+                    <div className="mt-4 flex justify-end">
+                      <button
+                        onClick={() => setShowSolutionModal33(true)}
+                        className="flex items-center gap-2 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs md:text-sm px-5 py-2.5 rounded-xl transition-all duration-300 transform active:scale-95 shadow-lg shadow-cyan-500/20 cursor-pointer border border-[#00C8FF]/20"
+                      >
+                        <span className="text-base">💡</span>
+                        <span>شرح الحل بالخطوات (اضغط هنا)</span>
+                      </button>
+                    </div>
+                  )}
+
+                  {q.id === 'fa_mcq_34' && (
+                    <div className="mt-4 flex justify-end">
+                      <button
+                        onClick={() => setShowSolutionModal34(true)}
+                        className="flex items-center gap-2 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs md:text-sm px-5 py-2.5 rounded-xl transition-all duration-300 transform active:scale-95 shadow-lg shadow-cyan-500/20 cursor-pointer border border-[#00C8FF]/20"
+                      >
+                        <span className="text-base">💡</span>
+                        <span>شرح الحل بالخطوات (اضغط هنا)</span>
+                      </button>
+                    </div>
+                  )}
+
+                  {q.id === 'fa_mcq_42' && (
+                    <div className="mt-4 flex justify-end">
+                      <button
+                        onClick={() => setShowSolutionModal42(true)}
+                        className="flex items-center gap-2 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs md:text-sm px-5 py-2.5 rounded-xl transition-all duration-300 transform active:scale-95 shadow-lg shadow-cyan-500/20 cursor-pointer border border-[#00C8FF]/20"
+                      >
+                        <span className="text-base">💡</span>
+                        <span>شرح الحل بالخطوات (اضغط هنا)</span>
+                      </button>
+                    </div>
+                  )}
+
+                  {q.id === 'fa_mcq_43' && (
+                    <div className="mt-4 flex justify-end">
+                      <button
+                        onClick={() => setShowSolutionModal43(true)}
+                        className="flex items-center gap-2 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs md:text-sm px-5 py-2.5 rounded-xl transition-all duration-300 transform active:scale-95 shadow-lg shadow-cyan-500/20 cursor-pointer border border-[#00C8FF]/20"
+                      >
+                        <span className="text-base">💡</span>
+                        <span>شرح الحل بالخطوات (اضغط هنا)</span>
+                      </button>
+                    </div>
+                  )}
+
+                  {q.id === 'fa_mcq_44' && (
+                    <div className="mt-4 flex justify-end">
+                      <button
+                        onClick={() => setShowSolutionModal44(true)}
+                        className="flex items-center gap-2 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs md:text-sm px-5 py-2.5 rounded-xl transition-all duration-300 transform active:scale-95 shadow-lg shadow-cyan-500/20 cursor-pointer border border-[#00C8FF]/20"
+                      >
+                        <span className="text-base">💡</span>
+                        <span>شرح الحل بالخطوات (اضغط هنا)</span>
+                      </button>
+                    </div>
+                  )}
+
+                  {q.id === 'fa_mcq_55' && (
+                    <div className="mt-4 flex justify-end">
+                      <button
+                        onClick={() => setShowSolutionModal55(true)}
+                        className="flex items-center gap-2 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs md:text-sm px-5 py-2.5 rounded-xl transition-all duration-300 transform active:scale-95 shadow-lg shadow-cyan-500/20 cursor-pointer border border-[#00C8FF]/20"
+                      >
+                        <span className="text-base">💡</span>
+                        <span>شرح الحل بالخطوات (اضغط هنا)</span>
+                      </button>
+                    </div>
+                  )}
+
+                  {q.id === 'fa_mcq_57' && (
+                    <div className="mt-4 flex justify-end">
+                      <button
+                        onClick={() => setShowSolutionModal57(true)}
+                        className="flex items-center gap-2 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs md:text-sm px-5 py-2.5 rounded-xl transition-all duration-300 transform active:scale-95 shadow-lg shadow-cyan-500/20 cursor-pointer border border-[#00C8FF]/20"
+                      >
+                        <span className="text-base">💡</span>
+                        <span>شرح الحل بالخطوات (اضغط هنا)</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
+      {/* Solution Steps Modal for Question 32 */}
+      {showSolutionModal && (
+        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center z-[150] p-4 animate-fade-in text-right" dir="rtl">
+          <div className="bg-[#0c1f40] border border-white/10 rounded-2xl p-6 md:p-8 max-w-lg w-full shadow-2xl relative max-h-[90vh] overflow-y-auto custom-scrollbar">
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
+              <div className="flex items-center gap-2.5">
+                <span className="text-3xl">💡</span>
+                <div className="text-right">
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#00C8FF]">خطوات حل مسألة هامش الأمان</h3>
+                  <p className="text-[11px] text-slate-400">تابع الخطوات الرياضية والمنطقية للوصول للحل الصحيح</p>
+                </div>
+              </div>
+              <button 
+                onClick={() => setShowSolutionModal(false)}
+                className="text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Steps list */}
+            <div className="space-y-5 text-slate-200 text-sm">
+              <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
+                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                  <span className="text-lg">1️⃣</span> نحسب ربح الوحدة (هامش المساهمة)
+                </h5>
+                <p className="leading-relaxed text-slate-300">
+                  كل وحدة تُباع بسعر <strong className="text-white font-black text-base">9 جنيه</strong>، وتكلفتها المتغيرة <strong className="text-white font-black text-base">6 جنيه</strong>.
+                </p>
+                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-[#00C8FF] text-xl font-black border border-white/5">
+                  9 − 6 = 3 جنيه
+                </div>
+                <span className="text-slate-400 text-xs text-right block">يعني كل وحدة تساهم بـ 3 جنيه في تغطية التكاليف الثابتة.</span>
+              </div>
+
+              <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
+                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                  <span className="text-lg">2️⃣</span> نحسب نقطة التعادل
+                </h5>
+                <p className="leading-relaxed text-slate-300">
+                  نقطة التعادل هي عدد الوحدات التي تغطي التكاليف الثابتة فقط دون ربح أو خسارة. التكاليف الثابتة تبلغ <strong className="text-white font-black">54,000 جنيه</strong>.
+                </p>
+                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-[#00C8FF] text-xl font-black border border-white/5">
+                  54,000 ÷ 3 = 18,000 وحدة
+                </div>
+                <span className="text-slate-400 text-xs text-right block">يعني لازم الشركة تبيع 18,000 وحدة على الأقل حتى لا تخسر.</span>
+              </div>
+
+              <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
+                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                  <span className="text-lg">3️⃣</span> نحسب المبيعات الفعلية بالوحدات
+                </h5>
+                <p className="leading-relaxed text-slate-300">
+                  المبيعات الفعلية الإجمالية قيمتها <strong className="text-white font-black">180,000 جنيه</strong> وسعر بيع الوحدة <strong className="text-white font-black">9 جنيه</strong>.
+                </p>
+                <p className="text-xs text-slate-300 mt-2 font-bold select-none text-right block">عدد الوحدات المباعة:</p>
+                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-[#00C8FF] text-xl font-black border border-white/5">
+                  180,000 ÷ 9 = 20,000 وحدة
+                </div>
+              </div>
+
+              <div className="bg-[#102a45]/60 p-4 rounded-xl border border-[#00C8FF]/30 select-none">
+                <h5 className="font-extrabold text-emerald-400 mb-2 text-base flex items-center gap-1.5">
+                  <span className="text-lg">4️⃣</span> نحسب هامش الأمان
+                </h5>
+                <p className="text-xs text-slate-300 mb-2">
+                  هامش الأمان يمثل الفرق بين المبيعات الفعلية ومبيعات التعادل:
+                </p>
+                <div className="bg-black/50 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-emerald-400 text-lg font-bold border border-white/10">
+                  هامش الأمان = المبيعات الفعلية − مبيعات التعادل
+                </div>
+                <div className="bg-emerald-500/20 text-emerald-200 py-3 rounded-lg text-center font-bold text-2xl border border-emerald-500/30">
+                  20,000 − 18,000 = 2,000 وحدة
+                </div>
+              </div>
+            </div>
+
+            {/* Footer action */}
+            <div className="mt-8 pt-4 border-t border-white/10 flex justify-end">
+              <button
+                onClick={() => setShowSolutionModal(false)}
+                className="bg-gradient-to-r from-blue-600 to-[#1E6DFF] hover:from-blue-500 hover:to-[#00C8FF] text-white px-8 py-3 rounded-xl font-bold cursor-pointer transition-all duration-300 shadow-lg shadow-blue-600/20 w-full sm:w-auto text-center"
+              >
+                فهمت الطريقة، إغلاق
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Solution Steps Modal for Question 16 */}
+      {showSolutionModal16 && (
+        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center z-[150] p-4 animate-fade-in text-right" dir="rtl">
+          <div className="bg-[#0c1f40] border border-white/10 rounded-2xl p-6 md:p-8 max-w-lg w-full shadow-2xl relative max-h-[90vh] overflow-y-auto custom-scrollbar">
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
+              <div className="flex items-center gap-2.5">
+                <span className="text-3xl">💡</span>
+                <div className="text-right">
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#00C8FF]">خطوات حل التكاليف الثابتة</h3>
+                  <p className="text-[11px] text-slate-400">تابع الخطوات الرياضية والمنطقية للوصول للحل الصحيح</p>
+                </div>
+              </div>
+              <button 
+                onClick={() => setShowSolutionModal16(false)}
+                className="text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Inputs / المعطيات */}
+            <div className="bg-white/5 p-4 rounded-xl border border-white/5 mb-5 text-slate-300 space-y-1">
+              <h5 className="font-extrabold text-amber-400 mb-2 border-b border-white/5 pb-1">📋 المعطيات:</h5>
+              <div>👤 عدد الوحدات المباعة = <span className="text-white font-bold">3,000 وحدة</span></div>
+              <div>💰 سعر بيع الوحدة = <span className="text-white font-bold">100 جنيه</span></div>
+              <div>📉 التكلفة المتغيرة للوحدة = <span className="text-white font-bold">60 جنيه</span></div>
+              <div>💵 صافي الدخل = <span className="text-white font-bold">50,000 جنيه</span></div>
+            </div>
+
+            {/* Steps list */}
+            <div className="space-y-5 text-slate-200 text-sm">
+              <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
+                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                  <span className="text-lg">1️⃣</span> نحسب إجمالي المبيعات
+                </h5>
+                <p className="leading-relaxed text-slate-300">
+                  إجمالي المبيعات = عدد الوحدات × سعر البيع
+                </p>
+                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-[#00C8FF] text-xl font-black border border-white/5">
+                  3,000 × 100 = 300,000 جنيه
+                </div>
+              </div>
+
+              <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
+                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                  <span className="text-lg">2️⃣</span> نحسب إجمالي التكاليف المتغيرة
+                </h5>
+                <p className="leading-relaxed text-slate-300">
+                  إجمالي التكاليف المتغيرة = عدد الوحدات × التكلفة المتغيرة للوحدة
+                </p>
+                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-[#00C8FF] text-xl font-black border border-white/5">
+                  3,000 × 60 = 180,000 جنيه
+                </div>
+              </div>
+
+              <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
+                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                  <span className="text-lg">3️⃣</span> نحسب هامش المساهمة
+                </h5>
+                <p className="leading-relaxed text-slate-300">
+                  هامش المساهمة = إجمالي المبيعات − إجمالي التكاليف المتغيرة
+                </p>
+                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-[#00C8FF] text-xl font-black border border-white/5">
+                  300,000 − 180,000 = 120,000 جنيه
+                </div>
+                <div className="text-xs text-slate-400 mt-2">
+                  💡 أو مباشرة بضرب هامش مساهمة الوحدة:
+                  <div className="font-mono bg-black/25 p-1 mt-1 rounded text-center text-slate-300 font-bold border border-white/5">
+                    (100 − 60) × 3,000 = 40 × 3,000 = 120,000 جنيه
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-[#102a45]/60 p-4 rounded-xl border border-[#00C8FF]/30 select-none">
+                <h5 className="font-extrabold text-emerald-400 mb-2 text-base flex items-center gap-1.5">
+                  <span className="text-lg">4️⃣</span> نستخدم معادلة صافي الدخل
+                </h5>
+                <p className="text-xs text-slate-300 mb-2">
+                  صافي الدخل = هامش المساهمة − التكاليف الثابتة
+                </p>
+                <div className="bg-black/50 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-emerald-400 text-base font-bold border border-white/10">
+                  50,000 = 120,000 − التكاليف الثابتة
+                </div>
+                <p className="text-xs text-slate-300 mb-2">
+                  إذن، التكاليف الثابتة = 120,000 − 50,000
+                </p>
+                <div className="bg-emerald-500/20 text-emerald-200 py-3 rounded-lg text-center font-bold text-2xl border border-emerald-500/30">
+                  التكاليف الثابتة = 70,000 جنيه
+                </div>
+              </div>
+            </div>
+
+            {/* Footer action */}
+            <div className="mt-8 pt-4 border-t border-white/10 flex justify-end">
+              <button
+                onClick={() => setShowSolutionModal16(false)}
+                className="bg-gradient-to-r from-blue-600 to-[#1E6DFF] hover:from-blue-500 hover:to-[#00C8FF] text-white px-8 py-3 rounded-xl font-bold cursor-pointer transition-all duration-300 shadow-lg shadow-blue-600/20 w-full sm:w-auto text-center"
+              >
+                فهمت الطريقة، إغلاق
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Solution Steps Modal for Question 18 */}
+      {showSolutionModal18 && (
+        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center z-[150] p-4 animate-fade-in text-right" dir="rtl">
+          <div className="bg-[#0c1f40] border border-white/10 rounded-2xl p-6 md:p-8 max-w-lg w-full shadow-2xl relative max-h-[90vh] overflow-y-auto custom-scrollbar">
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
+              <div className="flex items-center gap-2.5">
+                <span className="text-3xl">💡</span>
+                <div className="text-right">
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#00C8FF]">خطوات حساب نسبة هامش المساهمة</h3>
+                  <p className="text-[11px] text-slate-400">تابع الخطوات الرياضية والمنطقية للوصول للحل الصحيح</p>
+                </div>
+              </div>
+              <button 
+                onClick={() => setShowSolutionModal18(false)}
+                className="text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Inputs / المعطيات */}
+            <div className="bg-white/5 p-4 rounded-xl border border-white/5 mb-5 text-slate-300 space-y-1">
+              <h5 className="font-extrabold text-amber-400 mb-2 border-b border-white/5 pb-1">📋 المعطيات:</h5>
+              <div>👤 إجمالي المبيعات = <span className="text-white font-bold">500,000 جنيه</span></div>
+              <div>📉 التكاليف المتغيرة = <span className="text-white font-bold">310,000 جنيه</span></div>
+              <div>🏢 التكاليف الثابتة = <span className="text-teal-400 font-bold">40,000 جنيه</span> <span className="text-xs text-slate-400">(ليس لها دور في حساب هذه النسبة)</span></div>
+            </div>
+
+            {/* Steps list */}
+            <div className="space-y-5 text-slate-200 text-sm">
+              <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
+                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                  <span className="text-lg">1️⃣</span> نحسب هامش المساهمة
+                </h5>
+                <p className="leading-relaxed text-slate-300">
+                  هامش المساهمة = المبيعات − التكاليف المتغيرة
+                </p>
+                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-[#00C8FF] text-xl font-black border border-white/5">
+                  500,000 − 310,000 = 190,000 جنيه
+                </div>
+              </div>
+
+              <div className="bg-[#102a45]/60 p-4 rounded-xl border border-[#00C8FF]/30 select-none">
+                <h5 className="font-extrabold text-emerald-400 mb-2 text-base flex items-center gap-1.5">
+                  <span className="text-lg">2️⃣</span> نحسب نسبة هامش المساهمة
+                </h5>
+                <p className="text-xs text-slate-300 mb-2">
+                  نسبة هامش المساهمة = (هامش المساهمة ÷ المبيعات) × 100
+                </p>
+                <div className="bg-black/50 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-emerald-400 text-base font-bold border border-white/10">
+                  (190,000 ÷ 500,000) × 100
+                </div>
+                <p className="text-xs text-slate-300 mb-2 font-mono text-center">
+                  0.38 × 100
+                </p>
+                <div className="bg-emerald-500/20 text-emerald-200 py-3 rounded-lg text-center font-bold text-2xl border border-emerald-500/30">
+                  = 38%
+                </div>
+              </div>
+            </div>
+
+            {/* Footer action */}
+            <div className="mt-8 pt-4 border-t border-white/10 flex justify-end">
+              <button
+                onClick={() => setShowSolutionModal18(false)}
+                className="bg-gradient-to-r from-blue-600 to-[#1E6DFF] hover:from-blue-500 hover:to-[#00C8FF] text-white px-8 py-3 rounded-xl font-bold cursor-pointer transition-all duration-300 shadow-lg shadow-blue-600/20 w-full sm:w-auto text-center"
+              >
+                فهمت الطريقة، إغلاق
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Solution Steps Modal for Question 19 */}
+      {showSolutionModal19 && (
+        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center z-[150] p-4 animate-fade-in text-right" dir="rtl">
+          <div className="bg-[#0c1f40] border border-white/10 rounded-2xl p-6 md:p-8 max-w-lg w-full shadow-2xl relative max-h-[90vh] overflow-y-auto custom-scrollbar">
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
+              <div className="flex items-center gap-2.5">
+                <span className="text-3xl">💡</span>
+                <div className="text-right">
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#00C8FF]">خطوات حساب نقطة التعادل بالوحدات</h3>
+                  <p className="text-[11px] text-slate-400">تابع الخطوات الرياضية والمنطقية للوصول للحل الصحيح</p>
+                </div>
+              </div>
+              <button 
+                onClick={() => setShowSolutionModal19(false)}
+                className="text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Inputs / المعطيات */}
+            <div className="bg-white/5 p-4 rounded-xl border border-white/5 mb-5 text-slate-300 space-y-1">
+              <h5 className="font-extrabold text-amber-400 mb-2 border-b border-white/5 pb-1">📋 المعطيات:</h5>
+              <div>🏢 التكاليف الثابتة = <span className="text-white font-bold">300,000 جنيه</span></div>
+              <div>📈 هامش المساهمة للوحدة = <span className="text-white font-bold">72 جنيه</span></div>
+              <div className="text-xs text-slate-400">(المبيعات بلغت مليون جنيه ولكن لا نحتاجها لحساب نقطة التعادل بالوحدات)</div>
+            </div>
+
+            {/* Steps list */}
+            <div className="space-y-5 text-slate-200 text-sm">
+              <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
+                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                  <span className="text-lg">1️⃣</span> نطبق قانون نقطة التعادل بالوحدات
+                </h5>
+                <p className="leading-relaxed text-slate-300 font-bold">
+                  نقطة التعادل (بالوحدات) = التكاليف الثابتة ÷ هامش المساهمة للوحدة
+                </p>
+              </div>
+
+              <div className="bg-[#102a45]/60 p-4 rounded-xl border border-[#00C8FF]/30 select-none">
+                <h5 className="font-extrabold text-emerald-400 mb-2 text-base flex items-center gap-1.5">
+                  <span className="text-lg">2️⃣</span> التعويض والحساب
+                </h5>
+                <div className="bg-black/50 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-emerald-400 text-xl font-bold border border-white/10">
+                  300,000 ÷ 72 = 4,166.67 وحدة
+                </div>
+                <p className="text-xs text-slate-300 mb-2">
+                  عند تقريب الكسر لأقرب وحدة صحيحة:
+                </p>
+                <div className="bg-emerald-500/20 text-emerald-200 py-3 rounded-lg text-center font-bold text-2xl border border-emerald-500/30">
+                  = 4,167 وحدة ✅
+                </div>
+              </div>
+            </div>
+
+            {/* Footer action */}
+            <div className="mt-8 pt-4 border-t border-white/10 flex justify-end">
+              <button
+                onClick={() => setShowSolutionModal19(false)}
+                className="bg-gradient-to-r from-blue-600 to-[#1E6DFF] hover:from-blue-500 hover:to-[#00C8FF] text-white px-8 py-3 rounded-xl font-bold cursor-pointer transition-all duration-300 shadow-lg shadow-blue-600/20 w-full sm:w-auto text-center"
+              >
+                فهمت الطريقة، إغلاق
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Solution Steps Modal for Question 20 */}
+      {showSolutionModal20 && (
+        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center z-[150] p-4 animate-fade-in text-right" dir="rtl">
+          <div className="bg-[#0c1f40] border border-white/10 rounded-2xl p-6 md:p-8 max-w-lg w-full shadow-2xl relative max-h-[90vh] overflow-y-auto custom-scrollbar">
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
+              <div className="flex items-center gap-2.5">
+                <span className="text-3xl">💡</span>
+                <div className="text-right">
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#00C8FF]">خطوات حساب صافي الدخل</h3>
+                  <p className="text-[11px] text-slate-400">تابع الخطوات الرياضية والمنطقية للوصول للحل الصحيح</p>
+                </div>
+              </div>
+              <button 
+                onClick={() => setShowSolutionModal20(false)}
+                className="text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Inputs / المعطيات */}
+            <div className="bg-white/5 p-4 rounded-xl border border-white/5 mb-5 text-slate-300 space-y-1">
+              <h5 className="font-extrabold text-amber-400 mb-2 border-b border-white/5 pb-1">📋 المعطيات:</h5>
+              <div>👤 المبيعات = <span className="text-white font-bold">1,000,000 جنيه</span></div>
+              <div>📈 نسبة هامش المساهمة = <span className="text-white font-bold">36%</span></div>
+              <div>📉 التكاليف الثابتة = <span className="text-white font-bold">300,000 جنيه</span></div>
+            </div>
+
+            {/* Steps list */}
+            <div className="space-y-5 text-slate-200 text-sm">
+              <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
+                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                  <span className="text-lg">1️⃣</span> نحسب هامش المساهمة
+                </h5>
+                <p className="leading-relaxed text-slate-300">
+                  هامش المساهمة = المبيعات × نسبة هامش المساهمة
+                </p>
+                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-[#00C8FF] text-xl font-black border border-white/5">
+                  1,000,000 × 36% = 360,000 جنيه
+                </div>
+              </div>
+
+              <div className="bg-[#102a45]/60 p-4 rounded-xl border border-[#00C8FF]/30 select-none">
+                <h5 className="font-extrabold text-emerald-400 mb-2 text-base flex items-center gap-1.5">
+                  <span className="text-lg">2️⃣</span> نحسب صافي الدخل
+                </h5>
+                <p className="text-xs text-slate-300 mb-2">
+                  صافي الدخل = هامش المساهمة − التكاليف الثابتة
+                </p>
+                <div className="bg-black/50 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-emerald-400 text-xl font-bold border border-white/10">
+                  360,000 − 300,000
+                </div>
+                <div className="bg-emerald-500/20 text-emerald-200 py-3 rounded-lg text-center font-bold text-2xl border border-emerald-500/30">
+                  = 60,000 جنيه ✅
+                </div>
+              </div>
+            </div>
+
+            {/* Footer action */}
+            <div className="mt-8 pt-4 border-t border-white/10 flex justify-end">
+              <button
+                onClick={() => setShowSolutionModal20(false)}
+                className="bg-gradient-to-r from-blue-600 to-[#1E6DFF] hover:from-blue-500 hover:to-[#00C8FF] text-white px-8 py-3 rounded-xl font-bold cursor-pointer transition-all duration-300 shadow-lg shadow-blue-600/20 w-full sm:w-auto text-center"
+              >
+                فهمت الطريقة، إغلاق
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Solution Steps Modal for Question 21 */}
+      {showSolutionModal21 && (
+        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center z-[150] p-4 animate-fade-in text-right" dir="rtl">
+          <div className="bg-[#0c1f40] border border-white/10 rounded-2xl p-6 md:p-8 max-w-lg w-full shadow-2xl relative max-h-[90vh] overflow-y-auto custom-scrollbar">
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
+              <div className="flex items-center gap-2.5">
+                <span className="text-3xl">💡</span>
+                <div className="text-right">
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#00C8FF]">خطوات حساب التكاليف المتغيرة</h3>
+                  <p className="text-[11px] text-slate-400">تابع الخطوات الرياضية والمنطقية للوصول للحل الصحيح</p>
+                </div>
+              </div>
+              <button 
+                onClick={() => setShowSolutionModal21(false)}
+                className="text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Inputs / المعطيات */}
+            <div className="bg-white/5 p-4 rounded-xl border border-white/5 mb-5 text-slate-300 space-y-1">
+              <h5 className="font-extrabold text-amber-400 mb-2 border-b border-white/5 pb-1">📋 المعطيات:</h5>
+              <div>👤 المبيعات = <span className="text-white font-bold">1,000,000 جنيه</span></div>
+              <div>📈 نسبة هامش المساهمة = <span className="text-white font-bold">36%</span></div>
+              <div className="text-xs text-red-400 font-bold">⚠️ ملحوظة: التكاليف الثابتة (300 ألف جنيه) ليس لها أي استخدام في هذا السؤال.</div>
+            </div>
+
+            {/* Steps list */}
+            <div className="space-y-5 text-slate-200 text-sm">
+              <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
+                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                  <span className="text-lg">1️⃣</span> نحسب هامش المساهمة
+                </h5>
+                <p className="leading-relaxed text-slate-300">
+                  هامش المساهمة = المبيعات × نسبة هامش المساهمة
+                </p>
+                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-[#00C8FF] text-xl font-black border border-white/5">
+                  1,000,000 × 36% = 360,000 جنيه
+                </div>
+              </div>
+
+              <div className="bg-[#102a45]/60 p-4 rounded-xl border border-[#00C8FF]/30 select-none">
+                <h5 className="font-extrabold text-emerald-400 mb-2 text-base flex items-center gap-1.5">
+                  <span className="text-lg">2️⃣</span> نحسب التكاليف المتغيرة
+                </h5>
+                <p className="text-xs text-slate-300 mb-2">
+                  التكاليف المتغيرة = المبيعات − هامش المساهمة
+                </p>
+                <div className="bg-black/50 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-emerald-400 text-xl font-bold border border-white/10">
+                  1,000,000 − 360,000
+                </div>
+                <div className="bg-emerald-500/20 text-emerald-200 py-3 rounded-lg text-center font-bold text-2xl border border-emerald-500/30">
+                  = 640,000 جنيه ✅
+                </div>
+              </div>
+            </div>
+
+            {/* Footer action */}
+            <div className="mt-8 pt-4 border-t border-white/10 flex justify-end">
+              <button
+                onClick={() => setShowSolutionModal21(false)}
+                className="bg-gradient-to-r from-blue-600 to-[#1E6DFF] hover:from-blue-500 hover:to-[#00C8FF] text-white px-8 py-3 rounded-xl font-bold cursor-pointer transition-all duration-300 shadow-lg shadow-blue-600/20 w-full sm:w-auto text-center"
+              >
+                فهمت الطريقة، إغلاق
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Solution Steps Modal for Question 22 */}
+      {showSolutionModal22 && (
+        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center z-[150] p-4 animate-fade-in text-right" dir="rtl">
+          <div className="bg-[#0c1f40] border border-white/10 rounded-2xl p-6 md:p-8 max-w-lg w-full shadow-2xl relative max-h-[90vh] overflow-y-auto custom-scrollbar">
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
+              <div className="flex items-center gap-2.5">
+                <span className="text-3xl">💡</span>
+                <div className="text-right">
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#00C8FF]">خطوات حساب صافي الدخل</h3>
+                  <p className="text-[11px] text-slate-400">تابع الخطوات الرياضية والمنطقية للوصول للحل الصحيح</p>
+                </div>
+              </div>
+              <button 
+                onClick={() => setShowSolutionModal22(false)}
+                className="text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Inputs / المعطيات */}
+            <div className="bg-white/5 p-4 rounded-xl border border-white/5 mb-5 text-slate-300 space-y-1">
+              <h5 className="font-extrabold text-amber-400 mb-2 border-b border-white/5 pb-1">📋 المعطيات:</h5>
+              <div>📦 عدد الوحدات المباعة = <span className="text-white font-bold">3,000 وحدة</span></div>
+              <div>💵 سعر بيع الوحدة = <span className="text-white font-bold">500 جنيه</span></div>
+              <div>📉 التكلفة المتغيرة للوحدة = <span className="text-white font-bold">350 جنيه</span></div>
+              <div>🏢 التكاليف الثابتة = <span className="text-white font-bold">200,000 جنيه</span></div>
+            </div>
+
+            {/* Steps list */}
+            <div className="space-y-5 text-slate-200 text-sm">
+              <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
+                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                  <span className="text-lg">1️⃣</span> نحسب هامش المساهمة الإجمالي
+                </h5>
+                <p className="leading-relaxed text-slate-300">
+                  هامش المساهمة = (سعر بيع الوحدة − التكلفة المتغيرة للوحدة) × عدد الوحدات المباعة
+                </p>
+                <div className="bg-black/40 px-3 py-2 rounded-lg font-mono text-center my-2 text-[#00C8FF] text-lg font-bold border border-white/5">
+                  (500 − 350) × 3,000
+                </div>
+                <div className="bg-black/40 px-3 py-2 rounded-lg font-mono text-center my-2 text-[#00C8FF] text-xl font-black border border-white/5">
+                  150 × 3,000 = 450,000 جنيه
+                </div>
+              </div>
+
+              <div className="bg-[#102a45]/60 p-4 rounded-xl border border-[#00C8FF]/30 select-none">
+                <h5 className="font-extrabold text-emerald-400 mb-2 text-base flex items-center gap-1.5">
+                  <span className="text-lg">2️⃣</span> نحسب صافي الدخل
+                </h5>
+                <p className="text-xs text-slate-300 mb-2">
+                  صافي الدخل = هامش المساهمة − التكاليف الثابتة
+                </p>
+                <div className="bg-black/50 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-emerald-400 text-xl font-bold border border-white/10">
+                  450,000 − 200,000
+                </div>
+                <div className="bg-emerald-500/20 text-emerald-200 py-3 rounded-lg text-center font-bold text-2xl border border-emerald-500/30">
+                  = 250,000 جنيه ✅
+                </div>
+              </div>
+            </div>
+
+            {/* Footer action */}
+            <div className="mt-8 pt-4 border-t border-white/10 flex justify-end">
+              <button
+                onClick={() => setShowSolutionModal22(false)}
+                className="bg-gradient-to-r from-blue-600 to-[#1E6DFF] hover:from-blue-500 hover:to-[#00C8FF] text-white px-8 py-3 rounded-xl font-bold cursor-pointer transition-all duration-300 shadow-lg shadow-blue-600/20 w-full sm:w-auto text-center"
+              >
+                فهمت الطريقة، إغلاق
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Solution Steps Modal for Question 23 */}
+      {showSolutionModal23 && (
+        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center z-[150] p-4 animate-fade-in text-right" dir="rtl">
+          <div className="bg-[#0c1f40] border border-white/10 rounded-2xl p-6 md:p-8 max-w-lg w-full shadow-2xl relative max-h-[90vh] overflow-y-auto custom-scrollbar">
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
+              <div className="flex items-center gap-2.5">
+                <span className="text-3xl">💡</span>
+                <div className="text-right">
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#00C8FF]">خطوات حساب قيمة مبيعات التعادل</h3>
+                  <p className="text-[11px] text-slate-400">تابع الخطوات الرياضية والمنطقية للوصول للحل الصحيح</p>
+                </div>
+              </div>
+              <button 
+                onClick={() => setShowSolutionModal23(false)}
+                className="text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Inputs / المعطيات */}
+            <div className="bg-white/5 p-4 rounded-xl border border-white/5 mb-5 text-slate-300 space-y-1">
+              <h5 className="font-extrabold text-amber-400 mb-2 border-b border-white/5 pb-1">📋 المعطيات:</h5>
+              <div>💵 سعر بيع الوحدة = <span className="text-white font-bold">500 جنيه</span></div>
+              <div>📉 التكلفة المتغيرة للوحدة = <span className="text-white font-bold">350 جنيه</span></div>
+              <div>🏢 التكاليف الثابتة = <span className="text-white font-bold">200,000 جنيه</span></div>
+              <div className="text-xs text-red-400 font-bold">⚠️ ملحوظة: عدد الوحدات المباعة (3,000 وحدة) ليس له أي استخدام في هذا السؤال لأن المطلوب قيمة مبيعات التعادل وليس الربح أو المبيعات الفعلية.</div>
+            </div>
+
+            {/* Steps list */}
+            <div className="space-y-5 text-slate-200 text-sm">
+              <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
+                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                  <span className="text-lg">1️⃣</span> نحسب هامش المساهمة للوحدة
+                </h5>
+                <p className="leading-relaxed text-slate-300">
+                  هامش المساهمة للوحدة = سعر البيع − التكلفة المتغيرة للوحدة
+                </p>
+                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#00C8FF] text-xl font-bold border border-white/5">
+                  500 − 350 = 150 جنيه
+                </div>
+              </div>
+
+              <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
+                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                  <span className="text-lg">2️⃣</span> نحسب نسبة هامش المساهمة
+                </h5>
+                <p className="leading-relaxed text-slate-300">
+                  نسبة هامش المساهمة = هامش المساهمة للوحدة ÷ سعر البيع
+                </p>
+                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#00C8FF] text-xl font-bold border border-white/5">
+                  150 ÷ 500 = 0.30 (أي 30%)
+                </div>
+              </div>
+
+              <div className="bg-[#102a45]/60 p-4 rounded-xl border border-[#00C8FF]/30 select-none">
+                <h5 className="font-extrabold text-emerald-400 mb-2 text-base flex items-center gap-1.5">
+                  <span className="text-lg">3️⃣</span> نحسب قيمة مبيعات التعادل
+                </h5>
+                <p className="text-xs text-slate-300 mb-2">
+                  قيمة مبيعات التعادل = التكاليف الثابتة ÷ نسبة هامش المساهمة
+                </p>
+                <div className="bg-black/50 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-emerald-400 text-xl font-bold border border-white/10">
+                  200,000 ÷ 0.30 = 666,666.67 جنيه
+                </div>
+                <p className="text-xs text-slate-300 mb-2">
+                  عند تقريب المبلغ لأقرب جنيه صحيح:
+                </p>
+                <div className="bg-emerald-500/20 text-emerald-200 py-3 rounded-lg text-center font-bold text-2xl border border-emerald-500/30">
+                  = 666,667 جنيه ✅
+                </div>
+              </div>
+            </div>
+
+            {/* Footer action */}
+            <div className="mt-8 pt-4 border-t border-white/10 flex justify-end">
+              <button
+                onClick={() => setShowSolutionModal23(false)}
+                className="bg-gradient-to-r from-blue-600 to-[#1E6DFF] hover:from-blue-500 hover:to-[#00C8FF] text-white px-8 py-3 rounded-xl font-bold cursor-pointer transition-all duration-300 shadow-lg shadow-blue-600/20 w-full sm:w-auto text-center"
+              >
+                فهمت الطريقة، إغلاق
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Solution Steps Modal for Question 24 */}
+      {showSolutionModal24 && (
+        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center z-[150] p-4 animate-fade-in text-right" dir="rtl">
+          <div className="bg-[#0c1f40] border border-white/10 rounded-2xl p-6 md:p-8 max-w-lg w-full shadow-2xl relative max-h-[90vh] overflow-y-auto custom-scrollbar">
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
+              <div className="flex items-center gap-2.5">
+                <span className="text-3xl">💡</span>
+                <div className="text-right">
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#00C8FF]">خطوات حساب نقطة التعادل بالوحدات</h3>
+                  <p className="text-[11px] text-slate-400">تابع الخطوات الرياضية والمنطقية للوصول للحل الصحيح</p>
+                </div>
+              </div>
+              <button 
+                onClick={() => setShowSolutionModal24(false)}
+                className="text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Inputs / المعطيات */}
+            <div className="bg-white/5 p-4 rounded-xl border border-white/5 mb-5 text-slate-300 space-y-1">
+              <h5 className="font-extrabold text-amber-400 mb-2 border-b border-white/5 pb-1">📋 المعطيات:</h5>
+              <div>💵 سعر بيع الوحدة = <span className="text-white font-bold">500 جنيه</span></div>
+              <div>📉 التكلفة المتغيرة للوحدة = <span className="text-white font-bold">350 جنيه</span></div>
+              <div>🏢 التكاليف الثابتة = <span className="text-white font-bold">200,000 جنيه</span></div>
+            </div>
+
+            {/* Steps list */}
+            <div className="space-y-5 text-slate-200 text-sm">
+              <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
+                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                  <span className="text-lg">1️⃣</span> نحسب هامش المساهمة للوحدة
+                </h5>
+                <p className="leading-relaxed text-slate-300">
+                  هامش المساهمة للوحدة = سعر البيع − التكلفة المتغيرة للوحدة
+                </p>
+                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#00C8FF] text-xl font-bold border border-white/5">
+                  500 − 350 = 150 جنيه
+                </div>
+              </div>
+
+              <div className="bg-[#102a45]/60 p-4 rounded-xl border border-[#00C8FF]/30 select-none">
+                <h5 className="font-extrabold text-emerald-400 mb-2 text-base flex items-center gap-1.5">
+                  <span className="text-lg">2️⃣</span> نحسب نقطة التعادل بالوحدات
+                </h5>
+                <p className="text-xs text-slate-300 mb-2">
+                  نقطة التعادل (وحدات) = التكاليف الثابتة ÷ هامش المساهمة للوحدة
+                </p>
+                <div className="bg-black/50 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-emerald-400 text-xl font-bold border border-white/10">
+                  200,000 ÷ 150 = 1,333.33 وحدة
+                </div>
+                <p className="text-xs text-slate-300 mb-2">
+                  عند تقريب الكسر لأقرب وحدة صحيحة:
+                </p>
+                <div className="bg-emerald-500/20 text-emerald-200 py-3 rounded-lg text-center font-bold text-2xl border border-emerald-500/30">
+                  = 1,333 وحدة ✅
+                </div>
+              </div>
+            </div>
+
+            {/* Footer action */}
+            <div className="mt-8 pt-4 border-t border-white/10 flex justify-end">
+              <button
+                onClick={() => setShowSolutionModal24(false)}
+                className="bg-gradient-to-r from-blue-600 to-[#1E6DFF] hover:from-blue-500 hover:to-[#00C8FF] text-white px-8 py-3 rounded-xl font-bold cursor-pointer transition-all duration-300 shadow-lg shadow-blue-600/20 w-full sm:w-auto text-center"
+              >
+                فهمت الطريقة، إغلاق
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Solution Steps Modal for Question 25 */}
+      {showSolutionModal25 && (
+        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center z-[150] p-4 animate-fade-in text-right" dir="rtl">
+          <div className="bg-[#0c1f40] border border-white/10 rounded-2xl p-6 md:p-8 max-w-lg w-full shadow-2xl relative max-h-[90vh] overflow-y-auto custom-scrollbar">
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
+              <div className="flex items-center gap-2.5">
+                <span className="text-3xl">💡</span>
+                <div className="text-right">
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#00C8FF]">خطوات حساب قيمة المبيعات المستهدفة</h3>
+                  <p className="text-[11px] text-slate-400">تابع الخطوات الرياضية والمنطقية للوصول للحل الصحيح</p>
+                </div>
+              </div>
+              <button 
+                onClick={() => setShowSolutionModal25(false)}
+                className="text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Inputs / المعطيات */}
+            <div className="bg-white/5 p-4 rounded-xl border border-white/5 mb-5 text-slate-300 space-y-1">
+              <h5 className="font-extrabold text-amber-400 mb-2 border-b border-white/5 pb-1">📋 المعطيات:</h5>
+              <div>🏢 التكاليف الثابتة = <span className="text-white font-bold">300,000 جنيه</span></div>
+              <div>📈 نسبة هامش المساهمة = <span className="text-white font-bold">36%</span></div>
+              <div>🎯 صافي الدخل المستهدف = <span className="text-white font-bold">200,000 جنيه</span></div>
+            </div>
+
+            {/* Steps list */}
+            <div className="space-y-5 text-slate-200 text-sm">
+              <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
+                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                  <span className="text-lg">1️⃣</span> نجمع التكاليف الثابتة والدخل المستهدف
+                </h5>
+                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#00C8FF] text-xl font-bold border border-white/5">
+                  300,000 + 200,000 = 500,000 جنيه
+                </div>
+              </div>
+
+              <div className="bg-[#102a45]/60 p-4 rounded-xl border border-[#00C8FF]/30 select-none">
+                <h5 className="font-extrabold text-emerald-400 mb-2 text-base flex items-center gap-1.5">
+                  <span className="text-lg">2️⃣</span> نحسب المبيعات المطلوبة بالقيمة
+                </h5>
+                <p className="text-xs text-slate-300 mb-2">
+                  المبيعات المطلوبة = إجمالي البسط ÷ نسبة هامش المساهمة
+                </p>
+                <div className="bg-black/50 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-emerald-400 text-xl font-bold border border-white/10">
+                  500,000 ÷ 36% = 1,388,888.89 جنيه
+                </div>
+                <p className="text-xs text-slate-300 mb-2">
+                  عند تقريب المبلغ لأقرب جنيه صحيح:
+                </p>
+                <div className="bg-emerald-500/20 text-emerald-200 py-3 rounded-lg text-center font-bold text-2xl border border-emerald-500/30">
+                  = 1,388,889 جنيه ✅
+                </div>
+              </div>
+            </div>
+
+            {/* Note / ملحوظة */}
+            <div className="bg-amber-500/10 border border-amber-500/20 p-4 rounded-xl mt-5 text-slate-300 text-xs leading-relaxed">
+              <strong className="text-amber-400 block mb-1">💡 ملحوظة هامة:</strong>
+              في مسائل "الدخل المستهدف" تذكر دائمًا القانون: 
+              <br />
+              <span className="font-bold underline">المبيعات المطلوبة = (التكاليف الثابتة + الربح المستهدف) ÷ نسبة هامش المساهمة</span>
+            </div>
+
+            {/* Footer action */}
+            <div className="mt-8 pt-4 border-t border-white/10 flex justify-end">
+              <button
+                onClick={() => setShowSolutionModal25(false)}
+                className="bg-gradient-to-r from-blue-600 to-[#1E6DFF] hover:from-blue-500 hover:to-[#00C8FF] text-white px-8 py-3 rounded-xl font-bold cursor-pointer transition-all duration-300 shadow-lg shadow-blue-600/20 w-full sm:w-auto text-center"
+              >
+                فهمت الطريقة، إغلاق
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Solution Steps Modal for Question 26 */}
+      {showSolutionModal26 && (
+        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center z-[150] p-4 animate-fade-in text-right" dir="rtl">
+          <div className="bg-[#0c1f40] border border-white/10 rounded-2xl p-6 md:p-8 max-w-lg w-full shadow-2xl relative max-h-[90vh] overflow-y-auto custom-scrollbar">
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
+              <div className="flex items-center gap-2.5">
+                <span className="text-3xl">💡</span>
+                <div className="text-right">
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#00C8FF]">خطوات حساب نسبة هامش الأمان</h3>
+                  <p className="text-[11px] text-slate-400">تابع الخطوات الرياضية والمنطقية للوصول للحل الصحيح</p>
+                </div>
+              </div>
+              <button 
+                onClick={() => setShowSolutionModal26(false)}
+                className="text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Inputs / المعطيات */}
+            <div className="bg-white/5 p-4 rounded-xl border border-white/5 mb-5 text-slate-300 space-y-1">
+              <h5 className="font-extrabold text-amber-400 mb-2 border-b border-white/5 pb-1">📋 المعطيات:</h5>
+              <div>👤 قيمة المبيعات الفعليّة = <span className="text-white font-bold">2,000,000 جنيه</span></div>
+              <div>💵 سعر بيع الوحدة = <span className="text-white font-bold">20 جنيه</span></div>
+              <div>📉 حجم التعادل = <span className="text-white font-bold">80,000 وحدة</span></div>
+            </div>
+
+            {/* Steps list */}
+            <div className="space-y-4 text-slate-200 text-sm">
+              <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
+                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                  <span className="text-lg">1️⃣</span> نحسب المبيعات الفعلية بالوحدات
+                </h5>
+                <p className="leading-relaxed text-slate-300">
+                  المبيعات بالوحدات = قيمة المبيعات ÷ سعر بيع الوحدة
+                </p>
+                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#00C8FF] text-xl font-bold border border-white/5">
+                  2,000,000 ÷ 20 = 100,000 وحدة
+                </div>
+              </div>
+
+              <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
+                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                  <span className="text-lg">2️⃣</span> نحسب هامش الأمان بالوحدات
+                </h5>
+                <p className="leading-relaxed text-slate-300">
+                  هامش الأمان بالوحدات = المبيعات الفعلية بالوحدات − حجم مبيعات التعادل
+                </p>
+                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#00C8FF] text-xl font-bold border border-white/5">
+                  100,000 − 80,000 = 20,000 وحدة
+                </div>
+              </div>
+
+              <div className="bg-[#102a45]/60 p-4 rounded-xl border border-[#00C8FF]/30 select-none">
+                <h5 className="font-extrabold text-emerald-400 mb-2 text-base flex items-center gap-1.5">
+                  <span className="text-lg">3️⃣</span> نحسب نسبة هامش الأمان
+                </h5>
+                <p className="text-xs text-slate-300 mb-2 font-mono">
+                  نسبة هامش الأمان = (هامش الأمان بالوحدات ÷ المبيعات الفعلية بالوحدات) × 100
+                </p>
+                <div className="bg-black/50 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-emerald-400 text-xl font-bold border border-white/10">
+                  (20,000 ÷ 100,000) × 100 = 20%
+                </div>
+                <div className="bg-emerald-500/20 text-emerald-200 py-3 rounded-lg text-center font-bold text-2xl border border-emerald-500/30">
+                  = 20% ✅
+                </div>
+              </div>
+            </div>
+
+            {/* Footer action */}
+            <div className="mt-8 pt-4 border-t border-white/10 flex justify-end">
+              <button
+                onClick={() => setShowSolutionModal26(false)}
+                className="bg-gradient-to-r from-blue-600 to-[#1E6DFF] hover:from-blue-500 hover:to-[#00C8FF] text-white px-8 py-3 rounded-xl font-bold cursor-pointer transition-all duration-300 shadow-lg shadow-blue-600/20 w-full sm:w-auto text-center"
+              >
+                فهمت الطريقة، إغلاق
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Solution Steps Modal for Question 27 */}
+      {showSolutionModal27 && (
+        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center z-[150] p-4 animate-fade-in text-right" dir="rtl">
+          <div className="bg-[#0c1f40] border border-white/10 rounded-2xl p-6 md:p-8 max-w-lg w-full shadow-2xl relative max-h-[90vh] overflow-y-auto custom-scrollbar">
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
+              <div className="flex items-center gap-2.5">
+                <span className="text-3xl">💡</span>
+                <div className="text-right">
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#00C8FF]">خطوات حساب هامش الأمان بالقيمة</h3>
+                  <p className="text-[11px] text-slate-400">تابع الخطوات الرياضية والمنطقية للوصول للحل الصحيح</p>
+                </div>
+              </div>
+              <button 
+                onClick={() => setShowSolutionModal27(false)}
+                className="text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Inputs / المعطيات */}
+            <div className="bg-white/5 p-4 rounded-xl border border-white/5 mb-5 text-slate-300 space-y-1">
+              <h5 className="font-extrabold text-amber-400 mb-2 border-b border-white/5 pb-1">📋 المعطيات:</h5>
+              <div>👤 إجمالي المبيعات = <span className="text-white font-bold">1,000,000 جنيه (5,000 وحدة)</span></div>
+              <div>🏢 التكاليف الثابتة = <span className="text-white font-bold">300,000 جنيه</span></div>
+              <div>💵 هامش المساهمة للوحدة = <span className="text-white font-bold">80 جنيه</span></div>
+            </div>
+
+            {/* Steps list */}
+            <div className="space-y-4 text-slate-200 text-sm">
+              <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
+                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                  <span className="text-lg">1️⃣</span> نحسب نقطة التعادل بالوحدات
+                </h5>
+                <p className="leading-relaxed text-slate-300">
+                  نقطة التعادل = التكاليف الثابتة ÷ هامش المساهمة للوحدة
+                </p>
+                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#00C8FF] text-xl font-bold border border-white/5">
+                  300,000 ÷ 80 = 3,750 وحدة
+                </div>
+              </div>
+
+              <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
+                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                  <span className="text-lg">2️⃣</span> نحسب سعر بيع الوحدة
+                </h5>
+                <p className="leading-relaxed text-slate-300">
+                  المبيعات = 5,000 وحدة بقيمة 1,000,000 جنيه
+                </p>
+                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#00C8FF] text-xl font-bold border border-white/5">
+                  1,000,000 ÷ 5,000 = 200 جنيه
+                </div>
+              </div>
+
+              <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
+                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                  <span className="text-lg">3️⃣</span> نحسب مبيعات التعادل بالقيمة
+                </h5>
+                <p className="leading-relaxed text-slate-300">
+                  مبيعات التعادل بالقيمة = نقطة التعادل (بالوحدات) × سعر بيع الوحدة
+                </p>
+                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#00C8FF] text-xl font-bold border border-white/5">
+                  3,750 × 200 = 750,000 جنيه
+                </div>
+              </div>
+
+              <div className="bg-[#102a45]/60 p-4 rounded-xl border border-[#00C8FF]/30 select-none">
+                <h5 className="font-extrabold text-emerald-400 mb-2 text-base flex items-center gap-1.5">
+                  <span className="text-lg">4️⃣</span> نحسب هامش الأمان بالقيمة
+                </h5>
+                <p className="text-xs text-slate-300 mb-2">
+                  هامش الأمان بالقيمة = المبيعات الفعلية − مبيعات التعادل
+                </p>
+                <div className="bg-black/50 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-emerald-400 text-xl font-bold border border-white/10">
+                  1,000,000 − 750,000
+                </div>
+                <div className="bg-emerald-500/20 text-emerald-200 py-3 rounded-lg text-center font-bold text-2xl border border-emerald-500/30">
+                  = 250,000 جنيه ✅
+                </div>
+              </div>
+            </div>
+
+            {/* Footer action */}
+            <div className="mt-8 pt-4 border-t border-white/10 flex justify-end">
+              <button
+                onClick={() => setShowSolutionModal27(false)}
+                className="bg-gradient-to-r from-blue-600 to-[#1E6DFF] hover:from-blue-500 hover:to-[#00C8FF] text-white px-8 py-3 rounded-xl font-bold cursor-pointer transition-all duration-300 shadow-lg shadow-blue-600/20 w-full sm:w-auto text-center"
+              >
+                فهمت الطريقة، إغلاق
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Solution Steps Modal for Question 31 */}
+      {showSolutionModal31 && (
+        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center z-[150] p-4 animate-fade-in text-right" dir="rtl">
+          <div className="bg-[#0c1f40] border border-white/10 rounded-2xl p-6 md:p-8 max-w-lg w-full shadow-2xl relative max-h-[90vh] overflow-y-auto custom-scrollbar">
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
+              <div className="flex items-center gap-2.5">
+                <span className="text-3xl">💡</span>
+                <div className="text-right">
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#00C8FF]">خطوات حساب حجم التعادل بالوحدات</h3>
+                  <p className="text-[11px] text-slate-400">تابع الخطوات الرياضية والمنطقية للوصول للحل الصحيح</p>
+                </div>
+              </div>
+              <button 
+                onClick={() => setShowSolutionModal31(false)}
+                className="text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Inputs / المعطيات */}
+            <div className="bg-white/5 p-4 rounded-xl border border-white/5 mb-5 text-slate-300 space-y-1">
+              <h5 className="font-extrabold text-amber-400 mb-2 border-b border-white/5 pb-1">📋 المعطيات:</h5>
+              <div>🏢 التكاليف الثابتة = <span className="text-white font-bold">60,000 جنيه</span></div>
+              <div>💵 سعر البيع للوحدة = <span className="text-white font-bold">20 جنيه</span></div>
+              <div>📈 نسبة هامش المساهمة = <span className="text-white font-bold">40%</span></div>
+            </div>
+
+            {/* Steps list */}
+            <div className="space-y-4 text-slate-200 text-sm">
+              <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
+                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                  <span className="text-lg">1️⃣</span> نحسب هامش المساهمة للوحدة
+                </h5>
+                <p className="leading-relaxed text-slate-300">
+                  هامش المساهمة للوحدة = سعر البيع × نسبة هامش المساهمة
+                </p>
+                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#00C8FF] text-xl font-bold border border-white/5">
+                  20 × 40% = 20 × 0.40 = 8 جنيه
+                </div>
+              </div>
+
+              <div className="bg-[#102a45]/60 p-4 rounded-xl border border-[#00C8FF]/30 select-none">
+                <h5 className="font-extrabold text-emerald-400 mb-2 text-base flex items-center gap-1.5">
+                  <span className="text-lg">2️⃣</span> نحسب نقطة التعادل بالوحدات
+                </h5>
+                <p className="text-xs text-slate-300 mb-2 font-mono">
+                  نقطة التعادل بالوحدات = التكاليف الثابتة ÷ هامش المساهمة للوحدة
+                </p>
+                <div className="bg-black/50 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-emerald-400 text-xl font-bold border border-white/10">
+                  60,000 ÷ 8
+                </div>
+                <div className="bg-emerald-500/20 text-emerald-200 py-3 rounded-lg text-center font-bold text-2xl border border-emerald-500/30">
+                  = 7,500 وحدة ✅
+                </div>
+              </div>
+            </div>
+
+            {/* Footer action */}
+            <div className="mt-8 pt-4 border-t border-white/10 flex justify-end">
+              <button
+                onClick={() => setShowSolutionModal31(false)}
+                className="bg-gradient-to-r from-blue-600 to-[#1E6DFF] hover:from-blue-500 hover:to-[#00C8FF] text-white px-8 py-3 rounded-xl font-bold cursor-pointer transition-all duration-300 shadow-lg shadow-blue-600/20 w-full sm:w-auto text-center"
+              >
+                فهمت الطريقة، إغلاق
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Solution Steps Modal for Question 33 */}
+      {showSolutionModal33 && (
+        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center z-[150] p-4 animate-fade-in text-right" dir="rtl">
+          <div className="bg-[#0c1f40] border border-white/10 rounded-2xl p-6 md:p-8 max-w-lg w-full shadow-2xl relative max-h-[90vh] overflow-y-auto custom-scrollbar">
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
+              <div className="flex items-center gap-2.5">
+                <span className="text-3xl">💡</span>
+                <div className="text-right">
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#00C8FF]">خطوات حساب الأثر على هامش المساهمة</h3>
+                  <p className="text-[11px] text-slate-400">تابع الخطوات الرياضية والمنطقية للوصول للحل الصحيح</p>
+                </div>
+              </div>
+              <button 
+                onClick={() => setShowSolutionModal33(false)}
+                className="text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Inputs / المعطيات */}
+            <div className="bg-white/5 p-4 rounded-xl border border-white/5 mb-5 text-slate-300 space-y-1">
+              <h5 className="font-extrabold text-amber-400 mb-2 border-b border-white/5 pb-1">📋 المعطيات والافتراضات:</h5>
+              <div>📉 نسبة التكاليف المتغيرة = <span className="text-white font-bold">60% من المبيعات</span></div>
+              <div>⚡ تم زيادة أسعار البيع بنسبة = <span className="text-white font-bold">10%</span></div>
+              <div>🏢 التكاليف الثابتة = <span className="text-white font-bold">لم تتغير</span></div>
+            </div>
+
+            {/* Steps list */}
+            <div className="space-y-4 text-slate-200 text-sm">
+              <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
+                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                  <span className="text-lg">1️⃣</span> نسبة هامش المساهمة قبل الزيادة
+                </h5>
+                <p className="leading-relaxed text-slate-300">
+                  نسبة هامش المساهمة = 100% − نسبة التكاليف المتغيرة
+                </p>
+                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#00C8FF] text-xl font-bold border border-white/5">
+                  100% − 60% = 40%
+                </div>
+              </div>
+
+              <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
+                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                  <span className="text-lg">2️⃣</span> افتراض مبيعات للتوضيح
+                </h5>
+                <p className="leading-relaxed text-slate-300">
+                  نفترض أن قيمة المبيعات الأصلية كانت 100 جنيه:<br />
+                  • التكاليف المتغيرة تبلغ = 60 جنيه<br />
+                  • هامش المساهمة الأصلي = 40 جنيه
+                </p>
+              </div>
+
+              <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
+                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                  <span className="text-lg">3️⃣</span> بعد زيادة السعر بنسبة %10
+                </h5>
+                <p className="leading-relaxed text-slate-300">
+                  المبيعات الجديدة = 110 جنيه (زيادة 10%)<br />
+                  التكاليف المتغيرة تظل ثابتة = 60 جنيه<br />
+                  • هامش المساهمة الجديد = 110 − 60 = 50 جنيه
+                </p>
+              </div>
+
+              <div className="bg-[#102a45]/60 p-4 rounded-xl border border-[#00C8FF]/30 select-none">
+                <h5 className="font-extrabold text-emerald-400 mb-2 text-base flex items-center gap-1.5">
+                  <span className="text-lg">4️⃣</span> حساب نسبة التغيّر (الزيادة)
+                </h5>
+                <p className="text-xs text-slate-300 mb-2">
+                  الزيادة في الهامش = 50 − 40 = 10 جنيه<br />
+                  نسبة الزيادة = (الزيادة ÷ الهامش الأصلي) × 100
+                </p>
+                <div className="bg-black/50 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-emerald-400 text-xl font-bold border border-white/10">
+                  (10 ÷ 40) × 100 = 25%
+                </div>
+                <div className="bg-emerald-500/20 text-emerald-200 py-3 rounded-lg text-center font-bold text-2xl border border-emerald-500/30">
+                  = زيادة بنسبة 25% ✅
+                </div>
+              </div>
+            </div>
+
+            {/* Note / ملحوظة */}
+            <div className="bg-amber-500/10 border border-amber-500/20 p-4 rounded-xl mt-5 text-slate-300 text-xs leading-relaxed">
+              <strong className="text-amber-400 block mb-1">💡 ملحوظة هامّة:</strong>
+              عند زيادة سعر البيع بنسبة 10% مع بقاء التكاليف ثابتة، يرتفع هامش المساهمة بمعدل أسرع بكثير (بنسبة 25%) نظرًا للرافعة التشغيلية وتركيز الأثر الإيجابي مباشرة في الهامش.
+            </div>
+
+            {/* Footer action */}
+            <div className="mt-8 pt-4 border-t border-white/10 flex justify-end">
+              <button
+                onClick={() => setShowSolutionModal33(false)}
+                className="bg-gradient-to-r from-blue-600 to-[#1E6DFF] hover:from-blue-500 hover:to-[#00C8FF] text-white px-8 py-3 rounded-xl font-bold cursor-pointer transition-all duration-300 shadow-lg shadow-blue-600/20 w-full sm:w-auto text-center"
+              >
+                فهمت الطريقة، إغلاق
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Solution Steps Modal for Question 34 */}
+      {showSolutionModal34 && (
+        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center z-[150] p-4 animate-fade-in text-right" dir="rtl">
+          <div className="bg-[#0c1f40] border border-white/10 rounded-2xl p-6 md:p-8 max-w-lg w-full shadow-2xl relative max-h-[90vh] overflow-y-auto custom-scrollbar">
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
+              <div className="flex items-center gap-2.5">
+                <span className="text-3xl">💡</span>
+                <div className="text-right">
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#00C8FF]">خطوات حساب عدد الوحدات المطلوبة</h3>
+                  <p className="text-[11px] text-slate-400">تابع الخطوات للوصول للهدف المخطط من حجم المبيعات</p>
+                </div>
+              </div>
+              <button 
+                onClick={() => setShowSolutionModal34(false)}
+                className="text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Inputs / المعطيات */}
+            <div className="bg-white/5 p-4 rounded-xl border border-white/5 mb-5 text-slate-300 space-y-1">
+              <h5 className="font-extrabold text-amber-400 mb-2 border-b border-white/5 pb-1">📋 المعطيات:</h5>
+              <div>💵 سعر بيع الوحدة = <span className="text-white font-bold">130 جنيه</span></div>
+              <div>📦 المواد المباشرة = <span className="text-white font-bold">22 جنيه</span></div>
+              <div>👥 العمالة المباشرة = <span className="text-white font-bold">15 جنيه</span></div>
+              <div>⚡ تكاليف متغيرة صناعية = <span className="text-white font-bold">10 جنيه</span></div>
+              <div>🔗 تكاليف مباشرة أخرى = <span className="text-white font-bold">3 جنيه</span></div>
+              <div>🏢 التكاليف الثابتة = <span className="text-white font-bold">1,600,000 جنيه</span></div>
+              <div>🎯 الربح المطلوب = <span className="text-white font-bold">250,000 جنيه</span></div>
+            </div>
+
+            {/* Steps list */}
+            <div className="space-y-4 text-slate-200 text-sm">
+              <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
+                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                  <span className="text-lg">1️⃣</span> نحسب إجمالي التكاليف المتغيرة للوحدة
+                </h5>
+                <p className="leading-relaxed text-slate-300 font-mono text-xs">
+                  إجمالي التكاليف المتغيرة للوحدة = المواد المباشرة + العمالة المباشرة + التكاليف المتغيرة الصناعية + التكاليف المباشرة الأخرى
+                </p>
+                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#00C8FF] text-xl font-bold border border-white/5">
+                  22 + 15 + 10 + 3 = 50 جنيه
+                </div>
+              </div>
+
+              <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
+                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                  <span className="text-lg">2️⃣</span> نحسب هامش المساهمة للوحدة
+                </h5>
+                <p className="leading-relaxed text-slate-300 font-mono text-xs">
+                  هامش المساهمة للوحدة = سعر بيع الوحدة − التكلفة المتغيرة للوحدة
+                </p>
+                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#00C8FF] text-xl font-bold border border-white/5">
+                  130 − 50 = 80 جنيه
+                </div>
+              </div>
+
+              <div className="bg-[#102a45]/60 p-4 rounded-xl border border-[#00C8FF]/30 select-none">
+                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                  <span className="text-lg">3️⃣</span> نحسب عدد الوحدات المطلوبة لتحقيق الربح المستهدف
+                </h5>
+                <p className="text-xs text-slate-300 mb-2 font-mono">
+                  عدد الوحدات المطلوبة = (التكاليف الثابتة + الربح المطلوب) ÷ هامش المساهمة للوحدة
+                </p>
+                <div className="bg-black/50 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-emerald-400 text-xl font-bold border border-white/10">
+                  (1,600,000 + 250,000) ÷ 80 = 23,125 وحدة
+                </div>
+                <div className="bg-emerald-500/20 text-emerald-200 py-3 rounded-lg text-center font-bold text-2xl border border-emerald-500/30">
+                  = 23,125 وحدة ✅
+                </div>
+              </div>
+            </div>
+
+            {/* Footer action */}
+            <div className="mt-8 pt-4 border-t border-white/10 flex justify-end">
+              <button
+                onClick={() => setShowSolutionModal34(false)}
+                className="bg-gradient-to-r from-blue-600 to-[#1E6DFF] hover:from-blue-500 hover:to-[#00C8FF] text-white px-8 py-3 rounded-xl font-bold cursor-pointer transition-all duration-300 shadow-lg shadow-blue-600/20 w-full sm:w-auto text-center"
+              >
+                فهمت الطريقة، إغلاق
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Solution Steps Modal for Question 43 */}
+      {showSolutionModal43 && (
+        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center z-[150] p-4 animate-fade-in text-right" dir="rtl">
+          <div className="bg-[#0c1f40] border border-white/10 rounded-2xl p-6 md:p-8 max-w-lg w-full shadow-2xl relative max-h-[90vh] overflow-y-auto custom-scrollbar">
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
+              <div className="flex items-center gap-2.5">
+                <span className="text-3xl">💡</span>
+                <div className="text-right">
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#00C8FF]">الحد الأقصى لسعر الشراء الخارجي</h3>
+                  <p className="text-[11px] text-slate-400">تحليل التكلفة القابلة للتجنب لتحديد سعر الشراء العادل</p>
+                </div>
+              </div>
+              <button 
+                onClick={() => setShowSolutionModal43(false)}
+                className="text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Inputs / المعطيات */}
+            <div className="bg-white/5 p-4 rounded-xl border border-white/5 mb-5 text-slate-300 space-y-1">
+              <h5 className="font-extrabold text-[#00C8FF] mb-2 border-b border-white/5 pb-1">📋 المعطيات:</h5>
+              <div>📦 حجم الاحتياج = <span className="text-white font-bold">60,000 قرص مدمج</span></div>
+              <div>💵 التكاليف المتغيرة التي يمكن تجنبها = <span className="text-white font-bold">29,000 جنيه</span></div>
+              <div>🏢 توفير بالتكاليف الثابتة غير المباشرة = <span className="text-white font-bold">4,000 جنيه</span></div>
+            </div>
+
+            {/* Steps list */}
+            <div className="space-y-4 text-slate-200 text-sm">
+              <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
+                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                  <span className="text-lg">1️⃣</span> تحديد إجمالي التكاليف الموفرة (القابلة للتجنب)
+                </h5>
+                <p className="leading-relaxed text-slate-300 font-mono text-xs">
+                  إجمالي التكاليف التي يتم تجنبها في حال الشراء الخارجي = التكاليف المتغيرة + التوفير في التكاليف الثابتة
+                </p>
+                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#00C8FF] text-xl font-bold border border-white/5">
+                  29,000 + 4,000 = 33,000 جنيه
+                </div>
+              </div>
+
+              <div className="bg-[#102a45]/60 p-4 rounded-xl border border-[#00C8FF]/30 select-none">
+                <h5 className="font-extrabold text-emerald-400 mb-2 text-base flex items-center gap-1.5">
+                  <span className="text-lg">2️⃣</span> تحديد الحد الأقصى لسعر الشراء الإجمالي
+                </h5>
+                <p className="text-xs text-slate-300 mb-2">
+                  يجب ألا يتعدى سعر الشراء من الخارج إجمالي التكاليف التي يتم توفيرها بالشركة حتى لا تزيد التكاليف الإجمالية.
+                </p>
+                <div className="bg-emerald-500/20 text-emerald-200 py-3 rounded-lg text-center font-bold text-2xl border border-emerald-500/30">
+                  🎯 الحد الأقصى = 33,000 جنيه ✅
+                </div>
+              </div>
+            </div>
+
+            {/* Footer action */}
+            <div className="mt-8 pt-4 border-t border-white/10 flex justify-end">
+              <button
+                onClick={() => setShowSolutionModal43(false)}
+                className="bg-gradient-to-r from-blue-600 to-[#1E6DFF] hover:from-blue-500 hover:to-[#00C8FF] text-white px-8 py-3 rounded-xl font-bold cursor-pointer transition-all duration-300 shadow-lg shadow-blue-600/20 w-full sm:w-auto text-center"
+              >
+                فهمت الطريقة، إغلاق
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Solution Steps Modal for Question 44 */}
+      {showSolutionModal44 && (
+        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center z-[150] p-4 animate-fade-in text-right" dir="rtl">
+          <div className="bg-[#0c1f40] border border-white/10 rounded-2xl p-6 md:p-8 max-w-lg w-full shadow-2xl relative max-h-[90vh] overflow-y-auto custom-scrollbar">
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
+              <div className="flex items-center gap-2.5">
+                <span className="text-3xl">💡</span>
+                <div className="text-right">
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#00C8FF]">الحد الأقصى مع فرصة بديلة</h3>
+                  <p className="text-[11px] text-slate-400">إدخال تكلفة الفرصة البديلة في تحليل الصنع أو الشراء</p>
+                </div>
+              </div>
+              <button 
+                onClick={() => setShowSolutionModal44(false)}
+                className="text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Inputs / المعطيات */}
+            <div className="bg-white/5 p-4 rounded-xl border border-white/5 mb-5 text-slate-300 space-y-1">
+              <h5 className="font-extrabold text-[#00C8FF] mb-2 border-b border-white/5 pb-1">📋 المعطيات:</h5>
+              <div>🏢 توفير التكاليف الثابتة = <span className="text-white font-bold">0 جنيه (لا يمكن خفضها)</span></div>
+              <div>🌱 هامش ربح المنتج البديل الجديد = <span className="text-white font-bold">4,000 جنيه</span></div>
+              <div>💵 تكاليف تصنيع متغيرة يتم تجنبها = <span className="text-white font-bold">28,000 جنيه</span></div>
+            </div>
+
+            {/* Steps list */}
+            <div className="space-y-4 text-slate-200 text-sm">
+              <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
+                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                  <span className="text-lg">1️⃣</span> فهم فكرة البديل (منفعة الفرصة البديلة)
+                </h5>
+                <p className="leading-relaxed text-slate-300 text-xs">
+                  عند شراء المنتج من الخارج، ستتاح للشركة إمكانية استغلال الطاقة الإنتاجية الشاغرة لإنتاج منتج آخر يدر عليها هامش ربح إضافي تبلغ قيمته <span className="text-[#00C8FF] font-bold">4,000 جنيه</span>. هذا يعتبر ميزة ومنفعة إضافية من الشراء الخارجي.
+                </p>
+              </div>
+
+              <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
+                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                  <span className="text-lg">2️⃣</span> تجميع إجمالي المنافع والتكاليف الملائمة القابلة للتجنب
+                </h5>
+                <p className="leading-relaxed text-slate-300 font-mono text-xs">
+                  الحد الأقصى لسعر الشراء = التكاليف القابلة للتجنب + منفعة الفرصة البديلة (المنتج البديل)
+                </p>
+                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#00C8FF] text-xl font-bold border border-white/5">
+                  28,000 + 4,000 = 32,000 جنيه
+                </div>
+              </div>
+
+              <div className="bg-[#102a45]/60 p-4 rounded-xl border border-[#00C8FF]/30 select-none">
+                <h5 className="font-extrabold text-emerald-400 mb-2 text-base flex items-center gap-1.5">
+                  <span className="text-lg">3️⃣</span> اتخاذ القرار النهائي
+                </h5>
+                <p className="text-xs text-slate-300 mb-2">
+                  الحد الأقصى المقبول لسعر الشراء من الخارج هو:
+                </p>
+                <div className="bg-emerald-500/20 text-emerald-200 py-3 rounded-lg text-center font-bold text-2xl border border-emerald-500/30">
+                  🎯 32,000 جنيه ✅
+                </div>
+              </div>
+            </div>
+
+            {/* Footer action */}
+            <div className="mt-8 pt-4 border-t border-white/10 flex justify-end">
+              <button
+                onClick={() => setShowSolutionModal44(false)}
+                className="bg-gradient-to-r from-blue-600 to-[#1E6DFF] hover:from-blue-500 hover:to-[#00C8FF] text-white px-8 py-3 rounded-xl font-bold cursor-pointer transition-all duration-300 shadow-lg shadow-blue-600/20 w-full sm:w-auto text-center"
+              >
+                فهمت الطريقة، إغلاق
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Solution Steps Modal for Question 57 */}
+      {showSolutionModal57 && (
+        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center z-[150] p-4 animate-fade-in text-right" dir="rtl">
+          <div className="bg-[#0c1f40] border border-white/10 rounded-2xl p-6 md:p-8 max-w-lg w-full shadow-2xl relative max-h-[90vh] overflow-y-auto custom-scrollbar">
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
+              <div className="flex items-center gap-2.5">
+                <span className="text-3xl">💡</span>
+                <div className="text-right">
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#00C8FF]">خطوات حساب عدد الوحدات المصنعة</h3>
+                  <p className="text-[11px] text-slate-400">تابع الخطوات لمعرفة كمية المنتجات التي تم تصنيعها</p>
+                </div>
+              </div>
+              <button 
+                onClick={() => setShowSolutionModal57(false)}
+                className="text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Inputs / المعطيات */}
+            <div className="bg-white/5 p-4 rounded-xl border border-white/5 mb-5 text-slate-300 space-y-1">
+              <h5 className="font-extrabold text-amber-400 mb-2 border-b border-white/5 pb-1">📋 المعطيات:</h5>
+              <div>📦 مخزون أول يناير = <span className="text-white font-bold">46,000 وحدة مواد خام</span></div>
+              <div>🛒 المشتريات خلال يناير = <span className="text-white font-bold">185,000 وحدة مواد خام</span></div>
+              <div>📦 مخزون آخر يناير = <span className="text-white font-bold">51,000 وحدة مواد خام</span></div>
+              <div>📐 احتياج المنتج النهائي = <span className="text-white font-bold">4 وحدات مواد خام للوحدة</span></div>
+            </div>
+
+            {/* Steps list */}
+            <div className="space-y-4 text-slate-200 text-sm">
+              <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
+                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                  <span className="text-lg">1️⃣</span> نحسب المواد المستخدمة في الإنتاج
+                </h5>
+                <p className="leading-relaxed text-slate-300 font-mono text-xs">
+                  المواد المستخدمة = مخزون أول المدة + المشتريات − مخزون آخر المدة
+                </p>
+                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#00C8FF] text-xl font-bold border border-white/5">
+                  46,000 + 185,000 − 51,000 = 180,000 وحدة مواد خام
+                </div>
+              </div>
+
+              <div className="bg-[#102a45]/60 p-4 rounded-xl border border-[#00C8FF]/30 select-none">
+                <h5 className="font-extrabold text-emerald-400 mb-2 text-base flex items-center gap-1.5">
+                  <span className="text-lg">2️⃣</span> نحسب عدد الوحدات المنتجة (التي تم تصنيعها)
+                </h5>
+                <p className="text-xs text-slate-300 mb-2 font-mono">
+                  عدد الوحدات المنتجة = المواد المستخدمة ÷ احتياج المنتج الواحد
+                </p>
+                <div className="bg-black/50 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-emerald-400 text-xl font-bold border border-white/10">
+                  180,000 ÷ 4
+                </div>
+                <div className="bg-emerald-500/20 text-emerald-200 py-3 rounded-lg text-center font-bold text-2xl border border-emerald-500/30">
+                  = 45,000 وحدة ✅
+                </div>
+              </div>
+            </div>
+
+            {/* Footer action */}
+            <div className="mt-8 pt-4 border-t border-white/10 flex justify-end">
+              <button
+                onClick={() => setShowSolutionModal57(false)}
+                className="bg-gradient-to-r from-blue-600 to-[#1E6DFF] hover:from-blue-500 hover:to-[#00C8FF] text-white px-8 py-3 rounded-xl font-bold cursor-pointer transition-all duration-300 shadow-lg shadow-blue-600/20 w-full sm:w-auto text-center"
+              >
+                فهمت الطريقة، إغلاق
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Solution Steps Modal for Question 55 */}
+      {showSolutionModal55 && (
+        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center z-[150] p-4 animate-fade-in text-right" dir="rtl">
+          <div className="bg-[#0c1f40] border border-white/10 rounded-2xl p-6 md:p-8 max-w-lg w-full shadow-2xl relative max-h-[90vh] overflow-y-auto custom-scrollbar">
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
+              <div className="flex items-center gap-2.5">
+                <span className="text-3xl">💡</span>
+                <div className="text-right">
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#00C8FF]">خطوات حساب حجم المبيعات المتوقعة</h3>
+                  <p className="text-[11px] text-slate-400">تابع الخطوات لحساب المبيعات المتوقعة لشهر يناير</p>
+                </div>
+              </div>
+              <button 
+                onClick={() => setShowSolutionModal55(false)}
+                className="text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Inputs / المعطيات */}
+            <div className="bg-white/5 p-4 rounded-xl border border-white/5 mb-5 text-slate-300 space-y-1">
+              <h5 className="font-extrabold text-amber-400 mb-2 border-b border-white/5 pb-1">📋 المعطيات:</h5>
+              <div>📦 مخزون أول يناير = <span className="text-white font-bold">3,000 وحدة</span></div>
+              <div>⚙️ إنتاج يناير = <span className="text-white font-bold">9,400 وحدة</span></div>
+              <div>📦 مخزون آخر يناير = <span className="text-white font-bold">2,500 وحدة</span></div>
+              <div>🎯 المطلوب = <span className="text-emerald-400 font-bold">حجم مبيعات يناير</span></div>
+            </div>
+
+            {/* Steps list */}
+            <div className="space-y-4 text-slate-200 text-sm">
+              <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
+                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                  <span className="text-lg">⚖️</span> القانون المستخدم
+                </h5>
+                <p className="leading-relaxed text-slate-300 font-mono text-xs">
+                  المبيعات = مخزون أول المدة + الإنتاج − مخزون آخر المدة
+                </p>
+              </div>
+
+              <div className="bg-[#102a45]/60 p-4 rounded-xl border border-[#00C8FF]/30 select-none">
+                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                  <span className="text-lg">1️⃣</span> تطبيق المعادلة الحسابية
+                </h5>
+                <div className="bg-black/50 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-[#00C8FF] text-xl font-bold border border-white/10">
+                  3,000 + 9,400 − 2,500
+                </div>
+                <p className="text-xs text-slate-300 mb-2">
+                  بجمع مخزون أول المدة مع الإنتاج نحصل على المتاح للبيع وهو 12,400 وحدة، ثم نطرح مخزون آخر يناير المتوقع وهو 2,500 وحدة:
+                </p>
+                <div className="bg-emerald-500/20 text-emerald-200 py-3 rounded-lg text-center font-bold text-2xl border border-emerald-500/30">
+                  = 9,900 وحدة ✅
+                </div>
+              </div>
+            </div>
+
+            {/* Footer action */}
+            <div className="mt-8 pt-4 border-t border-white/10 flex justify-end">
+              <button
+                onClick={() => setShowSolutionModal55(false)}
+                className="bg-gradient-to-r from-blue-600 to-[#1E6DFF] hover:from-blue-500 hover:to-[#00C8FF] text-white px-8 py-3 rounded-xl font-bold cursor-pointer transition-all duration-300 shadow-lg shadow-blue-600/20 w-full sm:w-auto text-center"
+              >
+                فهمت الطريقة، إغلاق
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+    </div>
+  );
+};
+
+export default QuestionsViewer;

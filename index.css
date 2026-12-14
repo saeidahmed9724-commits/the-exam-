@@ -32,6 +32,7 @@
 
 html {
   scroll-behavior: smooth;
+  overscroll-behavior-y: contain;
 }
 
 body {
@@ -39,9 +40,20 @@ body {
   background: radial-gradient(circle at 50% 0%, #071B3D 0%, #030817 75%, #020510 100%);
   color: #FFFFFF;
   min-height: 100vh;
+  min-height: 100dvh;
   background-attachment: fixed;
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Prevent iOS Safari auto-zoom on input focus on mobile */
+@media (max-width: 640px) {
+  input,
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
 }
 
 /* Custom Scrollbar */
@@ -146,6 +158,41 @@ body {
 @keyframes gridScroll {
   0% { background-position: 0 0; }
   100% { background-position: 0 60px; }
+}
+
+@keyframes sheetSlideUp {
+  0% { opacity: 0; transform: translateY(48px) scale(0.98); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.animate-sheet-up {
+  animation: sheetSlideUp 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Safe area padding helpers for notched phones */
+.pb-safe {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+
+.pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+
+/* Touch-friendly active feedback */
+.touch-press {
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), filter 0.16s ease;
+}
+.touch-press:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+/* Hide horizontal scrollbar for mobile chip strips */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 /* Utility animation classes */

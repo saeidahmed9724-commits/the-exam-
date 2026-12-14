@@ -236,44 +236,44 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
   const timerDashOffset = timerCircumference * (1 - timerFraction);
 
   return (
-    <div className="w-full max-w-4xl mx-auto flex flex-col min-h-[76vh] relative text-right px-2">
+    <div className="w-full max-w-4xl mx-auto flex flex-col min-h-[72vh] sm:min-h-[76vh] relative text-right px-1 sm:px-2 pb-safe">
       
       {/* Top HUD Progress Bar */}
-      <div className="glass-panel holo-border px-5 md:px-7 py-3.5 flex flex-wrap sm:flex-nowrap justify-between items-center gap-4 sticky top-2 z-30 rounded-3xl mb-6 transition-all">
-        <div className="flex items-center gap-3.5">
+      <div className="glass-panel holo-border px-3.5 sm:px-6 py-2.5 sm:py-3.5 flex justify-between items-center gap-3 sticky top-1.5 z-30 rounded-2xl sm:rounded-3xl mb-6 sm:mb-7 transition-all">
+        <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
            <button 
              onClick={onExit}
-             className="p-2.5 bg-[#081A3A] hover:bg-[#FF4A70]/20 border border-[#2EA8FF]/30 hover:border-[#FF4A70]/50 rounded-2xl text-[#C7D4F5] hover:text-white transition-all cursor-pointer group"
+             className="touch-press p-2 sm:p-2.5 bg-[#081A3A] hover:bg-[#FF4A70]/20 border border-[#2EA8FF]/30 hover:border-[#FF4A70]/50 rounded-xl sm:rounded-2xl text-[#C7D4F5] hover:text-white transition-all cursor-pointer group shrink-0"
              title="خروج"
            >
-             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="group-hover:-translate-x-0.5 transition-transform">
+             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="group-hover:-translate-x-0.5 transition-transform">
                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
                <polyline points="16 17 21 12 16 7"></polyline>
                <line x1="21" y1="12" x2="9" y2="12"></line>
              </svg>
            </button>
-           <div>
-             <span className="text-[10px] font-black uppercase tracking-wider text-[#00C8FF] block">القسم الحالي</span>
-             <h2 className="text-lg md:text-xl font-black text-white drop-shadow-md">
+           <div className="min-w-0">
+             <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider text-[#00C8FF] block">القسم الحالي</span>
+             <h2 className="text-sm sm:text-lg md:text-xl font-black text-white drop-shadow-md truncate">
                {currentSectionTitle}
              </h2>
            </div>
         </div>
 
-        <div className="flex items-center gap-4 flex-1 sm:max-w-xs justify-end">
+        <div className="flex items-center gap-3 flex-1 max-w-[140px] sm:max-w-xs justify-end shrink-0">
           <div className="flex-1 flex flex-col items-end">
-             <div className="flex items-center justify-between w-full text-[11px] font-black mb-1.5">
+             <div className="flex items-center justify-between w-full text-[10px] sm:text-[11px] font-black mb-1">
                <span className="text-[#63D6FF]">{progressPercent}%</span>
                <span className="text-[#C7D4F5]">
-                 سؤال <strong className="text-white">{Math.min(answeredCount + 1, totalQuestionsCount)}</strong> من {totalQuestionsCount}
+                 <strong className="text-white">{Math.min(answeredCount + 1, totalQuestionsCount)}</strong>/{totalQuestionsCount}
                </span>
              </div>
-             <div className="w-full h-3 bg-[#030817] rounded-full overflow-hidden border border-[#2EA8FF]/30 p-[2px]">
+             <div className="w-full h-2.5 sm:h-3 bg-[#030817] rounded-full overflow-hidden border border-[#2EA8FF]/30 p-[2px]">
                 <div 
                   className="h-full bg-gradient-to-r from-[#1E6DFF] via-[#2EA8FF] to-[#00C8FF] transition-all duration-700 ease-out rounded-full shadow-[0_0_12px_#00C8FF] relative"
                   style={{ width: `${Math.max(4, progressPercent)}%` }}
                 >
-                  <span className="absolute left-0 top-1/2 -translate-y-1/2 w-2 h-2 rounded-full bg-white shadow-[0_0_8px_#FFFFFF]" />
+                  <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-white shadow-[0_0_8px_#FFFFFF]" />
                 </div>
              </div>
           </div>
@@ -281,23 +281,23 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
       </div>
 
       {/* Main Content */}
-      <div className={`flex-1 pb-8 flex flex-col justify-center ${animClass}`}>
+      <div className={`flex-1 pb-6 sm:pb-8 flex flex-col justify-center ${animClass}`}>
         
         {/* Question Card */}
-        <div className="glass-panel holo-border rounded-[2.25rem] p-5 sm:p-7 md:p-8 mb-5 relative overflow-visible">
+        <div className="glass-panel holo-border rounded-3xl sm:rounded-[2.25rem] p-4 pt-7 sm:p-7 md:p-8 mb-4 sm:mb-5 relative overflow-visible">
           
           {/* Holographic Question Number Badge */}
-          <div className="absolute -top-5 -right-2 sm:-right-4 flex items-center gap-2 z-20">
-            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#1E6DFF] to-[#00C8FF] text-white font-black flex flex-col items-center justify-center shadow-[0_0_24px_rgba(0,200,255,0.55)] border-2 border-[#030817] rotate-3">
-               <span className="text-[9px] opacity-80 leading-none">سؤال</span>
-               <span className="text-xl leading-tight">{localIndex + 1}</span>
+          <div className="absolute -top-4 right-3 sm:-top-5 sm:-right-4 flex items-center gap-2 z-20">
+            <div className="w-11 h-11 sm:w-14 sm:h-14 rounded-xl sm:rounded-2xl bg-gradient-to-br from-[#1E6DFF] to-[#00C8FF] text-white font-black flex flex-col items-center justify-center shadow-[0_0_24px_rgba(0,200,255,0.55)] border-2 border-[#030817] rotate-3">
+               <span className="text-[8px] sm:text-[9px] opacity-85 leading-none">سؤال</span>
+               <span className="text-base sm:text-xl leading-tight">{localIndex + 1}</span>
             </div>
           </div>
 
           {/* SVG Circular Countdown Ring Timer */}
           {currentQ.type !== 'ESSAY' && (
-            <div className={`absolute -top-6 -left-2 sm:-left-4 w-16 h-16 rounded-full bg-[#030817]/95 border border-[#2EA8FF]/30 flex items-center justify-center z-20 transition-all duration-300 ${timerTheme.glow}`}>
-              <svg className="w-16 h-16 -rotate-90" viewBox="0 0 64 64">
+            <div className={`absolute -top-5 left-2 sm:-top-6 sm:-left-3 w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-[#030817]/95 border border-[#2EA8FF]/35 flex items-center justify-center z-20 transition-all duration-300 ${timerTheme.glow}`}>
+              <svg className="w-14 h-14 sm:w-16 sm:h-16 -rotate-90" viewBox="0 0 64 64">
                 <circle
                   cx="32"
                   cy="32"
@@ -321,11 +321,11 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
               </svg>
               <div className={`absolute inset-0 flex flex-col items-center justify-center ${timerTheme.text}`}>
                 {timerSeconds === 0 ? (
-                  <span className="text-2xl font-black leading-none">∞</span>
+                  <span className="text-xl sm:text-2xl font-black leading-none">∞</span>
                 ) : (
                   <>
-                    <span className="text-base font-black leading-none">{timeLeft}</span>
-                    <span className="text-[8px] font-bold opacity-75">ث</span>
+                    <span className="text-sm sm:text-base font-black leading-none">{timeLeft}</span>
+                    <span className="text-[7px] sm:text-[8px] font-bold opacity-75">ث</span>
                   </>
                 )}
               </div>
@@ -334,15 +334,15 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
 
           {/* --- MEDIA DISPLAY AREA --- */}
           {currentQ.media && (
-            <div className="mb-6 mt-2 flex justify-center w-full relative z-10">
+            <div className="mb-4 sm:mb-6 mt-2 flex justify-center w-full relative z-10">
               {currentQ.media.type === 'image' && (
-                <img src={currentQ.media.url} alt="Question Attachment" className="max-h-64 rounded-2xl shadow-xl border border-[#2EA8FF]/30 object-contain bg-[#030817]/60" />
+                <img src={currentQ.media.url} alt="Question Attachment" className="max-h-52 sm:max-h-64 rounded-2xl shadow-xl border border-[#2EA8FF]/30 object-contain bg-[#030817]/60" />
               )}
               {currentQ.media.type === 'video' && (
-                <video src={currentQ.media.url} controls className="max-h-64 w-full max-w-lg rounded-2xl shadow-xl border border-[#2EA8FF]/30 bg-[#030817]/60" />
+                <video src={currentQ.media.url} controls className="max-h-52 sm:max-h-64 w-full max-w-lg rounded-2xl shadow-xl border border-[#2EA8FF]/30 bg-[#030817]/60" />
               )}
               {currentQ.media.type === 'audio' && (
-                <div className="w-full max-w-md bg-[#081A3A]/80 p-4 rounded-2xl border border-[#2EA8FF]/30">
+                <div className="w-full max-w-md bg-[#081A3A]/80 p-3.5 sm:p-4 rounded-2xl border border-[#2EA8FF]/30">
                    <div className="text-xs text-[#63D6FF] font-bold mb-2 flex items-center gap-2">
                      <span>🔊</span>
                      <span>استمع للمقطع التالي:</span>
@@ -355,12 +355,12 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
 
           {/* --- CONTEXT AREA --- */}
           {currentQ.context && (
-            <div className="mb-6 mt-3 p-5 bg-[#00C8FF]/10 border-r-4 border-[#00C8FF] rounded-2xl text-[#C7D4F5] flex flex-col gap-2 relative overflow-hidden group">
-               <div className="flex items-center gap-2 mb-1">
-                 <span className="p-1.5 bg-[#00C8FF]/20 rounded-xl">📋</span>
-                 <span className="font-black text-sm uppercase tracking-wider text-[#63D6FF]">معطيات السؤال</span>
+            <div className="mb-4 sm:mb-6 mt-2 p-3.5 sm:p-5 bg-[#00C8FF]/10 border-r-4 border-[#00C8FF] rounded-2xl text-[#C7D4F5] flex flex-col gap-1.5 sm:gap-2 relative overflow-y-auto max-h-40 sm:max-h-none custom-scrollbar group">
+               <div className="flex items-center gap-2">
+                 <span className="p-1 bg-[#00C8FF]/20 rounded-lg text-xs sm:text-sm">📋</span>
+                 <span className="font-black text-xs sm:text-sm uppercase tracking-wider text-[#63D6FF]">معطيات السؤال</span>
                </div>
-               <div className="text-base md:text-lg font-medium leading-relaxed whitespace-pre-wrap text-white/95">
+               <div className="text-sm sm:text-base md:text-lg font-medium leading-relaxed whitespace-pre-wrap text-white/95">
                  {currentQ.context}
                </div>
             </div>
@@ -368,8 +368,8 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
 
           {/* --- IMPORTANT BADGE --- */}
           {currentQ.isImportant && (
-            <div className="mb-4 flex justify-center">
-              <div className="flex items-center gap-2 bg-[#FF4A70]/20 text-[#FF4A70] px-4 py-1.5 rounded-full text-xs font-black shadow-[0_0_20px_rgba(255,74,112,0.3)] border border-[#FF4A70]/50 animate-pulse">
+            <div className="mb-3 flex justify-center">
+              <div className="flex items-center gap-1.5 bg-[#FF4A70]/20 text-[#FF4A70] px-3 sm:px-4 py-1 sm:py-1.5 rounded-full text-[11px] sm:text-xs font-black shadow-[0_0_20px_rgba(255,74,112,0.3)] border border-[#FF4A70]/50 animate-pulse">
                 <span className="w-2 h-2 rounded-full bg-[#FF4A70] shadow-[0_0_8px_#FF4A70]"></span>
                 <span className="tracking-wider">⭐ سؤال مهم جداً</span>
               </div>
@@ -377,14 +377,14 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
           )}
 
           {currentSectionTitle === 'الترجمة إلى العربية' && (
-            <div className="mb-4 flex justify-center">
-              <div className="flex items-center gap-2 bg-[#00C8FF]/15 text-[#63D6FF] px-4 py-1.5 rounded-full text-xs font-black border border-[#00C8FF]/40">
+            <div className="mb-3 flex justify-center">
+              <div className="flex items-center gap-2 bg-[#00C8FF]/15 text-[#63D6FF] px-3 sm:px-4 py-1 sm:py-1.5 rounded-full text-[11px] sm:text-xs font-black border border-[#00C8FF]/40">
                 <span>🗣️ ترجم العبارة التالية إلى اللغة العربية</span>
               </div>
             </div>
           )}
 
-          <h3 className="text-xl sm:text-2xl md:text-3xl font-black text-white leading-relaxed mt-3 relative z-10 text-center drop-shadow-md">
+          <h3 className="text-lg sm:text-2xl md:text-3xl font-black text-white leading-relaxed mt-2 relative z-10 text-center drop-shadow-md">
             {currentQ.text}
           </h3>
 
@@ -705,10 +705,10 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
                 const letter = letters[optIdx] || String(optIdx + 1);
                 
                 let cardClass = `
-                  group relative w-full p-3.5 sm:p-4 rounded-2xl border-2 flex items-center justify-between gap-4
-                  transition-all duration-300 ease-out select-none overflow-hidden
+                  touch-press group relative w-full p-3.5 sm:p-4 rounded-2xl border-2 flex items-center justify-between gap-3 sm:gap-4
+                  transition-all duration-300 ease-out select-none overflow-hidden min-h-[54px]
                 `;
-                let badgeClass = 'w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center font-black text-base shrink-0 transition-all duration-300 border ';
+                let badgeClass = 'w-8 h-8 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center font-black text-sm sm:text-base shrink-0 transition-all duration-300 border ';
                 let icon = null;
 
                 if (viewState === 'idle' || viewState === 'enter') {
@@ -749,9 +749,9 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
                         style={{ animation: 'shockwaveBurst 0.65s ease-out forwards' }}
                       />
                     )}
-                    <div className="flex items-center gap-3.5 relative z-10 flex-1">
+                    <div className="flex items-center gap-3 sm:gap-3.5 relative z-10 flex-1">
                       <span className={badgeClass}>{letter}</span>
-                      <span className="text-base sm:text-lg font-bold leading-snug">{optText}</span>
+                      <span className="text-sm sm:text-lg font-bold leading-snug">{optText}</span>
                     </div>
                     <div className="relative z-10">{icon}</div>
                   </div>
@@ -760,7 +760,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
 
             {/* TF Options */}
             {currentQ.type === 'TF' && (
-              <div className="grid grid-cols-2 gap-5 items-stretch justify-center mt-2 w-full">
+              <div className="grid grid-cols-2 gap-3.5 sm:gap-5 items-stretch justify-center mt-1 sm:mt-2 w-full">
                 {['false', 'true'].map((valStr) => {
                   const label = valStr === 'true' ? 'صح' : 'خطأ';
                   const iconChar = valStr === 'true' ? '✅' : '❌';
@@ -768,7 +768,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
                   const isCorrect = valStr === currentQ.correctAnswer;
                   
                   let btnClass = `
-                     group relative py-8 px-5 rounded-[2rem] border font-black text-2xl md:text-3xl flex flex-col items-center justify-center gap-3
+                     touch-press group relative py-6 sm:py-8 px-4 sm:px-5 rounded-2xl sm:rounded-[2rem] border font-black text-xl sm:text-2xl md:text-3xl flex flex-col items-center justify-center gap-2 sm:gap-3
                      transition-all duration-300 transform select-none cursor-pointer overflow-hidden shine-sweep
                   `;
 
@@ -804,16 +804,16 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
 
             {/* Essay Input */}
             {currentQ.type === 'ESSAY' && (
-               <div className="flex flex-col gap-4 animate-card-3d-in w-full">
-                 <div className="glass-panel rounded-3xl p-2 border border-[#2EA8FF]/35 focus-within:border-[#00C8FF] focus-within:shadow-[0_0_25px_rgba(0,200,255,0.25)] transition-all">
+               <div className="flex flex-col gap-3.5 sm:gap-4 animate-card-3d-in w-full">
+                 <div className="glass-panel rounded-2xl sm:rounded-3xl p-1.5 sm:p-2 border border-[#2EA8FF]/35 focus-within:border-[#00C8FF] focus-within:shadow-[0_0_25px_rgba(0,200,255,0.25)] transition-all">
                     <textarea 
-                      className="w-full bg-transparent p-6 text-lg md:text-xl min-h-[210px] focus:outline-none text-white placeholder:text-slate-400 leading-relaxed text-right"
+                      className="w-full bg-transparent p-4 sm:p-6 text-base sm:text-lg md:text-xl min-h-[160px] sm:min-h-[210px] focus:outline-none text-white placeholder:text-slate-400 leading-relaxed text-right"
                       placeholder={currentSectionTitle === 'الترجمة إلى العربية' ? "اكتب الترجمة العربية للعبارة هنا..." : "اكتب إجابتك هنا..."}
                       onChange={(e) => handleEssayAnswer(currentQ.id, e.target.value)}
                       value={answers.find(a => a.questionId === currentQ.id)?.answer || ''}
                     />
                  </div>
-                 <button onClick={handleNextEssay} className="self-end px-10 py-4 neon-glow-btn-primary shine-sweep rounded-2xl font-black text-lg cursor-pointer">
+                 <button onClick={handleNextEssay} className="touch-press w-full sm:w-auto sm:self-end px-10 py-3.5 sm:py-4 neon-glow-btn-primary shine-sweep rounded-2xl font-black text-base sm:text-lg cursor-pointer">
                    التالي ←
                  </button>
                </div>

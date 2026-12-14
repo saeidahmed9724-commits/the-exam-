@@ -71,38 +71,38 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
   };
 
   return (
-    <div className="w-full max-w-5xl mx-auto animate-pop-spring flex flex-col gap-6 h-full pb-10 px-2 text-right">
+    <div className="w-full max-w-5xl mx-auto animate-pop-spring flex flex-col gap-4 sm:gap-6 h-full pb-10 px-1 sm:px-2 pb-safe text-right">
       {/* Top Toolbar */}
-      <div className="glass-panel holo-border p-4 md:p-5 rounded-3xl flex flex-wrap items-center justify-between gap-4">
+      <div className="glass-panel holo-border p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl flex items-center justify-between gap-3">
         <button 
           onClick={onBack}
-          className="group flex items-center gap-2 text-[#C7D4F5] hover:text-white transition-all bg-[#081A3A] hover:bg-[#1E6DFF]/25 border border-[#2EA8FF]/35 hover:border-[#00C8FF] px-4 py-2.5 rounded-2xl cursor-pointer"
+          className="touch-press group flex items-center gap-1.5 sm:gap-2 text-[#C7D4F5] hover:text-white transition-all bg-[#081A3A] hover:bg-[#1E6DFF]/25 border border-[#2EA8FF]/35 hover:border-[#00C8FF] px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl cursor-pointer shrink-0"
         >
-          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="group-hover:translate-x-1 transition-transform">
+          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="group-hover:translate-x-1 transition-transform">
             <line x1="19" y1="12" x2="5" y2="12"></line>
             <polyline points="12 19 5 12 12 5"></polyline>
           </svg>
-          <span className="font-black text-sm">رجوع</span>
+          <span className="font-black text-xs sm:text-sm">رجوع</span>
         </button>
 
-        <div className="text-center flex-1">
-          <h2 className="text-xl md:text-2xl font-black text-white">بنك الأسئلة بالإجابات</h2>
-          <p className="text-[11px] font-bold text-[#63D6FF]">عرض {filteredQuestions.length} سؤال في القسم المحدد</p>
+        <div className="text-center flex-1 min-w-0">
+          <h2 className="text-base sm:text-2xl font-black text-white truncate">بنك الأسئلة بالإجابات</h2>
+          <p className="text-[10px] sm:text-[11px] font-bold text-[#63D6FF]">عرض {filteredQuestions.length} سؤال في القسم المحدد</p>
         </div>
 
-        <div className="hidden sm:flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-[#030817]/80 border border-[#00C8FF]/30 text-xs font-black text-[#00C8FF]">
+        <div className="hidden sm:flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-[#030817]/80 border border-[#00C8FF]/30 text-xs font-black text-[#00C8FF] shrink-0">
           <span>📚</span>
           <span>وضع المراجعة</span>
         </div>
       </div>
 
       {/* Filter Tabs + Search Row */}
-      <div className="flex flex-col md:flex-row items-center justify-between gap-4">
-        <div className="flex bg-[#081A3A]/85 p-1.5 rounded-2xl border border-[#2EA8FF]/30 backdrop-blur-md shadow-lg">
+      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 sm:gap-4">
+        <div className="flex w-full md:w-auto bg-[#081A3A]/85 p-1.5 rounded-2xl border border-[#2EA8FF]/30 backdrop-blur-md shadow-lg">
           {grade !== '3' && (
             <button
               onClick={() => setActiveTab('MCQ')}
-              className={`px-6 py-2.5 rounded-xl font-black text-sm transition-all cursor-pointer ${
+              className={`touch-press flex-1 md:flex-none px-2.5 sm:px-6 py-2.5 rounded-xl font-black text-xs sm:text-sm whitespace-nowrap transition-all cursor-pointer ${
                 activeTab === 'MCQ' 
                 ? 'neon-glow-btn-primary text-white' 
                 : 'text-[#C7D4F5]/75 hover:text-white'
@@ -113,7 +113,7 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
           )}
           <button
             onClick={() => setActiveTab('TF')}
-            className={`px-6 py-2.5 rounded-xl font-black text-sm transition-all cursor-pointer ${
+            className={`touch-press flex-1 md:flex-none px-2.5 sm:px-6 py-2.5 rounded-xl font-black text-xs sm:text-sm whitespace-nowrap transition-all cursor-pointer ${
               activeTab === 'TF' 
               ? 'neon-glow-btn-primary text-white' 
               : 'text-[#C7D4F5]/75 hover:text-white'
@@ -124,13 +124,13 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
           {questions.some(q => q.type === 'ESSAY') && (
             <button
               onClick={() => setActiveTab('ESSAY')}
-              className={`px-6 py-2.5 rounded-xl font-black text-sm transition-all cursor-pointer ${
+              className={`touch-press flex-1 md:flex-none px-2.5 sm:px-6 py-2.5 rounded-xl font-black text-xs sm:text-sm whitespace-nowrap transition-all cursor-pointer ${
                 activeTab === 'ESSAY' 
                 ? 'neon-glow-btn-primary text-white' 
                 : 'text-[#C7D4F5]/75 hover:text-white'
               }`}
             >
-              {subject === 'ENGLISH' ? 'الترجمة' : 'الأسئلة المقالية'}
+              {subject === 'ENGLISH' ? 'الترجمة' : 'المقالي'}
             </button>
           )}
         </div>
@@ -146,7 +146,7 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="ابحث بكلمة أو حرف من السؤال أو الخيارات..."
+            placeholder="ابحث بكلمة من السؤال أو الخيارات..."
             className="w-full bg-[#081A3A]/85 border border-[#2EA8FF]/30 rounded-2xl py-3 pr-12 pl-11 text-white placeholder-slate-400 focus:outline-none focus:border-[#00C8FF] focus:ring-2 focus:ring-[#00C8FF]/20 text-right font-medium transition-all duration-300 shadow-lg text-sm"
           />
           {searchTerm && (
@@ -160,7 +160,7 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto pr-1 space-y-4 custom-scrollbar max-h-[66vh]">
+      <div className="flex-1 sm:overflow-y-auto sm:pr-1 space-y-3.5 sm:space-y-4 custom-scrollbar sm:max-h-[66vh]">
         {filteredQuestions.length === 0 ? (
           <div className="glass-card text-center py-16 text-slate-300 rounded-3xl p-6">
             {searchTerm.trim() ? (

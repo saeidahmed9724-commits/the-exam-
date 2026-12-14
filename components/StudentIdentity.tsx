@@ -26,15 +26,18 @@ const StudentIdentityGate: React.FC<StudentIdentityGateProps> = ({ onSave }) => 
   };
 
   return (
-    <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[120] flex items-end sm:items-center justify-center p-0 sm:p-4">
       <div className="absolute inset-0 bg-[#030817]/90 backdrop-blur-lg animate-fade-in" />
 
       <form
         onSubmit={submit}
         noValidate
-        className="glass-panel holo-border rounded-[2rem] shadow-2xl w-full max-w-md relative overflow-hidden animate-card-3d-in"
+        className="glass-panel holo-border rounded-t-[2rem] sm:rounded-[2rem] shadow-2xl w-full max-w-md relative overflow-hidden animate-sheet-up sm:animate-card-3d-in pb-safe sm:pb-0"
       >
-        <div className="bg-gradient-to-b from-[#071B3D] to-[#081A3A]/90 border-b border-[#2EA8FF]/25 p-6 text-white text-center relative overflow-hidden">
+        <div className="sm:hidden flex justify-center pt-2.5 pb-1 bg-[#071B3D]">
+          <span className="w-12 h-1.5 rounded-full bg-[#2EA8FF]/45" />
+        </div>
+        <div className="bg-gradient-to-b from-[#071B3D] to-[#081A3A]/90 border-b border-[#2EA8FF]/25 p-5 sm:p-6 text-white text-center relative overflow-hidden">
           <div className="w-16 h-16 mx-auto mb-3 rounded-2xl bg-gradient-to-br from-[#1E6DFF] to-[#00C8FF] flex items-center justify-center text-3xl shadow-[0_0_25px_rgba(0,200,255,0.5)] animate-float-slow">
             🎓
           </div>

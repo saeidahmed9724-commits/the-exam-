@@ -29,15 +29,19 @@ const FEATURES = [
 
 const InfoModal: React.FC<InfoModalProps> = ({ onClose }) => {
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4">
       <div
         className="absolute inset-0 bg-[#030817]/85 backdrop-blur-md transition-opacity animate-fade-in"
         onClick={onClose}
       />
 
-      <div className="glass-panel holo-border rounded-[2rem] shadow-2xl w-full max-w-2xl relative overflow-hidden animate-card-3d-in flex flex-col max-h-[90vh]">
+      <div className="glass-panel holo-border rounded-t-[2rem] sm:rounded-[2rem] shadow-2xl w-full max-w-2xl relative overflow-hidden animate-sheet-up sm:animate-card-3d-in flex flex-col max-h-[90dvh] pb-safe sm:pb-0">
+        {/* Mobile Grab Handle */}
+        <div className="sm:hidden flex justify-center pt-2.5 pb-1 bg-[#071B3D]/90">
+          <span className="w-12 h-1.5 rounded-full bg-[#2EA8FF]/45" />
+        </div>
         {/* Header */}
-        <div className="bg-[#071B3D]/90 border-b border-[#2EA8FF]/25 p-6 text-white flex justify-between items-center relative">
+        <div className="bg-[#071B3D]/90 border-b border-[#2EA8FF]/25 p-4 sm:p-6 text-white flex justify-between items-center relative">
           <div className="flex items-center gap-3.5">
             <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#1E6DFF] to-[#00C8FF] flex items-center justify-center text-2xl shadow-[0_0_20px_rgba(0,200,255,0.45)] animate-float-slow">
               💡

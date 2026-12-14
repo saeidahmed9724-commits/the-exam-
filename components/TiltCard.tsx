@@ -18,29 +18,45 @@ const TiltCard: React.FC<TiltCardProps> = ({
   disabled = false,
   style,
   maxTilt = 8,
-  glowColor = 'rgba(0, 200, 255, 0.22)',
+  glowColor = 'rgba(0, 200, 255, 0.24)',
   as = 'button',
 }) => {
   const cardRef = useRef<HTMLElement | null>(null);
   const [transform, setTransform] = useState('perspective(1000px) rotateX(0deg) rotateY(0deg) scale3d(1,1,1)');
   const [spotlight, setSpotlight] = useState({ x: 50, y: 50, opacity: 0 });
 
-  const handleMouseMove = (e: React.MouseEvent<HTMLElement>) => {
+  const updateFromCoords = (clientX: number, clientY: number, scale = 1.02) => {
     if (disabled || !cardRef.current) return;
     const rect = cardRef.current.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
     const px = (x / rect.width) * 100;
     const py = (y / rect.height) * 100;
 
     const rotateY = ((x / rect.width) - 0.5) * (maxTilt * 2);
     const rotateX = -((y / rect.height) - 0.5) * (maxTilt * 2);
 
-    setTransform(`perspective(1000px) rotateX(${rotateX.toFixed(2)}deg) rotateY(${rotateY.toFixed(2)}deg) scale3d(1.02, 1.02, 1.02)`);
+    setTransform(`perspective(1000px) rotateX(${rotateX.toFixed(2)}deg) rotateY(${rotateY.toFixed(2)}deg) scale3d(${scale}, ${scale}, ${scale})`);
     setSpotlight({ x: px, y: py, opacity: 1 });
   };
 
-  const handleMouseLeave = () => {
+  const handleMouseMove = (e: React.MouseEvent<HTMLElement>) => {
+    updateFromCoords(e.clientX, e.clientY, 1.02);
+  };
+
+  const handleTouchStart = (e: React.TouchEvent<HTMLElement>) => {
+    if (e.touches.length > 0) {
+      updateFromCoords(e.touches[0].clientX, e.touches[0].clientY, 0.975);
+    }
+  };
+
+  const handleTouchMove = (e: React.TouchEvent<HTMLElement>) => {
+    if (e.touches.length > 0) {
+      updateFromCoords(e.touches[0].clientX, e.touches[0].clientY, 0.985);
+    }
+  };
+
+  const handleReset = () => {
     setTransform('perspective(1000px) rotateX(0deg) rotateY(0deg) scale3d(1,1,1)');
     setSpotlight((prev) => ({ ...prev, opacity: 0 }));
   };
@@ -49,10 +65,14 @@ const TiltCard: React.FC<TiltCardProps> = ({
     ref: cardRef as any,
     onClick: disabled ? undefined : onClick,
     onMouseMove: handleMouseMove,
-    onMouseLeave: handleMouseLeave,
+    onMouseLeave: handleReset,
+    onTouchStart: handleTouchStart,
+    onTouchMove: handleTouchMove,
+    onTouchEnd: handleReset,
+    onTouchCancel: handleReset,
     style: {
       transform: disabled ? undefined : transform,
-      transition: spotlight.opacity ? 'transform 120ms ease-out' : 'transform 450ms cubic-bezier(0.22, 1, 0.36, 1)',
+      transition: spotlight.opacity ? 'transform 120ms ease-out' : 'transform 420ms cubic-bezier(0.22, 1, 0.36, 1)',
       transformStyle: 'preserve-3d' as const,
       ...style,
     },
@@ -66,7 +86,7 @@ const TiltCard: React.FC<TiltCardProps> = ({
           className="pointer-events-none absolute inset-0 rounded-[inherit] transition-opacity duration-300 z-[1]"
           style={{
             opacity: spotlight.opacity,
-            background: `radial-gradient(280px circle at ${spotlight.x}% ${spotlight.y}%, ${glowColor}, transparent 75%)`,
+            background: `radial-gradient(260px circle at ${spotlight.x}% ${spotlight.y}%, ${glowColor}, transparent 75%)`,
           }}
         />
       )}

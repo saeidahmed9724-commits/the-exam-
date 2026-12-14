@@ -18,7 +18,7 @@ interface Piece {
   shape: 'rect' | 'circle' | 'spark';
 }
 
-const COLORS = ['#00C8FF', '#1E6DFF', '#63D6FF', '#FFFFFF', '#FBBF24', '#10B981'];
+const COLORS = ['#FF4B4B', '#D90D0D', '#F4F0F0', '#FFFFFF', '#8A0A0A'];
 
 const ConfettiBurst: React.FC<ConfettiBurstProps> = ({ active, intensity = 'normal' }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);

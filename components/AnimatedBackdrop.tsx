@@ -5,14 +5,14 @@ interface Particle {
   y: number;
   vx: number;
   vy: number;
-  radius: number;
+  size: number;
   color: string;
   alpha: number;
-  pulseSpeed: number;
   pulsePhase: number;
+  pulseSpeed: number;
 }
 
-const PALETTE = ['#00C8FF', '#1E6DFF', '#63D6FF', '#2EA8FF'];
+const PALETTE = ['#FF4B4B', '#D90D0D', '#F4F0F0', '#8A0A0A'];
 
 const AnimatedBackdrop: React.FC = () => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -24,145 +24,108 @@ const AnimatedBackdrop: React.FC = () => {
     if (!ctx) return;
 
     const prefersReducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-
     let width = (canvas.width = window.innerWidth);
     let height = (canvas.height = window.innerHeight);
 
-    const mouse = { x: -9999, y: -9999, active: false };
-    const particleCount = Math.min(68, Math.max(32, Math.floor((width * height) / 26000)));
-    const particles: Particle[] = [];
-
-    const createParticle = (): Particle => ({
+    const pointer = { x: -9999, y: -9999, active: false };
+    const count = Math.min(48, Math.max(22, Math.floor((width * height) / 36000)));
+    const particles: Particle[] = Array.from({ length: count }, () => ({
       x: Math.random() * width,
       y: Math.random() * height,
-      vx: (Math.random() - 0.5) * 0.55,
-      vy: (Math.random() - 0.5) * 0.55,
-      radius: Math.random() * 2.1 + 1.1,
+      vx: (Math.random() - 0.5) * 0.42,
+      vy: (Math.random() - 0.5) * 0.42,
+      size: Math.random() * 2 + 1,
       color: PALETTE[Math.floor(Math.random() * PALETTE.length)],
-      alpha: Math.random() * 0.55 + 0.3,
-      pulseSpeed: Math.random() * 0.03 + 0.01,
+      alpha: Math.random() * 0.5 + 0.2,
       pulsePhase: Math.random() * Math.PI * 2,
-    });
+      pulseSpeed: Math.random() * 0.025 + 0.01,
+    }));
 
-    for (let i = 0; i < particleCount; i++) {
-      particles.push(createParticle());
-    }
-
-    const handleResize = () => {
+    const onResize = () => {
       width = canvas.width = window.innerWidth;
       height = canvas.height = window.innerHeight;
     };
-
-    const handleMouseMove = (e: MouseEvent) => {
-      mouse.x = e.clientX;
-      mouse.y = e.clientY;
-      mouse.active = true;
+    const onMouseMove = (e: MouseEvent) => {
+      pointer.x = e.clientX;
+      pointer.y = e.clientY;
+      pointer.active = true;
     };
-
-    const handleMouseLeave = () => {
-      mouse.active = false;
-    };
-
-    const handleTouchMove = (e: TouchEvent) => {
+    const onTouchMove = (e: TouchEvent) => {
       if (e.touches.length > 0) {
-        mouse.x = e.touches[0].clientX;
-        mouse.y = e.touches[0].clientY;
-        mouse.active = true;
+        pointer.x = e.touches[0].clientX;
+        pointer.y = e.touches[0].clientY;
+        pointer.active = true;
       }
     };
-
-    const handleTouchEnd = () => {
-      mouse.active = false;
+    const onPointerEnd = () => {
+      pointer.active = false;
     };
 
-    window.addEventListener('resize', handleResize);
-    window.addEventListener('mousemove', handleMouseMove, { passive: true });
-    window.addEventListener('mouseleave', handleMouseLeave);
-    window.addEventListener('touchstart', handleTouchMove, { passive: true });
-    window.addEventListener('touchmove', handleTouchMove, { passive: true });
-    window.addEventListener('touchend', handleTouchEnd, { passive: true });
+    window.addEventListener('resize', onResize);
+    window.addEventListener('mousemove', onMouseMove, { passive: true });
+    window.addEventListener('mouseleave', onPointerEnd);
+    window.addEventListener('touchstart', onTouchMove, { passive: true });
+    window.addEventListener('touchmove', onTouchMove, { passive: true });
+    window.addEventListener('touchend', onPointerEnd, { passive: true });
 
     let animId = 0;
 
     const render = () => {
       ctx.clearRect(0, 0, width, height);
 
-      // Soft cursor radial illumination
-      if (mouse.active) {
-        const grad = ctx.createRadialGradient(mouse.x, mouse.y, 0, mouse.x, mouse.y, 220);
-        grad.addColorStop(0, 'rgba(0, 200, 255, 0.14)');
-        grad.addColorStop(0.5, 'rgba(30, 109, 255, 0.05)');
-        grad.addColorStop(1, 'rgba(3, 8, 23, 0)');
+      if (pointer.active) {
+        const grad = ctx.createRadialGradient(pointer.x, pointer.y, 0, pointer.x, pointer.y, 200);
+        grad.addColorStop(0, 'rgba(255, 75, 75, 0.14)');
+        grad.addColorStop(0.5, 'rgba(217, 13, 13, 0.05)');
+        grad.addColorStop(1, 'rgba(13, 1, 2, 0)');
         ctx.fillStyle = grad;
-        ctx.fillRect(mouse.x - 220, mouse.y - 220, 440, 440);
+        ctx.fillRect(pointer.x - 200, pointer.y - 200, 400, 400);
       }
 
       for (let i = 0; i < particles.length; i++) {
         const p = particles[i];
-
         if (!prefersReducedMotion) {
           p.x += p.vx;
           p.y += p.vy;
           p.pulsePhase += p.pulseSpeed;
 
-          // Interactive cursor magnetic attraction/repulsion gentle swirl
-          if (mouse.active) {
-            const dx = mouse.x - p.x;
-            const dy = mouse.y - p.y;
+          if (pointer.active) {
+            const dx = pointer.x - p.x;
+            const dy = pointer.y - p.y;
             const dist = Math.hypot(dx, dy);
-            if (dist < 170 && dist > 1) {
-              const force = (170 - dist) / 170;
-              p.x -= (dx / dist) * force * 0.9;
-              p.y -= (dy / dist) * force * 0.9;
+            if (dist < 150 && dist > 1) {
+              const force = (150 - dist) / 150;
+              p.x -= (dx / dist) * force * 0.8;
+              p.y -= (dy / dist) * force * 0.8;
             }
           }
 
-          // Wrap edges smoothly
           if (p.x < -10) p.x = width + 10;
           if (p.x > width + 10) p.x = -10;
           if (p.y < -10) p.y = height + 10;
           if (p.y > height + 10) p.y = -10;
         }
 
-        const glowAlpha = p.alpha * (0.7 + 0.3 * Math.sin(p.pulsePhase));
+        const glowAlpha = p.alpha * (0.65 + 0.35 * Math.sin(p.pulsePhase));
         ctx.beginPath();
-        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
         ctx.fillStyle = p.color;
         ctx.globalAlpha = glowAlpha;
         ctx.shadowBlur = 10;
-        ctx.shadowColor = p.color;
+        ctx.shadowColor = '#FF4B4B';
         ctx.fill();
         ctx.shadowBlur = 0;
 
-        // Draw constellation connections
         for (let j = i + 1; j < particles.length; j++) {
           const p2 = particles[j];
-          const dx = p.x - p2.x;
-          const dy = p.y - p2.y;
-          const dist = Math.hypot(dx, dy);
-          if (dist < 135) {
+          const dist = Math.hypot(p.x - p2.x, p.y - p2.y);
+          if (dist < 125) {
             ctx.beginPath();
             ctx.moveTo(p.x, p.y);
             ctx.lineTo(p2.x, p2.y);
-            ctx.strokeStyle = '#2EA8FF';
-            ctx.globalAlpha = (1 - dist / 135) * 0.22;
+            ctx.strokeStyle = '#D90D0D';
+            ctx.globalAlpha = (1 - dist / 125) * 0.16;
             ctx.lineWidth = 0.8;
-            ctx.stroke();
-          }
-        }
-
-        // Connect to cursor
-        if (mouse.active) {
-          const dx = mouse.x - p.x;
-          const dy = mouse.y - p.y;
-          const dist = Math.hypot(dx, dy);
-          if (dist < 185) {
-            ctx.beginPath();
-            ctx.moveTo(p.x, p.y);
-            ctx.lineTo(mouse.x, mouse.y);
-            ctx.strokeStyle = '#00C8FF';
-            ctx.globalAlpha = (1 - dist / 185) * 0.42;
-            ctx.lineWidth = 1.1;
             ctx.stroke();
           }
         }
@@ -178,50 +141,69 @@ const AnimatedBackdrop: React.FC = () => {
 
     return () => {
       cancelAnimationFrame(animId);
-      window.removeEventListener('resize', handleResize);
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mouseleave', handleMouseLeave);
-      window.removeEventListener('touchstart', handleTouchMove);
-      window.removeEventListener('touchmove', handleTouchMove);
-      window.removeEventListener('touchend', handleTouchEnd);
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mouseleave', onPointerEnd);
+      window.removeEventListener('touchstart', onTouchMove);
+      window.removeEventListener('touchmove', onTouchMove);
+      window.removeEventListener('touchend', onPointerEnd);
     };
   }, []);
 
   return (
-    <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden" aria-hidden="true">
-      {/* Ambient Aurora Orbs */}
+    <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden bg-[#0D0102]" aria-hidden="true">
+      {/* Large soft radial red glow from top-right corner */}
       <div
-        className="absolute -top-36 -right-24 w-[480px] h-[480px] rounded-full blur-[120px] opacity-35"
-        style={{
-          background: 'radial-gradient(circle, #1E6DFF 0%, transparent 70%)',
-          animation: 'auroraDrift 14s ease-in-out infinite',
-        }}
-      />
-      <div
-        className="absolute top-1/3 -left-32 w-[420px] h-[420px] rounded-full blur-[120px] opacity-25"
-        style={{
-          background: 'radial-gradient(circle, #00C8FF 0%, transparent 70%)',
-          animation: 'auroraDrift 18s ease-in-out infinite reverse',
-        }}
-      />
-      <div
-        className="absolute -bottom-40 left-1/2 -translate-x-1/2 w-[680px] h-[360px] rounded-full blur-[130px] opacity-30"
-        style={{
-          background: 'radial-gradient(circle, #2EA8FF 0%, transparent 70%)',
-          animation: 'auroraDrift 16s ease-in-out infinite',
-        }}
+        className="absolute -top-44 -right-36 w-[520px] h-[520px] sm:w-[700px] sm:h-[700px] rounded-full blur-[120px] opacity-40"
+        style={{ background: 'radial-gradient(circle, #D90D0D 0%, #6E0508 42%, transparent 72%)' }}
       />
 
-      {/* Subtle Moving Cyber Grid Horizon */}
+      {/* Alternating soft radial red glow bottom-left */}
       <div
-        className="absolute inset-0 cyber-grid-bg opacity-45"
-        style={{
-          maskImage: 'radial-gradient(ellipse at 50% 45%, black 25%, transparent 80%)',
-          WebkitMaskImage: 'radial-gradient(ellipse at 50% 45%, black 25%, transparent 80%)',
-        }}
+        className="absolute -bottom-52 -left-40 w-[480px] h-[480px] sm:w-[680px] sm:h-[680px] rounded-full blur-[130px] opacity-30"
+        style={{ background: 'radial-gradient(circle, #FF4B4B 0%, #2A0306 50%, transparent 75%)' }}
       />
 
-      {/* Interactive Particle Constellation Canvas */}
+      {/* Huge blurred red rings partly cut off by the screen edges */}
+      <div
+        className="absolute -top-36 -left-44 w-[380px] h-[380px] sm:w-[560px] sm:h-[560px] rounded-full blur-[18px] animate-float-slow"
+        style={{ border: '36px solid rgba(217, 13, 13, 0.22)' }}
+      />
+      <div
+        className="absolute top-[38%] -right-52 w-[400px] h-[400px] sm:w-[600px] sm:h-[600px] rounded-full blur-[22px] animate-float-reverse"
+        style={{ border: '40px solid rgba(255, 75, 75, 0.16)' }}
+      />
+      <div
+        className="hidden sm:block absolute -bottom-56 left-1/4 w-[500px] h-[500px] rounded-full blur-[20px]"
+        style={{ border: '32px solid rgba(110, 5, 8, 0.45)' }}
+      />
+
+      {/* Thin looping red line near the top */}
+      <svg
+        className="absolute top-12 left-0 w-full h-44 opacity-45"
+        viewBox="0 0 1440 200"
+        fill="none"
+        preserveAspectRatio="none"
+      >
+        <defs>
+          <linearGradient id="topLoopGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#D90D0D" stopOpacity="0" />
+            <stop offset="30%" stopColor="#FF4B4B" stopOpacity="0.85" />
+            <stop offset="65%" stopColor="#D90D0D" stopOpacity="0.9" />
+            <stop offset="100%" stopColor="#6E0508" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <path
+          d="M-40,120 C240,180 420,10 640,75 C820,128 740,175 660,130 C585,88 680,25 890,55 C1120,88 1240,150 1480,65"
+          stroke="url(#topLoopGrad)"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeDasharray="1200"
+          style={{ animation: 'loopDash 14s linear infinite' }}
+        />
+      </svg>
+
+      {/* Subtle Red Constellation Particles */}
       <canvas ref={canvasRef} className="absolute inset-0 w-full h-full" />
     </div>
   );

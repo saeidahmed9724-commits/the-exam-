@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { StudentIdentity } from '../services/registrationService';
 import { normalizeDigits, validateCommittee, validateName } from '../services/studentValidation';
+import Glossy3DObject from './Glossy3DObject';
 
 interface StudentIdentityGateProps {
   onSave: (identity: StudentIdentity) => void;
@@ -27,27 +28,29 @@ const StudentIdentityGate: React.FC<StudentIdentityGateProps> = ({ onSave }) => 
 
   return (
     <div className="fixed inset-0 z-[120] flex items-end sm:items-center justify-center p-0 sm:p-4">
-      <div className="absolute inset-0 bg-[#030817]/90 backdrop-blur-lg animate-fade-in" />
+      <div className="absolute inset-0 bg-[#0D0102]/92 backdrop-blur-lg animate-fade-in" />
 
       <form
         onSubmit={submit}
         noValidate
-        className="glass-panel holo-border rounded-t-[2rem] sm:rounded-[2rem] shadow-2xl w-full max-w-md relative overflow-hidden animate-sheet-up sm:animate-card-3d-in pb-safe sm:pb-0"
+        className="red-glass-panel holo-border rounded-t-2xl sm:rounded-2xl shadow-2xl w-full max-w-md relative overflow-hidden animate-sheet-up sm:animate-card-3d-in pb-safe sm:pb-0"
       >
-        <div className="sm:hidden flex justify-center pt-2.5 pb-1 bg-[#071B3D]">
-          <span className="w-12 h-1.5 rounded-full bg-[#2EA8FF]/45" />
+        <div className="sm:hidden flex justify-center pt-2.5 pb-1 bg-[#2A0306]">
+          <span className="w-12 h-1.5 rounded-full bg-[#FF4B4B]/45" />
         </div>
-        <div className="bg-gradient-to-b from-[#071B3D] to-[#081A3A]/90 border-b border-[#2EA8FF]/25 p-5 sm:p-6 text-white text-center relative overflow-hidden">
-          <div className="w-16 h-16 mx-auto mb-3 rounded-2xl bg-gradient-to-br from-[#1E6DFF] to-[#00C8FF] flex items-center justify-center text-3xl shadow-[0_0_25px_rgba(0,200,255,0.5)] animate-float-slow">
-            🎓
+
+        <div className="bg-gradient-to-b from-[#2A0306] to-[#0D0102]/90 border-b border-[#FF4B4B]/25 p-5 sm:p-6 text-white text-center relative overflow-hidden">
+          <div className="w-16 h-16 mx-auto mb-2">
+            <Glossy3DObject type="shield" className="w-full h-full" />
           </div>
-          <h2 className="text-2xl font-black">قبل ما تبدأ</h2>
-          <p className="text-[#63D6FF] text-xs md:text-sm font-bold mt-1">
-            اكتب اسمك ورقم اللجنة — بيتحفظوا مرة واحدة بس ومش هيتغيروا تاني
+          <p className="text-xs font-medium text-[#E8D6D6]">تسجيل الدخول السريع</p>
+          <h2 className="text-2xl font-black text-white mt-0.5">قبل ما تبدأ</h2>
+          <p className="text-[#E8D6D6]/85 text-xs font-medium mt-1">
+            اكتب اسمك ورقم اللجنة — بيتحفظوا مرة واحدة بس
           </p>
         </div>
 
-        <div className="p-6 space-y-4 text-right bg-[#071B3D]/55">
+        <div className="p-5 sm:p-6 space-y-4 text-right bg-[#0D0102]/75">
           <div>
             <label className="block text-sm font-black text-white mb-2">الاسم بالكامل</label>
             <input
@@ -58,16 +61,16 @@ const StudentIdentityGate: React.FC<StudentIdentityGateProps> = ({ onSave }) => 
               }}
               placeholder="اكتب اسمك الكامل"
               autoComplete="off"
-              className={`w-full bg-[#030817]/85 border rounded-2xl px-4 py-3.5 text-white placeholder-[#C7D4F5]/45 focus:outline-none transition-all ${
+              className={`w-full bg-[#2A0306]/75 border rounded-2xl px-4 py-3.5 text-white placeholder-[#E8D6D6]/45 focus:outline-none transition-all ${
                 nameError
-                  ? 'border-[#FF4A70] ring-2 ring-[#FF4A70]/25'
-                  : 'border-[#2EA8FF]/40 focus:border-[#00C8FF] focus:ring-2 focus:ring-[#00C8FF]/25'
+                  ? 'border-[#FF4B4B] ring-2 ring-[#FF4B4B]/30'
+                  : 'border-[#FF4B4B]/30 focus:border-[#FF4B4B] focus:ring-2 focus:ring-[#FF4B4B]/25'
               }`}
             />
             {nameError ? (
-              <p className="text-[#FF4A70] text-xs font-bold mt-2">{nameError}</p>
+              <p className="text-[#FF4B4B] text-xs font-bold mt-2">{nameError}</p>
             ) : (
-              <p className="text-[#C7D4F5]/80 text-[11px] font-bold mt-1.5">حروف عربي أو إنجليزي فقط</p>
+              <p className="text-[#E8D6D6]/75 text-[11px] font-bold mt-1.5">حروف عربي أو إنجليزي فقط</p>
             )}
           </div>
 
@@ -82,28 +85,28 @@ const StudentIdentityGate: React.FC<StudentIdentityGateProps> = ({ onSave }) => 
               placeholder="مثال: 12"
               inputMode="numeric"
               autoComplete="off"
-              className={`w-full bg-[#030817]/85 border rounded-2xl px-4 py-3.5 text-white placeholder-[#C7D4F5]/45 focus:outline-none transition-all ${
+              className={`w-full bg-[#2A0306]/75 border rounded-2xl px-4 py-3.5 text-white placeholder-[#E8D6D6]/45 focus:outline-none transition-all ${
                 committeeError
-                  ? 'border-[#FF4A70] ring-2 ring-[#FF4A70]/25'
-                  : 'border-[#2EA8FF]/40 focus:border-[#00C8FF] focus:ring-2 focus:ring-[#00C8FF]/25'
+                  ? 'border-[#FF4B4B] ring-2 ring-[#FF4B4B]/30'
+                  : 'border-[#FF4B4B]/30 focus:border-[#FF4B4B] focus:ring-2 focus:ring-[#FF4B4B]/25'
               }`}
             />
             {committeeError ? (
-              <p className="text-[#FF4A70] text-xs font-bold mt-2">{committeeError}</p>
+              <p className="text-[#FF4B4B] text-xs font-bold mt-2">{committeeError}</p>
             ) : (
-              <p className="text-[#C7D4F5]/80 text-[11px] font-bold mt-1.5">أرقام فقط</p>
+              <p className="text-[#E8D6D6]/75 text-[11px] font-bold mt-1.5">أرقام فقط</p>
             )}
           </div>
 
           <button
             type="submit"
-            className="w-full neon-glow-btn-primary shine-sweep rounded-2xl py-3.5 font-black text-lg cursor-pointer mt-2"
+            className="touch-press main-cta-btn shine-sweep w-full py-3.5 text-lg cursor-pointer mt-2"
           >
-            يلا نبدأ 🚀
+            يلا نبدأ ←
           </button>
 
-          <p className="text-[11px] text-[#C7D4F5]/85 font-bold text-center leading-relaxed">
-            راجع الاسم ورقم اللجنة قبل ما تدوس — مش هتقدر تعدّلهم بعد كده.
+          <p className="text-[11px] text-[#E8D6D6]/75 font-bold text-center leading-relaxed">
+            راجع الاسم ورقم اللجنة قبل التأكيد — مش هتقدر تعدّلهم بعد كده.
           </p>
         </div>
       </form>

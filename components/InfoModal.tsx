@@ -5,110 +5,81 @@ interface InfoModalProps {
 }
 
 const FEATURES = [
-  {
-    icon: '🎲',
-    title: 'بنك أسئلة عشوائي',
-    desc: 'في كل مرة بتمتحن، النظام بيختار لك مجموعة أسئلة مختلفة وبيرتب الاختيارات عشوائياً عشان تتأكد إنك فاهم مش حافظ.',
-  },
-  {
-    icon: '⏱️',
-    title: 'تحدي الوقت الذكي',
-    desc: 'أنت اللي بتحدد صعوبة الامتحان! اضبط مؤقت كل سؤال (من 5 لـ 30 ثانية أو بدون وقت) ودرب نفسك على سرعة الحل.',
-  },
-  {
-    icon: '📊',
-    title: 'أنظمة امتحانات مرنة',
-    desc: 'عاوز تركز على الاختيارات بس؟ ولا صح وغلط؟ ولا امتحان شامل مع المقالي؟ اختار النظام اللي يناسب مذاكرتك.',
-  },
-  {
-    icon: '🤖',
-    title: 'تصحيح فوري وإعادة الأخطاء',
-    desc: 'بمجرد ما تختار، بتعرف الصح من الغلط فوراً بتأثيرات واضحة، وفي النهاية تقدر تمتحن على أخطاءك لوحدها!',
-  },
+  { title: 'بنك أسئلة متجدد', desc: 'اختيار وترتيب عشوائي للأسئلة والاختيارات في كل محاولة عشان تتأكد إنك فاهم مش حافظ.' },
+  { title: 'تحدي الوقت الذكي', desc: 'حدد سرعة الحل المناسبة ليك من 5 لـ 30 ثانية أو بدون وقت حسب مستواك.' },
+  { title: 'تصحيح فوري وإعادة الأخطاء', desc: 'اعرف الصح من الغلط لحظياً وامتحن على أخطاءك لوحدها لحد ما تقفل الـ 100%.' },
+  { title: 'ملخصات وشروحات متكاملة', desc: 'ملخصات PDF وحلول تفصيلية بالخطوات وفيديوهات شرح للمسائل العملية.' },
 ];
 
 const InfoModal: React.FC<InfoModalProps> = ({ onClose }) => {
   return (
     <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4">
       <div
-        className="absolute inset-0 bg-[#030817]/85 backdrop-blur-md transition-opacity animate-fade-in"
+        className="absolute inset-0 bg-[#0D0102]/90 backdrop-blur-md transition-opacity animate-fade-in"
         onClick={onClose}
       />
 
-      <div className="glass-panel holo-border rounded-t-[2rem] sm:rounded-[2rem] shadow-2xl w-full max-w-2xl relative overflow-hidden animate-sheet-up sm:animate-card-3d-in flex flex-col max-h-[90dvh] pb-safe sm:pb-0">
-        {/* Mobile Grab Handle */}
-        <div className="sm:hidden flex justify-center pt-2.5 pb-1 bg-[#071B3D]/90">
-          <span className="w-12 h-1.5 rounded-full bg-[#2EA8FF]/45" />
+      <div className="red-glass-panel holo-border rounded-t-2xl sm:rounded-2xl shadow-2xl w-full max-w-2xl relative overflow-hidden animate-sheet-up sm:animate-card-3d-in flex flex-col max-h-[90dvh] pb-safe sm:pb-0">
+        <div className="sm:hidden flex justify-center pt-2.5 pb-1 bg-[#2A0306]/90">
+          <span className="w-12 h-1.5 rounded-full bg-[#FF4B4B]/45" />
         </div>
+
         {/* Header */}
-        <div className="bg-[#071B3D]/90 border-b border-[#2EA8FF]/25 p-4 sm:p-6 text-white flex justify-between items-center relative">
-          <div className="flex items-center gap-3.5">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#1E6DFF] to-[#00C8FF] flex items-center justify-center text-2xl shadow-[0_0_20px_rgba(0,200,255,0.45)] animate-float-slow">
-              💡
-            </div>
-            <div className="text-right">
-              <h2 className="text-2xl font-black text-white">عن منصة "الامتحان"</h2>
-              <p className="text-[#63D6FF] text-xs md:text-sm font-bold">دليلك الذكي للتفوق والمحاكاة</p>
-            </div>
+        <div className="bg-[#2A0306]/90 border-b border-[#FF4B4B]/25 p-4 sm:p-6 text-white flex justify-between items-center">
+          <div className="text-right space-y-0.5">
+            <p className="text-xs font-medium text-[#E8D6D6]">دليلك الذكي للتفوق</p>
+            <h2 className="text-xl sm:text-2xl font-black text-white">عن منصة "الامتحان"</h2>
           </div>
           <button
             onClick={onClose}
-            className="w-10 h-10 bg-white/5 hover:bg-[#FF4A70]/20 border border-white/15 hover:border-[#FF4A70]/50 rounded-2xl flex items-center justify-center transition-all text-lg font-bold cursor-pointer hover:rotate-90"
+            className="touch-press w-10 h-10 bg-[#0D0102]/70 hover:bg-[#D90D0D] border border-[#FF4B4B]/35 rounded-2xl flex items-center justify-center transition-all text-base font-black cursor-pointer"
             aria-label="إغلاق"
           >
             ✕
           </button>
         </div>
 
-        {/* Scrollable Body */}
-        <div className="p-6 md:p-8 overflow-y-auto text-[#C7D4F5] space-y-6 leading-relaxed text-right custom-scrollbar">
-          <section className="bg-[#081A3A]/70 border border-[#2EA8FF]/25 rounded-2xl p-5 relative overflow-hidden">
-            <h3 className="text-lg font-black text-[#00C8FF] mb-2 flex items-center gap-2">
-              <span>🎯</span>
+        {/* Body */}
+        <div className="p-5 sm:p-7 overflow-y-auto text-[#E8D6D6] space-y-6 leading-relaxed text-right custom-scrollbar">
+          <section className="bg-[#2A0306]/60 border border-[#FF4B4B]/25 rounded-2xl p-4 sm:p-5">
+            <h3 className="text-base sm:text-lg font-black text-white mb-2 flex items-center gap-2">
+              <span className="text-[#FF4B4B]">✦</span>
               <span>فكرة المنصة</span>
             </h3>
-            <p className="text-white/95 text-sm md:text-base leading-relaxed">
-              ده مش مجرد امتحان عادي، دي <strong className="text-[#63D6FF]">محاكاة تفاعلية ذكية</strong> بتساعدك تتدرب على شكل الأسئلة قبل الامتحان الحقيقي عشان تدخل اللجنة وأنت واثق في نفسك 100%.
+            <p className="text-sm sm:text-base text-[#E8D6D6]">
+              محاكاة ذكية بتساعدك تتدرب على شكل أسئلة الامتحان الحقيقي وتقيس مستواك بدقة قبل دخول اللجنة.
             </p>
           </section>
 
-          <section>
-            <h3 className="text-lg font-black text-[#00C8FF] mb-3 flex items-center gap-2">
-              <span>🚀</span>
-              <span>المميزات والتطويرات</span>
+          <section className="space-y-3">
+            <h3 className="text-base sm:text-lg font-black text-white flex items-center gap-2">
+              <span className="text-[#FF4B4B]">✦</span>
+              <span>أبرز المميزات</span>
             </h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 text-right">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {FEATURES.map((f, i) => (
                 <div
                   key={i}
-                  className="bg-[#081A3A]/65 border border-[#2EA8FF]/20 hover:border-[#00C8FF]/55 p-4 rounded-2xl transition-all duration-300 hover:-translate-y-1 shadow-lg"
+                  className="bg-[#2A0306]/55 border border-[#FF4B4B]/20 rounded-2xl p-4 space-y-1.5"
                 >
-                  <span className="text-2xl block mb-2">{f.icon}</span>
-                  <h4 className="font-black text-white mb-1 text-base">{f.title}</h4>
-                  <p className="text-xs text-[#C7D4F5]/80 leading-relaxed">{f.desc}</p>
+                  <h4 className="font-black text-white text-sm sm:text-base flex items-center gap-2">
+                    <span className="text-white text-xs">✦</span>
+                    <span>{f.title}</span>
+                  </h4>
+                  <p className="text-xs text-[#E8D6D6]/85 leading-relaxed">{f.desc}</p>
                 </div>
               ))}
             </div>
           </section>
-
-          <section className="bg-[#1E6DFF]/10 border border-[#00C8FF]/30 rounded-2xl p-5">
-            <h3 className="text-base font-black text-[#63D6FF] mb-1.5 flex items-center gap-2">
-              <span>🔥</span>
-              <span>نصيحة ليك</span>
-            </h3>
-            <p className="text-[#C7D4F5] text-sm">
-              متاخدش الدرجة على أعصابك؛ الغرض إنك تغلط هنا عشان متغلطش في الامتحان الحقيقي. كرر المحاولة وامتحن على أخطاءك لحد ما تقفل الـ 100%!
-            </p>
-          </section>
         </div>
 
         {/* Footer */}
-        <div className="p-4 border-t border-[#2EA8FF]/20 bg-[#071B3D]/90 flex justify-center">
+        <div className="p-4 border-t border-[#FF4B4B]/20 bg-[#2A0306]/90 flex justify-center">
           <button
             onClick={onClose}
-            className="neon-glow-btn-primary shine-sweep font-black py-3.5 px-12 rounded-2xl cursor-pointer text-base"
+            className="touch-press main-cta-btn shine-sweep w-full sm:w-auto py-3.5 px-12 text-base cursor-pointer"
           >
-            فهمت، يلا نبدأ! 🚀
+            فهمت، يلا نبدأ ←
           </button>
         </div>
       </div>

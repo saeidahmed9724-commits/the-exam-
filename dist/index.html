@@ -3,47 +3,30 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#030817" />
+    <meta name="theme-color" content="#0D0102" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <title>الامتحان</title>
+    <title>الامتحان — Saeed Ahmed</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;700;900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700;800;900&family=Inter:wght@500;700;800;900&display=swap" rel="stylesheet">
     <script>
       tailwind.config = {
         theme: {
           extend: {
             fontFamily: {
-              sans: ['Cairo', 'sans-serif'],
+              sans: ['Cairo', 'Inter', 'sans-serif'],
+              display: ['Inter', 'Cairo', 'sans-serif'],
             },
             colors: {
-              primary: '#1E6DFF', // Primary Accent
-              secondary: '#00C8FF', // Secondary Accent
-              bgPrimary: '#030817',
-              bgSecondary: '#071B3D',
-              cardSurface: '#081A3A',
-              primaryAccent: '#1E6DFF',
-              secondaryAccent: '#00C8FF',
-              glowAccent: '#2EA8FF',
-              highlight: '#63D6FF',
-              primaryText: '#FFFFFF',
-              secondaryText: '#C7D4F5',
-              borderLuminous: 'rgba(46,168,255,0.35)',
-              mint: {
-                50: 'rgba(0, 200, 255, 0.08)',      // Glass success base
-                100: 'rgba(0, 200, 255, 0.15)',     // Glass success mid
-                500: '#00C8FF',                     // Cyan secondary accent (Success glow)
-                600: '#1E6DFF',                     // Primary blue
-                border: 'rgba(0, 200, 255, 0.35)',
-              },
-              coral: {
-                50: 'rgba(255, 74, 112, 0.08)',     // Red/pink glass base
-                100: 'rgba(255, 74, 112, 0.15)',    // Red/pink glass mid
-                500: '#FF4A70',                     // Soft red (Warning/Error)
-                600: '#D62E51',
-                border: 'rgba(255, 74, 112, 0.35)',
-              },
-              neutral: '#030817',
+              bgRoot: '#0D0102',
+              deepRed: '#2A0306',
+              crimsonSurface: '#6E0508',
+              primary: '#D90D0D',
+              glowRed: '#FF4B4B',
+              textPrimary: '#FFFFFF',
+              textSecondary: '#E8D6D6',
+              lightTile: '#F4F0F0',
+              darkRedInk: '#8A0A0A',
             },
             keyframes: {
               shake: {
@@ -56,12 +39,10 @@
                 '50%': { transform: 'scale(1.03)' },
                 '100%': { transform: 'scale(1)' },
               },
-              // Enter Animation: Fade In + Scale Up (0.97 -> 1) - Duration 250ms
               enterScale: {
-                '0%': { opacity: '0', transform: 'scale(0.97) translateY(5px)' },
+                '0%': { opacity: '0', transform: 'scale(0.97) translateY(8px)' },
                 '100%': { opacity: '1', transform: 'scale(1) translateY(0)' },
               },
-              // Exit Animation: Fade Out + Scale Down (1 -> 0.97) - Duration 200ms
               exitScale: {
                 '0%': { opacity: '1', transform: 'scale(1)' },
                 '100%': { opacity: '0', transform: 'scale(0.97)' },
@@ -80,8 +61,8 @@
     </script>
     <style>
       body {
-        font-family: 'Cairo', sans-serif;
-        background-color: #030817;
+        font-family: 'Cairo', 'Inter', sans-serif;
+        background-color: #0D0102;
         color: #FFFFFF;
       }
     </style>
@@ -97,8 +78,8 @@
   }
 }
 </script>
-  <script type="module" crossorigin src="/assets/index-DnUcsLxH.js"></script>
-  <link rel="stylesheet" crossorigin href="/assets/index-BXlD1FPs.css">
+  <script type="module" crossorigin src="/assets/index-B1XBgQ5S.js"></script>
+  <link rel="stylesheet" crossorigin href="/assets/index-C2Ge_hD9.css">
 </head>
   <body>
     <div id="root"></div>

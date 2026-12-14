@@ -12,6 +12,7 @@ import StudentIdentityGate from './components/StudentIdentity';
 import RegistrationsView from './components/RegistrationsView';
 import AnimatedBackdrop from './components/AnimatedBackdrop';
 import TiltCard from './components/TiltCard';
+import Glossy3DObject from './components/Glossy3DObject';
 import { loadIdentity, saveIdentity, recordSignin, StudentIdentity } from './services/registrationService';
 import { gradeEssayQuestions } from './services/geminiService';
 import { loadAppState, saveAppState, saveExamResult, supabaseEnabled } from './services/supabaseService';
@@ -1475,27 +1476,27 @@ const App: React.FC = () => {
     selectedSubject === 'PRODUCTION_OPERATIONS';
 
   return (
-    <div className="min-h-screen font-sans flex flex-col transition-all duration-300 bg-[#030817] text-[#C7D4F5] relative">
-      {/* Interactive Particle Constellation + Aurora + Cyber Grid Backdrop */}
+    <div className="min-h-screen font-sans flex flex-col transition-all duration-300 bg-[#0D0102] text-[#E8D6D6] relative">
+      {/* Cinematic Red-on-Black Backdrop */}
       <AnimatedBackdrop />
 
       {/* Sticky Top Bar for WhatsApp Channel */}
       <div
         id="sticky-whatsapp-bar"
-        className="sticky top-0 z-[60] w-full bg-gradient-to-r from-[#1E6DFF] via-[#00C8FF] to-[#1E6DFF] animate-gradient-flow text-white py-1.5 sm:py-2 px-3 sm:px-4 shadow-[0_4px_25px_rgba(0,200,255,0.3)] flex items-center justify-between sm:justify-center gap-2 sm:gap-3 text-right sm:text-center select-none border-b border-white/15 pt-safe"
+        className="sticky top-0 z-[60] w-full bg-gradient-to-r from-[#2A0306] via-[#D90D0D] to-[#2A0306] animate-gradient-flow text-white py-1.5 sm:py-2 px-3 sm:px-4 shadow-[0_4px_25px_rgba(217,13,13,0.4)] flex items-center justify-between sm:justify-center gap-2 sm:gap-3 text-right sm:text-center select-none border-b border-[#FF4B4B]/25 pt-safe"
       >
         <div className="flex items-center gap-1.5 sm:gap-2 font-black text-[11px] sm:text-sm min-w-0">
-          <span className="animate-bounce inline-block text-sm sm:text-[15px] shrink-0">📢</span>
+          <span className="text-white text-xs sm:text-sm shrink-0">✦</span>
           <span className="truncate">تابع التحديثات والامتحانات من القناة الرسمية</span>
         </div>
         <a
           href="https://chat.whatsapp.com/CQ2Q9tCKEya23tC89UCNEE"
           target="_blank"
           rel="noopener noreferrer"
-          className="touch-press shine-sweep shine-auto bg-[#030817] text-[#63D6FF] hover:bg-[#081A3A] hover:text-white border border-white/25 px-3 sm:px-4 py-1 rounded-full text-[11px] sm:text-xs font-black shadow-lg transition-all duration-300 inline-flex items-center gap-1 shrink-0"
+          className="touch-press shine-sweep shine-auto bg-[#F4F0F0] text-[#8A0A0A] hover:bg-white px-3 sm:px-4 py-1 rounded-2xl text-[11px] sm:text-xs font-black shadow-[0_0_16px_rgba(255,75,75,0.45)] transition-all duration-300 inline-flex items-center gap-1 shrink-0"
         >
           <span>انضم الآن</span>
-          <span>✨</span>
+          <span>←</span>
         </a>
       </div>
 
@@ -1512,7 +1513,7 @@ const App: React.FC = () => {
 
       {/* Floating Glass Header */}
       <header className="relative z-50 px-2.5 sm:px-3 pt-2.5 sm:pt-3">
-        <div className="max-w-6xl mx-auto glass-panel rounded-2xl sm:rounded-3xl px-3 sm:px-6 py-2.5 sm:py-3 flex justify-between items-center gap-2 sm:gap-3">
+        <div className="max-w-5xl mx-auto red-glass-panel rounded-2xl px-3 sm:px-6 py-2.5 sm:py-3 flex justify-between items-center gap-2 sm:gap-3">
           <div className="flex items-center gap-2 sm:gap-4 min-w-0">
             {/* Brand + Orbiting Avatar */}
             <div
@@ -1521,26 +1522,26 @@ const App: React.FC = () => {
               title="العودة للرئيسية"
             >
               <div className="relative shrink-0">
-                <div className="absolute -inset-1 rounded-full bg-gradient-to-tr from-[#1E6DFF] to-[#00C8FF] opacity-75 blur-[3px] group-hover:opacity-100 transition-opacity animate-orbit" />
+                <div className="absolute -inset-1 rounded-full bg-gradient-to-tr from-[#D90D0D] to-[#FF4B4B] opacity-80 blur-[3px] group-hover:opacity-100 transition-opacity animate-orbit" />
                 <img
                   src="https://res.cloudinary.com/dcj7z3sey/image/upload/v1780403785/ChatGPT_Image_22_%D9%85%D8%A7%D9%8A%D9%88_2026_12_50_07_%D8%B5_dww5dz.png"
                   alt="Saeed Ahmed"
-                  className="relative w-9 h-9 sm:w-11 sm:h-11 rounded-full object-cover border-2 border-[#030817] shrink-0"
+                  className="relative w-9 h-9 sm:w-11 sm:h-11 rounded-full object-cover border-2 border-[#0D0102] shrink-0"
                   referrerPolicy="no-referrer"
                 />
               </div>
               <div className="flex flex-col text-right min-w-0">
-                <span className="text-sm sm:text-lg font-black text-white leading-none group-hover:text-[#63D6FF] transition-colors truncate">
+                <span className="text-sm sm:text-lg font-black text-white leading-none group-hover:text-[#FF4B4B] transition-colors truncate">
                   Saeed Ahmed
                 </span>
-                <span className="text-[8px] sm:text-[9px] text-[#00C8FF] font-black tracking-wider sm:tracking-widest mt-0.5 truncate">
+                <span className="text-[8px] sm:text-[9px] text-[#FF4B4B] font-black tracking-wider sm:tracking-widest mt-0.5 truncate">
                   SAEED AHMED DESIGN
                 </span>
               </div>
             </div>
 
-            <span className="hidden lg:inline-flex text-[11px] font-bold px-3.5 py-1.5 rounded-full border border-[#00C8FF]/25 select-none items-center gap-1.5 bg-[#00C8FF]/10 text-[#63D6FF]">
-              <span>🔗</span>
+            <span className="hidden lg:inline-flex text-[11px] font-bold px-3.5 py-1.5 rounded-2xl border border-[#FF4B4B]/25 select-none items-center gap-1.5 bg-[#2A0306]/70 text-[#E8D6D6]">
+              <span className="text-white">✦</span>
               <span>الرابط مبيتغيرش في كل المواد، كل الامتحانات بنفس الرابط</span>
             </span>
           </div>
@@ -1551,7 +1552,7 @@ const App: React.FC = () => {
               href="https://wa.me/+201225854231"
               target="_blank"
               rel="noopener noreferrer"
-              className="touch-press px-2.5 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-400/30 text-emerald-300 hover:text-white hover:bg-emerald-500/30 transition-all text-[11px] sm:text-xs font-black flex items-center gap-1 shrink-0"
+              className="touch-press px-2.5 py-1.5 rounded-2xl bg-[#2A0306]/90 border border-[#FF4B4B]/35 text-[#F4F0F0] hover:bg-[#D90D0D] transition-all text-[11px] sm:text-xs font-black flex items-center gap-1 shrink-0"
               title="WhatsApp Saeed Ahmed"
             >
               <span>SA</span>
@@ -1562,7 +1563,7 @@ const App: React.FC = () => {
 
             <button
               onClick={() => setShowInfoModal(true)}
-              className="touch-press p-1.5 sm:p-2 rounded-full bg-[#081A3A] hover:bg-[#1E6DFF]/30 border border-[#2EA8FF]/30 text-[#00C8FF] hover:text-white transition-all cursor-pointer"
+              className="touch-press p-1.5 sm:p-2 rounded-2xl bg-[#2A0306]/90 hover:bg-[#D90D0D] border border-[#FF4B4B]/35 text-white transition-all cursor-pointer"
               title="عن المنصة"
             >
               <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -1573,10 +1574,10 @@ const App: React.FC = () => {
             </button>
 
             {studentIdentity && (
-              <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#030817]/75 border border-[#2EA8FF]/25 text-xs font-bold text-[#C7D4F5]">
-                <span className="w-2 h-2 rounded-full bg-[#00C8FF]" />
+              <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-[#2A0306]/80 border border-[#FF4B4B]/25 text-xs font-bold text-[#E8D6D6]">
+                <span className="w-2 h-2 rounded-full bg-[#FF4B4B]" />
                 <span>{studentIdentity.name}</span>
-                <span className="text-[#63D6FF] font-black">#{studentIdentity.committee}</span>
+                <span className="text-white font-black">#{studentIdentity.committee}</span>
               </div>
             )}
 
@@ -1585,9 +1586,9 @@ const App: React.FC = () => {
                 {!showAdminLogin ? (
                   <button
                     onClick={() => setShowAdminLogin(true)}
-                    className="touch-press px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-[#081A3A]/80 hover:bg-[#1E6DFF]/25 border border-white/10 hover:border-[#00C8FF]/40 text-[11px] sm:text-xs font-bold text-[#C7D4F5] hover:text-white transition-all cursor-pointer"
+                    className="touch-press px-2.5 sm:px-3.5 py-1.5 rounded-2xl bg-[#2A0306]/90 hover:bg-[#D90D0D] border border-[#FF4B4B]/25 text-[11px] sm:text-xs font-bold text-[#E8D6D6] hover:text-white transition-all cursor-pointer"
                   >
-                    ⚙️ <span className="hidden sm:inline">الإدارة</span>
+                    الإدارة
                   </button>
                 ) : (
                   <div className="flex gap-1.5 animate-fade-in items-center">
@@ -1596,13 +1597,13 @@ const App: React.FC = () => {
                       value={adminPass}
                       onChange={e => setAdminPass(e.target.value)}
                       onKeyDown={e => e.key === 'Enter' && checkAdmin()}
-                      className="border rounded-xl px-2.5 py-1 text-xs w-20 sm:w-28 bg-[#030817] border-[#2EA8FF]/40 text-white placeholder:text-slate-500 focus:outline-none focus:border-[#00C8FF]"
+                      className="border rounded-2xl px-2.5 py-1 text-xs w-20 sm:w-28 bg-[#0D0102] border-[#FF4B4B]/40 text-white placeholder:text-[#E8D6D6]/40 focus:outline-none focus:border-[#FF4B4B]"
                       placeholder="Pass"
                     />
-                    <button onClick={checkAdmin} className="neon-glow-btn-primary px-2.5 py-1 rounded-xl text-xs font-black cursor-pointer">
+                    <button onClick={checkAdmin} className="main-cta-btn px-2.5 py-1 rounded-xl text-xs font-black cursor-pointer">
                       دخول
                     </button>
-                    <button onClick={() => setShowAdminLogin(false)} className="text-[#FF4A70] hover:text-white text-xs font-black px-1 cursor-pointer">
+                    <button onClick={() => setShowAdminLogin(false)} className="text-[#FF4B4B] hover:text-white text-xs font-black px-1 cursor-pointer">
                       ✕
                     </button>
                   </div>
@@ -1633,45 +1634,49 @@ const App: React.FC = () => {
         )}
 
         {step === AppStep.MODE_SELECTION && (
-          <div className="w-full max-w-5xl mx-auto flex flex-col gap-4 sm:gap-6 py-1 sm:py-2 px-0.5 sm:px-1 pb-24 lg:pb-4">
+          <div className="w-full max-w-4xl mx-auto flex flex-col gap-5 sm:gap-7 py-2 px-0.5 sm:px-1 pb-24 lg:pb-6">
             {/* Top Subject Mission Bar */}
-            <div className="glass-panel holo-border rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 flex flex-wrap items-center justify-between gap-3 animate-pop-spring">
-              <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
+            <div className="red-glass-panel holo-border rounded-2xl p-4 sm:p-6 flex flex-wrap items-center justify-between gap-3 animate-pop-spring relative overflow-hidden">
+              <div
+                className="pointer-events-none absolute -top-16 -right-16 w-48 h-48 rounded-full blur-[70px] opacity-45"
+                style={{ background: 'radial-gradient(circle, #D90D0D 0%, transparent 72%)' }}
+              />
+              <div className="flex items-center gap-3 min-w-0 relative z-10">
                 <button
                   onClick={() => {
                     if (selectedGrade === '2') setStep(AppStep.SUBJECT_SELECTION);
                     else setStep(AppStep.GRADE_SELECTION);
                   }}
-                  className="touch-press group flex items-center gap-1.5 sm:gap-2 text-[#C7D4F5] hover:text-white transition-all bg-[#081A3A] hover:bg-[#1E6DFF]/25 border border-[#2EA8FF]/35 hover:border-[#00C8FF] px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl cursor-pointer shrink-0"
+                  className="touch-press flex items-center gap-1.5 text-white bg-[#2A0306] hover:bg-[#D90D0D] border border-[#FF4B4B]/35 px-3 sm:px-4 py-2 sm:py-2.5 rounded-2xl cursor-pointer shrink-0 text-xs sm:text-sm font-black transition-all"
                 >
-                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="group-hover:translate-x-1 transition-transform">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                     <line x1="19" y1="12" x2="5" y2="12"></line>
                     <polyline points="12 19 5 12 12 5"></polyline>
                   </svg>
-                  <span className="text-xs sm:text-sm font-black">تغيير المادة</span>
+                  <span>تغيير المادة</span>
                 </button>
 
                 <div className="text-right min-w-0">
-                  <span className="text-[10px] sm:text-[11px] font-black text-[#00C8FF] block">غرفة إعداد الامتحان</span>
-                  <h2 className="text-base sm:text-2xl font-black text-white truncate">
+                  <span className="text-[11px] font-medium text-[#E8D6D6] block">إعداد الامتحان</span>
+                  <h2 className="text-lg sm:text-2xl font-black text-white truncate">
                     {selectedSubject ? SUBJECT_NAMES_AR[selectedSubject] : 'بنك الأسئلة'}
                   </h2>
                 </div>
               </div>
 
               {questionPool.length > 0 && (
-                <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap w-full sm:w-auto text-[11px] sm:text-xs font-black">
-                  <span className="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-[#030817]/80 border border-[#2EA8FF]/30 text-[#63D6FF]">
+                <div className="relative z-10 flex items-center gap-1.5 sm:gap-2 flex-wrap w-full sm:w-auto text-[11px] sm:text-xs font-black">
+                  <span className="px-2.5 sm:px-3 py-1 rounded-2xl bg-[#F4F0F0] text-[#8A0A0A]">
                     الإجمالي: {displayedQuestionPool.length}
                   </span>
-                  <span className="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-[#081A3A]/80 border border-white/10 text-[#C7D4F5]">
+                  <span className="px-2.5 sm:px-3 py-1 rounded-2xl bg-[#2A0306]/85 border border-[#FF4B4B]/25 text-[#E8D6D6]">
                     {displayedQuestionPool.filter(q => q.type === 'MCQ').length} اختيارات
                   </span>
-                  <span className="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-[#081A3A]/80 border border-white/10 text-[#C7D4F5]">
+                  <span className="px-2.5 sm:px-3 py-1 rounded-2xl bg-[#2A0306]/85 border border-[#FF4B4B]/25 text-[#E8D6D6]">
                     {displayedQuestionPool.filter(q => q.type === 'TF').length} صح وغلط
                   </span>
                   {displayedQuestionPool.some(q => q.type === 'ESSAY') && (
-                    <span className="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-[#081A3A]/80 border border-white/10 text-[#C7D4F5]">
+                    <span className="px-2.5 sm:px-3 py-1 rounded-2xl bg-[#2A0306]/85 border border-[#FF4B4B]/25 text-[#E8D6D6]">
                       {displayedQuestionPool.filter(q => q.type === 'ESSAY').length} ترجمة
                     </span>
                   )}
@@ -1680,32 +1685,34 @@ const App: React.FC = () => {
             </div>
 
             {questionPool.length === 0 ? (
-              <div className="glass-panel holo-border rounded-3xl p-8 sm:p-10 text-center space-y-5 flex flex-col items-center max-w-xl mx-auto animate-pop-spring">
-                <span className="text-5xl sm:text-6xl bg-gradient-to-br from-[#1E6DFF] to-[#00C8FF] rounded-3xl w-20 h-20 sm:w-24 sm:h-24 flex items-center justify-center shadow-[0_0_30px_rgba(0,200,255,0.45)] animate-float-slow">📊</span>
+              <div className="red-glass-panel holo-border rounded-2xl p-8 sm:p-10 text-center space-y-5 flex flex-col items-center max-w-xl mx-auto animate-pop-spring">
+                <div className="w-20 h-20">
+                  <Glossy3DObject type="folder" className="w-full h-full" />
+                </div>
                 <h3 className="text-xl sm:text-2xl font-black text-white">{selectedSubject ? SUBJECT_NAMES_AR[selectedSubject] : 'تحليلات الأعمال'}</h3>
-                <p className="text-sm sm:text-base text-[#C7D4F5] leading-relaxed text-center">
-                  عذراً، لا توجد أسئلة مضافة حالياً في مادة "{selectedSubject ? SUBJECT_NAMES_AR[selectedSubject] : 'تحليلات الأعمال'}". <br /> سيتم إضافتها وتحديث بنك الأسئلة قريباً!
+                <p className="text-sm sm:text-base text-[#E8D6D6] leading-relaxed text-center">
+                  عذراً، لا توجد أسئلة مضافة حالياً في مادة "{selectedSubject ? SUBJECT_NAMES_AR[selectedSubject] : 'تحليلات الأعمال'}". سيتم إضافتها قريباً!
                 </p>
                 <button
                   onClick={() => setStep(AppStep.SUBJECT_SELECTION)}
-                  className="touch-press neon-glow-btn-primary shine-sweep font-black py-3.5 px-8 rounded-2xl w-full cursor-pointer"
+                  className="touch-press main-cta-btn shine-sweep py-3.5 px-8 w-full cursor-pointer"
                 >
                   العودة لاختيار مادة أخرى
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
                 {/* Configuration Control Deck */}
-                <div className="lg:col-span-5 flex flex-col gap-3.5 sm:gap-5 animate-pop-spring" style={{ animationDelay: '70ms' }}>
-                  <div className="glass-panel holo-border rounded-3xl sm:rounded-[2rem] p-4 sm:p-6 space-y-4 sm:space-y-6">
+                <div className="lg:col-span-5 flex flex-col gap-4 animate-pop-spring" style={{ animationDelay: '70ms' }}>
+                  <div className="red-glass-panel holo-border rounded-2xl p-4 sm:p-6 space-y-5">
                     <div>
-                      <div className="flex items-center justify-between mb-2.5 sm:mb-3">
-                        <span className="text-[11px] sm:text-xs font-black text-[#00C8FF] bg-[#00C8FF]/10 border border-[#00C8FF]/30 px-2.5 py-0.5 sm:py-1 rounded-full">
+                      <div className="flex items-center justify-between mb-3">
+                        <span className="text-[11px] sm:text-xs font-black text-white bg-[#D90D0D]/30 border border-[#FF4B4B]/45 px-2.5 py-0.5 rounded-2xl">
                           {config.questionTimer === 0 ? 'مفتوح ∞' : `${config.questionTimer} ثانية`}
                         </span>
-                        <h3 className="text-white font-black text-sm sm:text-base flex items-center gap-1.5 sm:gap-2">
+                        <h3 className="text-white font-black text-sm sm:text-base flex items-center gap-1.5">
+                          <span>✦</span>
                           <span>وقت السؤال</span>
-                          <span>⏱️</span>
                         </h3>
                       </div>
 
@@ -1716,10 +1723,10 @@ const App: React.FC = () => {
                             <button
                               key={time}
                               onClick={() => setConfig({ ...config, questionTimer: time })}
-                              className={`touch-press py-2 sm:py-2.5 px-2 rounded-xl font-black text-xs transition-all cursor-pointer whitespace-nowrap ${
+                              className={`touch-press py-2 sm:py-2.5 px-2 rounded-2xl font-black text-xs transition-all cursor-pointer whitespace-nowrap ${
                                 active
-                                  ? 'neon-glow-btn-primary'
-                                  : 'bg-[#030817]/75 border border-[#2EA8FF]/25 text-[#C7D4F5] hover:border-[#00C8FF] hover:text-white'
+                                  ? 'bg-[#F4F0F0] text-[#8A0A0A] shadow-[0_0_18px_rgba(255,75,75,0.45)]'
+                                  : 'bg-[#2A0306]/75 border border-[#FF4B4B]/25 text-[#E8D6D6] hover:border-[#FF4B4B] hover:text-white'
                               }`}
                             >
                               {time === 0 ? 'بدون وقت ∞' : `${time} ث`}
@@ -1729,22 +1736,22 @@ const App: React.FC = () => {
                       </div>
                     </div>
 
-                    <div className="pt-3.5 sm:pt-5 border-t border-[#2EA8FF]/20 space-y-3 sm:space-y-4">
+                    <div className="pt-4 border-t border-[#FF4B4B]/20 space-y-3.5">
                       <div className="flex items-center justify-between">
-                        <span className="text-[11px] sm:text-xs font-black text-[#63D6FF]">
+                        <span className="text-[11px] sm:text-xs font-bold text-[#E8D6D6]">
                           أقصى عدد: {displayedQuestionPool.length}
                         </span>
-                        <h3 className="text-white font-black text-sm sm:text-base flex items-center gap-1.5 sm:gap-2">
+                        <h3 className="text-white font-black text-sm sm:text-base flex items-center gap-1.5">
+                          <span>✦</span>
                           <span>عدد الأسئلة</span>
-                          <span>📊</span>
                         </h3>
                       </div>
 
-                      <div className="flex items-center justify-between gap-3 bg-[#030817]/80 border border-[#2EA8FF]/30 rounded-2xl p-2">
+                      <div className="flex items-center justify-between gap-3 bg-[#0D0102]/80 border border-[#FF4B4B]/30 rounded-2xl p-2">
                         <button
                           type="button"
                           onClick={() => setCustomCount(c => Math.max(1, c - 1))}
-                          className="touch-press w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-[#081A3A] hover:bg-[#1E6DFF] border border-[#2EA8FF]/35 text-white font-black text-xl transition-all cursor-pointer"
+                          className="touch-press w-10 h-10 rounded-xl bg-[#2A0306] hover:bg-[#D90D0D] border border-[#FF4B4B]/35 text-white font-black text-xl transition-all cursor-pointer"
                         >
                           −
                         </button>
@@ -1762,7 +1769,7 @@ const App: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => setCustomCount(c => Math.min(displayedQuestionPool.length, c + 1))}
-                          className="touch-press w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-[#081A3A] hover:bg-[#1E6DFF] border border-[#2EA8FF]/35 text-white font-black text-xl transition-all cursor-pointer"
+                          className="touch-press w-10 h-10 rounded-xl bg-[#2A0306] hover:bg-[#D90D0D] border border-[#FF4B4B]/35 text-white font-black text-xl transition-all cursor-pointer"
                         >
                           +
                         </button>
@@ -1785,10 +1792,10 @@ const App: React.FC = () => {
                               key={preset}
                               type="button"
                               onClick={() => setCustomCount(preset)}
-                              className={`touch-press px-2.5 sm:px-3 py-1 rounded-full text-[11px] font-black transition-all cursor-pointer border ${
+                              className={`touch-press px-2.5 sm:px-3 py-1 rounded-2xl text-[11px] font-black transition-all cursor-pointer border ${
                                 customCount === preset
-                                  ? 'bg-[#00C8FF] text-[#030817] border-[#63D6FF]'
-                                  : 'bg-[#081A3A] text-[#C7D4F5] border-[#2EA8FF]/25 hover:border-[#00C8FF]'
+                                  ? 'bg-[#F4F0F0] text-[#8A0A0A] border-white'
+                                  : 'bg-[#2A0306] text-[#E8D6D6] border-[#FF4B4B]/25 hover:border-[#FF4B4B]'
                               }`}
                             >
                               {preset === displayedQuestionPool.length ? `الكل (${preset})` : `${preset} سؤال`}
@@ -1800,15 +1807,15 @@ const App: React.FC = () => {
 
                   {/* Filters & Toggles */}
                   {(questionPool.some(q => q.isImportant) || (selectedGrade === '2' && selectedSubject === 'ENGLISH')) && (
-                    <div className="glass-panel rounded-3xl sm:rounded-[2rem] p-3.5 sm:p-5 space-y-2.5 sm:space-y-3">
+                    <div className="red-glass-panel rounded-2xl p-3.5 sm:p-5 space-y-2.5">
                       {questionPool.some(q => q.isImportant) && (
-                        <div id="important-questions-toggle-card" className="flex items-center justify-between bg-amber-500/10 p-3 sm:p-3.5 rounded-2xl border border-amber-400/35">
+                        <div id="important-questions-toggle-card" className="flex items-center justify-between bg-[#6E0508]/35 p-3 sm:p-3.5 rounded-2xl border border-[#FF4B4B]/35">
                           <div className="text-right pr-1">
-                            <span className="text-amber-300 font-black text-xs sm:text-sm flex items-center gap-1.5">
-                              <span>⭐</span>
+                            <span className="text-white font-black text-xs sm:text-sm flex items-center gap-1.5">
+                              <span className="text-[#FF4B4B]">✦</span>
                               <span>الأسئلة الهامّة فقط</span>
                             </span>
-                            <span className="text-[10px] sm:text-[11px] text-[#C7D4F5]/80 block mt-0.5">
+                            <span className="text-[10px] sm:text-[11px] text-[#E8D6D6]/80 block mt-0.5">
                               تصفية الامتحان للأسئلة المهمة فقط
                             </span>
                           </div>
@@ -1817,11 +1824,11 @@ const App: React.FC = () => {
                             type="button"
                             onClick={() => setImportantOnly(!importantOnly)}
                             className={`w-14 h-7 rounded-full transition-colors relative focus:outline-none shrink-0 cursor-pointer ${
-                              importantOnly ? 'bg-amber-400' : 'bg-[#030817] border border-white/20'
+                              importantOnly ? 'bg-[#D90D0D]' : 'bg-[#0D0102] border border-[#FF4B4B]/30'
                             }`}
                           >
                             <span
-                              className={`absolute top-0.5 left-0.5 w-6 h-6 rounded-full bg-white shadow-md transition-transform duration-200 ${
+                              className={`absolute top-0.5 left-0.5 w-6 h-6 rounded-full bg-[#F4F0F0] shadow-md transition-transform duration-200 ${
                                 importantOnly ? 'translate-x-7' : ''
                               }`}
                             />
@@ -1831,40 +1838,40 @@ const App: React.FC = () => {
 
                       {selectedGrade === '2' && selectedSubject === 'ENGLISH' && (
                         <>
-                          <div className="flex items-center justify-between bg-[#081A3A]/80 p-3 sm:p-3.5 rounded-2xl border border-[#2EA8FF]/20">
+                          <div className="flex items-center justify-between bg-[#2A0306]/70 p-3 sm:p-3.5 rounded-2xl border border-[#FF4B4B]/25">
                             <div className="text-right pr-1">
-                              <span className="text-white font-black text-xs sm:text-sm block">الأسئلة الملغية 🚫</span>
-                              <span className="text-[10px] sm:text-[11px] text-[#C7D4F5]/75">إدراج الأسئلة الملغية في الامتحان</span>
+                              <span className="text-white font-black text-xs sm:text-sm block">الأسئلة الملغية</span>
+                              <span className="text-[10px] sm:text-[11px] text-[#E8D6D6]/75">إدراج الأسئلة الملغية في الامتحان</span>
                             </div>
                             <button
                               type="button"
                               onClick={() => setIncludeCancelledQuestions(!includeCancelledQuestions)}
                               className={`w-14 h-7 rounded-full transition-colors relative focus:outline-none shrink-0 cursor-pointer ${
-                                includeCancelledQuestions ? 'bg-[#1E6DFF]' : 'bg-[#030817] border border-white/20'
+                                includeCancelledQuestions ? 'bg-[#D90D0D]' : 'bg-[#0D0102] border border-[#FF4B4B]/30'
                               }`}
                             >
                               <span
-                                className={`absolute top-0.5 left-0.5 w-6 h-6 rounded-full bg-white shadow-md transition-transform duration-200 ${
+                                className={`absolute top-0.5 left-0.5 w-6 h-6 rounded-full bg-[#F4F0F0] shadow-md transition-transform duration-200 ${
                                   includeCancelledQuestions ? 'translate-x-7' : ''
                                 }`}
                               />
                             </button>
                           </div>
 
-                          <div className="flex items-center justify-between bg-[#081A3A]/80 p-3 sm:p-3.5 rounded-2xl border border-[#2EA8FF]/20">
+                          <div className="flex items-center justify-between bg-[#2A0306]/70 p-3 sm:p-3.5 rounded-2xl border border-[#FF4B4B]/25">
                             <div className="text-right pr-1">
-                              <span className="text-white font-black text-xs sm:text-sm block">الأسئلة المقالية (الترجمة) 📝</span>
-                              <span className="text-[10px] sm:text-[11px] text-[#C7D4F5]/75">تضمين سؤالين ترجمة في الشامل</span>
+                              <span className="text-white font-black text-xs sm:text-sm block">الأسئلة المقالية (الترجمة)</span>
+                              <span className="text-[10px] sm:text-[11px] text-[#E8D6D6]/75">تضمين سؤالين ترجمة في الشامل</span>
                             </div>
                             <button
                               type="button"
                               onClick={() => setIncludeEssayQuestions(!includeEssayQuestions)}
                               className={`w-14 h-7 rounded-full transition-colors relative focus:outline-none shrink-0 cursor-pointer ${
-                                includeEssayQuestions ? 'bg-[#1E6DFF]' : 'bg-[#030817] border border-white/20'
+                                includeEssayQuestions ? 'bg-[#D90D0D]' : 'bg-[#0D0102] border border-[#FF4B4B]/30'
                               }`}
                             >
                               <span
-                                className={`absolute top-0.5 left-0.5 w-6 h-6 rounded-full bg-white shadow-md transition-transform duration-200 ${
+                                className={`absolute top-0.5 left-0.5 w-6 h-6 rounded-full bg-[#F4F0F0] shadow-md transition-transform duration-200 ${
                                   includeEssayQuestions ? 'translate-x-7' : ''
                                 }`}
                               />
@@ -1876,104 +1883,102 @@ const App: React.FC = () => {
                   )}
                 </div>
 
-                {/* RIGHT/MAIN: Exam Modes Bento + Resources */}
+                {/* RIGHT/MAIN: Exam Modes + Resources */}
                 <div className="lg:col-span-7 flex flex-col gap-4 sm:gap-5">
                   <div className="flex items-center justify-between px-1 animate-pop-spring" style={{ animationDelay: '110ms' }}>
-                    <h3 className="text-lg sm:text-2xl font-black text-white flex items-center gap-2">
-                      <span className="w-1.5 h-6 rounded-full bg-[#00C8FF] shadow-[0_0_10px_#00C8FF]" />
-                      <span>اختر نوع الامتحان</span>
+                    <h3 className="text-lg sm:text-2xl font-black text-white">
+                      اختر <span className="red-glow-underline">نوع الامتحان</span>
                     </h3>
-                    <span className="text-[11px] sm:text-xs font-bold text-[#63D6FF]">اضغط للبدء فوراً</span>
+                    <span className="text-[11px] sm:text-xs font-bold text-[#E8D6D6]">اضغط للبدء فوراً</span>
                   </div>
 
                   {/* 2-Column Mobile & Desktop Bento Grid */}
                   <div className="grid grid-cols-2 gap-3 sm:gap-4">
                     <TiltCard
                       onClick={() => startExam('FULL')}
-                      maxTilt={9}
+                      maxTilt={8}
                       style={{ animationDelay: '140ms' }}
-                      className="col-span-2 sm:col-span-1 animate-pop-spring touch-press glass-card holo-border glass-card-hover shine-sweep shine-auto rounded-2xl sm:rounded-[1.75rem] p-4 sm:p-6 text-right flex flex-row sm:flex-col items-center sm:items-stretch justify-between gap-3 sm:gap-0 sm:min-h-[168px] cursor-pointer group overflow-hidden"
+                      className="col-span-2 sm:col-span-1 animate-pop-spring touch-press glass-card holo-border glass-card-hover shine-sweep shine-auto rounded-2xl p-4 sm:p-6 text-right flex flex-row sm:flex-col items-center sm:items-stretch justify-between gap-3 sm:gap-0 sm:min-h-[168px] cursor-pointer group overflow-hidden"
                     >
                       <div className="flex items-center sm:items-start justify-between relative z-10 shrink-0">
-                        <span className="text-2xl sm:text-3xl bg-gradient-to-br from-[#1E6DFF] to-[#00C8FF] rounded-2xl w-12 h-12 sm:w-14 sm:h-14 flex items-center justify-center shadow-[0_0_22px_rgba(0,200,255,0.45)] group-hover:scale-110 group-hover:rotate-6 transition-all duration-300">
-                          🚀
+                        <span className="bg-[#F4F0F0] text-[#8A0A0A] rounded-2xl w-12 h-12 sm:w-14 sm:h-14 flex items-center justify-center shadow-[0_0_22px_rgba(255,75,75,0.45)] group-hover:scale-110 transition-transform">
+                          <svg viewBox="0 0 24 24" fill="currentColor" className="w-6 h-6 sm:w-7 sm:h-7">
+                            <path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z" />
+                          </svg>
                         </span>
-                        <span className="hidden sm:inline-block px-2.5 py-1 rounded-full bg-[#00C8FF]/15 border border-[#00C8FF]/40 text-[#63D6FF] text-[10px] font-black">
-                          الأكثر شمولاً
+                        <span className="hidden sm:inline-block px-2.5 py-1 rounded-2xl bg-[#D90D0D]/30 border border-[#FF4B4B]/50 text-white text-[10px] font-black">
+                          ✦ الأكثر شمولاً
                         </span>
                       </div>
                       <div className="relative z-10 flex-1 sm:mt-4">
-                        <div className="flex items-center gap-2">
-                          <h4 className="text-base sm:text-xl font-black text-white group-hover:text-[#63D6FF] transition-colors">امتحان شامل</h4>
-                          <span className="sm:hidden px-2 py-0.5 rounded-full bg-[#00C8FF]/15 border border-[#00C8FF]/40 text-[#63D6FF] text-[9px] font-black">
-                            شامل
-                          </span>
-                        </div>
-                        <p className="text-[#C7D4F5]/80 text-[11px] sm:text-xs mt-0.5 sm:mt-1">كوكتيل أسئلة (اختيارات + صح وغلط + مقالي)</p>
+                        <h4 className="text-base sm:text-xl font-black text-white">امتحان شامل</h4>
+                        <p className="text-[#E8D6D6]/85 text-[11px] sm:text-xs mt-0.5 sm:mt-1">كوكتيل أسئلة (اختيارات + صح وغلط + مقالي)</p>
                       </div>
-                      <span className="sm:hidden text-[#00C8FF] text-lg font-black shrink-0">←</span>
+                      <span className="sm:hidden text-[#F4F0F0] text-lg font-black shrink-0">←</span>
                     </TiltCard>
 
                     <TiltCard
                       onClick={() => startExam('MCQ')}
-                      maxTilt={9}
+                      maxTilt={8}
                       style={{ animationDelay: '190ms' }}
-                      className="animate-pop-spring touch-press glass-card glass-card-hover shine-sweep rounded-2xl sm:rounded-[1.75rem] p-4 sm:p-6 text-right flex flex-col justify-between min-h-[136px] sm:min-h-[168px] cursor-pointer group overflow-hidden"
+                      className="animate-pop-spring touch-press glass-card glass-card-hover shine-sweep rounded-2xl p-4 sm:p-6 text-right flex flex-col justify-between min-h-[136px] sm:min-h-[168px] cursor-pointer group overflow-hidden"
                     >
                       <div className="flex items-start justify-between relative z-10">
-                        <span className="text-2xl sm:text-3xl bg-gradient-to-br from-[#00C8FF] to-[#10B981] rounded-xl sm:rounded-2xl w-11 h-11 sm:w-14 sm:h-14 flex items-center justify-center shadow-[0_0_20px_rgba(0,200,255,0.35)] group-hover:scale-110 group-hover:-rotate-6 transition-all duration-300">
-                          🔢
+                        <span className="bg-[#F4F0F0] text-[#8A0A0A] rounded-2xl w-11 h-11 sm:w-14 sm:h-14 flex items-center justify-center shadow-[0_0_18px_rgba(255,75,75,0.35)] group-hover:scale-110 transition-transform">
+                          <svg viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5 sm:w-6 sm:h-6">
+                            <path d="M4 6h2v2H4V6zm0 5h2v2H4v-2zm0 5h2v2H4v-2zm4-10h12v2H8V6zm0 5h12v2H8v-2zm0 5h12v2H8v-2z" />
+                          </svg>
                         </span>
-                        <span className="px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full bg-[#030817]/70 border border-[#2EA8FF]/30 text-[#C7D4F5] text-[9px] sm:text-[10px] font-black">
+                        <span className="px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-2xl bg-[#2A0306] border border-[#FF4B4B]/30 text-[#E8D6D6] text-[9px] sm:text-[10px] font-black">
                           MCQ
                         </span>
                       </div>
                       <div className="relative z-10 mt-3 sm:mt-4">
-                        <h4 className="text-sm sm:text-xl font-black text-white group-hover:text-[#63D6FF] transition-colors">اختيارات فقط</h4>
-                        <p className="text-[#C7D4F5]/80 text-[10px] sm:text-xs mt-0.5 sm:mt-1 line-clamp-2">أسئلة الاختيار من متعدد</p>
+                        <h4 className="text-sm sm:text-xl font-black text-white">اختيارات فقط</h4>
+                        <p className="text-[#E8D6D6]/80 text-[10px] sm:text-xs mt-0.5 sm:mt-1 line-clamp-2">أسئلة الاختيار من متعدد</p>
                       </div>
                     </TiltCard>
 
                     <TiltCard
                       onClick={() => startExam('TF')}
-                      maxTilt={9}
+                      maxTilt={8}
                       style={{ animationDelay: '240ms' }}
-                      className="animate-pop-spring touch-press glass-card glass-card-hover shine-sweep rounded-2xl sm:rounded-[1.75rem] p-4 sm:p-6 text-right flex flex-col justify-between min-h-[136px] sm:min-h-[168px] cursor-pointer group overflow-hidden"
+                      className="animate-pop-spring touch-press glass-card glass-card-hover shine-sweep rounded-2xl p-4 sm:p-6 text-right flex flex-col justify-between min-h-[136px] sm:min-h-[168px] cursor-pointer group overflow-hidden"
                     >
                       <div className="flex items-start justify-between relative z-10">
-                        <span className="text-2xl sm:text-3xl bg-gradient-to-br from-amber-400 to-[#1E6DFF] rounded-xl sm:rounded-2xl w-11 h-11 sm:w-14 sm:h-14 flex items-center justify-center shadow-[0_0_20px_rgba(30,109,255,0.35)] group-hover:scale-110 group-hover:rotate-6 transition-all duration-300">
-                          ✅
+                        <span className="bg-[#F4F0F0] text-[#8A0A0A] rounded-2xl w-11 h-11 sm:w-14 sm:h-14 flex items-center justify-center shadow-[0_0_18px_rgba(255,75,75,0.35)] group-hover:scale-110 transition-transform font-black text-lg sm:text-xl">
+                          ✓
                         </span>
-                        <span className="px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full bg-[#030817]/70 border border-[#2EA8FF]/30 text-[#C7D4F5] text-[9px] sm:text-[10px] font-black">
+                        <span className="px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-2xl bg-[#2A0306] border border-[#FF4B4B]/30 text-[#E8D6D6] text-[9px] sm:text-[10px] font-black">
                           T / F
                         </span>
                       </div>
                       <div className="relative z-10 mt-3 sm:mt-4">
-                        <h4 className="text-sm sm:text-xl font-black text-white group-hover:text-[#63D6FF] transition-colors">صح و غلط فقط</h4>
-                        <p className="text-[#C7D4F5]/80 text-[10px] sm:text-xs mt-0.5 sm:mt-1 line-clamp-2">أسئلة الصواب والخطأ</p>
+                        <h4 className="text-sm sm:text-xl font-black text-white">صح و غلط فقط</h4>
+                        <p className="text-[#E8D6D6]/80 text-[10px] sm:text-xs mt-0.5 sm:mt-1 line-clamp-2">أسئلة الصواب والخطأ</p>
                       </div>
                     </TiltCard>
 
                     {questionPool.some(q => q.type === 'ESSAY') && (
                       <TiltCard
                         onClick={() => startExam('TRANSLATION')}
-                        maxTilt={9}
+                        maxTilt={8}
                         style={{ animationDelay: '290ms' }}
-                        className="col-span-2 sm:col-span-1 animate-pop-spring touch-press glass-card glass-card-hover shine-sweep rounded-2xl sm:rounded-[1.75rem] p-4 sm:p-6 text-right flex flex-row sm:flex-col items-center sm:items-stretch justify-between gap-3 sm:gap-0 sm:min-h-[168px] cursor-pointer group overflow-hidden"
+                        className="col-span-2 sm:col-span-1 animate-pop-spring touch-press glass-card glass-card-hover shine-sweep rounded-2xl p-4 sm:p-6 text-right flex flex-row sm:flex-col items-center sm:items-stretch justify-between gap-3 sm:gap-0 sm:min-h-[168px] cursor-pointer group overflow-hidden"
                       >
                         <div className="flex items-start justify-between relative z-10 shrink-0">
-                          <span className="text-2xl sm:text-3xl bg-gradient-to-br from-emerald-400 to-[#00C8FF] rounded-xl sm:rounded-2xl w-11 h-11 sm:w-14 sm:h-14 flex items-center justify-center shadow-[0_0_20px_rgba(0,200,255,0.35)] group-hover:scale-110 group-hover:-rotate-6 transition-all duration-300">
-                            🗣️
+                          <span className="bg-[#F4F0F0] text-[#8A0A0A] rounded-2xl w-11 h-11 sm:w-14 sm:h-14 flex items-center justify-center shadow-[0_0_18px_rgba(255,75,75,0.35)] group-hover:scale-110 transition-transform font-black text-base sm:text-lg">
+                            En
                           </span>
-                          <span className="hidden sm:inline-block px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 text-[10px] font-black">
+                          <span className="hidden sm:inline-block px-2.5 py-1 rounded-2xl bg-[#D90D0D]/30 border border-[#FF4B4B]/45 text-white text-[10px] font-black">
                             تقييم AI
                           </span>
                         </div>
                         <div className="relative z-10 flex-1 sm:mt-4">
-                          <h4 className="text-base sm:text-xl font-black text-white group-hover:text-[#63D6FF] transition-colors">امتحان ترجمة فقط</h4>
-                          <p className="text-[#C7D4F5]/80 text-[11px] sm:text-xs mt-0.5 sm:mt-1">ترجمة الجمل من الإنجليزية إلى العربية</p>
+                          <h4 className="text-base sm:text-xl font-black text-white">امتحان ترجمة فقط</h4>
+                          <p className="text-[#E8D6D6]/80 text-[11px] sm:text-xs mt-0.5 sm:mt-1">ترجمة الجمل من الإنجليزية إلى العربية</p>
                         </div>
-                        <span className="sm:hidden text-[#00C8FF] text-lg font-black shrink-0">←</span>
+                        <span className="sm:hidden text-[#F4F0F0] text-lg font-black shrink-0">←</span>
                       </TiltCard>
                     )}
                   </div>
@@ -1982,28 +1987,32 @@ const App: React.FC = () => {
                   <div className={`grid ${hasPdfSummary ? 'grid-cols-2' : 'grid-cols-1'} gap-3 sm:gap-4 animate-pop-spring`} style={{ animationDelay: '330ms' }}>
                     <button
                       onClick={() => setStep(AppStep.VIEW_QUESTIONS)}
-                      className="touch-press group relative neon-glow-btn-primary shine-sweep rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 flex flex-col sm:flex-row items-center gap-2.5 sm:gap-4 text-center sm:text-right cursor-pointer"
+                      className="touch-press group relative main-cta-btn shine-sweep rounded-2xl p-3.5 sm:p-5 flex flex-col sm:flex-row items-center gap-2 sm:gap-4 text-center sm:text-right cursor-pointer"
                     >
-                      <span className="text-2xl sm:text-3xl bg-[#030817]/30 border border-white/25 rounded-xl sm:rounded-2xl w-11 h-11 sm:w-14 sm:h-14 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
-                        📚
+                      <span className="bg-[#8A0A0A] text-[#F4F0F0] rounded-2xl w-11 h-11 sm:w-12 sm:h-12 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
+                        <svg viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5 sm:w-6 sm:h-6">
+                          <path d="M18 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 4h5v8l-2.5-1.5L6 12V4z" />
+                        </svg>
                       </span>
                       <div className="flex-1 select-none">
-                        <h4 className="text-sm sm:text-lg font-black text-white leading-tight">الأسئلة بالإجابات</h4>
-                        <p className="hidden sm:block text-white/85 text-xs mt-0.5">راجع كل الأسئلة وافهم الأجوبة الصح!</p>
+                        <h4 className="text-sm sm:text-lg font-black text-[#8A0A0A] leading-tight">الأسئلة بالإجابات</h4>
+                        <p className="hidden sm:block text-[#8A0A0A]/80 text-xs mt-0.5">راجع كل الأسئلة والأجوبة الصح</p>
                       </div>
                     </button>
 
                     {hasPdfSummary && (
                       <button
                         onClick={() => setShowPdfModal(true)}
-                        className="touch-press group relative neon-glow-btn-danger shine-sweep rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 flex flex-col sm:flex-row items-center gap-2.5 sm:gap-4 text-center sm:text-right cursor-pointer"
+                        className="touch-press group relative neon-glow-btn-primary shine-sweep rounded-2xl p-3.5 sm:p-5 flex flex-col sm:flex-row items-center gap-2 sm:gap-4 text-center sm:text-right cursor-pointer"
                       >
-                        <span className="text-2xl sm:text-3xl bg-[#030817]/30 border border-white/25 rounded-xl sm:rounded-2xl w-11 h-11 sm:w-14 sm:h-14 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
-                          📕
+                        <span className="bg-[#F4F0F0] text-[#8A0A0A] rounded-2xl w-11 h-11 sm:w-12 sm:h-12 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
+                          <svg viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5 sm:w-6 sm:h-6">
+                            <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8l-6-6zm1 7V3.5L18.5 7H15zm-7 4h8v2H8v-2zm0 4h5v2H8v-2z" />
+                          </svg>
                         </span>
                         <div className="flex-1 select-none">
                           <h4 className="text-sm sm:text-lg font-black text-white leading-tight">PDF المادة</h4>
-                          <p className="hidden sm:block text-white/85 text-xs mt-0.5">ملخص رائع وشامل للمنهج!</p>
+                          <p className="hidden sm:block text-white/85 text-xs mt-0.5">ملخص شامل لمعايير المنهج</p>
                         </div>
                       </button>
                     )}
@@ -2011,14 +2020,14 @@ const App: React.FC = () => {
 
                   {/* شرح المقالي Section */}
                   {selectedGrade === '2' && (selectedSubject === 'BUSINESS_ANALYTICS' || selectedSubject === 'FINANCIAL_ACCOUNTING') && (
-                    <div id="essay-videos-section" className="glass-panel rounded-3xl p-5 space-y-4 animate-pop-spring relative overflow-hidden" style={{ animationDelay: '410ms' }}>
+                    <div id="essay-videos-section" className="red-glass-panel rounded-2xl p-5 space-y-4 animate-pop-spring relative overflow-hidden" style={{ animationDelay: '410ms' }}>
                       {selectedSubject === 'FINANCIAL_ACCOUNTING' ? (
                         <>
-                          <div className="flex items-center gap-3 border-b border-[#2EA8FF]/20 pb-3">
-                            <span className="text-2xl">📺</span>
+                          <div className="flex items-center gap-3 border-b border-[#FF4B4B]/20 pb-3">
+                            <span className="text-white text-xl">✦</span>
                             <div className="text-right">
                               <h3 className="text-base font-black text-white">شرح الأسئلة المقالية بالفيديو</h3>
-                              <p className="text-[11px] text-[#C7D4F5]/80 font-medium">اضغط على الدرس أدناه لمشاهدة شرح مسائل المحاسبة الإدارية</p>
+                              <p className="text-[11px] text-[#E8D6D6]/80 font-medium">اضغط لمشاهدة شرح مسائل المحاسبة الإدارية</p>
                             </div>
                           </div>
 
@@ -2027,29 +2036,29 @@ const App: React.FC = () => {
                               href="https://drive.google.com/file/d/15-mpAjhgZOIMQxvBSOSFWSG1oZ_EU0vB/view?usp=sharing"
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="group relative overflow-hidden glass-card shine-sweep rounded-2xl p-4 transition-all duration-300 hover:scale-[1.01] flex justify-between items-center"
+                              className="touch-press group relative overflow-hidden glass-card shine-sweep rounded-2xl p-4 transition-all duration-300 flex justify-between items-center"
                             >
                               <div className="flex items-center gap-3.5 z-10 text-right">
-                                <div className="relative bg-gradient-to-br from-[#1E6DFF] to-[#00C8FF] text-white rounded-full w-11 h-11 flex items-center justify-center shrink-0 shadow-[0_0_15px_rgba(0,200,255,0.45)] group-hover:scale-110 transition-transform text-sm font-black">
+                                <div className="bg-[#F4F0F0] text-[#8A0A0A] rounded-2xl w-11 h-11 flex items-center justify-center shrink-0 shadow-[0_0_15px_rgba(255,75,75,0.4)] group-hover:scale-110 transition-transform text-sm font-black">
                                   ▶
                                 </div>
                                 <div className="space-y-0.5">
-                                  <span className="inline-block bg-[#00C8FF]/15 text-[#63D6FF] border border-[#00C8FF]/30 text-[10px] font-black px-2 py-0.5 rounded-full">الدرس الأول</span>
-                                  <h4 className="text-sm font-black text-white group-hover:text-[#63D6FF] transition-colors">شرح أول وثاني مسألة في المقالي</h4>
-                                  <p className="text-[11px] text-[#C7D4F5]/75">فيديو شرح تفصيلي لأول وثاني مسألة من القسم المقالي بمبادئ المحاسبة الإدارية</p>
+                                  <span className="inline-block bg-[#D90D0D]/30 text-white border border-[#FF4B4B]/40 text-[10px] font-black px-2 py-0.5 rounded-2xl">الدرس الأول</span>
+                                  <h4 className="text-sm font-black text-white">شرح أول وثاني مسألة في المقالي</h4>
+                                  <p className="text-[11px] text-[#E8D6D6]/75">فيديو شرح تفصيلي لأول وثاني مسألة</p>
                                 </div>
                               </div>
-                              <span className="text-[#00C8FF] group-hover:-translate-x-1 transition-transform z-10 text-sm">◀</span>
+                              <span className="text-[#FF4B4B] group-hover:-translate-x-1 transition-transform z-10 text-sm">◀</span>
                             </a>
                           </div>
                         </>
                       ) : (
                         <>
-                          <div className="flex items-center gap-3 border-b border-[#2EA8FF]/20 pb-3">
-                            <span className="text-2xl">📺</span>
+                          <div className="flex items-center gap-3 border-b border-[#FF4B4B]/20 pb-3">
+                            <span className="text-white text-xl">✦</span>
                             <div className="text-right">
                               <h3 className="text-base font-black text-white">شرح الأسئلة المقالية بالفيديو</h3>
-                              <p className="text-[11px] text-[#C7D4F5]/80 font-medium">اضغط على الدرس أدناه لمشاهدة شرح مصفوفات المنهج</p>
+                              <p className="text-[11px] text-[#E8D6D6]/80 font-medium">اضغط لمشاهدة شرح مصفوفات المنهج</p>
                             </div>
                           </div>
 
@@ -2058,16 +2067,16 @@ const App: React.FC = () => {
                               href="https://drive.google.com/file/d/1SdZuG42VFxeiccmZ0RCMy9zUPiGQG0Ol/view?usp=drive_link"
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="group relative overflow-hidden glass-card shine-sweep rounded-2xl p-4 transition-all duration-300 hover:scale-[1.02] flex justify-between items-center"
+                              className="touch-press group relative overflow-hidden glass-card shine-sweep rounded-2xl p-4 transition-all duration-300 flex justify-between items-center"
                             >
                               <div className="flex items-center gap-3 z-10 text-right">
-                                <div className="bg-gradient-to-br from-[#1E6DFF] to-[#00C8FF] text-white rounded-full w-10 h-10 flex items-center justify-center shrink-0 shadow-[0_0_15px_rgba(0,200,255,0.45)] group-hover:scale-110 transition-transform text-xs font-black">
+                                <div className="bg-[#F4F0F0] text-[#8A0A0A] rounded-2xl w-10 h-10 flex items-center justify-center shrink-0 shadow-[0_0_15px_rgba(255,75,75,0.4)] group-hover:scale-110 transition-transform text-xs font-black">
                                   ▶
                                 </div>
                                 <div className="space-y-0.5">
-                                  <span className="inline-block bg-[#1E6DFF]/25 text-[#63D6FF] text-[9px] font-black px-2 py-0.5 rounded-full">الدرس الأول</span>
-                                  <h4 className="text-sm font-black text-white group-hover:text-[#63D6FF] transition-colors">مصفوفة ماكنزي</h4>
-                                  <p className="text-[10px] text-[#C7D4F5]/75">شرح تفاعلي لأسئلة المقالي</p>
+                                  <span className="inline-block bg-[#D90D0D]/30 text-white text-[9px] font-black px-2 py-0.5 rounded-2xl">الدرس الأول</span>
+                                  <h4 className="text-sm font-black text-white">مصفوفة ماكنزي</h4>
+                                  <p className="text-[10px] text-[#E8D6D6]/75">شرح تفاعلي لأسئلة المقالي</p>
                                 </div>
                               </div>
                             </a>
@@ -2076,16 +2085,16 @@ const App: React.FC = () => {
                               href="https://drive.google.com/file/d/1e_YwXlOM8r3uWZhSbl_Fu158lkG5ZXzw/view?usp=drive_link"
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="group relative overflow-hidden glass-card shine-sweep rounded-2xl p-4 transition-all duration-300 hover:scale-[1.02] flex justify-between items-center"
+                              className="touch-press group relative overflow-hidden glass-card shine-sweep rounded-2xl p-4 transition-all duration-300 flex justify-between items-center"
                             >
                               <div className="flex items-center gap-3 z-10 text-right">
-                                <div className="bg-gradient-to-br from-[#00C8FF] to-emerald-500 text-white rounded-full w-10 h-10 flex items-center justify-center shrink-0 shadow-[0_0_15px_rgba(0,200,255,0.45)] group-hover:scale-110 transition-transform text-xs font-black">
+                                <div className="bg-[#F4F0F0] text-[#8A0A0A] rounded-2xl w-10 h-10 flex items-center justify-center shrink-0 shadow-[0_0_15px_rgba(255,75,75,0.4)] group-hover:scale-110 transition-transform text-xs font-black">
                                   ▶
                                 </div>
                                 <div className="space-y-0.5">
-                                  <span className="inline-block bg-[#00C8FF]/20 text-[#63D6FF] text-[9px] font-black px-2 py-0.5 rounded-full">الدرس الثاني</span>
-                                  <h4 className="text-sm font-black text-white group-hover:text-[#63D6FF] transition-colors">مصفوفة هوفر</h4>
-                                  <p className="text-[10px] text-[#C7D4F5]/75">شرح تفاعلي لأسئلة المقالي</p>
+                                  <span className="inline-block bg-[#D90D0D]/30 text-white text-[9px] font-black px-2 py-0.5 rounded-2xl">الدرس الثاني</span>
+                                  <h4 className="text-sm font-black text-white">مصفوفة هوفر</h4>
+                                  <p className="text-[10px] text-[#E8D6D6]/75">شرح تفاعلي لأسئلة المقالي</p>
                                 </div>
                               </div>
                             </a>
@@ -2096,20 +2105,19 @@ const App: React.FC = () => {
                   )}
                   {/* Mobile Sticky Bottom Quick-Launch Thumb Bar */}
                   {questionPool.length > 0 && (
-                    <div className="lg:hidden fixed bottom-0 left-0 right-0 z-50 px-3 pt-2 pb-safe bg-gradient-to-t from-[#030817] via-[#030817]/95 to-transparent">
-                      <div className="glass-panel holo-border rounded-2xl p-2 flex items-center gap-2 shadow-[0_-8px_30px_rgba(0,0,0,0.65)]">
+                    <div className="lg:hidden fixed bottom-0 left-0 right-0 z-50 px-3 pt-2 pb-safe bg-gradient-to-t from-[#0D0102] via-[#0D0102]/95 to-transparent">
+                      <div className="red-glass-panel holo-border rounded-2xl p-2 flex items-center gap-2 shadow-[0_-8px_30px_rgba(0,0,0,0.75)]">
                         <button
                           onClick={() => startExam('FULL')}
-                          className="touch-press flex-1 neon-glow-btn-primary shine-sweep rounded-xl py-2.5 px-3 font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                          className="touch-press main-cta-btn shine-sweep flex-1 py-2.5 px-3 font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer"
                         >
-                          <span>🚀</span>
                           <span>ابدأ امتحان شامل ({customCount})</span>
+                          <span>←</span>
                         </button>
                         <button
                           onClick={() => setStep(AppStep.VIEW_QUESTIONS)}
-                          className="touch-press px-3.5 py-2.5 rounded-xl bg-[#081A3A] border border-[#2EA8FF]/40 text-[#63D6FF] font-black text-xs flex items-center gap-1 cursor-pointer shrink-0"
+                          className="touch-press px-3.5 py-2.5 rounded-2xl bg-[#2A0306] border border-[#FF4B4B]/40 text-white font-black text-xs flex items-center gap-1 cursor-pointer shrink-0"
                         >
-                          <span>📚</span>
                           <span>الأسئلة</span>
                         </button>
                       </div>
@@ -2188,19 +2196,19 @@ const App: React.FC = () => {
 
       {/* WhatsApp Interactive Popup Modal (Mobile Bottom Sheet / Desktop Centered) */}
       {showWhatsAppPopup && (
-        <div id="whatsapp-popup-overlay" className="fixed inset-0 bg-[#030817]/85 backdrop-blur-md flex items-end sm:items-center justify-center z-[100] p-0 sm:p-4 animate-fade-in">
+        <div id="whatsapp-popup-overlay" className="fixed inset-0 bg-[#0D0102]/90 backdrop-blur-md flex items-end sm:items-center justify-center z-[100] p-0 sm:p-4 animate-fade-in">
           <div
             id="whatsapp-popup-card"
-            className="w-full max-w-md glass-panel holo-border rounded-t-[2rem] sm:rounded-[2rem] p-6 sm:p-7 pb-safe sm:pb-7 relative text-right flex flex-col items-center justify-center animate-sheet-up sm:animate-card-3d-in"
+            className="w-full max-w-md red-glass-panel holo-border rounded-t-2xl sm:rounded-2xl p-6 sm:p-7 pb-safe sm:pb-7 relative text-right flex flex-col items-center justify-center animate-sheet-up sm:animate-card-3d-in"
           >
-            <div className="sm:hidden w-12 h-1.5 rounded-full bg-[#2EA8FF]/45 mb-4" />
+            <div className="sm:hidden w-12 h-1.5 rounded-full bg-[#FF4B4B]/45 mb-4" />
             <button
               id="whatsapp-close-btn"
               onClick={() => {
                 setPopupDismissed(true);
                 setShowWhatsAppPopup(false);
               }}
-              className="touch-press absolute top-4 left-4 p-2 rounded-xl bg-white/5 hover:bg-[#FF4A70]/20 border border-white/10 text-slate-300 hover:text-white transition-all cursor-pointer"
+              className="touch-press absolute top-4 left-4 p-2 rounded-2xl bg-[#2A0306] hover:bg-[#D90D0D] border border-[#FF4B4B]/30 text-white transition-all cursor-pointer"
               aria-label="إغلاق"
             >
               <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -2210,18 +2218,18 @@ const App: React.FC = () => {
             </button>
 
             <div className="relative mb-4 sm:mb-5 flex items-center justify-center">
-              <div className="absolute inset-0 bg-[#00C8FF]/40 rounded-full blur-xl w-20 h-20 sm:w-24 sm:h-24 animate-pulse" />
-              <div className="absolute -inset-2 rounded-full border border-dashed border-[#00C8FF]/50 animate-orbit" />
+              <div className="absolute inset-0 bg-[#D90D0D]/45 rounded-full blur-xl w-20 h-20 sm:w-24 sm:h-24 animate-pulse" />
+              <div className="absolute -inset-2 rounded-full border border-dashed border-[#FF4B4B]/55 animate-orbit" />
               <img
                 src="https://res.cloudinary.com/dcj7z3sey/image/upload/v1780403785/ChatGPT_Image_22_%D9%85%D8%A7%D9%8A%D9%88_2026_12_50_07_%D8%B5_dww5dz.png"
                 alt="WhatsApp"
-                className="w-16 h-16 sm:w-20 sm:h-20 rounded-full object-cover z-10 border-2 border-[#00C8FF]/60 shadow-[0_0_25px_rgba(0,200,255,0.45)]"
+                className="w-16 h-16 sm:w-20 sm:h-20 rounded-full object-cover z-10 border-2 border-[#FF4B4B]/70 shadow-[0_0_25px_rgba(217,13,13,0.55)]"
                 referrerPolicy="no-referrer"
               />
             </div>
 
             <h3 className="text-xl sm:text-2xl font-black text-white mb-2 text-center">انضم معانا على واتساب</h3>
-            <p className="text-[#C7D4F5] text-xs sm:text-sm leading-relaxed text-center mb-5 sm:mb-6">
+            <p className="text-[#E8D6D6] text-xs sm:text-sm leading-relaxed text-center mb-5 sm:mb-6">
               تابع التحديثات أولاً بأول، واحصل على إشعارات فورية عند إضافة أسئلة أو امتحانات جديدة على الموقع الرسمي.
             </p>
 
@@ -2235,10 +2243,10 @@ const App: React.FC = () => {
                   setPopupDismissed(true);
                   setShowWhatsAppPopup(false);
                 }}
-                className="touch-press w-full neon-glow-btn-primary shine-sweep font-black text-center py-3.5 px-6 rounded-2xl flex items-center justify-center gap-2 text-sm"
+                className="touch-press w-full main-cta-btn shine-sweep font-black text-center py-3.5 px-6 flex items-center justify-center gap-2 text-sm"
               >
                 <span>انضمام للقناة الآن</span>
-                <span>✨</span>
+                <span>←</span>
               </a>
               <button
                 id="whatsapp-skip-btn"
@@ -2246,7 +2254,7 @@ const App: React.FC = () => {
                   setPopupDismissed(true);
                   setShowWhatsAppPopup(false);
                 }}
-                className="w-full text-[#C7D4F5]/75 hover:text-white py-2 text-xs font-bold transition-colors text-center cursor-pointer"
+                className="w-full text-[#E8D6D6]/75 hover:text-white py-2 text-xs font-bold transition-colors text-center cursor-pointer"
               >
                 تخطي لاحقاً
               </button>
@@ -2257,22 +2265,22 @@ const App: React.FC = () => {
 
       {/* Large Floating PDF Viewer Modal */}
       {showPdfModal && (
-        <div id="pdf-viewer-overlay" className="fixed inset-0 bg-[#030817]/90 backdrop-blur-md flex items-end sm:items-center justify-center z-[120] p-0 sm:p-4 md:p-6 animate-fade-in">
+        <div id="pdf-viewer-overlay" className="fixed inset-0 bg-[#0D0102]/92 backdrop-blur-md flex items-end sm:items-center justify-center z-[120] p-0 sm:p-4 md:p-6 animate-fade-in">
           <div
             id="pdf-viewer-card"
-            className="w-full max-w-5xl h-[92dvh] sm:h-[86vh] glass-panel holo-border rounded-t-[2rem] sm:rounded-[2rem] p-3.5 sm:p-6 pb-safe sm:pb-6 shadow-2xl relative text-right flex flex-col justify-between animate-sheet-up sm:animate-card-3d-in"
+            className="w-full max-w-5xl h-[92dvh] sm:h-[86vh] red-glass-panel holo-border rounded-t-2xl sm:rounded-2xl p-3.5 sm:p-6 pb-safe sm:pb-6 shadow-2xl relative text-right flex flex-col justify-between animate-sheet-up sm:animate-card-3d-in"
           >
             <div className="sm:hidden flex justify-center pb-2">
-              <span className="w-12 h-1.5 rounded-full bg-[#2EA8FF]/45" />
+              <span className="w-12 h-1.5 rounded-full bg-[#FF4B4B]/45" />
             </div>
-            <div className="flex flex-row-reverse justify-between items-center border-b border-[#2EA8FF]/25 pb-3 sm:pb-4 mb-3 sm:mb-4 gap-2">
+            <div className="flex flex-row-reverse justify-between items-center border-b border-[#FF4B4B]/25 pb-3 sm:pb-4 mb-3 sm:mb-4 gap-2">
               <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-                <span className="text-2xl sm:text-3xl shrink-0">📕</span>
+                <span className="text-white text-xl shrink-0">✦</span>
                 <div className="text-right min-w-0">
                   <h3 className="text-sm sm:text-lg md:text-xl font-black text-white truncate">
                     ملخص {SUBJECT_NAMES_AR[selectedSubject as keyof typeof SUBJECT_NAMES_AR] || selectedSubject}
                   </h3>
-                  <p className="text-[10px] sm:text-xs text-[#63D6FF] font-bold truncate">عرض تفاعلي شامل بصيغة PDF</p>
+                  <p className="text-[10px] sm:text-xs text-[#E8D6D6] font-bold truncate">عرض تفاعلي شامل بصيغة PDF</p>
                 </div>
               </div>
 
@@ -2289,7 +2297,7 @@ const App: React.FC = () => {
                   }
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="touch-press neon-glow-btn-primary text-[11px] sm:text-xs font-black px-2.5 sm:px-3.5 py-2 rounded-xl flex items-center gap-1"
+                  className="touch-press main-cta-btn text-[11px] sm:text-xs font-black px-2.5 sm:px-3.5 py-2 flex items-center gap-1"
                 >
                   <span>فتح خارجياً</span>
                   <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -2302,7 +2310,7 @@ const App: React.FC = () => {
                 <button
                   id="pdf-close-btn"
                   onClick={() => setShowPdfModal(false)}
-                  className="touch-press p-2 rounded-xl bg-[#FF4A70]/15 hover:bg-[#FF4A70]/30 text-[#FF4A70] border border-[#FF4A70]/35 transition-all cursor-pointer"
+                  className="touch-press p-2 rounded-2xl bg-[#2A0306] hover:bg-[#D90D0D] text-white border border-[#FF4B4B]/40 transition-all cursor-pointer"
                   aria-label="إغلاق النافذة"
                 >
                   <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -2313,7 +2321,7 @@ const App: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex-1 w-full bg-[#030817] rounded-2xl overflow-hidden relative border border-[#2EA8FF]/20 shadow-inner">
+            <div className="flex-1 w-full bg-[#0D0102] rounded-2xl overflow-hidden relative border border-[#FF4B4B]/25 shadow-inner">
               <iframe
                 src={
                   selectedSubject === 'PRODUCTION_OPERATIONS'
@@ -2331,8 +2339,8 @@ const App: React.FC = () => {
               ></iframe>
             </div>
 
-            <div className="text-center pt-2.5 sm:pt-3 text-[11px] sm:text-sm text-[#FF4A70] font-extrabold flex items-center justify-center gap-1.5 select-none animate-pulse">
-              <span>⚠️</span>
+            <div className="text-center pt-2.5 sm:pt-3 text-[11px] sm:text-sm text-[#FF4B4B] font-extrabold flex items-center justify-center gap-1.5 select-none animate-pulse">
+              <span>✦</span>
               <span>لوضع أوضح على الموبايل اضغط "فتح خارجياً" بالأعلى</span>
             </div>
           </div>

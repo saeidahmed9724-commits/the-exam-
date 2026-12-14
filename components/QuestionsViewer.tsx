@@ -71,12 +71,12 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
   };
 
   return (
-    <div className="w-full max-w-5xl mx-auto animate-pop-spring flex flex-col gap-4 sm:gap-6 h-full pb-10 px-1 sm:px-2 pb-safe text-right">
+    <div className="w-full max-w-4xl mx-auto animate-pop-spring flex flex-col gap-4 sm:gap-6 h-full pb-10 px-1 sm:px-2 pb-safe text-right">
       {/* Top Toolbar */}
-      <div className="glass-panel holo-border p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl flex items-center justify-between gap-3">
+      <div className="red-glass-panel holo-border p-3.5 sm:p-5 rounded-2xl flex items-center justify-between gap-3">
         <button 
           onClick={onBack}
-          className="touch-press group flex items-center gap-1.5 sm:gap-2 text-[#C7D4F5] hover:text-white transition-all bg-[#081A3A] hover:bg-[#1E6DFF]/25 border border-[#2EA8FF]/35 hover:border-[#00C8FF] px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl cursor-pointer shrink-0"
+          className="touch-press group flex items-center gap-1.5 sm:gap-2 text-white transition-all bg-[#2A0306] hover:bg-[#D90D0D] border border-[#FF4B4B]/35 px-3 sm:px-4 py-2 sm:py-2.5 rounded-2xl cursor-pointer shrink-0"
         >
           <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="group-hover:translate-x-1 transition-transform">
             <line x1="19" y1="12" x2="5" y2="12"></line>
@@ -87,25 +87,25 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
 
         <div className="text-center flex-1 min-w-0">
           <h2 className="text-base sm:text-2xl font-black text-white truncate">بنك الأسئلة بالإجابات</h2>
-          <p className="text-[10px] sm:text-[11px] font-bold text-[#63D6FF]">عرض {filteredQuestions.length} سؤال في القسم المحدد</p>
+          <p className="text-[10px] sm:text-[11px] font-bold text-[#E8D6D6]">عرض {filteredQuestions.length} سؤال</p>
         </div>
 
-        <div className="hidden sm:flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-[#030817]/80 border border-[#00C8FF]/30 text-xs font-black text-[#00C8FF] shrink-0">
-          <span>📚</span>
+        <div className="hidden sm:flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-[#2A0306]/80 border border-[#FF4B4B]/30 text-xs font-black text-[#FF4B4B] shrink-0">
+          <span>✦</span>
           <span>وضع المراجعة</span>
         </div>
       </div>
 
       {/* Filter Tabs + Search Row */}
       <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 sm:gap-4">
-        <div className="flex w-full md:w-auto bg-[#081A3A]/85 p-1.5 rounded-2xl border border-[#2EA8FF]/30 backdrop-blur-md shadow-lg">
+        <div className="flex w-full md:w-auto bg-[#2A0306]/85 p-1.5 rounded-2xl border border-[#FF4B4B]/30 backdrop-blur-md shadow-lg">
           {grade !== '3' && (
             <button
               onClick={() => setActiveTab('MCQ')}
               className={`touch-press flex-1 md:flex-none px-2.5 sm:px-6 py-2.5 rounded-xl font-black text-xs sm:text-sm whitespace-nowrap transition-all cursor-pointer ${
                 activeTab === 'MCQ' 
-                ? 'neon-glow-btn-primary text-white' 
-                : 'text-[#C7D4F5]/75 hover:text-white'
+                ? 'bg-[#F4F0F0] text-[#8A0A0A] shadow-[0_0_16px_rgba(255,75,75,0.4)]' 
+                : 'text-[#E8D6D6]/75 hover:text-white'
               }`}
             >
               الاختيارات (MCQ)
@@ -115,8 +115,8 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
             onClick={() => setActiveTab('TF')}
             className={`touch-press flex-1 md:flex-none px-2.5 sm:px-6 py-2.5 rounded-xl font-black text-xs sm:text-sm whitespace-nowrap transition-all cursor-pointer ${
               activeTab === 'TF' 
-              ? 'neon-glow-btn-primary text-white' 
-              : 'text-[#C7D4F5]/75 hover:text-white'
+              ? 'bg-[#F4F0F0] text-[#8A0A0A] shadow-[0_0_16px_rgba(255,75,75,0.4)]' 
+              : 'text-[#E8D6D6]/75 hover:text-white'
             }`}
           >
             صح و غلط (T/F)
@@ -126,8 +126,8 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
               onClick={() => setActiveTab('ESSAY')}
               className={`touch-press flex-1 md:flex-none px-2.5 sm:px-6 py-2.5 rounded-xl font-black text-xs sm:text-sm whitespace-nowrap transition-all cursor-pointer ${
                 activeTab === 'ESSAY' 
-                ? 'neon-glow-btn-primary text-white' 
-                : 'text-[#C7D4F5]/75 hover:text-white'
+                ? 'bg-[#F4F0F0] text-[#8A0A0A] shadow-[0_0_16px_rgba(255,75,75,0.4)]' 
+                : 'text-[#E8D6D6]/75 hover:text-white'
               }`}
             >
               {subject === 'ENGLISH' ? 'الترجمة' : 'المقالي'}
@@ -137,7 +137,7 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
 
         {/* Search Input */}
         <div className="w-full md:max-w-md relative group">
-          <div className="absolute inset-y-0 right-0 flex items-center pr-4 pointer-events-none text-slate-400 group-focus-within:text-[#00C8FF] transition-colors">
+          <div className="absolute inset-y-0 right-0 flex items-center pr-4 pointer-events-none text-[#E8D6D6]/60 group-focus-within:text-[#FF4B4B] transition-colors">
             <svg className="w-5 h-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
               <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
             </svg>
@@ -147,12 +147,12 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="ابحث بكلمة من السؤال أو الخيارات..."
-            className="w-full bg-[#081A3A]/85 border border-[#2EA8FF]/30 rounded-2xl py-3 pr-12 pl-11 text-white placeholder-slate-400 focus:outline-none focus:border-[#00C8FF] focus:ring-2 focus:ring-[#00C8FF]/20 text-right font-medium transition-all duration-300 shadow-lg text-sm"
+            className="w-full bg-[#2A0306]/85 border border-[#FF4B4B]/30 rounded-2xl py-3 pr-12 pl-11 text-white placeholder-[#E8D6D6]/45 focus:outline-none focus:border-[#FF4B4B] focus:ring-2 focus:ring-[#FF4B4B]/20 text-right font-medium transition-all duration-300 shadow-lg text-sm"
           />
           {searchTerm && (
             <button
               onClick={() => setSearchTerm('')}
-              className="absolute inset-y-0 left-0 flex items-center pl-4 text-slate-400 hover:text-white transition-colors cursor-pointer"
+              className="absolute inset-y-0 left-0 flex items-center pl-4 text-[#E8D6D6] hover:text-white transition-colors cursor-pointer"
             >
               ✕
             </button>
@@ -162,15 +162,14 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
 
       <div className="flex-1 sm:overflow-y-auto sm:pr-1 space-y-3.5 sm:space-y-4 custom-scrollbar sm:max-h-[66vh]">
         {filteredQuestions.length === 0 ? (
-          <div className="glass-card text-center py-16 text-slate-300 rounded-3xl p-6">
+          <div className="red-glass-panel text-center py-16 text-[#E8D6D6] rounded-2xl p-6">
             {searchTerm.trim() ? (
               <div className="space-y-3">
-                <span className="text-5xl block">🔍</span>
                 <p className="text-lg font-black text-white">لا توجد نتائج تطابق بحثك عن "{searchTerm}"</p>
-                <p className="text-sm text-[#C7D4F5]/75">تأكد من كتابة الكلمات بشكل صحيح أو جرب كلمات بحث أخرى</p>
+                <p className="text-sm text-[#E8D6D6]/75">تأكد من كتابة الكلمات بشكل صحيح أو جرب كلمات بحث أخرى</p>
                 <button 
                   onClick={() => setSearchTerm('')}
-                  className="mt-2 px-5 py-2 rounded-xl neon-glow-btn-primary text-xs font-black cursor-pointer"
+                  className="mt-2 px-5 py-2 rounded-2xl main-cta-btn text-xs font-black cursor-pointer"
                 >
                   إعادة تعيين البحث
                 </button>
@@ -181,46 +180,46 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
           </div>
         ) : (
           filteredQuestions.map((q) => (
-            <div key={q.id} className="glass-card rounded-3xl p-6 hover:border-[#00C8FF]/60 transition-all duration-300 group max-w-full">
-              <div className="flex gap-4 items-start">
-                <span className="bg-gradient-to-br from-[#1E6DFF]/35 to-[#00C8FF]/20 border border-[#00C8FF]/40 text-[#63D6FF] rounded-xl w-9 h-9 flex items-center justify-center text-sm font-black shrink-0 shadow-[0_0_12px_rgba(0,200,255,0.2)]">
+            <div key={q.id} className="red-glass-panel rounded-2xl p-5 sm:p-6 hover:border-[#FF4B4B]/55 transition-all duration-300 group max-w-full">
+              <div className="flex gap-3 sm:gap-4 items-start">
+                <span className="bg-[#F4F0F0] text-[#8A0A0A] rounded-xl w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center text-xs sm:text-sm font-black shrink-0 shadow-[0_0_12px_rgba(255,75,75,0.3)]">
                   {getOriginalIndex(q.id)}
                 </span>
-                <div className="flex-1 space-y-4 text-right">
+                <div className="flex-1 space-y-3.5 sm:space-y-4 text-right">
                   {q.context && (
-                    <div className="p-4 bg-[#00C8FF]/10 border-r-4 border-[#00C8FF] rounded-2xl text-[#C7D4F5] text-sm leading-relaxed whitespace-pre-wrap">
-                      <div className="flex items-center gap-2 mb-1 text-[#63D6FF] font-black">
-                        <span>📋</span>
+                    <div className="p-3.5 sm:p-4 bg-[#6E0508]/35 border-r-4 border-[#FF4B4B] rounded-2xl text-[#E8D6D6] text-xs sm:text-sm leading-relaxed whitespace-pre-wrap">
+                      <div className="flex items-center gap-2 mb-1 text-white font-black">
+                        <span>✦</span>
                         <span>معطيات السؤال:</span>
                       </div>
                       {q.context}
                     </div>
                   )}
                   <div className="flex items-center gap-3">
-                    <h4 className="text-lg md:text-xl font-black text-white leading-relaxed flex-1">{q.text}</h4>
+                    <h4 className="text-base sm:text-xl font-black text-white leading-relaxed flex-1">{q.text}</h4>
                     {q.isImportant && (
-                      <span className="shrink-0 bg-[#FF4A70]/20 text-[#FF4A70] text-[10px] font-black px-3 py-1 rounded-full animate-pulse border border-[#FF4A70]/40">⭐ مهم</span>
+                      <span className="shrink-0 bg-[#D90D0D] text-white text-[10px] font-black px-2.5 py-1 rounded-2xl animate-pulse border border-[#FF4B4B]/60">✦ مهم</span>
                     )}
                   </div>
                   
                   {q.type === 'MCQ' && q.options && (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-right">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 sm:gap-3 text-right">
                       {q.options.map((opt, i) => {
                         const isCorrect = i.toString() === q.correctAnswer;
                         return (
                           <div 
                             key={i} 
-                            className={`p-3.5 rounded-2xl border text-right transition-all flex justify-between items-center ${
+                            className={`p-3 sm:p-3.5 rounded-2xl border text-right transition-all flex justify-between items-center text-sm sm:text-base ${
                               isCorrect 
-                              ? 'bg-emerald-500/15 border-emerald-400/60 text-emerald-200 shadow-[0_0_15px_rgba(16,185,129,0.2)] font-bold' 
-                              : 'bg-[#030817]/55 border-[#2EA8FF]/20 text-[#C7D4F5]'
+                              ? 'bg-[#F4F0F0] border-white text-[#8A0A0A] shadow-[0_0_18px_rgba(255,75,75,0.35)] font-black' 
+                              : 'bg-[#0D0102]/60 border-[#FF4B4B]/20 text-[#E8D6D6]'
                             }`}
                           >
                             <span>
                               <span className="ml-2 opacity-60 text-xs font-black">[{'ABCD'[i]}]</span>
                               {opt}
                             </span>
-                            {isCorrect && <span className="mr-2">✅</span>}
+                            {isCorrect && <span className="mr-2 font-black">✓</span>}
                           </div>
                         );
                       })}
@@ -228,42 +227,42 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
                   )}
 
                   {q.type === 'TF' && (
-                    <div className="flex gap-3.5">
-                      <div className={`px-6 py-2.5 rounded-2xl border font-black flex items-center gap-2 ${
+                    <div className="flex gap-3">
+                      <div className={`px-6 py-2.5 rounded-2xl border font-black flex items-center gap-2 text-sm sm:text-base ${
                         q.correctAnswer === 'true' 
-                        ? 'bg-emerald-500/15 border-emerald-400/60 text-emerald-200 shadow-[0_0_15px_rgba(16,185,129,0.2)]' 
-                        : 'bg-[#030817]/50 border-white/10 text-[#C7D4F5] opacity-45 shrink-0'
+                        ? 'bg-[#F4F0F0] border-white text-[#8A0A0A] shadow-[0_0_16px_rgba(255,75,75,0.35)]' 
+                        : 'bg-[#0D0102]/55 border-[#FF4B4B]/15 text-[#E8D6D6] opacity-45 shrink-0'
                       }`}>
                         <span>صح</span>
-                        {q.correctAnswer === 'true' && <span>✅</span>}
+                        {q.correctAnswer === 'true' && <span>✓</span>}
                       </div>
-                      <div className={`px-6 py-2.5 rounded-2xl border font-black flex items-center gap-2 ${
+                      <div className={`px-6 py-2.5 rounded-2xl border font-black flex items-center gap-2 text-sm sm:text-base ${
                         q.correctAnswer === 'false' 
-                        ? 'bg-emerald-500/15 border-emerald-400/60 text-emerald-200 shadow-[0_0_15px_rgba(16,185,129,0.2)]' 
-                        : 'bg-[#030817]/50 border-white/10 text-[#C7D4F5] opacity-45 shrink-0'
+                        ? 'bg-[#F4F0F0] border-white text-[#8A0A0A] shadow-[0_0_16px_rgba(255,75,75,0.35)]' 
+                        : 'bg-[#0D0102]/55 border-[#FF4B4B]/15 text-[#E8D6D6] opacity-45 shrink-0'
                       }`}>
                         <span>خطأ</span>
-                        {q.correctAnswer === 'false' && <span>✅</span>}
+                        {q.correctAnswer === 'false' && <span>✓</span>}
                       </div>
                     </div>
                   )}
 
                   {q.type === 'ESSAY' && (
-                    <div className="space-y-4">
-                      <div className="p-5 rounded-2xl bg-emerald-500/10 border border-emerald-400/35 text-[#C7D4F5] font-sans">
-                        <div className="flex items-center gap-2 mb-2 text-emerald-300 font-black">
-                          <span>📝</span>
+                    <div className="space-y-3">
+                      <div className="p-4 sm:p-5 rounded-2xl bg-[#F4F0F0] text-[#8A0A0A] font-sans">
+                        <div className="flex items-center gap-2 mb-1.5 font-black text-sm">
+                          <span>✦</span>
                           <span>{subject === 'ENGLISH' ? 'الترجمة النموذجية لتقييم الـ AI:' : 'الإجابة النموذجية المعتمدة:'}</span>
                         </div>
-                        <div className="text-base md:text-lg leading-relaxed whitespace-pre-wrap text-white/95">{q.correctAnswer}</div>
+                        <div className="text-sm sm:text-lg leading-relaxed whitespace-pre-wrap font-bold">{q.correctAnswer}</div>
                       </div>
                       {q.modelAnswer && q.modelAnswer !== q.correctAnswer && (
-                        <div className="p-5 rounded-2xl bg-[#030817]/60 border border-[#2EA8FF]/25 text-[#C7D4F5] font-sans">
-                          <div className="flex items-center gap-2 mb-2 text-[#63D6FF] font-black">
-                            <span>💡</span>
+                        <div className="p-4 sm:p-5 rounded-2xl bg-[#2A0306]/70 border border-[#FF4B4B]/25 text-[#E8D6D6] font-sans">
+                          <div className="flex items-center gap-2 mb-1.5 text-white font-black text-sm">
+                            <span>✦</span>
                             <span>شرح أو إجابة نموذجية إضافية:</span>
                           </div>
-                          <div className="text-base leading-relaxed whitespace-pre-wrap">{q.modelAnswer}</div>
+                          <div className="text-sm sm:text-base leading-relaxed whitespace-pre-wrap">{q.modelAnswer}</div>
                         </div>
                       )}
                     </div>
@@ -273,7 +272,7 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
                     <div className="mt-4 flex justify-end">
                       <button
                         onClick={() => setShowSolutionModal16(true)}
-                        className="flex items-center gap-2 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs md:text-sm px-5 py-2.5 rounded-xl transition-all duration-300 transform active:scale-95 shadow-lg shadow-cyan-500/20 cursor-pointer border border-[#00C8FF]/20"
+                        className="touch-press flex items-center gap-2 main-cta-btn shine-sweep text-xs md:text-sm px-5 py-2.5 cursor-pointer"
                       >
                         <span className="text-base">💡</span>
                         <span>شرح الحل بالخطوات (اضغط هنا)</span>
@@ -285,7 +284,7 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
                     <div className="mt-4 flex justify-end">
                       <button
                         onClick={() => setShowSolutionModal18(true)}
-                        className="flex items-center gap-2 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs md:text-sm px-5 py-2.5 rounded-xl transition-all duration-300 transform active:scale-95 shadow-lg shadow-cyan-500/20 cursor-pointer border border-[#00C8FF]/20"
+                        className="touch-press flex items-center gap-2 main-cta-btn shine-sweep text-xs md:text-sm px-5 py-2.5 cursor-pointer"
                       >
                         <span className="text-base">💡</span>
                         <span>شرح الحل بالخطوات (اضغط هنا)</span>
@@ -297,7 +296,7 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
                     <div className="mt-4 flex justify-end">
                       <button
                         onClick={() => setShowSolutionModal19(true)}
-                        className="flex items-center gap-2 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs md:text-sm px-5 py-2.5 rounded-xl transition-all duration-300 transform active:scale-95 shadow-lg shadow-cyan-500/20 cursor-pointer border border-[#00C8FF]/20"
+                        className="touch-press flex items-center gap-2 main-cta-btn shine-sweep text-xs md:text-sm px-5 py-2.5 cursor-pointer"
                       >
                         <span className="text-base">💡</span>
                         <span>شرح الحل بالخطوات (اضغط هنا)</span>
@@ -309,7 +308,7 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
                     <div className="mt-4 flex justify-end">
                       <button
                         onClick={() => setShowSolutionModal20(true)}
-                        className="flex items-center gap-2 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs md:text-sm px-5 py-2.5 rounded-xl transition-all duration-300 transform active:scale-95 shadow-lg shadow-cyan-500/20 cursor-pointer border border-[#00C8FF]/20"
+                        className="touch-press flex items-center gap-2 main-cta-btn shine-sweep text-xs md:text-sm px-5 py-2.5 cursor-pointer"
                       >
                         <span className="text-base">💡</span>
                         <span>شرح الحل بالخطوات (اضغط هنا)</span>
@@ -321,7 +320,7 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
                     <div className="mt-4 flex justify-end">
                       <button
                         onClick={() => setShowSolutionModal21(true)}
-                        className="flex items-center gap-2 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs md:text-sm px-5 py-2.5 rounded-xl transition-all duration-300 transform active:scale-95 shadow-lg shadow-cyan-500/20 cursor-pointer border border-[#00C8FF]/20"
+                        className="touch-press flex items-center gap-2 main-cta-btn shine-sweep text-xs md:text-sm px-5 py-2.5 cursor-pointer"
                       >
                         <span className="text-base">💡</span>
                         <span>شرح الحل بالخطوات (اضغط هنا)</span>
@@ -333,7 +332,7 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
                     <div className="mt-4 flex justify-end">
                       <button
                         onClick={() => setShowSolutionModal22(true)}
-                        className="flex items-center gap-2 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs md:text-sm px-5 py-2.5 rounded-xl transition-all duration-300 transform active:scale-95 shadow-lg shadow-cyan-500/20 cursor-pointer border border-[#00C8FF]/20"
+                        className="touch-press flex items-center gap-2 main-cta-btn shine-sweep text-xs md:text-sm px-5 py-2.5 cursor-pointer"
                       >
                         <span className="text-base">💡</span>
                         <span>شرح الحل بالخطوات (اضغط هنا)</span>
@@ -345,7 +344,7 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
                     <div className="mt-4 flex justify-end">
                       <button
                         onClick={() => setShowSolutionModal23(true)}
-                        className="flex items-center gap-2 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs md:text-sm px-5 py-2.5 rounded-xl transition-all duration-300 transform active:scale-95 shadow-lg shadow-cyan-500/20 cursor-pointer border border-[#00C8FF]/20"
+                        className="touch-press flex items-center gap-2 main-cta-btn shine-sweep text-xs md:text-sm px-5 py-2.5 cursor-pointer"
                       >
                         <span className="text-base">💡</span>
                         <span>شرح الحل بالخطوات (اضغط هنا)</span>
@@ -357,7 +356,7 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
                     <div className="mt-4 flex justify-end">
                       <button
                         onClick={() => setShowSolutionModal24(true)}
-                        className="flex items-center gap-2 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs md:text-sm px-5 py-2.5 rounded-xl transition-all duration-300 transform active:scale-95 shadow-lg shadow-cyan-500/20 cursor-pointer border border-[#00C8FF]/20"
+                        className="touch-press flex items-center gap-2 main-cta-btn shine-sweep text-xs md:text-sm px-5 py-2.5 cursor-pointer"
                       >
                         <span className="text-base">💡</span>
                         <span>شرح الحل بالخطوات (اضغط هنا)</span>
@@ -369,7 +368,7 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
                     <div className="mt-4 flex justify-end">
                       <button
                         onClick={() => setShowSolutionModal25(true)}
-                        className="flex items-center gap-2 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs md:text-sm px-5 py-2.5 rounded-xl transition-all duration-300 transform active:scale-95 shadow-lg shadow-cyan-500/20 cursor-pointer border border-[#00C8FF]/20"
+                        className="touch-press flex items-center gap-2 main-cta-btn shine-sweep text-xs md:text-sm px-5 py-2.5 cursor-pointer"
                       >
                         <span className="text-base">💡</span>
                         <span>شرح الحل بالخطوات (اضغط هنا)</span>
@@ -381,7 +380,7 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
                     <div className="mt-4 flex justify-end">
                       <button
                         onClick={() => setShowSolutionModal26(true)}
-                        className="flex items-center gap-2 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs md:text-sm px-5 py-2.5 rounded-xl transition-all duration-300 transform active:scale-95 shadow-lg shadow-cyan-500/20 cursor-pointer border border-[#00C8FF]/20"
+                        className="touch-press flex items-center gap-2 main-cta-btn shine-sweep text-xs md:text-sm px-5 py-2.5 cursor-pointer"
                       >
                         <span className="text-base">💡</span>
                         <span>شرح الحل بالخطوات (اضغط هنا)</span>
@@ -393,7 +392,7 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
                     <div className="mt-4 flex justify-end">
                       <button
                         onClick={() => setShowSolutionModal27(true)}
-                        className="flex items-center gap-2 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs md:text-sm px-5 py-2.5 rounded-xl transition-all duration-300 transform active:scale-95 shadow-lg shadow-cyan-500/20 cursor-pointer border border-[#00C8FF]/20"
+                        className="touch-press flex items-center gap-2 main-cta-btn shine-sweep text-xs md:text-sm px-5 py-2.5 cursor-pointer"
                       >
                         <span className="text-base">💡</span>
                         <span>شرح الحل بالخطوات (اضغط هنا)</span>
@@ -405,7 +404,7 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
                     <div className="mt-4 flex justify-end">
                       <button
                         onClick={() => setShowSolutionModal31(true)}
-                        className="flex items-center gap-2 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs md:text-sm px-5 py-2.5 rounded-xl transition-all duration-300 transform active:scale-95 shadow-lg shadow-cyan-500/20 cursor-pointer border border-[#00C8FF]/20"
+                        className="touch-press flex items-center gap-2 main-cta-btn shine-sweep text-xs md:text-sm px-5 py-2.5 cursor-pointer"
                       >
                         <span className="text-base">💡</span>
                         <span>شرح الحل بالخطوات (اضغط هنا)</span>
@@ -417,7 +416,7 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
                     <div className="mt-4 flex justify-end">
                       <button
                         onClick={() => setShowSolutionModal(true)}
-                        className="flex items-center gap-2 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs md:text-sm px-5 py-2.5 rounded-xl transition-all duration-300 transform active:scale-95 shadow-lg shadow-cyan-500/20 cursor-pointer border border-[#00C8FF]/20"
+                        className="touch-press flex items-center gap-2 main-cta-btn shine-sweep text-xs md:text-sm px-5 py-2.5 cursor-pointer"
                       >
                         <span className="text-base">💡</span>
                         <span>شرح الحل بالخطوات (اضغط هنا)</span>
@@ -429,7 +428,7 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
                     <div className="mt-4 flex justify-end">
                       <button
                         onClick={() => setShowSolutionModal33(true)}
-                        className="flex items-center gap-2 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs md:text-sm px-5 py-2.5 rounded-xl transition-all duration-300 transform active:scale-95 shadow-lg shadow-cyan-500/20 cursor-pointer border border-[#00C8FF]/20"
+                        className="touch-press flex items-center gap-2 main-cta-btn shine-sweep text-xs md:text-sm px-5 py-2.5 cursor-pointer"
                       >
                         <span className="text-base">💡</span>
                         <span>شرح الحل بالخطوات (اضغط هنا)</span>
@@ -441,7 +440,7 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
                     <div className="mt-4 flex justify-end">
                       <button
                         onClick={() => setShowSolutionModal34(true)}
-                        className="flex items-center gap-2 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs md:text-sm px-5 py-2.5 rounded-xl transition-all duration-300 transform active:scale-95 shadow-lg shadow-cyan-500/20 cursor-pointer border border-[#00C8FF]/20"
+                        className="touch-press flex items-center gap-2 main-cta-btn shine-sweep text-xs md:text-sm px-5 py-2.5 cursor-pointer"
                       >
                         <span className="text-base">💡</span>
                         <span>شرح الحل بالخطوات (اضغط هنا)</span>
@@ -453,7 +452,7 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
                     <div className="mt-4 flex justify-end">
                       <button
                         onClick={() => setShowSolutionModal42(true)}
-                        className="flex items-center gap-2 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs md:text-sm px-5 py-2.5 rounded-xl transition-all duration-300 transform active:scale-95 shadow-lg shadow-cyan-500/20 cursor-pointer border border-[#00C8FF]/20"
+                        className="touch-press flex items-center gap-2 main-cta-btn shine-sweep text-xs md:text-sm px-5 py-2.5 cursor-pointer"
                       >
                         <span className="text-base">💡</span>
                         <span>شرح الحل بالخطوات (اضغط هنا)</span>
@@ -465,7 +464,7 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
                     <div className="mt-4 flex justify-end">
                       <button
                         onClick={() => setShowSolutionModal43(true)}
-                        className="flex items-center gap-2 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs md:text-sm px-5 py-2.5 rounded-xl transition-all duration-300 transform active:scale-95 shadow-lg shadow-cyan-500/20 cursor-pointer border border-[#00C8FF]/20"
+                        className="touch-press flex items-center gap-2 main-cta-btn shine-sweep text-xs md:text-sm px-5 py-2.5 cursor-pointer"
                       >
                         <span className="text-base">💡</span>
                         <span>شرح الحل بالخطوات (اضغط هنا)</span>
@@ -477,7 +476,7 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
                     <div className="mt-4 flex justify-end">
                       <button
                         onClick={() => setShowSolutionModal44(true)}
-                        className="flex items-center gap-2 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs md:text-sm px-5 py-2.5 rounded-xl transition-all duration-300 transform active:scale-95 shadow-lg shadow-cyan-500/20 cursor-pointer border border-[#00C8FF]/20"
+                        className="touch-press flex items-center gap-2 main-cta-btn shine-sweep text-xs md:text-sm px-5 py-2.5 cursor-pointer"
                       >
                         <span className="text-base">💡</span>
                         <span>شرح الحل بالخطوات (اضغط هنا)</span>
@@ -489,7 +488,7 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
                     <div className="mt-4 flex justify-end">
                       <button
                         onClick={() => setShowSolutionModal55(true)}
-                        className="flex items-center gap-2 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs md:text-sm px-5 py-2.5 rounded-xl transition-all duration-300 transform active:scale-95 shadow-lg shadow-cyan-500/20 cursor-pointer border border-[#00C8FF]/20"
+                        className="touch-press flex items-center gap-2 main-cta-btn shine-sweep text-xs md:text-sm px-5 py-2.5 cursor-pointer"
                       >
                         <span className="text-base">💡</span>
                         <span>شرح الحل بالخطوات (اضغط هنا)</span>
@@ -501,7 +500,7 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
                     <div className="mt-4 flex justify-end">
                       <button
                         onClick={() => setShowSolutionModal57(true)}
-                        className="flex items-center gap-2 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs md:text-sm px-5 py-2.5 rounded-xl transition-all duration-300 transform active:scale-95 shadow-lg shadow-cyan-500/20 cursor-pointer border border-[#00C8FF]/20"
+                        className="touch-press flex items-center gap-2 main-cta-btn shine-sweep text-xs md:text-sm px-5 py-2.5 cursor-pointer"
                       >
                         <span className="text-base">💡</span>
                         <span>شرح الحل بالخطوات (اضغط هنا)</span>
@@ -517,14 +516,14 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
 
       {/* Solution Steps Modal for Question 32 */}
       {showSolutionModal && (
-        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center z-[150] p-4 animate-fade-in text-right" dir="rtl">
-          <div className="bg-[#0c1f40] border border-white/10 rounded-2xl p-6 md:p-8 max-w-lg w-full shadow-2xl relative max-h-[90vh] overflow-y-auto custom-scrollbar">
+        <div className="fixed inset-0 bg-[#0D0102]/90 backdrop-blur-md flex items-end sm:items-center justify-center z-[150] p-0 sm:p-4 animate-fade-in text-right" dir="rtl">
+          <div className="red-glass-panel holo-border rounded-t-2xl sm:rounded-2xl p-5 sm:p-8 max-w-lg w-full shadow-2xl relative max-h-[90dvh] overflow-y-auto custom-scrollbar pb-safe sm:pb-8 animate-sheet-up sm:animate-card-3d-in">
             {/* Header */}
             <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
               <div className="flex items-center gap-2.5">
                 <span className="text-3xl">💡</span>
                 <div className="text-right">
-                  <h3 className="text-lg md:text-xl font-extrabold text-[#00C8FF]">خطوات حل مسألة هامش الأمان</h3>
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">خطوات حل مسألة هامش الأمان</h3>
                   <p className="text-[11px] text-slate-400">تابع الخطوات الرياضية والمنطقية للوصول للحل الصحيح</p>
                 </div>
               </div>
@@ -539,40 +538,40 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
             {/* Steps list */}
             <div className="space-y-5 text-slate-200 text-sm">
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
-                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
                   <span className="text-lg">1️⃣</span> نحسب ربح الوحدة (هامش المساهمة)
                 </h5>
                 <p className="leading-relaxed text-slate-300">
                   كل وحدة تُباع بسعر <strong className="text-white font-black text-base">9 جنيه</strong>، وتكلفتها المتغيرة <strong className="text-white font-black text-base">6 جنيه</strong>.
                 </p>
-                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-[#00C8FF] text-xl font-black border border-white/5">
+                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-[#FF4B4B] text-xl font-black border border-white/5">
                   9 − 6 = 3 جنيه
                 </div>
                 <span className="text-slate-400 text-xs text-right block">يعني كل وحدة تساهم بـ 3 جنيه في تغطية التكاليف الثابتة.</span>
               </div>
 
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
-                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
                   <span className="text-lg">2️⃣</span> نحسب نقطة التعادل
                 </h5>
                 <p className="leading-relaxed text-slate-300">
                   نقطة التعادل هي عدد الوحدات التي تغطي التكاليف الثابتة فقط دون ربح أو خسارة. التكاليف الثابتة تبلغ <strong className="text-white font-black">54,000 جنيه</strong>.
                 </p>
-                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-[#00C8FF] text-xl font-black border border-white/5">
+                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-[#FF4B4B] text-xl font-black border border-white/5">
                   54,000 ÷ 3 = 18,000 وحدة
                 </div>
                 <span className="text-slate-400 text-xs text-right block">يعني لازم الشركة تبيع 18,000 وحدة على الأقل حتى لا تخسر.</span>
               </div>
 
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
-                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
                   <span className="text-lg">3️⃣</span> نحسب المبيعات الفعلية بالوحدات
                 </h5>
                 <p className="leading-relaxed text-slate-300">
                   المبيعات الفعلية الإجمالية قيمتها <strong className="text-white font-black">180,000 جنيه</strong> وسعر بيع الوحدة <strong className="text-white font-black">9 جنيه</strong>.
                 </p>
                 <p className="text-xs text-slate-300 mt-2 font-bold select-none text-right block">عدد الوحدات المباعة:</p>
-                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-[#00C8FF] text-xl font-black border border-white/5">
+                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-[#FF4B4B] text-xl font-black border border-white/5">
                   180,000 ÷ 9 = 20,000 وحدة
                 </div>
               </div>
@@ -608,14 +607,14 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
 
       {/* Solution Steps Modal for Question 16 */}
       {showSolutionModal16 && (
-        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center z-[150] p-4 animate-fade-in text-right" dir="rtl">
-          <div className="bg-[#0c1f40] border border-white/10 rounded-2xl p-6 md:p-8 max-w-lg w-full shadow-2xl relative max-h-[90vh] overflow-y-auto custom-scrollbar">
+        <div className="fixed inset-0 bg-[#0D0102]/90 backdrop-blur-md flex items-end sm:items-center justify-center z-[150] p-0 sm:p-4 animate-fade-in text-right" dir="rtl">
+          <div className="red-glass-panel holo-border rounded-t-2xl sm:rounded-2xl p-5 sm:p-8 max-w-lg w-full shadow-2xl relative max-h-[90dvh] overflow-y-auto custom-scrollbar pb-safe sm:pb-8 animate-sheet-up sm:animate-card-3d-in">
             {/* Header */}
             <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
               <div className="flex items-center gap-2.5">
                 <span className="text-3xl">💡</span>
                 <div className="text-right">
-                  <h3 className="text-lg md:text-xl font-extrabold text-[#00C8FF]">خطوات حل التكاليف الثابتة</h3>
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">خطوات حل التكاليف الثابتة</h3>
                   <p className="text-[11px] text-slate-400">تابع الخطوات الرياضية والمنطقية للوصول للحل الصحيح</p>
                 </div>
               </div>
@@ -639,37 +638,37 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
             {/* Steps list */}
             <div className="space-y-5 text-slate-200 text-sm">
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
-                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
                   <span className="text-lg">1️⃣</span> نحسب إجمالي المبيعات
                 </h5>
                 <p className="leading-relaxed text-slate-300">
                   إجمالي المبيعات = عدد الوحدات × سعر البيع
                 </p>
-                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-[#00C8FF] text-xl font-black border border-white/5">
+                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-[#FF4B4B] text-xl font-black border border-white/5">
                   3,000 × 100 = 300,000 جنيه
                 </div>
               </div>
 
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
-                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
                   <span className="text-lg">2️⃣</span> نحسب إجمالي التكاليف المتغيرة
                 </h5>
                 <p className="leading-relaxed text-slate-300">
                   إجمالي التكاليف المتغيرة = عدد الوحدات × التكلفة المتغيرة للوحدة
                 </p>
-                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-[#00C8FF] text-xl font-black border border-white/5">
+                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-[#FF4B4B] text-xl font-black border border-white/5">
                   3,000 × 60 = 180,000 جنيه
                 </div>
               </div>
 
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
-                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
                   <span className="text-lg">3️⃣</span> نحسب هامش المساهمة
                 </h5>
                 <p className="leading-relaxed text-slate-300">
                   هامش المساهمة = إجمالي المبيعات − إجمالي التكاليف المتغيرة
                 </p>
-                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-[#00C8FF] text-xl font-black border border-white/5">
+                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-[#FF4B4B] text-xl font-black border border-white/5">
                   300,000 − 180,000 = 120,000 جنيه
                 </div>
                 <div className="text-xs text-slate-400 mt-2">
@@ -714,14 +713,14 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
 
       {/* Solution Steps Modal for Question 18 */}
       {showSolutionModal18 && (
-        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center z-[150] p-4 animate-fade-in text-right" dir="rtl">
-          <div className="bg-[#0c1f40] border border-white/10 rounded-2xl p-6 md:p-8 max-w-lg w-full shadow-2xl relative max-h-[90vh] overflow-y-auto custom-scrollbar">
+        <div className="fixed inset-0 bg-[#0D0102]/90 backdrop-blur-md flex items-end sm:items-center justify-center z-[150] p-0 sm:p-4 animate-fade-in text-right" dir="rtl">
+          <div className="red-glass-panel holo-border rounded-t-2xl sm:rounded-2xl p-5 sm:p-8 max-w-lg w-full shadow-2xl relative max-h-[90dvh] overflow-y-auto custom-scrollbar pb-safe sm:pb-8 animate-sheet-up sm:animate-card-3d-in">
             {/* Header */}
             <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
               <div className="flex items-center gap-2.5">
                 <span className="text-3xl">💡</span>
                 <div className="text-right">
-                  <h3 className="text-lg md:text-xl font-extrabold text-[#00C8FF]">خطوات حساب نسبة هامش المساهمة</h3>
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">خطوات حساب نسبة هامش المساهمة</h3>
                   <p className="text-[11px] text-slate-400">تابع الخطوات الرياضية والمنطقية للوصول للحل الصحيح</p>
                 </div>
               </div>
@@ -744,13 +743,13 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
             {/* Steps list */}
             <div className="space-y-5 text-slate-200 text-sm">
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
-                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
                   <span className="text-lg">1️⃣</span> نحسب هامش المساهمة
                 </h5>
                 <p className="leading-relaxed text-slate-300">
                   هامش المساهمة = المبيعات − التكاليف المتغيرة
                 </p>
-                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-[#00C8FF] text-xl font-black border border-white/5">
+                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-[#FF4B4B] text-xl font-black border border-white/5">
                   500,000 − 310,000 = 190,000 جنيه
                 </div>
               </div>
@@ -789,14 +788,14 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
 
       {/* Solution Steps Modal for Question 19 */}
       {showSolutionModal19 && (
-        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center z-[150] p-4 animate-fade-in text-right" dir="rtl">
-          <div className="bg-[#0c1f40] border border-white/10 rounded-2xl p-6 md:p-8 max-w-lg w-full shadow-2xl relative max-h-[90vh] overflow-y-auto custom-scrollbar">
+        <div className="fixed inset-0 bg-[#0D0102]/90 backdrop-blur-md flex items-end sm:items-center justify-center z-[150] p-0 sm:p-4 animate-fade-in text-right" dir="rtl">
+          <div className="red-glass-panel holo-border rounded-t-2xl sm:rounded-2xl p-5 sm:p-8 max-w-lg w-full shadow-2xl relative max-h-[90dvh] overflow-y-auto custom-scrollbar pb-safe sm:pb-8 animate-sheet-up sm:animate-card-3d-in">
             {/* Header */}
             <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
               <div className="flex items-center gap-2.5">
                 <span className="text-3xl">💡</span>
                 <div className="text-right">
-                  <h3 className="text-lg md:text-xl font-extrabold text-[#00C8FF]">خطوات حساب نقطة التعادل بالوحدات</h3>
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">خطوات حساب نقطة التعادل بالوحدات</h3>
                   <p className="text-[11px] text-slate-400">تابع الخطوات الرياضية والمنطقية للوصول للحل الصحيح</p>
                 </div>
               </div>
@@ -819,7 +818,7 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
             {/* Steps list */}
             <div className="space-y-5 text-slate-200 text-sm">
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
-                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
                   <span className="text-lg">1️⃣</span> نطبق قانون نقطة التعادل بالوحدات
                 </h5>
                 <p className="leading-relaxed text-slate-300 font-bold">
@@ -858,14 +857,14 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
 
       {/* Solution Steps Modal for Question 20 */}
       {showSolutionModal20 && (
-        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center z-[150] p-4 animate-fade-in text-right" dir="rtl">
-          <div className="bg-[#0c1f40] border border-white/10 rounded-2xl p-6 md:p-8 max-w-lg w-full shadow-2xl relative max-h-[90vh] overflow-y-auto custom-scrollbar">
+        <div className="fixed inset-0 bg-[#0D0102]/90 backdrop-blur-md flex items-end sm:items-center justify-center z-[150] p-0 sm:p-4 animate-fade-in text-right" dir="rtl">
+          <div className="red-glass-panel holo-border rounded-t-2xl sm:rounded-2xl p-5 sm:p-8 max-w-lg w-full shadow-2xl relative max-h-[90dvh] overflow-y-auto custom-scrollbar pb-safe sm:pb-8 animate-sheet-up sm:animate-card-3d-in">
             {/* Header */}
             <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
               <div className="flex items-center gap-2.5">
                 <span className="text-3xl">💡</span>
                 <div className="text-right">
-                  <h3 className="text-lg md:text-xl font-extrabold text-[#00C8FF]">خطوات حساب صافي الدخل</h3>
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">خطوات حساب صافي الدخل</h3>
                   <p className="text-[11px] text-slate-400">تابع الخطوات الرياضية والمنطقية للوصول للحل الصحيح</p>
                 </div>
               </div>
@@ -888,13 +887,13 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
             {/* Steps list */}
             <div className="space-y-5 text-slate-200 text-sm">
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
-                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
                   <span className="text-lg">1️⃣</span> نحسب هامش المساهمة
                 </h5>
                 <p className="leading-relaxed text-slate-300">
                   هامش المساهمة = المبيعات × نسبة هامش المساهمة
                 </p>
-                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-[#00C8FF] text-xl font-black border border-white/5">
+                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-[#FF4B4B] text-xl font-black border border-white/5">
                   1,000,000 × 36% = 360,000 جنيه
                 </div>
               </div>
@@ -930,14 +929,14 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
 
       {/* Solution Steps Modal for Question 21 */}
       {showSolutionModal21 && (
-        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center z-[150] p-4 animate-fade-in text-right" dir="rtl">
-          <div className="bg-[#0c1f40] border border-white/10 rounded-2xl p-6 md:p-8 max-w-lg w-full shadow-2xl relative max-h-[90vh] overflow-y-auto custom-scrollbar">
+        <div className="fixed inset-0 bg-[#0D0102]/90 backdrop-blur-md flex items-end sm:items-center justify-center z-[150] p-0 sm:p-4 animate-fade-in text-right" dir="rtl">
+          <div className="red-glass-panel holo-border rounded-t-2xl sm:rounded-2xl p-5 sm:p-8 max-w-lg w-full shadow-2xl relative max-h-[90dvh] overflow-y-auto custom-scrollbar pb-safe sm:pb-8 animate-sheet-up sm:animate-card-3d-in">
             {/* Header */}
             <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
               <div className="flex items-center gap-2.5">
                 <span className="text-3xl">💡</span>
                 <div className="text-right">
-                  <h3 className="text-lg md:text-xl font-extrabold text-[#00C8FF]">خطوات حساب التكاليف المتغيرة</h3>
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">خطوات حساب التكاليف المتغيرة</h3>
                   <p className="text-[11px] text-slate-400">تابع الخطوات الرياضية والمنطقية للوصول للحل الصحيح</p>
                 </div>
               </div>
@@ -960,13 +959,13 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
             {/* Steps list */}
             <div className="space-y-5 text-slate-200 text-sm">
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
-                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
                   <span className="text-lg">1️⃣</span> نحسب هامش المساهمة
                 </h5>
                 <p className="leading-relaxed text-slate-300">
                   هامش المساهمة = المبيعات × نسبة هامش المساهمة
                 </p>
-                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-[#00C8FF] text-xl font-black border border-white/5">
+                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-[#FF4B4B] text-xl font-black border border-white/5">
                   1,000,000 × 36% = 360,000 جنيه
                 </div>
               </div>
@@ -1002,14 +1001,14 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
 
       {/* Solution Steps Modal for Question 22 */}
       {showSolutionModal22 && (
-        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center z-[150] p-4 animate-fade-in text-right" dir="rtl">
-          <div className="bg-[#0c1f40] border border-white/10 rounded-2xl p-6 md:p-8 max-w-lg w-full shadow-2xl relative max-h-[90vh] overflow-y-auto custom-scrollbar">
+        <div className="fixed inset-0 bg-[#0D0102]/90 backdrop-blur-md flex items-end sm:items-center justify-center z-[150] p-0 sm:p-4 animate-fade-in text-right" dir="rtl">
+          <div className="red-glass-panel holo-border rounded-t-2xl sm:rounded-2xl p-5 sm:p-8 max-w-lg w-full shadow-2xl relative max-h-[90dvh] overflow-y-auto custom-scrollbar pb-safe sm:pb-8 animate-sheet-up sm:animate-card-3d-in">
             {/* Header */}
             <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
               <div className="flex items-center gap-2.5">
                 <span className="text-3xl">💡</span>
                 <div className="text-right">
-                  <h3 className="text-lg md:text-xl font-extrabold text-[#00C8FF]">خطوات حساب صافي الدخل</h3>
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">خطوات حساب صافي الدخل</h3>
                   <p className="text-[11px] text-slate-400">تابع الخطوات الرياضية والمنطقية للوصول للحل الصحيح</p>
                 </div>
               </div>
@@ -1033,16 +1032,16 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
             {/* Steps list */}
             <div className="space-y-5 text-slate-200 text-sm">
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
-                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
                   <span className="text-lg">1️⃣</span> نحسب هامش المساهمة الإجمالي
                 </h5>
                 <p className="leading-relaxed text-slate-300">
                   هامش المساهمة = (سعر بيع الوحدة − التكلفة المتغيرة للوحدة) × عدد الوحدات المباعة
                 </p>
-                <div className="bg-black/40 px-3 py-2 rounded-lg font-mono text-center my-2 text-[#00C8FF] text-lg font-bold border border-white/5">
+                <div className="bg-black/40 px-3 py-2 rounded-lg font-mono text-center my-2 text-[#FF4B4B] text-lg font-bold border border-white/5">
                   (500 − 350) × 3,000
                 </div>
-                <div className="bg-black/40 px-3 py-2 rounded-lg font-mono text-center my-2 text-[#00C8FF] text-xl font-black border border-white/5">
+                <div className="bg-black/40 px-3 py-2 rounded-lg font-mono text-center my-2 text-[#FF4B4B] text-xl font-black border border-white/5">
                   150 × 3,000 = 450,000 جنيه
                 </div>
               </div>
@@ -1078,14 +1077,14 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
 
       {/* Solution Steps Modal for Question 23 */}
       {showSolutionModal23 && (
-        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center z-[150] p-4 animate-fade-in text-right" dir="rtl">
-          <div className="bg-[#0c1f40] border border-white/10 rounded-2xl p-6 md:p-8 max-w-lg w-full shadow-2xl relative max-h-[90vh] overflow-y-auto custom-scrollbar">
+        <div className="fixed inset-0 bg-[#0D0102]/90 backdrop-blur-md flex items-end sm:items-center justify-center z-[150] p-0 sm:p-4 animate-fade-in text-right" dir="rtl">
+          <div className="red-glass-panel holo-border rounded-t-2xl sm:rounded-2xl p-5 sm:p-8 max-w-lg w-full shadow-2xl relative max-h-[90dvh] overflow-y-auto custom-scrollbar pb-safe sm:pb-8 animate-sheet-up sm:animate-card-3d-in">
             {/* Header */}
             <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
               <div className="flex items-center gap-2.5">
                 <span className="text-3xl">💡</span>
                 <div className="text-right">
-                  <h3 className="text-lg md:text-xl font-extrabold text-[#00C8FF]">خطوات حساب قيمة مبيعات التعادل</h3>
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">خطوات حساب قيمة مبيعات التعادل</h3>
                   <p className="text-[11px] text-slate-400">تابع الخطوات الرياضية والمنطقية للوصول للحل الصحيح</p>
                 </div>
               </div>
@@ -1109,25 +1108,25 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
             {/* Steps list */}
             <div className="space-y-5 text-slate-200 text-sm">
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
-                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
                   <span className="text-lg">1️⃣</span> نحسب هامش المساهمة للوحدة
                 </h5>
                 <p className="leading-relaxed text-slate-300">
                   هامش المساهمة للوحدة = سعر البيع − التكلفة المتغيرة للوحدة
                 </p>
-                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#00C8FF] text-xl font-bold border border-white/5">
+                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#FF4B4B] text-xl font-bold border border-white/5">
                   500 − 350 = 150 جنيه
                 </div>
               </div>
 
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
-                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
                   <span className="text-lg">2️⃣</span> نحسب نسبة هامش المساهمة
                 </h5>
                 <p className="leading-relaxed text-slate-300">
                   نسبة هامش المساهمة = هامش المساهمة للوحدة ÷ سعر البيع
                 </p>
-                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#00C8FF] text-xl font-bold border border-white/5">
+                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#FF4B4B] text-xl font-bold border border-white/5">
                   150 ÷ 500 = 0.30 (أي 30%)
                 </div>
               </div>
@@ -1166,14 +1165,14 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
 
       {/* Solution Steps Modal for Question 24 */}
       {showSolutionModal24 && (
-        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center z-[150] p-4 animate-fade-in text-right" dir="rtl">
-          <div className="bg-[#0c1f40] border border-white/10 rounded-2xl p-6 md:p-8 max-w-lg w-full shadow-2xl relative max-h-[90vh] overflow-y-auto custom-scrollbar">
+        <div className="fixed inset-0 bg-[#0D0102]/90 backdrop-blur-md flex items-end sm:items-center justify-center z-[150] p-0 sm:p-4 animate-fade-in text-right" dir="rtl">
+          <div className="red-glass-panel holo-border rounded-t-2xl sm:rounded-2xl p-5 sm:p-8 max-w-lg w-full shadow-2xl relative max-h-[90dvh] overflow-y-auto custom-scrollbar pb-safe sm:pb-8 animate-sheet-up sm:animate-card-3d-in">
             {/* Header */}
             <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
               <div className="flex items-center gap-2.5">
                 <span className="text-3xl">💡</span>
                 <div className="text-right">
-                  <h3 className="text-lg md:text-xl font-extrabold text-[#00C8FF]">خطوات حساب نقطة التعادل بالوحدات</h3>
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">خطوات حساب نقطة التعادل بالوحدات</h3>
                   <p className="text-[11px] text-slate-400">تابع الخطوات الرياضية والمنطقية للوصول للحل الصحيح</p>
                 </div>
               </div>
@@ -1196,13 +1195,13 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
             {/* Steps list */}
             <div className="space-y-5 text-slate-200 text-sm">
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
-                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
                   <span className="text-lg">1️⃣</span> نحسب هامش المساهمة للوحدة
                 </h5>
                 <p className="leading-relaxed text-slate-300">
                   هامش المساهمة للوحدة = سعر البيع − التكلفة المتغيرة للوحدة
                 </p>
-                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#00C8FF] text-xl font-bold border border-white/5">
+                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#FF4B4B] text-xl font-bold border border-white/5">
                   500 − 350 = 150 جنيه
                 </div>
               </div>
@@ -1241,14 +1240,14 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
 
       {/* Solution Steps Modal for Question 25 */}
       {showSolutionModal25 && (
-        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center z-[150] p-4 animate-fade-in text-right" dir="rtl">
-          <div className="bg-[#0c1f40] border border-white/10 rounded-2xl p-6 md:p-8 max-w-lg w-full shadow-2xl relative max-h-[90vh] overflow-y-auto custom-scrollbar">
+        <div className="fixed inset-0 bg-[#0D0102]/90 backdrop-blur-md flex items-end sm:items-center justify-center z-[150] p-0 sm:p-4 animate-fade-in text-right" dir="rtl">
+          <div className="red-glass-panel holo-border rounded-t-2xl sm:rounded-2xl p-5 sm:p-8 max-w-lg w-full shadow-2xl relative max-h-[90dvh] overflow-y-auto custom-scrollbar pb-safe sm:pb-8 animate-sheet-up sm:animate-card-3d-in">
             {/* Header */}
             <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
               <div className="flex items-center gap-2.5">
                 <span className="text-3xl">💡</span>
                 <div className="text-right">
-                  <h3 className="text-lg md:text-xl font-extrabold text-[#00C8FF]">خطوات حساب قيمة المبيعات المستهدفة</h3>
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">خطوات حساب قيمة المبيعات المستهدفة</h3>
                   <p className="text-[11px] text-slate-400">تابع الخطوات الرياضية والمنطقية للوصول للحل الصحيح</p>
                 </div>
               </div>
@@ -1271,10 +1270,10 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
             {/* Steps list */}
             <div className="space-y-5 text-slate-200 text-sm">
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
-                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
                   <span className="text-lg">1️⃣</span> نجمع التكاليف الثابتة والدخل المستهدف
                 </h5>
-                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#00C8FF] text-xl font-bold border border-white/5">
+                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#FF4B4B] text-xl font-bold border border-white/5">
                   300,000 + 200,000 = 500,000 جنيه
                 </div>
               </div>
@@ -1321,14 +1320,14 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
 
       {/* Solution Steps Modal for Question 26 */}
       {showSolutionModal26 && (
-        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center z-[150] p-4 animate-fade-in text-right" dir="rtl">
-          <div className="bg-[#0c1f40] border border-white/10 rounded-2xl p-6 md:p-8 max-w-lg w-full shadow-2xl relative max-h-[90vh] overflow-y-auto custom-scrollbar">
+        <div className="fixed inset-0 bg-[#0D0102]/90 backdrop-blur-md flex items-end sm:items-center justify-center z-[150] p-0 sm:p-4 animate-fade-in text-right" dir="rtl">
+          <div className="red-glass-panel holo-border rounded-t-2xl sm:rounded-2xl p-5 sm:p-8 max-w-lg w-full shadow-2xl relative max-h-[90dvh] overflow-y-auto custom-scrollbar pb-safe sm:pb-8 animate-sheet-up sm:animate-card-3d-in">
             {/* Header */}
             <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
               <div className="flex items-center gap-2.5">
                 <span className="text-3xl">💡</span>
                 <div className="text-right">
-                  <h3 className="text-lg md:text-xl font-extrabold text-[#00C8FF]">خطوات حساب نسبة هامش الأمان</h3>
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">خطوات حساب نسبة هامش الأمان</h3>
                   <p className="text-[11px] text-slate-400">تابع الخطوات الرياضية والمنطقية للوصول للحل الصحيح</p>
                 </div>
               </div>
@@ -1351,25 +1350,25 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
             {/* Steps list */}
             <div className="space-y-4 text-slate-200 text-sm">
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
-                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
                   <span className="text-lg">1️⃣</span> نحسب المبيعات الفعلية بالوحدات
                 </h5>
                 <p className="leading-relaxed text-slate-300">
                   المبيعات بالوحدات = قيمة المبيعات ÷ سعر بيع الوحدة
                 </p>
-                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#00C8FF] text-xl font-bold border border-white/5">
+                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#FF4B4B] text-xl font-bold border border-white/5">
                   2,000,000 ÷ 20 = 100,000 وحدة
                 </div>
               </div>
 
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
-                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
                   <span className="text-lg">2️⃣</span> نحسب هامش الأمان بالوحدات
                 </h5>
                 <p className="leading-relaxed text-slate-300">
                   هامش الأمان بالوحدات = المبيعات الفعلية بالوحدات − حجم مبيعات التعادل
                 </p>
-                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#00C8FF] text-xl font-bold border border-white/5">
+                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#FF4B4B] text-xl font-bold border border-white/5">
                   100,000 − 80,000 = 20,000 وحدة
                 </div>
               </div>
@@ -1405,14 +1404,14 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
 
       {/* Solution Steps Modal for Question 27 */}
       {showSolutionModal27 && (
-        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center z-[150] p-4 animate-fade-in text-right" dir="rtl">
-          <div className="bg-[#0c1f40] border border-white/10 rounded-2xl p-6 md:p-8 max-w-lg w-full shadow-2xl relative max-h-[90vh] overflow-y-auto custom-scrollbar">
+        <div className="fixed inset-0 bg-[#0D0102]/90 backdrop-blur-md flex items-end sm:items-center justify-center z-[150] p-0 sm:p-4 animate-fade-in text-right" dir="rtl">
+          <div className="red-glass-panel holo-border rounded-t-2xl sm:rounded-2xl p-5 sm:p-8 max-w-lg w-full shadow-2xl relative max-h-[90dvh] overflow-y-auto custom-scrollbar pb-safe sm:pb-8 animate-sheet-up sm:animate-card-3d-in">
             {/* Header */}
             <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
               <div className="flex items-center gap-2.5">
                 <span className="text-3xl">💡</span>
                 <div className="text-right">
-                  <h3 className="text-lg md:text-xl font-extrabold text-[#00C8FF]">خطوات حساب هامش الأمان بالقيمة</h3>
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">خطوات حساب هامش الأمان بالقيمة</h3>
                   <p className="text-[11px] text-slate-400">تابع الخطوات الرياضية والمنطقية للوصول للحل الصحيح</p>
                 </div>
               </div>
@@ -1435,37 +1434,37 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
             {/* Steps list */}
             <div className="space-y-4 text-slate-200 text-sm">
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
-                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
                   <span className="text-lg">1️⃣</span> نحسب نقطة التعادل بالوحدات
                 </h5>
                 <p className="leading-relaxed text-slate-300">
                   نقطة التعادل = التكاليف الثابتة ÷ هامش المساهمة للوحدة
                 </p>
-                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#00C8FF] text-xl font-bold border border-white/5">
+                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#FF4B4B] text-xl font-bold border border-white/5">
                   300,000 ÷ 80 = 3,750 وحدة
                 </div>
               </div>
 
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
-                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
                   <span className="text-lg">2️⃣</span> نحسب سعر بيع الوحدة
                 </h5>
                 <p className="leading-relaxed text-slate-300">
                   المبيعات = 5,000 وحدة بقيمة 1,000,000 جنيه
                 </p>
-                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#00C8FF] text-xl font-bold border border-white/5">
+                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#FF4B4B] text-xl font-bold border border-white/5">
                   1,000,000 ÷ 5,000 = 200 جنيه
                 </div>
               </div>
 
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
-                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
                   <span className="text-lg">3️⃣</span> نحسب مبيعات التعادل بالقيمة
                 </h5>
                 <p className="leading-relaxed text-slate-300">
                   مبيعات التعادل بالقيمة = نقطة التعادل (بالوحدات) × سعر بيع الوحدة
                 </p>
-                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#00C8FF] text-xl font-bold border border-white/5">
+                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#FF4B4B] text-xl font-bold border border-white/5">
                   3,750 × 200 = 750,000 جنيه
                 </div>
               </div>
@@ -1501,14 +1500,14 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
 
       {/* Solution Steps Modal for Question 31 */}
       {showSolutionModal31 && (
-        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center z-[150] p-4 animate-fade-in text-right" dir="rtl">
-          <div className="bg-[#0c1f40] border border-white/10 rounded-2xl p-6 md:p-8 max-w-lg w-full shadow-2xl relative max-h-[90vh] overflow-y-auto custom-scrollbar">
+        <div className="fixed inset-0 bg-[#0D0102]/90 backdrop-blur-md flex items-end sm:items-center justify-center z-[150] p-0 sm:p-4 animate-fade-in text-right" dir="rtl">
+          <div className="red-glass-panel holo-border rounded-t-2xl sm:rounded-2xl p-5 sm:p-8 max-w-lg w-full shadow-2xl relative max-h-[90dvh] overflow-y-auto custom-scrollbar pb-safe sm:pb-8 animate-sheet-up sm:animate-card-3d-in">
             {/* Header */}
             <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
               <div className="flex items-center gap-2.5">
                 <span className="text-3xl">💡</span>
                 <div className="text-right">
-                  <h3 className="text-lg md:text-xl font-extrabold text-[#00C8FF]">خطوات حساب حجم التعادل بالوحدات</h3>
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">خطوات حساب حجم التعادل بالوحدات</h3>
                   <p className="text-[11px] text-slate-400">تابع الخطوات الرياضية والمنطقية للوصول للحل الصحيح</p>
                 </div>
               </div>
@@ -1531,13 +1530,13 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
             {/* Steps list */}
             <div className="space-y-4 text-slate-200 text-sm">
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
-                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
                   <span className="text-lg">1️⃣</span> نحسب هامش المساهمة للوحدة
                 </h5>
                 <p className="leading-relaxed text-slate-300">
                   هامش المساهمة للوحدة = سعر البيع × نسبة هامش المساهمة
                 </p>
-                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#00C8FF] text-xl font-bold border border-white/5">
+                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#FF4B4B] text-xl font-bold border border-white/5">
                   20 × 40% = 20 × 0.40 = 8 جنيه
                 </div>
               </div>
@@ -1573,14 +1572,14 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
 
       {/* Solution Steps Modal for Question 33 */}
       {showSolutionModal33 && (
-        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center z-[150] p-4 animate-fade-in text-right" dir="rtl">
-          <div className="bg-[#0c1f40] border border-white/10 rounded-2xl p-6 md:p-8 max-w-lg w-full shadow-2xl relative max-h-[90vh] overflow-y-auto custom-scrollbar">
+        <div className="fixed inset-0 bg-[#0D0102]/90 backdrop-blur-md flex items-end sm:items-center justify-center z-[150] p-0 sm:p-4 animate-fade-in text-right" dir="rtl">
+          <div className="red-glass-panel holo-border rounded-t-2xl sm:rounded-2xl p-5 sm:p-8 max-w-lg w-full shadow-2xl relative max-h-[90dvh] overflow-y-auto custom-scrollbar pb-safe sm:pb-8 animate-sheet-up sm:animate-card-3d-in">
             {/* Header */}
             <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
               <div className="flex items-center gap-2.5">
                 <span className="text-3xl">💡</span>
                 <div className="text-right">
-                  <h3 className="text-lg md:text-xl font-extrabold text-[#00C8FF]">خطوات حساب الأثر على هامش المساهمة</h3>
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">خطوات حساب الأثر على هامش المساهمة</h3>
                   <p className="text-[11px] text-slate-400">تابع الخطوات الرياضية والمنطقية للوصول للحل الصحيح</p>
                 </div>
               </div>
@@ -1603,19 +1602,19 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
             {/* Steps list */}
             <div className="space-y-4 text-slate-200 text-sm">
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
-                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
                   <span className="text-lg">1️⃣</span> نسبة هامش المساهمة قبل الزيادة
                 </h5>
                 <p className="leading-relaxed text-slate-300">
                   نسبة هامش المساهمة = 100% − نسبة التكاليف المتغيرة
                 </p>
-                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#00C8FF] text-xl font-bold border border-white/5">
+                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#FF4B4B] text-xl font-bold border border-white/5">
                   100% − 60% = 40%
                 </div>
               </div>
 
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
-                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
                   <span className="text-lg">2️⃣</span> افتراض مبيعات للتوضيح
                 </h5>
                 <p className="leading-relaxed text-slate-300">
@@ -1626,7 +1625,7 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
               </div>
 
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
-                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
                   <span className="text-lg">3️⃣</span> بعد زيادة السعر بنسبة %10
                 </h5>
                 <p className="leading-relaxed text-slate-300">
@@ -1674,14 +1673,14 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
 
       {/* Solution Steps Modal for Question 34 */}
       {showSolutionModal34 && (
-        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center z-[150] p-4 animate-fade-in text-right" dir="rtl">
-          <div className="bg-[#0c1f40] border border-white/10 rounded-2xl p-6 md:p-8 max-w-lg w-full shadow-2xl relative max-h-[90vh] overflow-y-auto custom-scrollbar">
+        <div className="fixed inset-0 bg-[#0D0102]/90 backdrop-blur-md flex items-end sm:items-center justify-center z-[150] p-0 sm:p-4 animate-fade-in text-right" dir="rtl">
+          <div className="red-glass-panel holo-border rounded-t-2xl sm:rounded-2xl p-5 sm:p-8 max-w-lg w-full shadow-2xl relative max-h-[90dvh] overflow-y-auto custom-scrollbar pb-safe sm:pb-8 animate-sheet-up sm:animate-card-3d-in">
             {/* Header */}
             <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
               <div className="flex items-center gap-2.5">
                 <span className="text-3xl">💡</span>
                 <div className="text-right">
-                  <h3 className="text-lg md:text-xl font-extrabold text-[#00C8FF]">خطوات حساب عدد الوحدات المطلوبة</h3>
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">خطوات حساب عدد الوحدات المطلوبة</h3>
                   <p className="text-[11px] text-slate-400">تابع الخطوات للوصول للهدف المخطط من حجم المبيعات</p>
                 </div>
               </div>
@@ -1708,31 +1707,31 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
             {/* Steps list */}
             <div className="space-y-4 text-slate-200 text-sm">
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
-                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
                   <span className="text-lg">1️⃣</span> نحسب إجمالي التكاليف المتغيرة للوحدة
                 </h5>
                 <p className="leading-relaxed text-slate-300 font-mono text-xs">
                   إجمالي التكاليف المتغيرة للوحدة = المواد المباشرة + العمالة المباشرة + التكاليف المتغيرة الصناعية + التكاليف المباشرة الأخرى
                 </p>
-                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#00C8FF] text-xl font-bold border border-white/5">
+                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#FF4B4B] text-xl font-bold border border-white/5">
                   22 + 15 + 10 + 3 = 50 جنيه
                 </div>
               </div>
 
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
-                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
                   <span className="text-lg">2️⃣</span> نحسب هامش المساهمة للوحدة
                 </h5>
                 <p className="leading-relaxed text-slate-300 font-mono text-xs">
                   هامش المساهمة للوحدة = سعر بيع الوحدة − التكلفة المتغيرة للوحدة
                 </p>
-                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#00C8FF] text-xl font-bold border border-white/5">
+                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#FF4B4B] text-xl font-bold border border-white/5">
                   130 − 50 = 80 جنيه
                 </div>
               </div>
 
               <div className="bg-[#102a45]/60 p-4 rounded-xl border border-[#00C8FF]/30 select-none">
-                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
                   <span className="text-lg">3️⃣</span> نحسب عدد الوحدات المطلوبة لتحقيق الربح المستهدف
                 </h5>
                 <p className="text-xs text-slate-300 mb-2 font-mono">
@@ -1762,14 +1761,14 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
 
       {/* Solution Steps Modal for Question 43 */}
       {showSolutionModal43 && (
-        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center z-[150] p-4 animate-fade-in text-right" dir="rtl">
-          <div className="bg-[#0c1f40] border border-white/10 rounded-2xl p-6 md:p-8 max-w-lg w-full shadow-2xl relative max-h-[90vh] overflow-y-auto custom-scrollbar">
+        <div className="fixed inset-0 bg-[#0D0102]/90 backdrop-blur-md flex items-end sm:items-center justify-center z-[150] p-0 sm:p-4 animate-fade-in text-right" dir="rtl">
+          <div className="red-glass-panel holo-border rounded-t-2xl sm:rounded-2xl p-5 sm:p-8 max-w-lg w-full shadow-2xl relative max-h-[90dvh] overflow-y-auto custom-scrollbar pb-safe sm:pb-8 animate-sheet-up sm:animate-card-3d-in">
             {/* Header */}
             <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
               <div className="flex items-center gap-2.5">
                 <span className="text-3xl">💡</span>
                 <div className="text-right">
-                  <h3 className="text-lg md:text-xl font-extrabold text-[#00C8FF]">الحد الأقصى لسعر الشراء الخارجي</h3>
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">الحد الأقصى لسعر الشراء الخارجي</h3>
                   <p className="text-[11px] text-slate-400">تحليل التكلفة القابلة للتجنب لتحديد سعر الشراء العادل</p>
                 </div>
               </div>
@@ -1783,7 +1782,7 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
 
             {/* Inputs / المعطيات */}
             <div className="bg-white/5 p-4 rounded-xl border border-white/5 mb-5 text-slate-300 space-y-1">
-              <h5 className="font-extrabold text-[#00C8FF] mb-2 border-b border-white/5 pb-1">📋 المعطيات:</h5>
+              <h5 className="font-extrabold text-[#FF4B4B] mb-2 border-b border-white/5 pb-1">📋 المعطيات:</h5>
               <div>📦 حجم الاحتياج = <span className="text-white font-bold">60,000 قرص مدمج</span></div>
               <div>💵 التكاليف المتغيرة التي يمكن تجنبها = <span className="text-white font-bold">29,000 جنيه</span></div>
               <div>🏢 توفير بالتكاليف الثابتة غير المباشرة = <span className="text-white font-bold">4,000 جنيه</span></div>
@@ -1792,13 +1791,13 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
             {/* Steps list */}
             <div className="space-y-4 text-slate-200 text-sm">
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
-                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
                   <span className="text-lg">1️⃣</span> تحديد إجمالي التكاليف الموفرة (القابلة للتجنب)
                 </h5>
                 <p className="leading-relaxed text-slate-300 font-mono text-xs">
                   إجمالي التكاليف التي يتم تجنبها في حال الشراء الخارجي = التكاليف المتغيرة + التوفير في التكاليف الثابتة
                 </p>
-                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#00C8FF] text-xl font-bold border border-white/5">
+                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#FF4B4B] text-xl font-bold border border-white/5">
                   29,000 + 4,000 = 33,000 جنيه
                 </div>
               </div>
@@ -1831,14 +1830,14 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
 
       {/* Solution Steps Modal for Question 44 */}
       {showSolutionModal44 && (
-        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center z-[150] p-4 animate-fade-in text-right" dir="rtl">
-          <div className="bg-[#0c1f40] border border-white/10 rounded-2xl p-6 md:p-8 max-w-lg w-full shadow-2xl relative max-h-[90vh] overflow-y-auto custom-scrollbar">
+        <div className="fixed inset-0 bg-[#0D0102]/90 backdrop-blur-md flex items-end sm:items-center justify-center z-[150] p-0 sm:p-4 animate-fade-in text-right" dir="rtl">
+          <div className="red-glass-panel holo-border rounded-t-2xl sm:rounded-2xl p-5 sm:p-8 max-w-lg w-full shadow-2xl relative max-h-[90dvh] overflow-y-auto custom-scrollbar pb-safe sm:pb-8 animate-sheet-up sm:animate-card-3d-in">
             {/* Header */}
             <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
               <div className="flex items-center gap-2.5">
                 <span className="text-3xl">💡</span>
                 <div className="text-right">
-                  <h3 className="text-lg md:text-xl font-extrabold text-[#00C8FF]">الحد الأقصى مع فرصة بديلة</h3>
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">الحد الأقصى مع فرصة بديلة</h3>
                   <p className="text-[11px] text-slate-400">إدخال تكلفة الفرصة البديلة في تحليل الصنع أو الشراء</p>
                 </div>
               </div>
@@ -1852,7 +1851,7 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
 
             {/* Inputs / المعطيات */}
             <div className="bg-white/5 p-4 rounded-xl border border-white/5 mb-5 text-slate-300 space-y-1">
-              <h5 className="font-extrabold text-[#00C8FF] mb-2 border-b border-white/5 pb-1">📋 المعطيات:</h5>
+              <h5 className="font-extrabold text-[#FF4B4B] mb-2 border-b border-white/5 pb-1">📋 المعطيات:</h5>
               <div>🏢 توفير التكاليف الثابتة = <span className="text-white font-bold">0 جنيه (لا يمكن خفضها)</span></div>
               <div>🌱 هامش ربح المنتج البديل الجديد = <span className="text-white font-bold">4,000 جنيه</span></div>
               <div>💵 تكاليف تصنيع متغيرة يتم تجنبها = <span className="text-white font-bold">28,000 جنيه</span></div>
@@ -1861,22 +1860,22 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
             {/* Steps list */}
             <div className="space-y-4 text-slate-200 text-sm">
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
-                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
                   <span className="text-lg">1️⃣</span> فهم فكرة البديل (منفعة الفرصة البديلة)
                 </h5>
                 <p className="leading-relaxed text-slate-300 text-xs">
-                  عند شراء المنتج من الخارج، ستتاح للشركة إمكانية استغلال الطاقة الإنتاجية الشاغرة لإنتاج منتج آخر يدر عليها هامش ربح إضافي تبلغ قيمته <span className="text-[#00C8FF] font-bold">4,000 جنيه</span>. هذا يعتبر ميزة ومنفعة إضافية من الشراء الخارجي.
+                  عند شراء المنتج من الخارج، ستتاح للشركة إمكانية استغلال الطاقة الإنتاجية الشاغرة لإنتاج منتج آخر يدر عليها هامش ربح إضافي تبلغ قيمته <span className="text-[#FF4B4B] font-bold">4,000 جنيه</span>. هذا يعتبر ميزة ومنفعة إضافية من الشراء الخارجي.
                 </p>
               </div>
 
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
-                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
                   <span className="text-lg">2️⃣</span> تجميع إجمالي المنافع والتكاليف الملائمة القابلة للتجنب
                 </h5>
                 <p className="leading-relaxed text-slate-300 font-mono text-xs">
                   الحد الأقصى لسعر الشراء = التكاليف القابلة للتجنب + منفعة الفرصة البديلة (المنتج البديل)
                 </p>
-                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#00C8FF] text-xl font-bold border border-white/5">
+                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#FF4B4B] text-xl font-bold border border-white/5">
                   28,000 + 4,000 = 32,000 جنيه
                 </div>
               </div>
@@ -1909,14 +1908,14 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
 
       {/* Solution Steps Modal for Question 57 */}
       {showSolutionModal57 && (
-        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center z-[150] p-4 animate-fade-in text-right" dir="rtl">
-          <div className="bg-[#0c1f40] border border-white/10 rounded-2xl p-6 md:p-8 max-w-lg w-full shadow-2xl relative max-h-[90vh] overflow-y-auto custom-scrollbar">
+        <div className="fixed inset-0 bg-[#0D0102]/90 backdrop-blur-md flex items-end sm:items-center justify-center z-[150] p-0 sm:p-4 animate-fade-in text-right" dir="rtl">
+          <div className="red-glass-panel holo-border rounded-t-2xl sm:rounded-2xl p-5 sm:p-8 max-w-lg w-full shadow-2xl relative max-h-[90dvh] overflow-y-auto custom-scrollbar pb-safe sm:pb-8 animate-sheet-up sm:animate-card-3d-in">
             {/* Header */}
             <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
               <div className="flex items-center gap-2.5">
                 <span className="text-3xl">💡</span>
                 <div className="text-right">
-                  <h3 className="text-lg md:text-xl font-extrabold text-[#00C8FF]">خطوات حساب عدد الوحدات المصنعة</h3>
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">خطوات حساب عدد الوحدات المصنعة</h3>
                   <p className="text-[11px] text-slate-400">تابع الخطوات لمعرفة كمية المنتجات التي تم تصنيعها</p>
                 </div>
               </div>
@@ -1940,13 +1939,13 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
             {/* Steps list */}
             <div className="space-y-4 text-slate-200 text-sm">
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
-                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
                   <span className="text-lg">1️⃣</span> نحسب المواد المستخدمة في الإنتاج
                 </h5>
                 <p className="leading-relaxed text-slate-300 font-mono text-xs">
                   المواد المستخدمة = مخزون أول المدة + المشتريات − مخزون آخر المدة
                 </p>
-                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#00C8FF] text-xl font-bold border border-white/5">
+                <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#FF4B4B] text-xl font-bold border border-white/5">
                   46,000 + 185,000 − 51,000 = 180,000 وحدة مواد خام
                 </div>
               </div>
@@ -1982,14 +1981,14 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
 
       {/* Solution Steps Modal for Question 55 */}
       {showSolutionModal55 && (
-        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center z-[150] p-4 animate-fade-in text-right" dir="rtl">
-          <div className="bg-[#0c1f40] border border-white/10 rounded-2xl p-6 md:p-8 max-w-lg w-full shadow-2xl relative max-h-[90vh] overflow-y-auto custom-scrollbar">
+        <div className="fixed inset-0 bg-[#0D0102]/90 backdrop-blur-md flex items-end sm:items-center justify-center z-[150] p-0 sm:p-4 animate-fade-in text-right" dir="rtl">
+          <div className="red-glass-panel holo-border rounded-t-2xl sm:rounded-2xl p-5 sm:p-8 max-w-lg w-full shadow-2xl relative max-h-[90dvh] overflow-y-auto custom-scrollbar pb-safe sm:pb-8 animate-sheet-up sm:animate-card-3d-in">
             {/* Header */}
             <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
               <div className="flex items-center gap-2.5">
                 <span className="text-3xl">💡</span>
                 <div className="text-right">
-                  <h3 className="text-lg md:text-xl font-extrabold text-[#00C8FF]">خطوات حساب حجم المبيعات المتوقعة</h3>
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">خطوات حساب حجم المبيعات المتوقعة</h3>
                   <p className="text-[11px] text-slate-400">تابع الخطوات لحساب المبيعات المتوقعة لشهر يناير</p>
                 </div>
               </div>
@@ -2013,7 +2012,7 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
             {/* Steps list */}
             <div className="space-y-4 text-slate-200 text-sm">
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
-                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
                   <span className="text-lg">⚖️</span> القانون المستخدم
                 </h5>
                 <p className="leading-relaxed text-slate-300 font-mono text-xs">
@@ -2022,10 +2021,10 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
               </div>
 
               <div className="bg-[#102a45]/60 p-4 rounded-xl border border-[#00C8FF]/30 select-none">
-                <h5 className="font-extrabold text-[#00C8FF] mb-1.5 text-base flex items-center gap-1.5">
+                <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
                   <span className="text-lg">1️⃣</span> تطبيق المعادلة الحسابية
                 </h5>
-                <div className="bg-black/50 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-[#00C8FF] text-xl font-bold border border-white/10">
+                <div className="bg-black/50 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-[#FF4B4B] text-xl font-bold border border-white/10">
                   3,000 + 9,400 − 2,500
                 </div>
                 <p className="text-xs text-slate-300 mb-2">

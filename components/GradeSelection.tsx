@@ -1,6 +1,7 @@
 import React from 'react';
 import { Grade } from '../types';
 import TiltCard from './TiltCard';
+import Glossy3DObject from './Glossy3DObject';
 
 interface GradeSelectionProps {
   onSelect: (grade: Grade) => void;
@@ -9,42 +10,76 @@ interface GradeSelectionProps {
   totalBankCount?: number;
 }
 
-const GRADE_META: {
+const SparkleBullet: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <li className="flex items-start gap-3 text-right">
+    <span className="text-white text-base sm:text-lg leading-none mt-1 shrink-0 drop-shadow-[0_0_8px_rgba(255,75,75,0.85)]">
+      ✦
+    </span>
+    <span className="text-sm sm:text-base text-[#E8D6D6] font-medium leading-relaxed">
+      {children}
+    </span>
+  </li>
+);
+
+const FEATURE_TILES: { label: string; icon: React.ReactNode }[] = [
+  {
+    label: 'تصحيح فوري',
+    icon: (
+      <svg viewBox="0 0 24 24" fill="currentColor" className="w-7 h-7 sm:w-8 sm:h-8">
+        <path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z" />
+      </svg>
+    ),
+  },
+  {
+    label: 'مؤقت ذكي',
+    icon: (
+      <svg viewBox="0 0 24 24" fill="currentColor" className="w-7 h-7 sm:w-8 sm:h-8">
+        <path d="M9 2h6v2H9V2zm3 4a8 8 0 100 16 8 8 0 000-16zm1 4v4.41l3.3 1.9-1 1.73L11 15.5V10h2z" />
+      </svg>
+    ),
+  },
+  {
+    label: 'أسئلة متجددة',
+    icon: (
+      <svg viewBox="0 0 24 24" fill="currentColor" className="w-7 h-7 sm:w-8 sm:h-8">
+        <path d="M4 4h6v6H4V4zm10 0h6v6h-6V4zM4 14h6v6H4v-6zm11 1h4v2h-4v-2zm0 3h4v2h-4v-2zm-1-4h6v6h-6v-6z" />
+      </svg>
+    ),
+  },
+  {
+    label: 'شرح بالخطوات',
+    icon: (
+      <svg viewBox="0 0 24 24" fill="currentColor" className="w-7 h-7 sm:w-8 sm:h-8">
+        <path d="M9 21h6v-1.5H9V21zm3-19a7 7 0 00-4 12.74V17a1 1 0 001 1h6a1 1 0 001-1v-2.26A7 7 0 0012 2z" />
+      </svg>
+    ),
+  },
+  {
+    label: 'امتحن أخطاءك',
+    icon: (
+      <svg viewBox="0 0 24 24" fill="currentColor" className="w-7 h-7 sm:w-8 sm:h-8">
+        <path d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z" />
+      </svg>
+    ),
+  },
+  {
+    label: 'ملخصات PDF',
+    icon: (
+      <svg viewBox="0 0 24 24" fill="currentColor" className="w-7 h-7 sm:w-8 sm:h-8">
+        <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8l-6-6zm1 7V3.5L18.5 7H15zm-7 4h8v2H8v-2zm0 4h5v2H8v-2z" />
+      </svg>
+    ),
+  },
+];
+
+const GRADE_ITEMS: {
   grade: Grade;
-  num: string;
   title: string;
   subtitle: string;
-  mobileSubtitle: string;
-  tag: string;
-  gradient: string;
 }[] = [
-  {
-    grade: '1',
-    num: '01',
-    title: 'الصف الأول',
-    subtitle: 'بنك أسئلة ومراجعات الفرقة الأولى',
-    mobileSubtitle: 'الفرقة الأولى',
-    tag: 'الفرقة الأولى',
-    gradient: 'from-[#1E6DFF]/40 to-[#071B3D]/80',
-  },
-  {
-    grade: '2',
-    num: '02',
-    title: 'الصف الثاني',
-    subtitle: '6 مواد كاملة • اختيارات، صح وغلط، مقالي، PDF وشرح فيديو',
-    mobileSubtitle: '6 مواد • PDF • شرح فيديو',
-    tag: 'الفرقة الثانية',
-    gradient: 'from-[#1E6DFF] via-[#2EA8FF] to-[#00C8FF]',
-  },
-  {
-    grade: '3',
-    num: '03',
-    title: 'الصف الثالث',
-    subtitle: 'بنك أسئلة ومراجعات الفرقة الثالثة',
-    mobileSubtitle: 'الفرقة الثالثة',
-    tag: 'الفرقة الثالثة',
-    gradient: 'from-[#00C8FF]/40 to-[#071B3D]/80',
-  },
+  { grade: '1', title: 'الصف الأول', subtitle: 'بنك أسئلة الفرقة الأولى' },
+  { grade: '2', title: 'الصف الثاني', subtitle: '6 مواد كاملة • PDF • شرح فيديو' },
+  { grade: '3', title: 'الصف الثالث', subtitle: 'بنك أسئلة الفرقة الثالثة' },
 ];
 
 const GradeSelection: React.FC<GradeSelectionProps> = ({
@@ -54,227 +89,237 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
   totalBankCount = 0,
 }) => {
   const isAvailable = (grade: Grade) => availableGrades.includes(grade);
+  const primaryAvailableGrade = availableGrades[0] || '2';
 
   return (
-    <div className="w-full max-w-5xl mx-auto flex flex-col gap-5 sm:gap-9 py-1 sm:py-4 px-1 sm:px-2 pb-safe">
-      {/* HERO COMMAND DECK */}
-      <section className="glass-panel holo-border rounded-3xl sm:rounded-[2.25rem] p-4 sm:p-7 md:p-10 relative overflow-hidden animate-pop-spring">
-        {/* Background radial flare */}
+    <div className="w-full max-w-4xl mx-auto flex flex-col gap-12 sm:gap-20 py-4 sm:py-8 px-2 pb-safe">
+      {/* ====================================================================
+          SECTION 1: HERO (Radial Glow Top-Right + Glossy 3D Crown)
+         ==================================================================== */}
+      <section className="relative rounded-2xl red-glass-panel holo-border px-5 py-10 sm:px-10 sm:py-14 text-center overflow-hidden animate-pop-spring">
+        {/* Top-Right Radial Red Glow */}
         <div
-          className="absolute -top-24 -left-24 w-60 sm:w-72 h-60 sm:h-72 rounded-full blur-[90px] opacity-35 pointer-events-none"
-          style={{ background: 'radial-gradient(circle, #00C8FF 0%, transparent 70%)' }}
-        />
-        <div
-          className="absolute -bottom-24 -right-24 w-60 sm:w-72 h-60 sm:h-72 rounded-full blur-[90px] opacity-30 pointer-events-none"
-          style={{ background: 'radial-gradient(circle, #1E6DFF 0%, transparent 70%)' }}
+          className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 sm:w-96 sm:h-96 rounded-full blur-[80px] opacity-60"
+          style={{ background: 'radial-gradient(circle, #D90D0D 0%, #6E0508 45%, transparent 72%)' }}
         />
 
-        <div className="relative z-10 grid grid-cols-1 md:grid-cols-12 gap-4 sm:gap-8 items-center">
-          {/* Text & CTA Column */}
-          <div className="md:col-span-8 text-right space-y-3 sm:space-y-5">
-            {/* Mobile Compact Top Row: Live Pill + Mini Orbiting Core */}
-            <div className="flex items-center justify-between gap-3">
-              <div className="inline-flex items-center gap-2 px-3 sm:px-4 py-1 sm:py-1.5 rounded-full bg-[#00C8FF]/10 border border-[#00C8FF]/35 text-[#63D6FF] text-[10px] sm:text-xs font-black tracking-wide shadow-[0_0_20px_rgba(0,200,255,0.2)]">
-                <span className="relative flex h-2 w-2 sm:h-2.5 sm:w-2.5 shrink-0">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#00C8FF] opacity-80"></span>
-                  <span className="relative inline-flex rounded-full h-2 w-2 sm:h-2.5 sm:w-2.5 bg-[#00C8FF]"></span>
-                </span>
-                <span>منصة الامتحان الذكية • الجيل الجديد</span>
-              </div>
+        {/* Glossy 3D Object (1 main object + depth blurred accent) */}
+        <div className="pointer-events-none absolute -top-7 -left-7 sm:-top-8 sm:-left-6 w-24 h-24 sm:w-36 sm:h-36 animate-float-slow">
+          <Glossy3DObject type="crown" className="w-full h-full -rotate-12" />
+        </div>
+        <div className="pointer-events-none hidden sm:block absolute -bottom-10 -right-10 w-32 h-32 animate-float-reverse">
+          <Glossy3DObject type="star" blurred className="w-full h-full rotate-12" />
+        </div>
 
-              {/* Mini Orbital Emblem visible ONLY on mobile */}
-              <div className="md:hidden relative w-12 h-12 shrink-0 flex items-center justify-center">
-                <div className="absolute inset-0 rounded-full border border-dashed border-[#00C8FF]/50 animate-orbit" />
-                <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#1E6DFF] to-[#00C8FF] flex items-center justify-center text-lg shadow-[0_0_16px_rgba(0,200,255,0.55)] animate-float-slow">
-                  🎓
-                </div>
-              </div>
-            </div>
-
-            <h1 className="text-2xl sm:text-4xl md:text-5xl font-black leading-snug sm:leading-tight text-white">
-              اختبر مستواك{' '}
-              <span className="bg-gradient-to-l from-[#63D6FF] via-[#00C8FF] to-[#1E6DFF] bg-clip-text text-transparent animate-gradient-flow drop-shadow-[0_0_25px_rgba(0,200,255,0.35)]">
-                بثقة واحترافية
-              </span>
-            </h1>
-
-            <p className="text-[#C7D4F5] text-xs sm:text-sm md:text-base leading-relaxed max-w-2xl">
-              محاكاة ذكية بأسئلة متجددة، مؤقت تفاعلي، تصحيح فوري بالخطوات، وإعادة امتحان أخطائك لحد ما تقفل الـ 100%.
-            </p>
-
-            {/* Feature Pills: clean wrap on mobile & desktop */}
-            <div className="flex flex-wrap items-center gap-2 pt-0.5">
-              <span className="shrink-0 px-3 py-1.5 rounded-xl bg-[#081A3A]/90 border border-[#2EA8FF]/30 text-[11px] sm:text-xs font-bold text-[#C7D4F5] flex items-center gap-1.5">
-                <span className="text-[#00C8FF]">⚡</span> تصحيح فوري
-              </span>
-              <span className="shrink-0 px-3 py-1.5 rounded-xl bg-[#081A3A]/90 border border-[#2EA8FF]/30 text-[11px] sm:text-xs font-bold text-[#C7D4F5] flex items-center gap-1.5">
-                <span className="text-[#00C8FF]">🎲</span> ترتيب عشوائي
-              </span>
-              {totalBankCount > 0 && (
-                <span className="shrink-0 px-3 py-1.5 rounded-xl bg-[#1E6DFF]/20 border border-[#00C8FF]/40 text-[11px] sm:text-xs font-black text-white flex items-center gap-1.5">
-                  <span className="text-[#63D6FF]">📚</span> +{totalBankCount} سؤال
-                </span>
-              )}
-              {onOpenInfo && (
-                <button
-                  type="button"
-                  onClick={onOpenInfo}
-                  className="shrink-0 touch-press px-3 py-1.5 rounded-xl bg-[#00C8FF]/15 hover:bg-[#00C8FF]/25 border border-[#00C8FF]/45 text-[11px] sm:text-xs font-black text-[#63D6FF] transition-all cursor-pointer"
-                >
-                  💡 شرح المنصة
-                </button>
-              )}
-            </div>
+        <div className="relative z-10 flex flex-col items-center max-w-2xl mx-auto space-y-5 sm:space-y-6">
+          {/* Creator Community Badge */}
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-2xl bg-[#2A0306]/90 border border-[#FF4B4B]/35 text-xs font-bold text-[#E8D6D6] shadow-[0_0_20px_rgba(217,13,13,0.3)]">
+            <span className="w-2 h-2 rounded-full bg-[#FF4B4B] shadow-[0_0_8px_#FF4B4B] animate-pulse" />
+            <span>مجتمع طلاب الامتحان • +{totalBankCount || 700} سؤال تفاعلي</span>
           </div>
 
-          {/* Desktop Kinetic Orbital Emblem */}
-          <div className="hidden md:flex md:col-span-4 items-center justify-center">
-            <div className="relative w-52 h-52 flex items-center justify-center">
-              <div className="absolute inset-0 rounded-full border-2 border-dashed border-[#00C8FF]/35 animate-orbit" />
-              <div className="absolute inset-3 rounded-full border-2 border-transparent border-t-[#00C8FF] border-l-[#1E6DFF] animate-orbit-reverse shadow-[0_0_25px_rgba(0,200,255,0.25)]" />
-              <div className="absolute inset-6 rounded-full border border-[#63D6FF]/40 animate-pulse-ring" />
+          {/* Two-level Headline */}
+          <div className="space-y-2 sm:space-y-3">
+            <p className="text-sm sm:text-lg font-medium text-[#E8D6D6] tracking-tight">
+              منصة المحاكاة الذكية لطلاب التجارة
+            </p>
+            <h1 className="text-3xl sm:text-5xl md:text-6xl font-black text-white leading-tight tracking-tight">
+              اختبر نفسك{' '}
+              <span className="red-glow-underline">وقفل الامتحان</span>
+            </h1>
+          </div>
 
-              <div className="relative w-32 h-32 rounded-3xl bg-gradient-to-br from-[#1E6DFF] to-[#00C8FF] p-[2px] shadow-[0_0_40px_rgba(0,200,255,0.45)] animate-float-slow">
-                <div className="w-full h-full rounded-[22px] bg-[#030817]/90 flex flex-col items-center justify-center gap-1">
-                  <span className="text-5xl drop-shadow-[0_0_12px_rgba(0,200,255,0.8)]">🎓</span>
-                  <span className="text-[11px] font-black tracking-widest text-[#63D6FF]">THE EXAM</span>
-                </div>
-              </div>
+          <p className="text-sm sm:text-base text-[#E8D6D6] leading-relaxed max-w-lg font-medium">
+            تجربة امتحان حقيقية بأسئلة متجددة ومؤقت ذكي وتصحيح فوري، مصممة خصيصاً عشان تدخل لجنتك بأعلى ثقة.
+          </p>
 
-              <div className="absolute -top-1 right-6 px-2.5 py-1 rounded-full bg-[#081A3A] border border-[#00C8FF]/50 text-[10px] font-black text-[#00C8FF] shadow-lg animate-float-reverse">
-                100% تركيز
-              </div>
-              <div className="absolute bottom-1 left-2 px-2.5 py-1 rounded-full bg-[#081A3A] border border-[#1E6DFF]/60 text-[10px] font-black text-white shadow-lg animate-float-slow">
-                🔥 تحدي الوقت
-              </div>
-            </div>
+          {/* Off-white Main CTA Button */}
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 w-full sm:w-auto pt-1">
+            <button
+              type="button"
+              onClick={() => onSelect(primaryAvailableGrade)}
+              className="touch-press main-cta-btn shine-sweep shine-auto w-full sm:w-auto px-8 py-4 text-base sm:text-lg flex items-center justify-center gap-2.5 cursor-pointer"
+            >
+              <span>ابدأ الامتحان الآن</span>
+              <span>←</span>
+            </button>
+            {onOpenInfo && (
+              <button
+                type="button"
+                onClick={onOpenInfo}
+                className="touch-press w-full sm:w-auto px-6 py-4 rounded-2xl bg-[#2A0306]/80 hover:bg-[#6E0508]/60 border border-[#FF4B4B]/30 text-sm sm:text-base font-bold text-white transition-all cursor-pointer"
+              >
+                كيف تعمل المنصة؟
+              </button>
+            )}
           </div>
         </div>
       </section>
 
-      {/* SECTION HEADER */}
-      <div className="flex items-center justify-between px-1 sm:px-2 animate-pop-spring" style={{ animationDelay: '90ms' }}>
-        <div className="flex items-center gap-2.5 sm:gap-3">
-          <span className="w-1.5 h-8 sm:h-9 rounded-full bg-gradient-to-b from-[#00C8FF] to-[#1E6DFF] shadow-[0_0_12px_#00C8FF]" />
-          <div className="space-y-0.5 sm:space-y-1">
-            <h2 className="text-xl sm:text-2xl md:text-3xl font-black text-white">اختر الصف الدراسي</h2>
-            <p className="text-[11px] sm:text-xs text-[#C7D4F5]/85 font-bold">اضغط على صفك الدراسي للدخول إلى بنك المواد</p>
+      {/* ====================================================================
+          SECTION 2: ABOUT (Alternating Glow Top-Left + Glossy 3D Shield)
+         ==================================================================== */}
+      <section className="relative rounded-2xl red-glass-panel px-5 py-9 sm:px-10 sm:py-12 overflow-hidden animate-pop-spring" style={{ animationDelay: '80ms' }}>
+        {/* Alternating Top-Left Radial Red Glow */}
+        <div
+          className="pointer-events-none absolute -top-24 -left-24 w-72 h-72 sm:w-96 sm:h-96 rounded-full blur-[85px] opacity-55"
+          style={{ background: 'radial-gradient(circle, #D90D0D 0%, #2A0306 55%, transparent 75%)' }}
+        />
+
+        {/* Glossy 3D Shield partly off-screen */}
+        <div className="pointer-events-none absolute -bottom-6 -left-6 sm:-bottom-8 sm:-left-6 w-24 h-24 sm:w-36 sm:h-36 animate-float-reverse">
+          <Glossy3DObject type="shield" blurred className="w-full h-full rotate-6" />
+        </div>
+
+        <div className="relative z-10 max-w-2xl mx-auto text-center space-y-6">
+          <div className="space-y-2">
+            <p className="text-sm sm:text-base font-medium text-[#E8D6D6]">
+              عن منصة الامتحان
+            </p>
+            <h2 className="text-2xl sm:text-4xl font-black text-white tracking-tight">
+              تدريب عملي{' '}
+              <span className="red-glow-underline">قبل اللجنة</span>
+            </h2>
+          </div>
+
+          <ul className="space-y-4 text-right max-w-xl mx-auto pt-2">
+            <SparkleBullet>
+              مصممة لطلاب الفرقة الثانية تجارة عشان تتدرب على شكل أسئلة الامتحان الفعلي خطوة بخطوة.
+            </SparkleBullet>
+            <SparkleBullet>
+              كل محاولة بتعيد ترتيب الأسئلة والاختيارات عشوائياً عشان تقيس فهمك الحقيقي مش الحفظ.
+            </SparkleBullet>
+            <SparkleBullet>
+              مراجعة شاملة لأخطائك مع إمكانية إعادة الامتحان على الأسئلة اللي غلطت فيها بس.
+            </SparkleBullet>
+            <SparkleBullet>
+              ملخصات PDF وشروحات فيديو وحلول تفصيلية لمسائل المحاسبة الإدارية وتحليلات الأعمال.
+            </SparkleBullet>
+          </ul>
+        </div>
+      </section>
+
+      {/* ====================================================================
+          SECTION 3: FEATURES (Alternating Glow Top-Right + Off-White Square Tiles)
+         ==================================================================== */}
+      <section className="relative rounded-2xl red-glass-panel px-5 py-9 sm:px-10 sm:py-12 overflow-hidden animate-pop-spring" style={{ animationDelay: '140ms' }}>
+        {/* Alternating Top-Right Radial Red Glow */}
+        <div
+          className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 sm:w-96 sm:h-96 rounded-full blur-[85px] opacity-55"
+          style={{ background: 'radial-gradient(circle, #FF4B4B 0%, #6E0508 45%, transparent 75%)' }}
+        />
+
+        {/* Glossy 3D Target partly off-screen */}
+        <div className="pointer-events-none absolute -top-7 -left-7 sm:-top-8 sm:-left-6 w-24 h-24 sm:w-32 sm:h-32 animate-float-slow">
+          <Glossy3DObject type="target" blurred className="w-full h-full" />
+        </div>
+
+        <div className="relative z-10 max-w-2xl mx-auto text-center space-y-7">
+          <div className="space-y-2">
+            <p className="text-sm sm:text-base font-medium text-[#E8D6D6]">
+              مميزات النظام الذكي
+            </p>
+            <h2 className="text-2xl sm:text-4xl font-black text-white tracking-tight leading-snug">
+              كل أدوات{' '}
+              <span className="red-glow-underline whitespace-nowrap">التفوق</span>
+              <span className="hidden sm:inline"> في مكان واحد</span>
+            </h2>
+          </div>
+
+          {/* Grid of Off-White Rounded Square Tiles (#F4F0F0 with #8A0A0A icon & short label) */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5 sm:gap-5">
+            {FEATURE_TILES.map((tile, idx) => (
+              <div
+                key={idx}
+                className="light-feature-tile touch-press p-5 sm:p-6 flex flex-col items-center justify-center gap-3 aspect-square sm:aspect-auto sm:min-h-[148px]"
+              >
+                <div className="text-[#8A0A0A]">{tile.icon}</div>
+                <span className="text-sm sm:text-base font-black text-[#8A0A0A] text-center leading-tight">
+                  {tile.label}
+                </span>
+              </div>
+            ))}
           </div>
         </div>
-        <span className="inline-flex items-center gap-1 text-[10px] sm:text-xs font-black text-[#63D6FF] bg-[#081A3A]/85 border border-[#2EA8FF]/35 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full shrink-0">
-          <span>✨</span>
-          <span>متاح: الصف 2</span>
-        </span>
-      </div>
+      </section>
 
-      {/* RESPONSIVE GRADE CARDS: Compact horizontal cards on mobile, 3-column Bento on desktop */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-5">
-        {GRADE_META.map((item, idx) => {
-          const unlocked = isAvailable(item.grade);
-          return (
-            <TiltCard
-              key={item.grade}
-              disabled={!unlocked}
-              onClick={() => unlocked && onSelect(item.grade)}
-              maxTilt={unlocked ? 9 : 0}
-              style={{ animationDelay: `${140 + idx * 80}ms` }}
-              className={`animate-pop-spring touch-press rounded-2xl sm:rounded-[1.85rem] p-4 sm:p-6 md:p-7 text-right flex flex-row md:flex-col items-center md:items-stretch justify-between gap-3.5 md:gap-0 md:min-h-[235px] overflow-hidden group ${
-                unlocked
-                  ? 'glass-card holo-border shine-sweep shine-auto cursor-pointer hover:shadow-[0_24px_50px_rgba(0,200,255,0.28)]'
-                  : 'bg-[#081A3A]/40 border border-white/10 opacity-65 cursor-not-allowed'
-              }`}
-            >
-              {!unlocked && <div className="scan-beam" />}
+      {/* ====================================================================
+          SECTION 4: CALL TO ACTION (Alternating Glow Top-Left + Glossy 3D Trophy)
+         ==================================================================== */}
+      <section className="relative rounded-2xl red-glass-panel holo-border px-5 py-9 sm:px-10 sm:py-12 overflow-hidden animate-pop-spring" style={{ animationDelay: '200ms' }}>
+        {/* Alternating Top-Left Radial Red Glow */}
+        <div
+          className="pointer-events-none absolute -top-24 -left-24 w-72 h-72 sm:w-96 sm:h-96 rounded-full blur-[90px] opacity-60"
+          style={{ background: 'radial-gradient(circle, #D90D0D 0%, #6E0508 45%, transparent 75%)' }}
+        />
 
-              {/* Giant watermark number (desktop) */}
-              <span
-                className={`hidden md:block absolute -bottom-5 -left-2 text-8xl font-black select-none pointer-events-none transition-transform duration-500 ${
-                  unlocked
-                    ? 'text-[#00C8FF]/10 group-hover:text-[#00C8FF]/20 group-hover:scale-110'
-                    : 'text-white/[0.04]'
-                }`}
-              >
-                {item.num}
-              </span>
+        {/* Glossy 3D Trophy */}
+        <div className="pointer-events-none absolute -top-7 -right-5 sm:top-auto sm:-bottom-8 sm:-right-4 w-24 h-24 sm:w-36 sm:h-36 animate-float-slow opacity-90">
+          <Glossy3DObject type="trophy" className="w-full h-full -rotate-6" />
+        </div>
 
-              {/* Icon Badge */}
-              <div className="relative z-10 flex items-center md:items-start justify-between gap-3 shrink-0">
-                <div
-                  className={`w-12 h-12 sm:w-14 sm:h-14 md:w-16 md:h-16 rounded-2xl flex items-center justify-center text-xl sm:text-2xl font-black shadow-lg transition-all duration-500 ${
+        <div className="relative z-10 max-w-2xl mx-auto text-center space-y-7">
+          <div className="space-y-2">
+            <p className="text-sm sm:text-base font-medium text-[#E8D6D6]">
+              جاهز للتحدي؟
+            </p>
+            <h2 className="text-2xl sm:text-4xl font-black text-white tracking-tight">
+              اختر{' '}
+              <span className="red-glow-underline">صفك الدراسي</span>
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-4 text-right">
+            {GRADE_ITEMS.map((item) => {
+              const unlocked = isAvailable(item.grade);
+              return (
+                <TiltCard
+                  key={item.grade}
+                  disabled={!unlocked}
+                  onClick={() => unlocked && onSelect(item.grade)}
+                  maxTilt={unlocked ? 8 : 0}
+                  className={`touch-press rounded-2xl p-5 flex sm:flex-col items-center sm:items-center justify-between sm:justify-center gap-3 text-right sm:text-center transition-all ${
                     unlocked
-                      ? `bg-gradient-to-br ${item.gradient} text-white shadow-[0_0_25px_rgba(0,200,255,0.45)] group-hover:scale-110 group-hover:rotate-6`
-                      : 'bg-[#071B3D]/90 border border-white/10 text-slate-400'
+                      ? 'glass-card holo-border glass-card-hover shine-sweep shine-auto cursor-pointer'
+                      : 'bg-[#2A0306]/35 border border-[#FF4B4B]/15 opacity-55 cursor-not-allowed'
                   }`}
                 >
-                  {unlocked ? '🚀' : '🔒'}
-                </div>
-
-                {/* Desktop status pill */}
-                <div
-                  className={`hidden md:flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-black border ${
-                    unlocked
-                      ? 'bg-[#00C8FF]/15 text-[#63D6FF] border-[#00C8FF]/45 shadow-[0_0_12px_rgba(0,200,255,0.25)]'
-                      : 'bg-[#FF4A70]/10 text-[#FF4A70] border-[#FF4A70]/30'
-                  }`}
-                >
-                  <span
-                    className={`w-2 h-2 rounded-full ${
-                      unlocked
-                        ? 'bg-[#00C8FF] shadow-[0_0_8px_#00C8FF]'
-                        : 'bg-[#FF4A70]'
-                    }`}
-                  />
-                  <span>{unlocked ? 'متاح الآن' : 'مغلق حالياً'}</span>
-                </div>
-              </div>
-
-              {/* Middle Content */}
-              <div className="relative z-10 flex-1 md:my-5 space-y-0.5 md:space-y-1.5">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="hidden md:inline text-[11px] font-black uppercase tracking-wider text-[#00C8FF]/80">
-                    {item.tag}
-                  </span>
-                  <h3 className="text-lg sm:text-xl md:text-2xl font-black text-white group-hover:text-[#63D6FF] transition-colors md:w-full">
-                    {item.title}
-                  </h3>
-                  {/* Mobile inline status badge */}
-                  <span
-                    className={`md:hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black border ${
-                      unlocked
-                        ? 'bg-[#00C8FF]/15 text-[#63D6FF] border-[#00C8FF]/45'
-                        : 'bg-[#FF4A70]/10 text-[#FF4A70] border-[#FF4A70]/30'
-                    }`}
-                  >
-                    {unlocked ? 'متاح الآن' : 'مغلق'}
-                  </span>
-                </div>
-                <p className="md:hidden text-[11px] text-[#C7D4F5]/80 font-medium">
-                  {item.mobileSubtitle}
-                </p>
-                <p className="hidden md:block text-sm text-[#C7D4F5]/85 leading-relaxed">
-                  {item.subtitle}
-                </p>
-              </div>
-
-              {/* Action Arrow */}
-              <div className="relative z-10 md:pt-3 md:border-t md:border-white/10 flex items-center justify-between shrink-0">
-                {unlocked ? (
-                  <>
-                    <span className="hidden md:inline text-xs font-black text-[#63D6FF] group-hover:text-white transition-colors">
-                      ابدأ الاختيار الآن
+                  <div className="flex flex-col sm:items-center gap-1">
+                    <span
+                      className={`inline-block self-start sm:self-center px-2.5 py-0.5 rounded-2xl text-[10px] font-black border mb-1 ${
+                        unlocked
+                          ? 'bg-[#D90D0D]/30 border-[#FF4B4B]/60 text-white'
+                          : 'bg-[#2A0306] border-[#FF4B4B]/20 text-[#E8D6D6]/70'
+                      }`}
+                    >
+                      {unlocked ? '✦ متاح الآن' : 'مغلق حالياً'}
                     </span>
-                    <span className="w-9 h-9 md:w-8 md:h-8 rounded-xl bg-[#1E6DFF]/35 border border-[#00C8FF]/50 flex items-center justify-center text-white group-hover:bg-[#00C8FF] group-hover:text-[#030817] group-hover:-translate-x-1 transition-all duration-300 shadow-[0_0_12px_rgba(0,200,255,0.25)]">
+                    <h3 className="text-lg sm:text-xl font-black text-white">{item.title}</h3>
+                    <p className="text-xs text-[#E8D6D6]/85 font-medium">{item.subtitle}</p>
+                  </div>
+
+                  {unlocked && (
+                    <span className="w-9 h-9 rounded-2xl bg-[#F4F0F0] text-[#8A0A0A] font-black flex items-center justify-center shrink-0 shadow-[0_0_16px_rgba(255,75,75,0.45)]">
                       ←
                     </span>
-                  </>
-                ) : (
-                  <span className="hidden md:inline text-xs font-bold text-slate-400">سيتم فتحه قريباً</span>
-                )}
-              </div>
-            </TiltCard>
-          );
-        })}
-      </div>
+                  )}
+                </TiltCard>
+              );
+            })}
+          </div>
+
+          <div className="pt-1">
+            <button
+              type="button"
+              onClick={() => onSelect(primaryAvailableGrade)}
+              className="touch-press main-cta-btn shine-sweep w-full sm:w-auto px-10 py-4 text-base sm:text-lg inline-flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <span>دخول الصف الثاني</span>
+              <span>←</span>
+            </button>
+          </div>
+        </div>
+      </section>
     </div>
   );
 };

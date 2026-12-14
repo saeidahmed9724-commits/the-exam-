@@ -2,11 +2,10 @@ import React, { useEffect, useState } from 'react';
 
 const LOADING_MESSAGES = [
   "جاري استلام ورقة الإجابة...",
-  "المصحح الذكي يراجع التفاصيل... 🧐",
+  "المصحح الذكي يراجع التفاصيل...",
   "جاري تحليل الدرجات بدقة...",
   "يتم التدقيق في الإجابات...",
   "لحظات وتظهر النتيجة النهائية...",
-  "جاري تجهيز تقرير الأداء..."
 ];
 
 const LoadingSpinner: React.FC = () => {
@@ -15,43 +14,38 @@ const LoadingSpinner: React.FC = () => {
   useEffect(() => {
     const interval = setInterval(() => {
       setMessageIndex((prev) => (prev + 1) % LOADING_MESSAGES.length);
-    }, 1800);
+    }, 1700);
     return () => clearInterval(interval);
   }, []);
 
   return (
-    <div className="glass-panel holo-border rounded-[2.25rem] p-10 md:p-14 max-w-md w-full mx-auto flex flex-col items-center justify-center text-center animate-pop-spring relative overflow-hidden">
+    <div className="red-glass-panel holo-border rounded-2xl p-8 sm:p-14 max-w-md w-full mx-auto flex flex-col items-center justify-center text-center animate-pop-spring relative overflow-hidden">
       <div className="scan-beam" />
 
-      {/* Multi-ring Cyber Gyroscope */}
-      <div className="relative w-36 h-36 mb-8 flex items-center justify-center">
-        {/* Outer glowing orbit */}
-        <div className="absolute inset-0 rounded-full border-2 border-dashed border-[#00C8FF]/40 animate-orbit" />
-        {/* Primary high-speed arc */}
-        <div className="absolute inset-2 rounded-full border-4 border-transparent border-t-[#00C8FF] border-r-[#1E6DFF] animate-orbit-fast shadow-[0_0_25px_rgba(0,200,255,0.45)]" />
-        {/* Counter-rotating inner arc */}
-        <div className="absolute inset-5 rounded-full border-4 border-transparent border-b-[#63D6FF] border-l-[#2EA8FF] animate-orbit-reverse" />
-        {/* Pulse wave */}
-        <div className="absolute inset-7 rounded-full border border-[#00C8FF]/50 animate-pulse-ring" />
+      {/* Multi-ring Crimson Gyroscope */}
+      <div className="relative w-32 h-32 sm:w-36 sm:h-36 mb-7 flex items-center justify-center">
+        <div className="absolute inset-0 rounded-full border-2 border-dashed border-[#FF4B4B]/40 animate-orbit" />
+        <div className="absolute inset-2 rounded-full border-4 border-transparent border-t-[#FF4B4B] border-r-[#D90D0D] animate-orbit-fast shadow-[0_0_25px_rgba(255,75,75,0.45)]" />
+        <div className="absolute inset-5 rounded-full border-4 border-transparent border-b-[#F4F0F0] border-l-[#D90D0D] animate-orbit-reverse" />
 
-        {/* Center icon */}
-        <div className="relative w-16 h-16 rounded-2xl bg-gradient-to-br from-[#1E6DFF] to-[#00C8FF] flex items-center justify-center text-3xl shadow-[0_0_25px_rgba(0,200,255,0.65)] animate-float-slow">
-          📝
+        <div className="relative w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-[#F4F0F0] text-[#8A0A0A] flex items-center justify-center shadow-[0_0_28px_rgba(255,75,75,0.6)] animate-float-slow">
+          <svg viewBox="0 0 24 24" fill="currentColor" className="w-7 h-7 sm:w-8 sm:h-8">
+            <path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z" />
+          </svg>
         </div>
       </div>
 
-      <span className="text-[11px] font-black tracking-widest uppercase text-[#00C8FF] mb-2">
+      <span className="text-xs font-medium text-[#E8D6D6] mb-1.5">
         جاري التصحيح الفوري
       </span>
-      <h3 className="text-xl md:text-2xl font-black text-white min-h-[3.5rem] flex items-center justify-center drop-shadow-[0_0_12px_rgba(0,200,255,0.25)] transition-all duration-300">
+      <h3 className="text-xl sm:text-2xl font-black text-white min-h-[3rem] flex items-center justify-center">
         {LOADING_MESSAGES[messageIndex]}
       </h3>
 
-      {/* Animated progress bar */}
-      <div className="w-full h-2 bg-[#030817] rounded-full overflow-hidden border border-[#2EA8FF]/25 mt-4">
+      <div className="w-full h-2 bg-[#0D0102] rounded-full overflow-hidden border border-[#FF4B4B]/30 mt-5">
         <div
-          className="h-full w-2/3 bg-gradient-to-r from-[#1E6DFF] via-[#00C8FF] to-[#63D6FF] rounded-full animate-gradient-flow"
-          style={{ animation: 'shimmerSweep 1.6s ease-in-out infinite' }}
+          className="h-full w-2/3 bg-gradient-to-r from-[#8A0A0A] via-[#D90D0D] to-[#FF4B4B] rounded-full"
+          style={{ animation: 'shimmerSweep 1.5s ease-in-out infinite' }}
         />
       </div>
     </div>

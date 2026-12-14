@@ -7,7 +7,6 @@ export interface StudentIdentity {
 }
 
 const IDENTITY_KEY = 'exam_student_identity';
-const SESSION_KEY = 'exam_signin_recorded';
 
 /** Reads the identity saved on this device (null if the student never registered here). */
 export function loadIdentity(): StudentIdentity | null {
@@ -44,28 +43,23 @@ export function saveIdentity(identity: StudentIdentity): void {
 }
 
 /**
- * Records one sign-in for this browser session. One row per student in the
- * database: a repeat sign-in bumps that student's visit count instead of
- * creating a second row. Returns the student id, or null when it failed.
- * Students can only insert; they can never read rows back.
+ * Records one visit. Called on every page load, so opening the site again bumps
+ * the same student's counter (a cleared cache with the same name + committee
+ * lands on the same row). Returns the student id, or null when it failed.
  */
 export async function recordSignin(identity: StudentIdentity): Promise<string | null> {
   if (!supabase) return null;
   try {
-    if (sessionStorage.getItem(SESSION_KEY)) return identity.id ?? null;
-    sessionStorage.setItem(SESSION_KEY, '1');
     const { data, error } = await supabase.rpc('register_signin', {
       p_name: identity.name,
       p_committee: identity.committee,
     });
     if (error) {
-      sessionStorage.removeItem(SESSION_KEY);
       console.warn('signin record failed', error.message);
       return null;
     }
     return typeof data === 'string' ? data : null;
   } catch (e) {
-    sessionStorage.removeItem(SESSION_KEY);
     console.warn('signin record failed', e);
     return null;
   }
@@ -104,4 +98,26 @@ export async function fetchRegistrations(
     return { error: msg };
   }
   return { data: data as RegistrationsPayload };
+}
+
+/** Private dashboard: removes one student and their results. */
+export async function deleteStudent(
+  key: string,
+  name: string,
+  committee: string
+): Promise<{ ok?: boolean; error?: string }> {
+  if (!supabase) return { error: 'قاعدة البيانات مش متظبطة' };
+  const { data, error } = await supabase.rpc('admin_delete_student', {
+    p_key: key,
+    p_name: name,
+    p_committee: committee,
+  });
+  if (error) {
+    const msg = error.message || '';
+    if (msg.includes('unauthorized')) return { error: 'الرابط مش صح' };
+    return { error: msg };
+  }
+  const payload = data as { ok?: boolean; reason?: string } | null;
+  if (payload && payload.ok === false) return { error: 'الطالب مش موجود' };
+  return { ok: true };
 }

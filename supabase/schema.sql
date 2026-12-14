@@ -119,3 +119,32 @@ end;
 $fn$;
 revoke all on function public.admin_registrations(text) from public;
 grant execute on function public.admin_registrations(text) to anon;
+
+create or replace function public.admin_delete_student(p_key text, p_name text, p_committee text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $fn$
+declare
+  v_key text;
+  v_id uuid;
+begin
+  select value into v_key from public.private_config where key = 'registrations_key';
+  if v_key is null or p_key is null or p_key <> v_key then
+    perform pg_sleep(1);
+    raise exception 'unauthorized';
+  end if;
+  select id into v_id from public.students
+   where lower(name) = lower(btrim(coalesce(p_name, '')))
+     and committee = btrim(coalesce(p_committee, ''));
+  if v_id is null then
+    return jsonb_build_object('ok', false, 'reason', 'not_found');
+  end if;
+  delete from public.exam_results where student_id = v_id;
+  delete from public.students where id = v_id;
+  return jsonb_build_object('ok', true);
+end;
+$fn$;
+revoke all on function public.admin_delete_student(text, text, text) from public;
+grant execute on function public.admin_delete_student(text, text, text) to anon;

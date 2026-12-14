@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect , useRef} from 'react';
 import { AppStep, Question, ExamConfig, UserAnswer, ExamResult, ExamMode, Grade, Subject } from './types';
 import GradeSelection from './components/GradeSelection';
 import SubjectSelection from './components/SubjectSelection';
@@ -1045,25 +1045,6 @@ const App: React.FC = () => {
   // Student identity (name + committee number), saved once per device
   const [studentIdentity, setStudentIdentity] = useState<StudentIdentity | null>(() => loadIdentity());
 
-  // Record one sign-in per browser session
-  useEffect(() => {
-    if (!studentIdentity) return;
-    if (studentIdentity.id) {
-      void recordSignin(studentIdentity);
-      return;
-    }
-    let cancelled = false;
-    void recordSignin(studentIdentity).then((id) => {
-      if (!id || cancelled) return;
-      const next = { ...studentIdentity, id };
-      saveIdentity(next);
-      setStudentIdentity(next);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [studentIdentity]);
-
   // Hidden private registrations view (no link anywhere in the site)
   const [hashPath, setHashPath] = useState(() =>
     typeof window !== 'undefined' ? window.location.hash.replace(/^#/, '').split('?')[0] : ''
@@ -1079,6 +1060,19 @@ const App: React.FC = () => {
   const registrationsKey = hashPath.startsWith('registrations/')
     ? decodeURIComponent(hashPath.slice('registrations/'.length))
     : undefined;
+
+  // Every page load counts as a visit for the saved student (once per load).
+  const visitRecorded = useRef(false);
+  useEffect(() => {
+    if (!studentIdentity || visitRecorded.current || isRegistrationsRoute) return;
+    visitRecorded.current = true;
+    void recordSignin(studentIdentity).then((id) => {
+      if (!id || id === studentIdentity.id) return;
+      const next = { ...studentIdentity, id };
+      saveIdentity(next);
+      setStudentIdentity(next);
+    });
+  }, [studentIdentity, isRegistrationsRoute]);
 
   // Manual Question Count
   const [customCount, setCustomCount] = useState<number>(20);

@@ -1,7 +1,10 @@
 import { GoogleGenAI } from "@google/genai";
 import { Question, UserAnswer } from "../types";
 
-const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+// Create the client only when a key is configured, so the app still renders
+// (with AI grading disabled) when GEMINI_API_KEY is missing.
+const apiKey = process.env.API_KEY;
+const ai = apiKey ? new GoogleGenAI({ apiKey }) : null;
 
 // --- دالة توليد التغذية الراجعة السريعة (للإجابات الخاطئة) ---
 export const generateQuickFeedback = async (
@@ -9,7 +12,7 @@ export const generateQuickFeedback = async (
   correctAnswerText: string,
   wrongAnswerText: string
 ): Promise<string> => {
-  if (!process.env.API_KEY) {
+  if (!ai) {
     return `الإجابة الصحيحة: ${correctAnswerText}\nليه؟ لأن هذا هو التعريف الصحيح للمفهوم المذكور في السؤال.`; 
   }
 
@@ -33,7 +36,7 @@ export const generateQuickFeedback = async (
   `;
 
   try {
-    const response = await ai.models.generateContent({
+    const response = await ai!.models.generateContent({
       model: 'gemini-3-flash-preview',
       contents: prompt,
       config: {
@@ -54,7 +57,7 @@ export const gradeEssayQuestions = async (
   questions: Question[],
   answers: UserAnswer[]
 ): Promise<{ questionId: string; score: number }[]> => {
-  if (!process.env.API_KEY) {
+  if (!ai) {
     console.warn("No API Key provided. Returning full marks for testing.");
     return questions.map(q => ({ questionId: q.id, score: 10 })); 
   }
@@ -90,7 +93,7 @@ export const gradeEssayQuestions = async (
   `;
 
   try {
-    const response = await ai.models.generateContent({
+    const response = await ai!.models.generateContent({
       model: 'gemini-3-flash-preview',
       contents: prompt,
       config: {

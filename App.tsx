@@ -8,6 +8,7 @@ import ExamPaper from './components/ExamPaper';
 import ResultCard from './components/ResultCard';
 import AdminPanel from './components/AdminPanel';
 import InfoModal from './components/InfoModal';
+import StudentIdentityGate, { StudentIdentity } from './components/StudentIdentity';
 import QuestionsViewer from './components/QuestionsViewer';
 import { gradeEssayQuestions } from './services/geminiService';
 import { loadAppState, saveAppState, saveExamResult, supabaseEnabled } from './services/supabaseService';
@@ -1040,6 +1041,19 @@ const App: React.FC = () => {
   const [result, setResult] = useState<ExamResult | null>(null);
   const [examMode, setExamMode] = useState<ExamMode | null>(null);
 
+  // Student identity (name + committee number), saved once per device
+  const [studentIdentity, setStudentIdentity] = useState<StudentIdentity | null>(() => {
+    try {
+      const stored = localStorage.getItem('student_identity');
+      if (!stored) return null;
+      const parsed = JSON.parse(stored);
+      if (parsed && parsed.name && parsed.committee) return parsed as StudentIdentity;
+      return null;
+    } catch {
+      return null;
+    }
+  });
+
   // Manual Question Count
   const [customCount, setCustomCount] = useState<number>(20);
 
@@ -1347,6 +1361,8 @@ const App: React.FC = () => {
 
     setResult(finalResult);
     void saveExamResult(finalResult, {
+      studentName: studentIdentity?.name ?? null,
+      committeeNumber: studentIdentity?.committee ?? null,
       grade: selectedGrade,
       subject: selectedSubject,
       mode: examMode
@@ -1430,6 +1446,16 @@ const App: React.FC = () => {
         </a>
       </div>
 
+      {!studentIdentity && (
+        <StudentIdentityGate
+          initial={studentIdentity}
+          onSave={(identity) => {
+            try { localStorage.setItem('student_identity', JSON.stringify(identity)); } catch {}
+            setStudentIdentity(identity);
+          }}
+        />
+      )}
+
       {showInfoModal && <InfoModal onClose={() => setShowInfoModal(false)} />}
 
       <header className={`p-4 flex justify-between items-center shadow-lg z-50 backdrop-blur-md transition-colors duration-300 ${isIntro ? 'bg-[#081A3A]/45 border-b border-white/10 text-white' : 'bg-[#081A3A]/45 border-b border-white/10 text-slate-100'}`}>
@@ -1495,6 +1521,19 @@ const App: React.FC = () => {
                </div>
              )}
           </div>
+        )}
+      
+        {studentIdentity && (
+          <button
+            onClick={() => {
+              try { localStorage.removeItem('student_identity'); } catch {}
+              setStudentIdentity(null);
+            }}
+            className="text-[11px] font-bold text-[#00C8FF] hover:underline shrink-0"
+            title="تغيير الاسم ورقم اللجنة"
+          >
+            {studentIdentity.name} · لجنة {studentIdentity.committee} · تغيير
+          </button>
         )}
       </header>
 

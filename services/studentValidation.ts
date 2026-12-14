@@ -25,6 +25,8 @@ const BLOCKED_WORDS = new Set([
   'fuck', 'fucking', 'fucker', 'motherfucker', 'shit', 'bitch', 'asshole', 'bastard',
   'dick', 'cunt', 'whore', 'slut', 'pussy', 'nigger', 'nigga', 'retard', 'whore',
   'porn', 'sex', 'kissmyass', 'sucker',
+  'احا', 'احه', 'لبوه', 'عبيط', 'عبيطه', 'هبله', 'هبل', 'متخلف', 'متخلفه', 'زفت',
+  'بتاع', 'شرموطه', 'قذر', 'خره', 'طبله', 'بعبع',
 ]);
 
 const BLOCKED_PHRASES = ['ابن الكلب', 'بنت الكلب', 'يلعن ابوك', 'كسمك', 'كس امك'];

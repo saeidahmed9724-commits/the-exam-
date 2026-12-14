@@ -1,0 +1,48 @@
+plugins {
+    id 'com.android.application'
+    id 'com.google.gms.google-services'
+}
+
+android {
+    namespace 'com.examcommunity.app'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.examcommunity.app"
+        minSdk 23
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+    }
+    def keystore = file("exam-community-release.jks")
+    def keystorePass = System.getenv("KS_PASS")
+
+    if (keystore.exists() && keystorePass) {
+        signingConfigs {
+            release {
+                storeFile keystore
+                storePassword keystorePass
+                keyAlias "examcommunity"
+                keyPassword keystorePass
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (keystore.exists() && keystorePass) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.core:core:1.13.1'
+    implementation 'com.google.firebase:firebase-messaging:24.0.0'
+}

@@ -78,7 +78,7 @@ const GRADE_ITEMS: {
   subtitle: string;
 }[] = [
   { grade: '1', title: 'الصف الأول', subtitle: 'بنك أسئلة الفرقة الأولى' },
-  { grade: '2', title: 'الصف الثاني', subtitle: '6 مواد كاملة • PDF • شرح فيديو' },
+  { grade: '2', title: 'الصف الثاني 25/26', subtitle: '6 مواد كاملة • PDF • شرح فيديو' },
   { grade: '3', title: 'الصف الثالث', subtitle: 'بنك أسئلة الفرقة الثالثة' },
 ];
 
@@ -321,7 +321,7 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
               onClick={() => onSelect(primaryAvailableGrade)}
               className="touch-press main-cta-btn shine-sweep w-full sm:w-auto px-10 py-4 text-base sm:text-lg inline-flex items-center justify-center gap-2 cursor-pointer"
             >
-              <span>دخول الصف الثاني</span>
+              <span>دخول الصف الثاني 25/26</span>
               <span>←</span>
             </button>
           </div>

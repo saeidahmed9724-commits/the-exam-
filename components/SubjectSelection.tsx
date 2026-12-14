@@ -114,7 +114,7 @@ const SubjectSelection: React.FC<SubjectSelectionProps> = ({
           </button>
 
           <div className="text-center flex-1 space-y-0.5 sm:space-y-1">
-            <p className="text-xs sm:text-sm font-medium text-[#E8D6D6]">الصف الثاني • 6 مواد متاحة</p>
+            <p className="text-xs sm:text-sm font-medium text-[#E8D6D6]">الصف الثاني 25/26 • 6 مواد متاحة</p>
             <h2 className="text-xl sm:text-3xl font-black text-white tracking-tight">
               اختر{' '}
               <span className="red-glow-underline">المادة الدراسية</span>

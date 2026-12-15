@@ -10,7 +10,8 @@ export enum AppStep {
   RESULT = 'RESULT',
   ADMIN = 'ADMIN',
   VIEW_QUESTIONS = 'VIEW_QUESTIONS',
-  STUDENT_PROFILE = 'STUDENT_PROFILE'
+  STUDENT_PROFILE = 'STUDENT_PROFILE',
+  CHALLENGE = 'CHALLENGE'
 }
 
 export type Grade = '1' | '2' | '3';
@@ -198,4 +199,107 @@ export interface SiteSettings {
     items: SubjectSettingItem[];
   };
   gradeSubjects?: Record<Grade, SubjectSettingItem[]>;
+}
+
+// ==================== MULTIPLAYER CHALLENGE TYPES ====================
+
+export type ChallengeDifficulty = 'easy' | 'medium' | 'hard';
+export type ChallengeRoomStatus = 'LOBBY' | 'COUNTDOWN' | 'PLAYING' | 'FINISHED' | 'CLOSED';
+export type ChallengeParticipantPhase = 'WAITING' | 'READY' | 'PLAYING' | 'FINISHED' | 'WITHDRAWN';
+
+export interface ChallengeParticipant {
+  profileKey: string;
+  name: string;
+  committee: string;
+  isHost: boolean;
+  isOnline: boolean;
+  phase: ChallengeParticipantPhase;
+  answeredCount: number;
+  score: number | null;
+  maxScore: number | null;
+  durationSeconds: number | null;
+  finishedAtMs: number | null;
+  joinedAtMs: number;
+  lastHeartbeatMs: number;
+}
+
+export interface ChallengeRoom {
+  code: string;
+  round: number;
+  hostKey: string;
+  status: ChallengeRoomStatus;
+  maxPlayers: 2 | 3 | 4;
+  grade: Grade;
+  gradeTitle: string;
+  subjectId: Subject | 'ALL';
+  subjectTitle: string;
+  lessonFilter: 'ALL' | 'IMPORTANT';
+  difficulty: ChallengeDifficulty;
+  questionCount: number;
+  durationSeconds: number;
+  questionIds: string[];
+  /** Authoritative snapshots from the room host's bank so all players get the exact same questions */
+  questionsSnapshot: Question[];
+  createdAtMs: number;
+  expiresAtMs: number;
+  countdownStartAtMs: number | null;
+  startedAtMs: number | null;
+  endsAtMs: number | null;
+  participants: ChallengeParticipant[];
+  kickedKeys: string[];
+}
+
+export interface ChallengeStanding extends ChallengeParticipant {
+  rank: number;
+  percentage: number;
+}
+
+export interface ChallengeHistoryEntry {
+  id: string;
+  roomCode: string;
+  round: number;
+  subjectTitle: string;
+  gradeTitle: string;
+  difficulty: ChallengeDifficulty;
+  myRank: number;
+  myScore: number;
+  maxScore: number;
+  myDurationSeconds: number;
+  totalPlayers: number;
+  didWin: boolean;
+  withdrawn: boolean;
+  standings: {
+    profileKey: string;
+    name: string;
+    committee: string;
+    rank: number;
+    score: number;
+    maxScore: number;
+    durationSeconds: number;
+    withdrawn: boolean;
+  }[];
+  playedAt: string;
+}
+
+export interface ChallengeLeaderboardRow {
+  profileKey: string;
+  name: string;
+  committee: string;
+  matches: number;
+  wins: number;
+  winRate: number;
+  currentStreak: number;
+  bestStreak: number;
+  avgPct: number;
+  updatedAt: string;
+}
+
+export interface ChallengeInvitation {
+  id: string;
+  roomCode: string;
+  fromName: string;
+  fromCommittee: string;
+  subjectTitle: string;
+  gradeTitle: string;
+  createdAt: string;
 }

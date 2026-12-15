@@ -1,5 +1,5 @@
 import React, { useState, useEffect , useRef} from 'react';
-import { AppStep, Question, ExamConfig, UserAnswer, ExamResult, ExamMode, Grade, Subject, SiteSettings, AppNotification, StudentProfileData, ExamAttemptRecord, StudyResourceItem } from './types';
+import { AppStep, Question, ExamConfig, UserAnswer, ExamResult, ExamMode, Grade, Subject, SiteSettings, AppNotification, StudentProfileData, ExamAttemptRecord, StudyResourceItem, ChallengeInvitation } from './types';
 import GradeSelection from './components/GradeSelection';
 import SubjectSelection from './components/SubjectSelection';
 import LoadingSpinner from './components/LoadingSpinner';
@@ -11,11 +11,13 @@ import QuestionsViewer from './components/QuestionsViewer';
 import StudentIdentityGate from './components/StudentIdentity';
 import RegistrationsView from './components/RegistrationsView';
 import StudentProfileView from './components/StudentProfileView';
+import ChallengeHub from './components/ChallengeHub';
 import AnimatedBackdrop from './components/AnimatedBackdrop';
 import TiltCard from './components/TiltCard';
 import Glossy3DObject from './components/Glossy3DObject';
 import { loadIdentity, saveIdentity, recordSignin, StudentIdentity } from './services/registrationService';
-import { loadLocalStudentProfile, recordExamAttemptToProfile, syncStudentProfileOnEntry } from './services/profileService';
+import { buildProfileKey, loadLocalStudentProfile, recordExamAttemptToProfile, syncStudentProfileOnEntry } from './services/profileService';
+import { dismissChallengeInvitation, fetchMyChallengeInvitations, loadActiveChallengeSession } from './services/challengeService';
 import { gradeEssayQuestions } from './services/geminiService';
 import { loadAppState, saveAppState, saveExamResult, supabaseEnabled, getSupabaseCredentials } from './services/supabaseService';
 import { DEFAULT_SITE_SETTINGS, getSubjectsForGrade, mergeSiteSettings } from './services/siteSettings';
@@ -1066,6 +1068,43 @@ const App: React.FC = () => {
     isIframe: boolean;
   }>({ playableUrl: '', externalUrl: '', isIframe: true });
 
+  // Multiplayer Challenge deep link / active invite
+  const [challengeJoinCode, setChallengeJoinCode] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const qp = new URLSearchParams(window.location.search).get('challenge');
+    if (qp && /^\d{6}$/.test(qp)) return qp;
+    return null;
+  });
+  const [pendingChallengeInvite, setPendingChallengeInvite] = useState<ChallengeInvitation | null>(null);
+
+  useEffect(() => {
+    if (challengeJoinCode && studentIdentity) {
+      setStep(AppStep.CHALLENGE);
+      return;
+    }
+    const activeSess = loadActiveChallengeSession();
+    if (activeSess && studentIdentity) {
+      const myK = buildProfileKey(studentIdentity.name, studentIdentity.committee);
+      if (activeSess.profileKey === myK) {
+        setStep(AppStep.CHALLENGE);
+      }
+    }
+  }, [challengeJoinCode, studentIdentity]);
+
+  useEffect(() => {
+    if (!studentIdentity || step === AppStep.CHALLENGE) return;
+    const myK = buildProfileKey(studentIdentity.name, studentIdentity.committee);
+    const checkInvites = async () => {
+      const invs = await fetchMyChallengeInvitations(myK);
+      if (invs.length > 0) {
+        setPendingChallengeInvite(invs[0]);
+      }
+    };
+    void checkInvites();
+    const timer = setInterval(() => void checkInvites(), 12000);
+    return () => clearInterval(timer);
+  }, [studentIdentity, step]);
+
   // --- EFFECTS ---
   useEffect(() => {
     const savedGrade = localStorage.getItem('selectedGrade') as Grade | null;
@@ -1711,6 +1750,22 @@ const App: React.FC = () => {
             {studentIdentity && step !== AppStep.ADMIN && (
               <button
                 type="button"
+                onClick={() => {
+                  setChallengeJoinCode(null);
+                  setStep(AppStep.CHALLENGE);
+                }}
+                className="touch-press px-2 sm:px-3 py-1.5 rounded-2xl bg-[#D90D0D]/30 hover:bg-[#D90D0D] border border-[#FF4B4B]/45 text-white text-[11px] sm:text-xs font-black flex items-center gap-1 cursor-pointer shrink-0 transition-all"
+                title="تحدي الأصدقاء"
+                aria-label="تحدي الأصدقاء"
+              >
+                <span>⚔️</span>
+                <span className="hidden lg:inline">تحدي</span>
+              </button>
+            )}
+
+            {studentIdentity && step !== AppStep.ADMIN && (
+              <button
+                type="button"
                 onClick={() => setStep(AppStep.STUDENT_PROFILE)}
                 className="touch-press flex items-center gap-1.5 p-1.5 sm:px-3 sm:py-1.5 rounded-2xl bg-[#2A0306]/85 hover:bg-[#D90D0D] border border-[#FF4B4B]/30 text-[11px] sm:text-xs font-bold text-[#E8D6D6] hover:text-white transition-all cursor-pointer shrink-0"
                 title="بروفايلي وإحصائياتي"
@@ -1747,10 +1802,37 @@ const App: React.FC = () => {
             availableGrades={siteSettings.gradesSection.items.filter(g => g.enabled).map(g => g.grade)}
             onOpenInfo={() => setShowInfoModal(true)}
             onOpenProfile={studentIdentity ? () => setStep(AppStep.STUDENT_PROFILE) : undefined}
+            onOpenChallenge={
+              studentIdentity
+                ? () => {
+                    setChallengeJoinCode(null);
+                    setStep(AppStep.CHALLENGE);
+                  }
+                : undefined
+            }
             studentName={studentIdentity?.name}
             studentCommittee={studentIdentity?.committee}
             totalBankCount={totalGrade2Count}
             siteSettings={siteSettings}
+          />
+        )}
+
+        {step === AppStep.CHALLENGE && studentIdentity && (
+          <ChallengeHub
+            identity={studentIdentity}
+            allQuestions={allQuestions}
+            siteSettings={siteSettings}
+            initialJoinCode={challengeJoinCode}
+            onExit={() => {
+              setChallengeJoinCode(null);
+              if (typeof window !== 'undefined' && window.location.search.includes('challenge=')) {
+                window.history.replaceState({}, '', window.location.pathname);
+              }
+              setStep(AppStep.GRADE_SELECTION);
+            }}
+            onProfileAttemptAdded={() => {
+              setStudentProfile(loadLocalStudentProfile(studentIdentity));
+            }}
           />
         )}
 
@@ -2406,6 +2488,51 @@ const App: React.FC = () => {
             >
               دخول لوحة التحكم ←
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Live Challenge Invite Notification */}
+      {pendingChallengeInvite && step !== AppStep.CHALLENGE && (
+        <div className="fixed top-16 left-3 right-3 sm:left-auto sm:right-5 sm:max-w-sm z-[96] animate-sheet-up">
+          <div className="red-glass-panel holo-border rounded-2xl p-4 shadow-[0_12px_40px_rgba(217,13,13,0.6)] space-y-2 text-right">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-black text-[#FF4B4B]">⚔️ دعوة تحدي مباشرة</span>
+              <button
+                type="button"
+                onClick={() => {
+                  if (studentIdentity) {
+                    const myK = buildProfileKey(studentIdentity.name, studentIdentity.committee);
+                    void dismissChallengeInvitation(myK, pendingChallengeInvite.id);
+                  }
+                  setPendingChallengeInvite(null);
+                }}
+                className="text-xs text-[#E8D6D6]/70 hover:text-white font-black cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+            <p className="text-sm font-black text-white">
+              {pendingChallengeInvite.fromName} يدعوك لتحدي في {pendingChallengeInvite.subjectTitle}
+            </p>
+            <div className="flex items-center gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  const code = pendingChallengeInvite.roomCode;
+                  if (studentIdentity) {
+                    const myK = buildProfileKey(studentIdentity.name, studentIdentity.committee);
+                    void dismissChallengeInvitation(myK, pendingChallengeInvite.id);
+                  }
+                  setPendingChallengeInvite(null);
+                  setChallengeJoinCode(code);
+                  setStep(AppStep.CHALLENGE);
+                }}
+                className="touch-press main-cta-btn px-4 py-1.5 text-xs font-black cursor-pointer"
+              >
+                قبول ودخول الغرفة ({pendingChallengeInvite.roomCode}) ←
+              </button>
+            </div>
           </div>
         </div>
       )}

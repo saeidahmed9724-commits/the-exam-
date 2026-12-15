@@ -9,6 +9,7 @@ interface GradeSelectionProps {
   availableGrades: Grade[];
   onOpenInfo?: () => void;
   onOpenProfile?: () => void;
+  onOpenChallenge?: () => void;
   studentName?: string;
   studentCommittee?: string;
   totalBankCount?: number;
@@ -31,6 +32,7 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
   availableGrades,
   onOpenInfo,
   onOpenProfile,
+  onOpenChallenge,
   studentName,
   studentCommittee,
   totalBankCount = 0,
@@ -149,8 +151,8 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
             {hero.description}
           </p>
 
-          {/* Off-white Main CTA Button */}
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 w-full sm:w-auto pt-1">
+          {/* Off-white Main CTA Button + Secondary Feature Buttons */}
+          <div className="flex flex-col sm:flex-row flex-wrap items-center justify-center gap-3 w-full sm:w-auto pt-1">
             <button
               type="button"
               onClick={handleUniversalStart}
@@ -159,6 +161,16 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
               <span>{hero.primaryBtn}</span>
               <span>←</span>
             </button>
+            {onOpenChallenge && (
+              <button
+                type="button"
+                onClick={onOpenChallenge}
+                className="touch-press w-full sm:w-auto px-6 py-4 rounded-2xl bg-[#D90D0D]/30 hover:bg-[#D90D0D]/55 border border-[#FF4B4B]/55 text-sm sm:text-base font-black text-white shadow-[0_0_20px_rgba(217,13,13,0.3)] transition-all cursor-pointer flex items-center justify-center gap-2"
+              >
+                <span>⚔️</span>
+                <span>تحدي الأصدقاء</span>
+              </button>
+            )}
             {onOpenInfo && (
               <button
                 type="button"

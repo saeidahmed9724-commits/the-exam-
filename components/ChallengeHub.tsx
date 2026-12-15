@@ -1,0 +1,1537 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ChallengeDifficulty,
+  ChallengeHistoryEntry,
+  ChallengeInvitation,
+  ChallengeLeaderboardRow,
+  ChallengeRoom,
+  ExamAttemptRecord,
+  Grade,
+  Question,
+  SiteSettings,
+  Subject,
+} from '../types';
+import { StudentIdentity } from '../services/registrationService';
+import { buildProfileKey, formatDurationAr, recordExamAttemptToProfile } from '../services/profileService';
+import { getSubjectsForGrade } from '../services/siteSettings';
+import {
+  buildUserDisplayOptions,
+  clearActiveChallengeSession,
+  computeChallengeStandings,
+  computeMyChallengeMetrics,
+  createChallengeRoom,
+  dismissChallengeInvitation,
+  fetchChallengeLeaderboard,
+  fetchMyChallengeInvitations,
+  getSyncedNowMs,
+  gradeAndSubmitChallengeAttempt,
+  joinChallengeRoom,
+  kickChallengeParticipant,
+  leaveChallengeRoom,
+  loadActiveChallengeSession,
+  loadLocalChallengeHistory,
+  recordChallengeResultForPlayer,
+  saveActiveChallengeSession,
+  sendChallengeInvitation,
+  startChallengeCountdown,
+  subscribeToChallengeRoom,
+  syncServerClockOffset,
+  toggleParticipantReady,
+  triggerChallengeRematch,
+  updateParticipantProgress,
+} from '../services/challengeService';
+import ConfettiBurst from './ConfettiBurst';
+import Glossy3DObject from './Glossy3DObject';
+
+interface ChallengeHubProps {
+  identity: StudentIdentity;
+  allQuestions: Record<Grade, Question[]>;
+  siteSettings: SiteSettings;
+  initialJoinCode?: string | null;
+  onExit: () => void;
+  onProfileAttemptAdded?: () => void;
+}
+
+const GRADE_LABELS: Record<Grade, string> = {
+  '1': 'الصف الأول',
+  '2': 'الصف الثاني 25/26',
+  '3': 'الصف الثالث',
+};
+
+const DIFF_LABELS: Record<ChallengeDifficulty, string> = {
+  easy: 'سهل',
+  medium: 'متوازن',
+  hard: 'صعب',
+};
+
+function formatClockMMSS(totalSeconds: number): string {
+  const s = Math.max(0, Math.floor(totalSeconds));
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+}
+
+const ChallengeHub: React.FC<ChallengeHubProps> = ({
+  identity,
+  allQuestions,
+  siteSettings,
+  initialJoinCode,
+  onExit,
+  onProfileAttemptAdded,
+}) => {
+  const myKey = useMemo(
+    () => buildProfileKey(identity.name, identity.committee),
+    [identity.name, identity.committee]
+  );
+
+  // Hub state
+  const [hubTab, setHubTab] = useState<'arena' | 'stats'>('arena');
+  const [joinCodeInput, setJoinCodeInput] = useState(initialJoinCode || '');
+  const [room, setRoom] = useState<ChallengeRoom | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [infoToast, setInfoToast] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  // Create room form state
+  const [maxPlayers, setMaxPlayers] = useState<2 | 3 | 4>(2);
+  const availableGradesForBank = useMemo(() => {
+    const grades: Grade[] = ['2', '1', '3'];
+    return grades.filter((g) => (allQuestions[g]?.length || 0) >= 2);
+  }, [allQuestions]);
+
+  const [createGrade, setCreateGrade] = useState<Grade>(
+    () => availableGradesForBank[0] || '2'
+  );
+  const createSubjectsList = useMemo(
+    () => getSubjectsForGrade(siteSettings, createGrade).filter((s) => s.enabled),
+    [siteSettings, createGrade]
+  );
+  const [createSubject, setCreateSubject] = useState<Subject | 'ALL'>('ALL');
+  const [createLessonFilter, setCreateLessonFilter] = useState<'ALL' | 'IMPORTANT'>('ALL');
+  const [createDifficulty, setCreateDifficulty] = useState<ChallengeDifficulty>('medium');
+  const [createCount, setCreateCount] = useState<number>(10);
+  const [createDurationMin, setCreateDurationMin] = useState<number>(5);
+
+  // Invite form inside Lobby
+  const [inviteName, setInviteName] = useState('');
+  const [inviteComm, setInviteComm] = useState('');
+  const [sendingInvite, setSendingInvite] = useState(false);
+
+  // Invitations inbox & History & Leaderboard
+  const [invitations, setInvitations] = useState<ChallengeInvitation[]>([]);
+  const [history, setHistory] = useState<ChallengeHistoryEntry[]>(() =>
+    loadLocalChallengeHistory(myKey)
+  );
+  const [leaderboard, setLeaderboard] = useState<ChallengeLeaderboardRow[]>([]);
+
+  // Active Match UI state
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [currentQIdx, setCurrentQIdx] = useState<number>(0);
+  const [nowMs, setNowMs] = useState<number>(() => getSyncedNowMs());
+  const [showReview, setShowReview] = useState(false);
+
+  const subRef = useRef<{ notifyPeers: (ev?: string, p?: any) => void; unsubscribe: () => void } | null>(
+    null
+  );
+  const autoSubmittedRoundRef = useRef<string | null>(null);
+  const recordedRoundRef = useRef<string | null>(null);
+
+  const showToast = (msg: string) => {
+    setInfoToast(msg);
+    setTimeout(() => setInfoToast((prev) => (prev === msg ? null : prev)), 3000);
+  };
+
+  // Initial sync: server clock, invites, leaderboard, and active match recovery on refresh
+  useEffect(() => {
+    void syncServerClockOffset();
+    void fetchMyChallengeInvitations(myKey).then(setInvitations);
+    void fetchChallengeLeaderboard().then(setLeaderboard);
+
+    if (initialJoinCode && /^\d{6}$/.test(initialJoinCode.trim())) {
+      void handleJoinByCode(initialJoinCode.trim());
+      return;
+    }
+
+    const savedSession = loadActiveChallengeSession();
+    if (savedSession && savedSession.profileKey === myKey) {
+      setAnswers(savedSession.answers || {});
+      void joinChallengeRoom({ code: savedSession.code, identity }).then((res) => {
+        if (res.room && res.room.status !== 'CLOSED' && res.room.status !== 'FINISHED') {
+          setRoom(res.room);
+        } else {
+          clearActiveChallengeSession();
+        }
+      });
+    }
+  }, []);
+
+  // Refresh invites periodically when in Hub
+  useEffect(() => {
+    if (room) return;
+    const t = setInterval(() => {
+      void fetchMyChallengeInvitations(myKey).then(setInvitations);
+    }, 10000);
+    return () => clearInterval(t);
+  }, [room, myKey]);
+
+  // Live ticker during COUNTDOWN / PLAYING
+  useEffect(() => {
+    if (!room || (room.status !== 'COUNTDOWN' && room.status !== 'PLAYING')) return;
+    const t = setInterval(() => {
+      setNowMs(getSyncedNowMs());
+    }, 250);
+    return () => clearInterval(t);
+  }, [room?.status]);
+
+  // Subscribe to Realtime updates whenever inside a room
+  useEffect(() => {
+    if (!room?.code) return;
+    subRef.current?.unsubscribe();
+    const sub = subscribeToChallengeRoom({
+      code: room.code,
+      myParticipant: {
+        profileKey: myKey,
+        name: identity.name,
+        committee: identity.committee,
+      },
+      onRoomUpdate: (nextRoom) => {
+        setRoom((prev) => {
+          // Reset local answers only if a fresh Rematch round started
+          if (prev && nextRoom.round > prev.round) {
+            setAnswers({});
+            setCurrentQIdx(0);
+            setShowReview(false);
+            autoSubmittedRoundRef.current = null;
+            saveActiveChallengeSession({
+              code: nextRoom.code,
+              round: nextRoom.round,
+              profileKey: myKey,
+              answers: {},
+              updatedAt: getSyncedNowMs(),
+            });
+          }
+          return nextRoom;
+        });
+      },
+    });
+    subRef.current = sub;
+    return () => {
+      sub.unsubscribe();
+      subRef.current = null;
+    };
+  }, [room?.code, myKey, identity.name, identity.committee]);
+
+  // Handle Kicked check
+  useEffect(() => {
+    if (!room) return;
+    if (room.kickedKeys.includes(myKey)) {
+      clearActiveChallengeSession();
+      setRoom(null);
+      setErrorMsg('تم استبعادك من الغرفة بواسطة الهوست.');
+    }
+  }, [room, myKey]);
+
+  // Auto-submit when server-synced deadline expires
+  useEffect(() => {
+    if (!room || room.status !== 'PLAYING' || !room.endsAtMs) return;
+    const myParticipant = room.participants.find((p) => p.profileKey === myKey);
+    if (!myParticipant || myParticipant.phase !== 'PLAYING') return;
+
+    const roundToken = `${room.code}:${room.round}`;
+    if (nowMs >= room.endsAtMs && autoSubmittedRoundRef.current !== roundToken) {
+      autoSubmittedRoundRef.current = roundToken;
+      void handleSubmitMatch(true);
+    }
+  }, [nowMs, room, myKey]);
+
+  // Record results into Challenge History, Leaderboard & Student Profile once room FINISHED
+  useEffect(() => {
+    if (!room || room.status !== 'FINISHED') return;
+    const roundKey = `${room.code}_r${room.round}`;
+    if (recordedRoundRef.current === roundKey) return;
+    recordedRoundRef.current = roundKey;
+
+    clearActiveChallengeSession();
+    void recordChallengeResultForPlayer(room, myKey).then((nextHist) => {
+      setHistory(nextHist);
+      void fetchChallengeLeaderboard().then(setLeaderboard);
+    });
+
+    const me = room.participants.find((p) => p.profileKey === myKey);
+    if (me && me.phase !== 'WITHDRAWN') {
+      const totalQ = room.questionCount;
+      const correctCount = me.score ?? 0;
+      const maxScore = me.maxScore ?? totalQ;
+      const wrongCount = Math.max(0, totalQ - correctCount);
+      const pct = maxScore > 0 ? Math.round((correctCount / maxScore) * 100) : 0;
+      const attempt: ExamAttemptRecord = {
+        id: `chg_${room.code}_r${room.round}`,
+        grade: room.grade,
+        gradeTitle: room.gradeTitle,
+        subject: room.subjectId === 'ALL' ? null : room.subjectId,
+        subjectTitle: `تحدي: ${room.subjectTitle}`,
+        mode: 'FULL',
+        totalQuestions: totalQ,
+        correctCount,
+        wrongCount,
+        totalScore: correctCount,
+        maxScore,
+        percentage: pct,
+        isPassed: pct >= 50,
+        durationSeconds: me.durationSeconds ?? room.durationSeconds,
+        createdAt: new Date().toISOString(),
+      };
+      void recordExamAttemptToProfile(identity, attempt).then(() => {
+        onProfileAttemptAdded?.();
+      });
+    }
+  }, [room?.status, room?.code, room?.round, myKey]);
+
+  // ---------- Handlers ----------
+  const handleCreateRoom = async () => {
+    setErrorMsg(null);
+    setBusy(true);
+    try {
+      const gradeTitle =
+        siteSettings.gradesSection.items.find((g) => g.grade === createGrade)?.title ||
+        GRADE_LABELS[createGrade];
+      const subjectTitle =
+        createSubject === 'ALL'
+          ? 'كل مواد الصف'
+          : createSubjectsList.find((s) => s.id === createSubject)?.title || String(createSubject);
+
+      const res = await createChallengeRoom({
+        hostIdentity: identity,
+        maxPlayers,
+        grade: createGrade,
+        gradeTitle,
+        subjectId: createSubject,
+        subjectTitle,
+        lessonFilter: createLessonFilter,
+        difficulty: createDifficulty,
+        questionCount: createCount,
+        durationMinutes: createDurationMin,
+        allQuestions,
+      });
+
+      if (res.error) {
+        setErrorMsg(res.error);
+      } else if (res.room) {
+        setAnswers({});
+        setCurrentQIdx(0);
+        setShowReview(false);
+        setRoom(res.room);
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleJoinByCode = async (overrideCode?: string) => {
+    setErrorMsg(null);
+    setBusy(true);
+    try {
+      const res = await joinChallengeRoom({
+        code: overrideCode || joinCodeInput,
+        identity,
+      });
+      if (res.error) {
+        setErrorMsg(res.error);
+      } else if (res.room) {
+        const saved = loadActiveChallengeSession();
+        if (saved && saved.code === res.room.code && saved.round === res.room.round) {
+          setAnswers(saved.answers || {});
+        } else {
+          setAnswers({});
+        }
+        setCurrentQIdx(0);
+        setShowReview(false);
+        setRoom(res.room);
+        subRef.current?.notifyPeers('joined');
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleToggleReady = async () => {
+    if (!room) return;
+    const updated = await toggleParticipantReady(room.code, myKey);
+    if (updated) {
+      setRoom(updated);
+      subRef.current?.notifyPeers('ready_changed');
+    }
+  };
+
+  const handleKick = async (targetKey: string) => {
+    if (!room) return;
+    const updated = await kickChallengeParticipant(room.code, myKey, targetKey);
+    if (updated) {
+      setRoom(updated);
+      subRef.current?.notifyPeers('kicked');
+    }
+  };
+
+  const handleStartMatch = async () => {
+    if (!room) return;
+    setErrorMsg(null);
+    const res = await startChallengeCountdown(room.code, myKey);
+    if (res.error) {
+      setErrorMsg(res.error);
+    } else if (res.room) {
+      setRoom(res.room);
+      subRef.current?.notifyPeers('started');
+    }
+  };
+
+  const handleSelectAnswer = (qId: string, canonicalVal: string) => {
+    if (!room || room.status !== 'PLAYING') return;
+    const nextAnswers = { ...answers, [qId]: canonicalVal };
+    setAnswers(nextAnswers);
+    saveActiveChallengeSession({
+      code: room.code,
+      round: room.round,
+      profileKey: myKey,
+      answers: nextAnswers,
+      updatedAt: getSyncedNowMs(),
+    });
+    const answeredCount = Object.keys(nextAnswers).filter((k) => Boolean(nextAnswers[k])).length;
+    void updateParticipantProgress(room.code, myKey, answeredCount).then((updated) => {
+      if (updated) setRoom(updated);
+      subRef.current?.notifyPeers('progress');
+    });
+  };
+
+  const handleSubmitMatch = async (isTimeout = false) => {
+    if (!room) return;
+    if (!isTimeout) {
+      const answeredCount = Object.keys(answers).filter((k) => Boolean(answers[k])).length;
+      if (
+        answeredCount < room.questionCount &&
+        !confirm(
+          `أجبت على ${answeredCount} من ${room.questionCount} سؤال فقط. هل تريد تسليم إجاباتك الآن؟`
+        )
+      ) {
+        return;
+      }
+    }
+    setBusy(true);
+    try {
+      const updated = await gradeAndSubmitChallengeAttempt({
+        code: room.code,
+        profileKey: myKey,
+        answers,
+        withdrawn: false,
+      });
+      if (updated) {
+        setRoom(updated);
+        subRef.current?.notifyPeers('submitted');
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleLeaveOrWithdraw = async () => {
+    if (!room) {
+      onExit();
+      return;
+    }
+    if (
+      (room.status === 'PLAYING' || room.status === 'COUNTDOWN') &&
+      !confirm('لو خرجت الآن أثناء الامتحان هيتم تسجيلك كمنسحب. متأكد؟')
+    ) {
+      return;
+    }
+    await leaveChallengeRoom(room.code, myKey);
+    subRef.current?.notifyPeers('left');
+    clearActiveChallengeSession();
+    setRoom(null);
+    setAnswers({});
+    setShowReview(false);
+  };
+
+  const handleRematch = async () => {
+    if (!room) return;
+    setErrorMsg(null);
+    const res = await triggerChallengeRematch(room.code, myKey, allQuestions);
+    if (res.error) {
+      setErrorMsg(res.error);
+    } else if (res.room) {
+      setAnswers({});
+      setCurrentQIdx(0);
+      setShowReview(false);
+      autoSubmittedRoundRef.current = null;
+      recordedRoundRef.current = null;
+      setRoom(res.room);
+      subRef.current?.notifyPeers('rematch');
+    }
+  };
+
+  const handleSendInvite = async () => {
+    if (!room) return;
+    if (!inviteName.trim() || !inviteComm.trim()) {
+      alert('اكتب اسم الطالب ورقم لجنته لإرسال الدعوة');
+      return;
+    }
+    setSendingInvite(true);
+    try {
+      await sendChallengeInvitation({
+        targetName: inviteName.trim(),
+        targetCommittee: inviteComm.trim(),
+        fromName: identity.name,
+        fromCommittee: identity.committee,
+        roomCode: room.code,
+        subjectTitle: room.subjectTitle,
+        gradeTitle: room.gradeTitle,
+      });
+      setInviteName('');
+      setInviteComm('');
+      showToast('تم إرسال دعوة التحدي للطالب بنجاح 📨');
+    } finally {
+      setSendingInvite(false);
+    }
+  };
+
+  const myStats = useMemo(() => computeMyChallengeMetrics(history, myKey), [history, myKey]);
+
+  const inputClass =
+    'w-full p-2.5 sm:p-3 bg-[#0D0102] border border-[#FF4B4B]/30 text-white rounded-xl focus:outline-none focus:border-[#FF4B4B] placeholder:text-[#E8D6D6]/35 text-sm';
+
+  // ==================== VIEW 1: CHALLENGE RESULTS & PODIUM ====================
+  if (room && room.status === 'FINISHED') {
+    const standings = computeChallengeStandings(room);
+    const me = standings.find((s) => s.profileKey === myKey);
+    const iWon = me?.rank === 1 && me.phase !== 'WITHDRAWN';
+    const isHost = room.hostKey === myKey;
+
+    return (
+      <div className="w-full max-w-4xl mx-auto flex flex-col gap-5 py-3 px-1 sm:px-2 pb-safe text-right">
+        {iWon && <ConfettiBurst />}
+
+        <div className="relative red-glass-panel holo-border rounded-2xl p-5 sm:p-8 text-center space-y-4 overflow-hidden animate-pop-spring">
+          <div className="pointer-events-none hidden sm:block absolute -top-6 -left-6 w-28 h-28 animate-float-slow opacity-80">
+            <Glossy3DObject type="trophy" className="w-full h-full rotate-6" />
+          </div>
+
+          <span className="inline-block px-3.5 py-1 rounded-2xl bg-[#D90D0D]/30 border border-[#FF4B4B]/50 text-xs font-black text-white">
+            غرفة #{room.code} • الجولة {room.round}
+          </span>
+          <h1 className="text-2xl sm:text-4xl font-black text-white">
+            {iWon ? '🏆 مبروك! أنت بطل التحدي!' : '🏁 انتهى التحدي — الترتيب النهائي'}
+          </h1>
+          <p className="text-xs sm:text-sm text-[#E8D6D6]">
+            {room.subjectTitle} • {room.gradeTitle}
+          </p>
+
+          {/* Standings Table / Cards */}
+          <div className="space-y-2.5 text-right max-w-2xl mx-auto pt-2">
+            {standings.map((s) => {
+              const medal =
+                s.phase === 'WITHDRAWN'
+                  ? '🚫 منسحب'
+                  : s.rank === 1
+                    ? '🥇 الأول'
+                    : s.rank === 2
+                      ? '🥈 الثاني'
+                      : s.rank === 3
+                        ? '🥉 الثالث'
+                        : `#${s.rank} الرابع`;
+              const isMe = s.profileKey === myKey;
+
+              return (
+                <div
+                  key={s.profileKey}
+                  className={`rounded-2xl p-3.5 sm:p-4 border flex flex-wrap items-center justify-between gap-2 ${
+                    s.rank === 1 && s.phase !== 'WITHDRAWN'
+                      ? 'bg-[#D90D0D]/25 border-[#FF4B4B]/70 shadow-[0_0_24px_rgba(217,13,13,0.35)]'
+                      : isMe
+                        ? 'bg-[#2A0306]/85 border-[#FF4B4B]/45'
+                        : 'bg-[#2A0306]/45 border-[#FF4B4B]/20'
+                  }`}
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="px-2.5 py-1 rounded-xl bg-[#F4F0F0] text-[#8A0A0A] text-xs font-black shrink-0">
+                      {medal}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-sm sm:text-base font-black text-white truncate">
+                        {s.name} {isMe ? '(أنت)' : ''} {s.isHost ? '👑' : ''}
+                      </p>
+                      <p className="text-[11px] text-[#E8D6D6]/75 font-bold">لجنة #{s.committee}</p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-3 shrink-0">
+                    <span className="px-2.5 py-1 rounded-xl bg-[#0D0102] border border-[#FF4B4B]/25 text-xs font-black text-white">
+                      ⏱️ {formatClockMMSS(s.durationSeconds ?? 0)}
+                    </span>
+                    <span className="text-base sm:text-lg font-black text-white">
+                      {s.score ?? 0}/{s.maxScore ?? room.questionCount}
+                      <span className="text-xs text-[#E8D6D6]/75 mr-1">({s.percentage}%)</span>
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {errorMsg && (
+            <p className="text-xs font-black text-[#FF4B4B] bg-[#2A0306] p-2.5 rounded-xl">
+              {errorMsg}
+            </p>
+          )}
+
+          {/* Post-Match Actions */}
+          <div className="flex flex-wrap justify-center gap-3 pt-3">
+            {isHost ? (
+              <button
+                type="button"
+                onClick={handleRematch}
+                className="touch-press main-cta-btn shine-sweep px-6 py-3 text-sm font-black cursor-pointer"
+              >
+                🔄 تحدي جديد بنفس الغرفة (Rematch)
+              </button>
+            ) : (
+              <span className="px-4 py-2.5 rounded-xl bg-[#2A0306]/70 border border-[#FF4B4B]/25 text-xs font-bold text-[#E8D6D6]">
+                بانتظار الهوست لو هيبدأ Rematch...
+              </span>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setShowReview((v) => !v)}
+              className="touch-press px-5 py-3 rounded-2xl bg-[#2A0306] border border-[#FF4B4B]/40 text-white text-xs sm:text-sm font-black cursor-pointer"
+            >
+              {showReview ? 'إخفاء مراجعة الإجابات ▲' : '📖 مراجعة الإجابات الصحيحة ▼'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                clearActiveChallengeSession();
+                setRoom(null);
+              }}
+              className="touch-press px-5 py-3 rounded-2xl bg-[#0D0102] border border-[#FF4B4B]/30 text-[#E8D6D6] hover:text-white text-xs sm:text-sm font-black cursor-pointer"
+            >
+              خروج للساحة ←
+            </button>
+          </div>
+        </div>
+
+        {/* Review Answers (Only unlocked after match ends!) */}
+        {showReview && (
+          <div className="red-glass-panel rounded-2xl p-4 sm:p-6 space-y-3">
+            <h3 className="text-base sm:text-lg font-black text-white">
+              الإجابات الصحيحة وإجاباتك
+            </h3>
+            {room.questionsSnapshot.map((q, idx) => {
+              const myAns = answers[q.id];
+              const isCorrect =
+                Boolean(myAns) && myAns.trim() === (q.correctAnswer || '').trim();
+              return (
+                <div
+                  key={q.id}
+                  className="bg-[#2A0306]/50 border border-[#FF4B4B]/20 rounded-xl p-3.5 space-y-2"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-black text-[#FF4B4B]">سؤال {idx + 1}</span>
+                    <span
+                      className={`text-xs font-black ${
+                        isCorrect ? 'text-emerald-300' : 'text-[#FF4B4B]'
+                      }`}
+                    >
+                      {isCorrect ? '✓ إجابة صحيحة' : '✕ إجابة خاطئة / متروكة'}
+                    </span>
+                  </div>
+                  <p className="text-sm font-bold text-white">{q.text}</p>
+                  {q.type === 'MCQ' && q.options && (
+                    <p className="text-xs text-emerald-300 font-bold">
+                      الإجابة الصحيحة: {q.options[parseInt(q.correctAnswer, 10)] || q.correctAnswer}
+                    </p>
+                  )}
+                  {q.type === 'TF' && (
+                    <p className="text-xs text-emerald-300 font-bold">
+                      الإجابة الصحيحة: {q.correctAnswer === 'true' ? 'صح ✓' : 'خطأ ✕'}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // ==================== VIEW 2: UNIFIED 5-SECOND COUNTDOWN ====================
+  if (room && room.status === 'COUNTDOWN') {
+    const remainingSec = Math.max(
+      1,
+      Math.ceil(((room.startedAtMs || nowMs) - nowMs) / 1000)
+    );
+    return (
+      <div className="w-full max-w-xl mx-auto py-10 px-3 text-center">
+        <div className="red-glass-panel holo-border rounded-2xl p-8 sm:p-12 space-y-5 animate-pop-spring">
+          <p className="text-sm font-bold text-[#E8D6D6]">استعد! يبدأ التحدي الآن...</p>
+          <div className="text-7xl sm:text-8xl font-black text-white drop-shadow-[0_0_35px_rgba(255,75,75,0.85)] animate-pulse">
+            {remainingSec}
+          </div>
+          <p className="text-xs text-[#E8D6D6]/80">
+            {room.subjectTitle} • {room.questionCount} سؤال • {Math.round(room.durationSeconds / 60)} دقيقة
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  // ==================== VIEW 3: LIVE MULTIPLAYER MATCH ====================
+  if (room && room.status === 'PLAYING') {
+    const me = room.participants.find((p) => p.profileKey === myKey);
+    const totalQ = room.questionsSnapshot.length;
+    const currentQ = room.questionsSnapshot[Math.min(currentQIdx, Math.max(0, totalQ - 1))];
+    const remainingSeconds = Math.max(
+      0,
+      Math.floor(((room.endsAtMs || nowMs) - nowMs) / 1000)
+    );
+    const isUrgent = remainingSeconds <= 30;
+    const answeredCount = Object.keys(answers).filter((k) => Boolean(answers[k])).length;
+
+    return (
+      <div className="w-full max-w-4xl mx-auto flex flex-col gap-4 py-2 px-1 sm:px-2 pb-safe text-right">
+        {/* Live Competitors Status & Server-Synced Timer */}
+        <div className="red-glass-panel holo-border rounded-2xl p-3.5 sm:p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="px-2.5 py-1 rounded-xl bg-[#2A0306] border border-[#FF4B4B]/35 text-xs font-black text-white">
+                غرفة #{room.code}
+              </span>
+              <span className="text-xs sm:text-sm font-black text-[#E8D6D6] truncate max-w-[180px] sm:max-w-none">
+                {room.subjectTitle}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span
+                className={`px-3.5 py-1.5 rounded-xl font-mono text-sm sm:text-base font-black border ${
+                  isUrgent
+                    ? 'bg-[#D90D0D] border-white/40 text-white animate-pulse'
+                    : 'bg-[#0D0102] border-[#FF4B4B]/40 text-white'
+                }`}
+              >
+                ⏱️ {formatClockMMSS(remainingSeconds)}
+              </span>
+              <button
+                type="button"
+                onClick={handleLeaveOrWithdraw}
+                className="px-3 py-1.5 rounded-xl bg-[#2A0306] border border-[#FF4B4B]/30 text-xs font-black text-[#FF4B4B] hover:text-white cursor-pointer"
+              >
+                انسحاب
+              </button>
+            </div>
+          </div>
+
+          {/* Competitors Progress Bars (NO scores or answers leaked!) */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {room.participants.map((p) => {
+              const pCount =
+                p.profileKey === myKey ? answeredCount : Math.min(p.answeredCount, totalQ);
+              const pct = totalQ > 0 ? Math.round((pCount / totalQ) * 100) : 0;
+              const phaseBadge =
+                p.phase === 'FINISHED'
+                  ? '🏁 انتهى'
+                  : p.phase === 'WITHDRAWN'
+                    ? '🚫 منسحب'
+                    : '🟣 يحل';
+
+              return (
+                <div
+                  key={p.profileKey}
+                  className={`rounded-xl p-2.5 border text-xs space-y-1.5 ${
+                    p.profileKey === myKey
+                      ? 'bg-[#D90D0D]/20 border-[#FF4B4B]/60'
+                      : 'bg-[#0D0102]/70 border-[#FF4B4B]/20'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="font-black text-white truncate">
+                      {p.isOnline ? '🟢' : '🔴'} {p.name}
+                    </span>
+                    <span className="text-[10px] font-bold text-[#E8D6D6] shrink-0">
+                      {phaseBadge}
+                    </span>
+                  </div>
+                  <div className="w-full h-1.5 rounded-full bg-[#2A0306] overflow-hidden">
+                    <div
+                      className="h-full bg-gradient-to-r from-[#D90D0D] to-[#FF4B4B] transition-all duration-300"
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                  <p className="text-[10px] text-[#E8D6D6]/80 font-bold">
+                    أجاب {pCount} / {totalQ}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Early Finisher Waiting Screen */}
+        {me && (me.phase === 'FINISHED' || me.phase === 'WITHDRAWN') ? (
+          <div className="red-glass-panel holo-border rounded-2xl p-7 sm:p-10 text-center space-y-4">
+            <div className="text-4xl">🏁</div>
+            <h2 className="text-xl sm:text-2xl font-black text-white">
+              تم تسجيل إجاباتك في {formatClockMMSS(me.durationSeconds ?? 0)}!
+            </h2>
+            <p className="text-xs sm:text-sm text-[#E8D6D6]/85 max-w-md mx-auto">
+              بانتظار انتهاء باقي المنافسين أو انتهاء الوقت لإعلان الترتيب النهائي وكشف الإجابات الصحيحة لضمان نزاهة التحدي.
+            </p>
+          </div>
+        ) : (
+          currentQ && (
+            <div className="red-glass-panel rounded-2xl p-4 sm:p-6 space-y-5">
+              {/* Question Navigator Pills */}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#FF4B4B]/20 pb-3">
+                <span className="text-xs sm:text-sm font-black text-white">
+                  سؤال {currentQIdx + 1} من {totalQ}
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {room.questionsSnapshot.map((qItem, idx) => {
+                    const isAns = Boolean(answers[qItem.id]);
+                    const isCur = idx === currentQIdx;
+                    return (
+                      <button
+                        key={qItem.id}
+                        type="button"
+                        onClick={() => setCurrentQIdx(idx)}
+                        className={`w-7 h-7 rounded-lg text-[11px] font-black cursor-pointer transition-all ${
+                          isCur
+                            ? 'bg-[#F4F0F0] text-[#8A0A0A] scale-110'
+                            : isAns
+                              ? 'bg-[#D90D0D] text-white'
+                              : 'bg-[#2A0306] border border-[#FF4B4B]/25 text-[#E8D6D6]'
+                        }`}
+                      >
+                        {idx + 1}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Question Body */}
+              <h3 className="text-base sm:text-xl font-black text-white leading-relaxed">
+                {currentQ.text}
+              </h3>
+
+              {/* Randomized Options Per User */}
+              {currentQ.type === 'MCQ' && currentQ.options && (
+                <div className="space-y-2.5">
+                  {buildUserDisplayOptions(currentQ, myKey, room.code, room.round).map(
+                    (opt, dispIdx) => {
+                      const valStr = String(opt.originalIndex);
+                      const isPicked = answers[currentQ.id] === valStr;
+                      return (
+                        <button
+                          key={dispIdx}
+                          type="button"
+                          onClick={() => handleSelectAnswer(currentQ.id, valStr)}
+                          className={`touch-press w-full text-right p-3.5 sm:p-4 rounded-2xl border font-bold text-sm sm:text-base flex items-center gap-3 cursor-pointer transition-all ${
+                            isPicked
+                              ? 'bg-[#F4F0F0] text-[#8A0A0A] border-white shadow-[0_0_20px_rgba(255,75,75,0.45)]'
+                              : 'bg-[#2A0306]/60 hover:bg-[#6E0508]/50 border-[#FF4B4B]/25 text-white'
+                          }`}
+                        >
+                          <span
+                            className={`w-7 h-7 rounded-xl flex items-center justify-center text-xs font-black shrink-0 ${
+                              isPicked
+                                ? 'bg-[#8A0A0A] text-white'
+                                : 'bg-[#0D0102] text-[#FF4B4B]'
+                            }`}
+                          >
+                            {dispIdx + 1}
+                          </span>
+                          <span className="flex-1">{opt.label}</span>
+                        </button>
+                      );
+                    }
+                  )}
+                </div>
+              )}
+
+              {currentQ.type === 'TF' && (
+                <div className="grid grid-cols-2 gap-3">
+                  {[
+                    { val: 'true', label: 'صح ✓' },
+                    { val: 'false', label: 'خطأ ✕' },
+                  ].map((opt) => {
+                    const isPicked = answers[currentQ.id] === opt.val;
+                    return (
+                      <button
+                        key={opt.val}
+                        type="button"
+                        onClick={() => handleSelectAnswer(currentQ.id, opt.val)}
+                        className={`touch-press p-4 rounded-2xl border font-black text-base cursor-pointer transition-all ${
+                          isPicked
+                            ? 'bg-[#F4F0F0] text-[#8A0A0A] border-white shadow-[0_0_20px_rgba(255,75,75,0.45)]'
+                            : 'bg-[#2A0306]/60 border-[#FF4B4B]/25 text-white'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {currentQ.type === 'ESSAY' && (
+                <textarea
+                  value={answers[currentQ.id] || ''}
+                  onChange={(e) => handleSelectAnswer(currentQ.id, e.target.value)}
+                  className={`${inputClass} h-28`}
+                  placeholder="اكتب إجابتك هنا..."
+                />
+              )}
+
+              {/* Navigation & Submit */}
+              <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-[#FF4B4B]/15">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={currentQIdx === 0}
+                    onClick={() => setCurrentQIdx((i) => Math.max(0, i - 1))}
+                    className="px-4 py-2.5 rounded-xl bg-[#2A0306] border border-[#FF4B4B]/30 text-white text-xs font-black disabled:opacity-40 cursor-pointer"
+                  >
+                    → السابق
+                  </button>
+                  <button
+                    type="button"
+                    disabled={currentQIdx >= totalQ - 1}
+                    onClick={() => setCurrentQIdx((i) => Math.min(totalQ - 1, i + 1))}
+                    className="px-4 py-2.5 rounded-xl bg-[#2A0306] border border-[#FF4B4B]/30 text-white text-xs font-black disabled:opacity-40 cursor-pointer"
+                  >
+                    التالي ←
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void handleSubmitMatch(false)}
+                  className="touch-press main-cta-btn shine-sweep px-6 py-3 text-xs sm:text-sm font-black cursor-pointer"
+                >
+                  🏁 تسليم إجاباتي ({answeredCount}/{totalQ})
+                </button>
+              </div>
+            </div>
+          )
+        )}
+      </div>
+    );
+  }
+
+  // ==================== VIEW 4: ROOM LOBBY (WAITING / READY / KICK / INVITE) ====================
+  if (room && room.status === 'LOBBY') {
+    const isHost = room.hostKey === myKey;
+    const me = room.participants.find((p) => p.profileKey === myKey);
+    const allReady =
+      room.participants.length >= 2 && room.participants.every((p) => p.phase === 'READY');
+    const inviteUrl =
+      typeof window !== 'undefined'
+        ? `${window.location.origin}/?challenge=${room.code}`
+        : `https://the-exam-six.vercel.app/?challenge=${room.code}`;
+
+    return (
+      <div className="w-full max-w-4xl mx-auto flex flex-col gap-5 py-2 px-1 sm:px-2 pb-safe text-right">
+        {infoToast && (
+          <div className="px-4 py-3 rounded-xl bg-[#D90D0D]/30 border border-[#FF4B4B]/60 text-white text-xs font-black">
+            {infoToast}
+          </div>
+        )}
+
+        {/* Room Code & Share Card */}
+        <div className="red-glass-panel holo-border rounded-2xl p-5 sm:p-7 space-y-5 animate-pop-spring">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <span className="px-2.5 py-0.5 rounded-xl bg-[#D90D0D]/30 border border-[#FF4B4B]/50 text-[11px] font-black text-white">
+                🔒 غرفة تحدي خاصة • الجولة {room.round}
+              </span>
+              <h2 className="text-xl sm:text-3xl font-black text-white mt-2">
+                {room.subjectTitle}
+              </h2>
+              <p className="text-xs text-[#E8D6D6]/85 font-bold mt-1">
+                {room.gradeTitle} • {room.questionCount} سؤال • {Math.round(room.durationSeconds / 60)} دقيقة • صعوبة:{' '}
+                {DIFF_LABELS[room.difficulty]}
+              </p>
+            </div>
+
+            <div className="bg-[#0D0102] border border-[#FF4B4B]/50 rounded-2xl px-5 py-3 text-center shadow-[0_0_24px_rgba(217,13,13,0.4)]">
+              <span className="text-[10px] font-bold text-[#E8D6D6]/75 block">كود الغرفة</span>
+              <span className="text-2xl sm:text-3xl font-black tracking-[0.22em] text-white font-mono">
+                {room.code}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                void navigator.clipboard?.writeText(room.code);
+                showToast('تم نسخ كود الغرفة 📋');
+              }}
+              className="px-4 py-2 rounded-xl bg-[#F4F0F0] text-[#8A0A0A] text-xs font-black cursor-pointer"
+            >
+              📋 نسخ الكود
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                void navigator.clipboard?.writeText(inviteUrl);
+                showToast('تم نسخ رابط الدعوة المباشر 🔗');
+              }}
+              className="px-4 py-2 rounded-xl bg-[#2A0306] border border-[#FF4B4B]/35 text-white text-xs font-black cursor-pointer"
+            >
+              🔗 نسخ رابط الانضمام
+            </button>
+            <a
+              href={`https://wa.me/?text=${encodeURIComponent(
+                `تحداني في امتحان ${room.subjectTitle} على EXAM COMMUNITY! كود الغرفة: ${room.code}\n${inviteUrl}`
+              )}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-4 py-2 rounded-xl bg-[#2A0306] border border-[#FF4B4B]/35 text-white text-xs font-black"
+            >
+              💬 مشاركة واتساب
+            </a>
+          </div>
+        </div>
+
+        {/* Participants Grid */}
+        <div className="red-glass-panel rounded-2xl p-4 sm:p-6 space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="text-base sm:text-lg font-black text-white">
+              المشاركون في الغرفة ({room.participants.length} / {room.maxPlayers})
+            </h3>
+            <span className="text-xs font-bold text-[#E8D6D6]/80">
+              {allReady ? '✦ الجميع مستعد للبدء!' : 'بانتظار ضغط الجميع على "مستعد"'}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {room.participants.map((p) => {
+              const isMe = p.profileKey === myKey;
+              return (
+                <div
+                  key={p.profileKey}
+                  className={`rounded-2xl p-3.5 border flex items-center justify-between gap-3 ${
+                    p.phase === 'READY'
+                      ? 'bg-[#D90D0D]/20 border-[#FF4B4B]/60'
+                      : 'bg-[#2A0306]/55 border-[#FF4B4B]/25'
+                  }`}
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-10 h-10 rounded-xl bg-[#F4F0F0] text-[#8A0A0A] flex items-center justify-center font-black text-sm shrink-0">
+                      {p.name.slice(0, 2)}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-black text-white truncate">
+                        {p.name} {isMe ? '(أنت)' : ''} {p.isHost ? '👑 Host' : ''}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold">
+                        <span>{p.isOnline ? '🟢 Online' : '🔴 Offline'}</span>
+                        <span>{p.phase === 'READY' ? '🔵 Ready' : '🟡 Waiting'}</span>
+                        <span className="text-[#E8D6D6]/70">#{p.committee}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {isHost && !p.isHost && (
+                    <button
+                      type="button"
+                      onClick={() => void handleKick(p.profileKey)}
+                      className="px-2.5 py-1 rounded-xl bg-[#0D0102] border border-[#FF4B4B]/40 text-[#FF4B4B] hover:text-white text-xs font-black cursor-pointer shrink-0"
+                    >
+                      طرد ✕
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {errorMsg && (
+            <p className="text-xs font-black text-[#FF4B4B] bg-[#2A0306] p-3 rounded-xl">
+              {errorMsg}
+            </p>
+          )}
+
+          {/* Lobby Controls */}
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#FF4B4B]/20">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={handleToggleReady}
+                className={`touch-press px-5 py-3 rounded-2xl text-xs sm:text-sm font-black cursor-pointer transition-all ${
+                  me?.phase === 'READY'
+                    ? 'bg-emerald-950/60 border border-emerald-400 text-emerald-300'
+                    : 'bg-[#F4F0F0] text-[#8A0A0A] shadow-[0_0_16px_rgba(255,75,75,0.4)]'
+                }`}
+              >
+                {me?.phase === 'READY' ? '🔵 مستعد للامتحان (إلغاء)' : '🔵 أعلن استعدادي الآن'}
+              </button>
+
+              {isHost && (
+                <button
+                  type="button"
+                  disabled={!allReady}
+                  onClick={handleStartMatch}
+                  className="touch-press main-cta-btn shine-sweep px-6 py-3 text-xs sm:text-sm font-black cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  ⚔️ بدء التحدي للجميع ←
+                </button>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={handleLeaveOrWithdraw}
+              className="px-4 py-2.5 rounded-xl bg-[#0D0102] border border-[#FF4B4B]/30 text-xs font-black text-[#FF4B4B] hover:text-white cursor-pointer"
+            >
+              مغادرة الغرفة
+            </button>
+          </div>
+        </div>
+
+        {/* Send Direct Notification Invitation */}
+        <div className="red-glass-panel rounded-2xl p-4 sm:p-5 space-y-3">
+          <h4 className="text-sm font-black text-white">📨 دعوة طالب مباشر بإشعار</h4>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <input
+              type="text"
+              value={inviteName}
+              onChange={(e) => setInviteName(e.target.value)}
+              className={inputClass}
+              placeholder="اسم الطالب المدعو"
+            />
+            <input
+              type="text"
+              inputMode="numeric"
+              value={inviteComm}
+              onChange={(e) => setInviteComm(e.target.value)}
+              className={inputClass}
+              placeholder="رقم لجنته"
+            />
+            <button
+              type="button"
+              disabled={sendingInvite}
+              onClick={handleSendInvite}
+              className="px-4 py-2.5 rounded-xl bg-[#F4F0F0] text-[#8A0A0A] text-xs font-black cursor-pointer"
+            >
+              {sendingInvite ? 'جاري الإرسال...' : 'إرسال دعوة التحدي 📨'}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ==================== VIEW 5: CHALLENGE HUB (CREATE / JOIN / STATS / LEADERBOARD) ====================
+  return (
+    <div className="w-full max-w-4xl mx-auto flex flex-col gap-5 py-2 px-1 sm:px-2 pb-safe text-right">
+      {/* Top Bar */}
+      <div className="red-glass-panel holo-border rounded-2xl p-4 sm:p-6 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <span className="w-11 h-11 rounded-2xl bg-[#F4F0F0] text-[#8A0A0A] flex items-center justify-center text-xl font-black shadow-[0_0_20px_rgba(255,75,75,0.4)]">
+            ⚔️
+          </span>
+          <div>
+            <h1 className="text-lg sm:text-2xl font-black text-white">ساحة تحدي الأصدقاء</h1>
+            <p className="text-xs text-[#E8D6D6]/80 font-bold">
+              نافس 2 إلى 4 طلاب في نفس الامتحان مباشرة
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={onExit}
+          className="touch-press px-4 py-2 rounded-2xl bg-[#2A0306] hover:bg-[#D90D0D] border border-[#FF4B4B]/35 text-white text-xs sm:text-sm font-black cursor-pointer"
+        >
+          ← الرئيسية
+        </button>
+      </div>
+
+      {/* Sub-navigation Tabs */}
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => setHubTab('arena')}
+          className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-black cursor-pointer ${
+            hubTab === 'arena'
+              ? 'bg-[#F4F0F0] text-[#8A0A0A]'
+              : 'bg-[#2A0306]/80 border border-[#FF4B4B]/25 text-[#E8D6D6]'
+          }`}
+        >
+          🏟️ إنشاء / انضمام لغرفة
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setHubTab('stats');
+            void fetchChallengeLeaderboard().then(setLeaderboard);
+          }}
+          className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-black cursor-pointer ${
+            hubTab === 'stats'
+              ? 'bg-[#F4F0F0] text-[#8A0A0A]'
+              : 'bg-[#2A0306]/80 border border-[#FF4B4B]/25 text-[#E8D6D6]'
+          }`}
+        >
+          🏆 المتصدرين والسجل والإحصائيات
+        </button>
+      </div>
+
+      {errorMsg && (
+        <div className="px-4 py-3 rounded-xl bg-[#D90D0D]/25 border border-[#FF4B4B]/60 text-white text-xs sm:text-sm font-black">
+          {errorMsg}
+        </div>
+      )}
+
+      {hubTab === 'arena' ? (
+        <div className="space-y-5">
+          {/* Pending Invitations Inbox */}
+          {invitations.length > 0 && (
+            <div className="red-glass-panel holo-border rounded-2xl p-4 space-y-3">
+              <h3 className="text-sm font-black text-white">📨 دعوات تحدي موجهة لك</h3>
+              {invitations.map((inv) => (
+                <div
+                  key={inv.id}
+                  className="bg-[#2A0306]/70 border border-[#FF4B4B]/40 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2"
+                >
+                  <div className="text-xs space-y-0.5">
+                    <p className="font-black text-white">
+                      دعوة من {inv.fromName} (#{inv.fromCommittee})
+                    </p>
+                    <p className="text-[#E8D6D6]/85">
+                      {inv.subjectTitle} • كود: <span className="font-mono font-black">{inv.roomCode}</span>
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void dismissChallengeInvitation(myKey, inv.id).then(setInvitations);
+                        void handleJoinByCode(inv.roomCode);
+                      }}
+                      className="px-3.5 py-1.5 rounded-xl bg-[#F4F0F0] text-[#8A0A0A] text-xs font-black cursor-pointer"
+                    >
+                      قبول ودخول ←
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void dismissChallengeInvitation(myKey, inv.id).then(setInvitations)
+                      }
+                      className="px-2.5 py-1.5 rounded-xl bg-[#0D0102] text-[#E8D6D6] text-xs font-bold cursor-pointer"
+                    >
+                      تجاهل
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Join By 6-Digit Code Card */}
+          <div className="red-glass-panel rounded-2xl p-4 sm:p-6 space-y-3">
+            <h2 className="text-base sm:text-lg font-black text-white">
+              🔑 الانضمام لغرفة تحدي بكود
+            </h2>
+            <div className="flex flex-col sm:flex-row gap-2.5">
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={6}
+                value={joinCodeInput}
+                onChange={(e) => setJoinCodeInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                className={`${inputClass} text-center font-mono text-lg tracking-[0.25em] sm:w-56`}
+                placeholder="000000"
+              />
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void handleJoinByCode()}
+                className="touch-press main-cta-btn shine-sweep flex-1 py-3 text-sm font-black cursor-pointer"
+              >
+                انضمام للغرفة الآن ←
+              </button>
+            </div>
+          </div>
+
+          {/* Create Challenge Room Card */}
+          <div className="red-glass-panel rounded-2xl p-4 sm:p-6 space-y-4">
+            <h2 className="text-base sm:text-lg font-black text-white">
+              👑 إنشاء غرفة تحدي جديدة (Host)
+            </h2>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-[#E8D6D6] mb-1">
+                  عدد المشاركين (شامل الهوست)
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  {([2, 3, 4] as const).map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() => setMaxPlayers(n)}
+                      className={`py-2.5 rounded-xl text-xs font-black cursor-pointer ${
+                        maxPlayers === n
+                          ? 'bg-[#F4F0F0] text-[#8A0A0A]'
+                          : 'bg-[#0D0102] border border-[#FF4B4B]/25 text-white'
+                      }`}
+                    >
+                      {n} طلاب
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[#E8D6D6] mb-1">الصف الدراسي</label>
+                <select
+                  value={createGrade}
+                  onChange={(e) => {
+                    setCreateGrade(e.target.value as Grade);
+                    setCreateSubject('ALL');
+                  }}
+                  className={inputClass}
+                >
+                  {(['1', '2', '3'] as Grade[]).map((g) => (
+                    <option key={g} value={g}>
+                      {GRADE_LABELS[g]} ({allQuestions[g]?.length || 0} سؤال)
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[#E8D6D6] mb-1">المادة</label>
+                <select
+                  value={createSubject}
+                  onChange={(e) => setCreateSubject(e.target.value as Subject | 'ALL')}
+                  className={inputClass}
+                >
+                  <option value="ALL">كل مواد الصف</option>
+                  {createSubjectsList.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.title}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[#E8D6D6] mb-1">الدروس / التركيز</label>
+                <select
+                  value={createLessonFilter}
+                  onChange={(e) => setCreateLessonFilter(e.target.value as 'ALL' | 'IMPORTANT')}
+                  className={inputClass}
+                >
+                  <option value="ALL">كل الدروس وبنك الأسئلة</option>
+                  <option value="IMPORTANT">الأسئلة الهامة فقط ⭐</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[#E8D6D6] mb-1">مستوى الصعوبة</label>
+                <select
+                  value={createDifficulty}
+                  onChange={(e) => setCreateDifficulty(e.target.value as ChallengeDifficulty)}
+                  className={inputClass}
+                >
+                  <option value="easy">سهل</option>
+                  <option value="medium">متوازن</option>
+                  <option value="hard">صعب (تحدي)</option>
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-xs font-bold text-[#E8D6D6] mb-1">الأسئلة</label>
+                  <select
+                    value={createCount}
+                    onChange={(e) => setCreateCount(+e.target.value)}
+                    className={inputClass}
+                  >
+                    {[5, 10, 15, 20, 30].map((c) => (
+                      <option key={c} value={c}>
+                        {c} سؤال
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-[#E8D6D6] mb-1">المدة</label>
+                  <select
+                    value={createDurationMin}
+                    onChange={(e) => setCreateDurationMin(+e.target.value)}
+                    className={inputClass}
+                  >
+                    {[2, 5, 10, 15, 20].map((m) => (
+                      <option key={m} value={m}>
+                        {m} د
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              disabled={busy}
+              onClick={handleCreateRoom}
+              className="touch-press main-cta-btn shine-sweep w-full py-3.5 text-sm sm:text-base font-black cursor-pointer"
+            >
+              {busy ? 'جاري إنشاء الغرفة...' : '⚔️ إنشاء غرفة التحدي وتوليد الكود ←'}
+            </button>
+          </div>
+        </div>
+      ) : (
+        /* ==================== STATS, H2H, LEADERBOARD & HISTORY ==================== */
+        <div className="space-y-5">
+          {/* My Challenge Metrics */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="red-glass-panel rounded-2xl p-4 space-y-1">
+              <span className="text-[11px] font-bold text-[#E8D6D6]/75">نسبة الفوز (Win Rate)</span>
+              <div className="text-2xl font-black text-white">{myStats.winRate}%</div>
+              <span className="text-[11px] font-bold text-emerald-300">
+                فزت في {myStats.wins} من {myStats.matches}
+              </span>
+            </div>
+            <div className="red-glass-panel rounded-2xl p-4 space-y-1">
+              <span className="text-[11px] font-bold text-[#E8D6D6]/75">سلسلة الفوز (Streak)</span>
+              <div className="text-2xl font-black text-[#FF4B4B]">🔥 {myStats.currentStreak}</div>
+              <span className="text-[11px] font-bold text-[#E8D6D6]/80">
+                أفضل سلسلة: {myStats.bestStreak}
+              </span>
+            </div>
+            <div className="red-glass-panel rounded-2xl p-4 space-y-1">
+              <span className="text-[11px] font-bold text-[#E8D6D6]/75">معدل الدرجات</span>
+              <div className="text-2xl font-black text-white">{myStats.avgPct}%</div>
+              <span className="text-[11px] font-bold text-[#E8D6D6]/80">في كل التحديات</span>
+            </div>
+            <div className="red-glass-panel rounded-2xl p-4 space-y-1">
+              <span className="text-[11px] font-bold text-[#E8D6D6]/75">المواجهات المباشرة</span>
+              <div className="text-2xl font-black text-white">{myStats.headToHead.length}</div>
+              <span className="text-[11px] font-bold text-[#E8D6D6]/80">منافس واجهته</span>
+            </div>
+          </div>
+
+          {/* Head to Head */}
+          {myStats.headToHead.length > 0 && (
+            <div className="red-glass-panel rounded-2xl p-4 sm:p-5 space-y-3">
+              <h3 className="text-sm sm:text-base font-black text-white">
+                ⚔️ سجل المواجهات المباشرة (Head-to-Head)
+              </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {myStats.headToHead.map((h) => (
+                  <div
+                    key={h.opponentKey}
+                    className="bg-[#2A0306]/55 border border-[#FF4B4B]/25 rounded-xl p-3 flex items-center justify-between gap-2"
+                  >
+                    <div>
+                      <p className="text-sm font-black text-white">{h.opponentName}</p>
+                      <p className="text-[11px] text-[#E8D6D6]/70">
+                        لجنة #{h.opponentCommittee} • {h.matches} مواجهة
+                      </p>
+                    </div>
+                    <div className="text-xs font-black">
+                      <span className="text-emerald-300">فزت {h.myWins}</span>
+                      {' • '}
+                      <span className="text-[#FF4B4B]">خسرت {h.theirWins}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Global Challenge Leaderboard */}
+          <div className="red-glass-panel rounded-2xl p-4 sm:p-5 space-y-3">
+            <h3 className="text-sm sm:text-base font-black text-white">
+              🏆 جدول المتصدرين في التحديات (Leaderboard)
+            </h3>
+            {leaderboard.length === 0 ? (
+              <p className="text-xs text-[#E8D6D6]/65 py-4 text-center">
+                لم تُسجل تحديات مكتملة في لوحة الصدارة بعد.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {leaderboard.slice(0, 15).map((row, idx) => (
+                  <div
+                    key={row.profileKey}
+                    className="bg-[#2A0306]/45 border border-[#FF4B4B]/20 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs sm:text-sm"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="font-black text-white w-7">
+                        {idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`}
+                      </span>
+                      <span className="font-black text-white truncate">{row.name}</span>
+                      <span className="text-[11px] text-[#E8D6D6]/70">#{row.committee}</span>
+                    </div>
+                    <div className="flex items-center gap-3 text-xs font-black shrink-0">
+                      <span className="text-emerald-300">{row.wins} فوز</span>
+                      <span className="text-[#E8D6D6]">{row.winRate}%</span>
+                      <span className="text-[#FF4B4B]">🔥 {row.bestStreak}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Challenge History */}
+          <div className="red-glass-panel rounded-2xl p-4 sm:p-5 space-y-3">
+            <h3 className="text-sm sm:text-base font-black text-white">
+              📜 سجل تحدياتك السابقة ({history.length})
+            </h3>
+            {history.length === 0 ? (
+              <p className="text-xs text-[#E8D6D6]/65 py-4 text-center">
+                لم تخض أي تحدي مع الأصدقاء بعد.
+              </p>
+            ) : (
+              <div className="space-y-2.5">
+                {history.map((h) => (
+                  <div
+                    key={h.id}
+                    className="bg-[#2A0306]/45 border border-[#FF4B4B]/20 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className="px-2 py-0.5 rounded-lg bg-[#F4F0F0] text-[#8A0A0A] font-black">
+                          المركز #{h.myRank}
+                        </span>
+                        <span className="font-black text-white text-sm">{h.subjectTitle}</span>
+                      </div>
+                      <p className="text-[#E8D6D6]/75">
+                        غرفة #{h.roomCode} • {h.totalPlayers} مشاركين • ⏱️{' '}
+                        {formatDurationAr(h.myDurationSeconds)}
+                      </p>
+                    </div>
+                    <div className="text-left font-black text-white text-sm">
+                      {h.myScore}/{h.maxScore}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default ChallengeHub;

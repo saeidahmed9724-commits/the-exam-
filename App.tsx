@@ -238,7 +238,6 @@ const App: React.FC = () => {
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
   const isRegistrationsRoute = hashPath === 'registrations' || hashPath.startsWith('registrations/');
-  const isQuizMiniRoute = hashPath === 'quiz-mini';
   const registrationsKey = hashPath.startsWith('registrations/')
     ? decodeURIComponent(hashPath.slice('registrations/'.length))
     : undefined;
@@ -1123,23 +1122,6 @@ const App: React.FC = () => {
     return (
       <Suspense fallback={<LoadingSpinner />}>
         <RegistrationsView accessKey={registrationsKey} />
-      </Suspense>
-    );
-  }
-
-  if (isQuizMiniRoute && !studentModeration?.isBanned) {
-    return (
-      <Suspense fallback={<LoadingSpinner />}>
-        <QuizAnswersView
-          quizzes={quizzes}
-          onBack={() => {
-            window.location.hash = '';
-            setStep(AppStep.QUIZ_ANSWERS);
-          }}
-          initialGrade={selectedGrade}
-          initialBranch={selectedBranch}
-          compact
-        />
       </Suspense>
     );
   }

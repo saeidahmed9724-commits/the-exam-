@@ -93,7 +93,6 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
   const [busy, setBusy] = useState(false);
 
   // Create room form state
-  const [maxPlayers, setMaxPlayers] = useState<2 | 3 | 4>(2);
   const availableGradesForBank = useMemo(() => {
     const grades: Grade[] = ['2', '1', '3'];
     return grades.filter((g) => (allQuestions[g]?.length || 0) >= 2);
@@ -302,7 +301,7 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
 
       const res = await createChallengeRoom({
         hostIdentity: identity,
-        maxPlayers,
+        maxPlayers: 4,
         grade: createGrade,
         gradeTitle,
         subjectId: createSubject,
@@ -1011,7 +1010,7 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
         <div className="red-glass-panel rounded-2xl p-4 sm:p-6 space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="text-base sm:text-lg font-black text-white">
-              المشاركون في الغرفة ({room.participants.length} / {room.maxPlayers})
+              المشاركون في الغرفة ({room.participants.length})
             </h3>
             <span className="text-xs font-bold text-[#E8D6D6]/80">
               {allReady ? '✦ الجميع مستعد للبدء!' : 'بانتظار ضغط الجميع على "مستعد"'}
@@ -1148,7 +1147,7 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
           <div>
             <h1 className="text-lg sm:text-2xl font-black text-white">ساحة تحدي الأصدقاء</h1>
             <p className="text-xs text-[#E8D6D6]/80 font-bold">
-              نافس 2 إلى 4 طلاب في نفس الامتحان مباشرة
+              نافس أصدقاءك في نفس الامتحان مباشرة حسب المشاركين في الغرفة
             </p>
           </div>
         </div>
@@ -1274,29 +1273,7 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
               👑 إنشاء غرفة تحدي جديدة (Host)
             </h2>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              <div>
-                <label className="block text-xs font-bold text-[#E8D6D6] mb-1">
-                  عدد المشاركين (شامل الهوست)
-                </label>
-                <div className="grid grid-cols-3 gap-2">
-                  {([2, 3, 4] as const).map((n) => (
-                    <button
-                      key={n}
-                      type="button"
-                      onClick={() => setMaxPlayers(n)}
-                      className={`py-2.5 rounded-xl text-xs font-black cursor-pointer ${
-                        maxPlayers === n
-                          ? 'bg-[#F4F0F0] text-[#8A0A0A]'
-                          : 'bg-[#0D0102] border border-[#FF4B4B]/25 text-white'
-                      }`}
-                    >
-                      {n} طلاب
-                    </button>
-                  ))}
-                </div>
-              </div>
-
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-bold text-[#E8D6D6] mb-1">الصف الدراسي</label>
                 <select

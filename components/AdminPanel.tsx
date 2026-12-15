@@ -5,9 +5,12 @@ import {
   CalendarEventItem,
   ExamConfig,
   Grade,
+  Grade3Branch,
   NotificationLevel,
   Question,
   QuestionType,
+  QuizAnswerEntry,
+  QuizItem,
   SiteSettings,
   StudentProfileData,
   StudyResourceItem,
@@ -20,7 +23,8 @@ import {
   formatEventTimeAr,
   getTodayYYYYMMDD,
 } from '../services/calendarService';
-import { DEFAULT_SITE_SETTINGS, getSubjectsForGrade } from '../services/siteSettings';
+import { DEFAULT_SITE_SETTINGS, getSubjectsForGrade, GRADE3_BRANCHES } from '../services/siteSettings';
+import { parseQuickQuizText } from '../services/quizAnswersService';
 import { uploadStudyFile } from '../services/resourceService';
 import {
   broadcastNotification,
@@ -56,12 +60,14 @@ interface AdminPanelProps {
   onUpdateStudyResources: (next: StudyResourceItem[]) => void;
   calendarEvents: CalendarEventItem[];
   onUpdateCalendarEvents: (next: CalendarEventItem[]) => void;
+  quizzes: QuizItem[];
+  onUpdateQuizzes: (next: QuizItem[]) => void;
   notifications: AppNotification[];
   onNotificationsChange: (next: AppNotification[]) => void;
   onClose: () => void;
 }
 
-type AdminTab = 'notifications' | 'calendar' | 'subjects' | 'profiles' | 'site' | 'add' | 'list' | 'config' | 'audit';
+type AdminTab = 'notifications' | 'calendar' | 'quizzes' | 'subjects' | 'profiles' | 'site' | 'add' | 'list' | 'config' | 'audit';
 
 const BUILTIN_SUBJECT_LABELS: Record<string, string> = {
   PRODUCTION_OPERATIONS: 'إدارة الإنتاج والعمليات',
@@ -89,6 +95,8 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
   onUpdateStudyResources,
   calendarEvents,
   onUpdateCalendarEvents,
+  quizzes,
+  onUpdateQuizzes,
   notifications,
   onNotificationsChange,
   onClose,
@@ -168,6 +176,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
 
   // ======================== SUBJECTS & RESOURCES (PDF / VIDEO) ========================
   const [resGrade, setResGrade] = useState<Grade>('1');
+  const [resBranch, setResBranch] = useState<Grade3Branch>('BANKS');
   const [newSubjTitle, setNewSubjTitle] = useState('');
   const [newSubjDesc, setNewSubjDesc] = useState('');
   const [newSubjBadge, setNewSubjBadge] = useState('بنك أسئلة');
@@ -206,6 +215,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
     const newItem: SubjectSettingItem = {
       id: newId,
       grade: resGrade,
+      ...(resGrade === '3' ? { branch: resBranch } : {}),
       title: newSubjTitle.trim(),
       desc: newSubjDesc.trim() || 'بنك أسئلة وشروحات وملفات المادة',
       badge: newSubjBadge.trim() || 'بنك أسئلة',
@@ -230,7 +240,8 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
     setNewSubjTitle('');
     setNewSubjDesc('');
     setExpandedSubjId(newId);
-    flashToast(`تمت إضافة "${newItem.title}" إلى ${GRADE_LABELS[resGrade]} ✅`);
+    const branchLabel = resGrade === '3' ? ` (${GRADE3_BRANCHES[resBranch].title})` : '';
+    flashToast(`تمت إضافة "${newItem.title}" إلى ${GRADE_LABELS[resGrade]}${branchLabel} ✅`);
   };
 
   const handleToggleSubjectEnabled = (grade: Grade, subjId: string) => {
@@ -341,7 +352,126 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
 
   // ======================== 3) QUESTIONS CRUD STATE ========================
   const [targetGrade, setTargetGrade] = useState<Grade>('2');
+  const [targetBranch, setTargetBranch] = useState<Grade3Branch>('BANKS');
   const [targetSubject, setTargetSubject] = useState<Subject>('FINANCIAL_ACCOUNTING');
+
+  // ======================== 3B) QUIZ ANSWERS MANAGER STATE ========================
+  const [selectedQuizId, setSelectedQuizId] = useState<string>('NEW');
+  const [qzTitle, setQzTitle] = useState('');
+  const [qzGrade, setQzGrade] = useState<Grade>('3');
+  const [qzBranch, setQzBranch] = useState<Grade3Branch>('PROJECTS');
+  const [qzSubjectTitle, setQzSubjectTitle] = useState('');
+  const [qzDesc, setQzDesc] = useState('');
+  const [qzMode, setQzMode] = useState<'single' | 'bulk'>('single');
+  const [qaQuestion, setQaQuestion] = useState('');
+  const [qaOptionsText, setQaOptionsText] = useState('');
+  const [qaAnswer, setQaAnswer] = useState('');
+  const [qaExplanation, setQaExplanation] = useState('');
+  const [qaBulkText, setQaBulkText] = useState('');
+
+  const handleLoadQuizIntoEditor = (quiz: QuizItem) => {
+    setSelectedQuizId(quiz.id);
+    setQzTitle(quiz.title);
+    setQzGrade(quiz.grade);
+    setQzBranch(quiz.branch || 'PROJECTS');
+    setQzSubjectTitle(quiz.subjectTitle);
+    setQzDesc(quiz.description || '');
+  };
+
+  const handleSaveQuizEntries = (incomingEntries: QuizAnswerEntry[], labelForToast: string) => {
+    if (!qzTitle.trim()) return alert('اكتب عنوان الكويز أولاً (مثال: Quiz 2)');
+    if (!qzSubjectTitle.trim()) return alert('اكتب أو اختر اسم المادة أولاً');
+    const now = new Date().toISOString();
+
+    const existing = quizzes.find((q) => q.id === selectedQuizId);
+    let nextList: QuizItem[];
+    if (existing) {
+      const updated: QuizItem = {
+        ...existing,
+        title: qzTitle.trim(),
+        grade: qzGrade,
+        branch: qzGrade === '3' ? qzBranch : undefined,
+        subjectTitle: qzSubjectTitle.trim(),
+        description: qzDesc.trim() || undefined,
+        items: [...(existing.items || []), ...incomingEntries],
+        updatedAt: now,
+      };
+      nextList = quizzes.map((q) => (q.id === existing.id ? updated : q));
+    } else {
+      const created: QuizItem = {
+        id: `quiz_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        title: qzTitle.trim(),
+        grade: qzGrade,
+        branch: qzGrade === '3' ? qzBranch : undefined,
+        subjectTitle: qzSubjectTitle.trim(),
+        description: qzDesc.trim() || undefined,
+        items: incomingEntries,
+        createdAt: now,
+        updatedAt: now,
+      };
+      nextList = [created, ...quizzes];
+      setSelectedQuizId(created.id);
+    }
+
+    onUpdateQuizzes(nextList);
+    void recordAdminAuditLog('QUIZ_ANSWERS_UPDATED', qzTitle.trim(), labelForToast);
+    flashToast(labelForToast);
+  };
+
+  const handleAddSingleQuizEntry = () => {
+    if (!qaQuestion.trim() || !qaAnswer.trim()) {
+      return alert('اكتب نص السؤال والإجابة الصحيحة أولاً');
+    }
+    const opts = qaOptionsText
+      .split('\n')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const entry: QuizAnswerEntry = {
+      id: `qa_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      question: qaQuestion.trim(),
+      options: opts.length >= 2 ? opts : undefined,
+      answer: qaAnswer.trim(),
+      explanation: qaExplanation.trim() || undefined,
+    };
+    handleSaveQuizEntries([entry], `تمت إضافة السؤال وإجابته إلى "${qzTitle.trim()}" ✅`);
+    setQaQuestion('');
+    setQaOptionsText('');
+    setQaAnswer('');
+    setQaExplanation('');
+  };
+
+  const handleBulkImportQuizEntries = () => {
+    const parsed = parseQuickQuizText(qaBulkText);
+    if (parsed.length === 0) {
+      return alert('لم يتم التعرف على أسئلة وإجابات. استخدم صيغة:\nس: نص السؤال\nج: نص الإجابة');
+    }
+    handleSaveQuizEntries(parsed, `تمت إضافة ${parsed.length} سؤال وإجابة إلى "${qzTitle.trim()}" ✅`);
+    setQaBulkText('');
+  };
+
+  const handleDeleteQuizEntry = (quizId: string, entryId: string) => {
+    if (!confirm('حذف هذا السؤال من الكويز؟')) return;
+    const now = new Date().toISOString();
+    const nextList = quizzes.map((q) =>
+      q.id === quizId
+        ? { ...q, items: (q.items || []).filter((e) => e.id !== entryId), updatedAt: now }
+        : q
+    );
+    onUpdateQuizzes(nextList);
+    flashToast('تم حذف السؤال من الكويز 🗑️');
+  };
+
+  const handleDeleteWholeQuiz = (quizId: string) => {
+    if (!confirm('هل تريد حذف هذا الكويز بالكامل؟')) return;
+    onUpdateQuizzes(quizzes.filter((q) => q.id !== quizId));
+    if (selectedQuizId === quizId) {
+      setSelectedQuizId('NEW');
+      setQzTitle('');
+      setQzDesc('');
+    }
+    void recordAdminAuditLog('QUIZ_DELETED', quizId, 'حذف كويز من خانة إجابات الكويزات');
+    flashToast('تم حذف الكويز بالكامل 🗑️');
+  };
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingOriginGrade, setEditingOriginGrade] = useState<Grade>('2');
   const [qMediaUploading, setQMediaUploading] = useState(false);
@@ -449,19 +579,23 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
   const handleSaveQuestion = () => {
     if (!newQText.trim()) return alert('اكتب نص السؤال');
 
-    const subjectsForTargetGrade = getSubjectsForGrade(siteSettings, targetGrade);
-    const resolvedSubject =
+    const subjectsForTargetGrade = getSubjectsForGrade(
+      siteSettings,
+      targetGrade,
+      targetGrade === '3' ? targetBranch : null
+    );
+    const resolvedSubjectObj =
       subjectsForTargetGrade.length > 0
-        ? subjectsForTargetGrade.some((s) => s.id === targetSubject)
-          ? targetSubject
-          : subjectsForTargetGrade[0].id
+        ? subjectsForTargetGrade.find((s) => s.id === targetSubject) || subjectsForTargetGrade[0]
         : undefined;
+    const resolvedSubject = resolvedSubjectObj?.id;
 
     const questionData: Question = {
       id: editingId ? editingId : `custom_${Date.now()}`,
       text: sanitizePlainText(newQText, 2000),
       type: newQType,
       subject: resolvedSubject,
+      ...(targetGrade === '3' ? { branch: resolvedSubjectObj?.branch || targetBranch } : {}),
       correctAnswer: newQCorrect,
       options: newQType === 'MCQ' ? newQOptions.map((o) => sanitizePlainText(o, 500)) : undefined,
       modelAnswer: newQType === 'ESSAY' ? sanitizePlainText(newQModelAnswer, 2000) : undefined,
@@ -501,6 +635,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
     setEditingId(q.id);
     setEditingOriginGrade(grade);
     setTargetGrade(grade);
+    if (grade === '3' && q.branch) setTargetBranch(q.branch);
     setTargetSubject(q.subject || 'FINANCIAL_MANAGEMENT');
     setNewQText(q.text);
     setNewQType(q.type);
@@ -729,7 +864,8 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
           [
             { id: 'notifications', label: `🔔 الإشعارات (${notifications.length})` },
             { id: 'calendar', label: `📅 الكالندر (${calendarEvents.length})` },
-            { id: 'subjects', label: '📚 المواد والملفات (PDF/فيديو)' },
+            { id: 'quizzes', label: `📝 إجابات الكويزات (${quizzes.length})` },
+            { id: 'subjects', label: '📚 المواد والشُعب (PDF/فيديو)' },
             { id: 'profiles', label: `👥 بروفايلات الطلاب${studentProfiles.length ? ` (${studentProfiles.length})` : ''}` },
             { id: 'site', label: '🎨 تحكم الموقع والعناوين' },
             { id: 'add', label: editingId ? '✏️ تعديل سؤال' : '➕ إضافة سؤال' },
@@ -1078,9 +1214,376 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
         </div>
       )}
 
+      {/* ================= TAB: QUIZ ANSWERS MANAGER ================= */}
+      {activeTab === 'quizzes' && (() => {
+        const qzBranchSubjects = getSubjectsForGrade(
+          siteSettings,
+          qzGrade,
+          qzGrade === '3' ? qzBranch : null
+        );
+        const activeQuizObj = quizzes.find((q) => q.id === selectedQuizId) || null;
+
+        return (
+          <div className="space-y-5">
+            {/* Step 1: Select or Create Quiz Header */}
+            <div className="bg-[#2A0306]/60 border border-[#FF4B4B]/25 rounded-2xl p-4 sm:p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-base sm:text-lg font-black text-white">
+                    📝 إدارة خانة إجابات الكويزات
+                  </h3>
+                  <p className="text-xs text-[#E8D6D6]/75">
+                    أضف الكويز والسؤال والإجابة النموذجية ليظهر فوراً للطلاب في قسم «إجابات الكويزات».
+                  </p>
+                </div>
+                {selectedQuizId !== 'NEW' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedQuizId('NEW');
+                      setQzTitle('');
+                      setQzDesc('');
+                    }}
+                    className="px-3 py-1.5 rounded-xl bg-[#0D0102] border border-[#FF4B4B]/35 text-xs font-black text-white cursor-pointer"
+                  >
+                    + كويز جديد
+                  </button>
+                )}
+              </div>
+
+              {/* Pick existing or NEW */}
+              {quizzes.length > 0 && (
+                <div>
+                  <label className="block text-[11px] font-bold text-[#E8D6D6] mb-1">
+                    تعديل أو إضافة أسئلة إلى كويز موجود / إنشاء كويز جديد
+                  </label>
+                  <select
+                    value={selectedQuizId}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      if (val === 'NEW') {
+                        setSelectedQuizId('NEW');
+                        setQzTitle('');
+                        setQzDesc('');
+                      } else {
+                        const found = quizzes.find((q) => q.id === val);
+                        if (found) handleLoadQuizIntoEditor(found);
+                      }
+                    }}
+                    className={inputClass}
+                  >
+                    <option value="NEW">➕ إنشاء كويز جديد</option>
+                    {quizzes.map((q) => (
+                      <option key={q.id} value={q.id}>
+                        {q.title} — {q.subjectTitle} ({GRADE_LABELS[q.grade]}
+                        {q.branch ? ` / ${GRADE3_BRANCHES[q.branch].badge}` : ''}) [{q.items?.length || 0} سؤال]
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-[#E8D6D6] mb-1">الصف الدراسي</label>
+                  <select
+                    value={qzGrade}
+                    onChange={(e) => setQzGrade(e.target.value as Grade)}
+                    className={inputClass}
+                  >
+                    <option value="3">الصف الثالث (بنوك / مشروعات)</option>
+                    <option value="2">الصف الثاني 25/26</option>
+                    <option value="1">الصف الأول</option>
+                  </select>
+                </div>
+
+                {qzGrade === '3' && (
+                  <div>
+                    <label className="block text-[11px] font-bold text-[#E8D6D6] mb-1">الشعبة (الصف الثالث)</label>
+                    <div className="grid grid-cols-2 gap-2">
+                      {(['BANKS', 'PROJECTS'] as Grade3Branch[]).map((b) => (
+                        <button
+                          key={b}
+                          type="button"
+                          onClick={() => setQzBranch(b)}
+                          className={`py-2.5 px-3 rounded-xl text-xs font-black cursor-pointer transition-all ${
+                            qzBranch === b
+                              ? 'bg-[#F4F0F0] text-[#8A0A0A]'
+                              : 'bg-[#0D0102] border border-[#FF4B4B]/30 text-[#E8D6D6]'
+                          }`}
+                        >
+                          {GRADE3_BRANCHES[b].icon} {GRADE3_BRANCHES[b].title}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-[11px] font-bold text-[#E8D6D6] mb-1">اسم المادة</label>
+                  <input
+                    type="text"
+                    value={qzSubjectTitle}
+                    onChange={(e) => setQzSubjectTitle(e.target.value)}
+                    list="quiz-subjects-suggestions"
+                    className={inputClass}
+                    placeholder="اكتب المادة (مثال: نظم التكاليف أو مبادئ البنوك)"
+                  />
+                  <datalist id="quiz-subjects-suggestions">
+                    {qzBranchSubjects.map((s) => (
+                      <option key={s.id} value={s.title} />
+                    ))}
+                  </datalist>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-[#E8D6D6] mb-1">عنوان الكويز</label>
+                  <input
+                    type="text"
+                    value={qzTitle}
+                    onChange={(e) => setQzTitle(e.target.value)}
+                    className={inputClass}
+                    placeholder="مثال: Quiz 2 - إجابات الكويز الثاني"
+                  />
+                </div>
+              </div>
+
+              <input
+                type="text"
+                value={qzDesc}
+                onChange={(e) => setQzDesc(e.target.value)}
+                className={inputClass}
+                placeholder="ملاحظة أو وصف اختياري للكويز (مثال: كل الأسئلة شاملة الإجابات المعتمدة)"
+              />
+            </div>
+
+            {/* Step 2: Add Question & Answer */}
+            <div className="bg-[#2A0306]/55 border border-[#FF4B4B]/25 rounded-2xl p-4 sm:p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="text-sm sm:text-base font-black text-white">
+                  ➕ إضافة السؤال والإجابة {qzTitle ? `إلى "${qzTitle}"` : ''}
+                </h4>
+                <div className="flex gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setQzMode('single')}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-black cursor-pointer ${
+                      qzMode === 'single'
+                        ? 'bg-[#F4F0F0] text-[#8A0A0A]'
+                        : 'bg-[#0D0102] border border-[#FF4B4B]/30 text-[#E8D6D6]'
+                    }`}
+                  >
+                    سؤال واحد
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setQzMode('bulk')}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-black cursor-pointer ${
+                      qzMode === 'bulk'
+                        ? 'bg-[#F4F0F0] text-[#8A0A0A]'
+                        : 'bg-[#0D0102] border border-[#FF4B4B]/30 text-[#E8D6D6]'
+                    }`}
+                  >
+                    ⚡ لصق عدة أسئلة دفعة واحدة
+                  </button>
+                </div>
+              </div>
+
+              {qzMode === 'single' ? (
+                <div className="space-y-3">
+                  <div>
+                    <label className="block text-xs font-bold text-[#E8D6D6] mb-1">نص السؤال</label>
+                    <textarea
+                      rows={3}
+                      value={qaQuestion}
+                      onChange={(e) => setQaQuestion(e.target.value)}
+                      className={inputClass}
+                      placeholder="اكتب سؤال الكويز هنا..."
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-[#E8D6D6] mb-1">
+                      الإجابة الصحيحة / النموذجية
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={qaAnswer}
+                      onChange={(e) => setQaAnswer(e.target.value)}
+                      className={inputClass}
+                      placeholder="اكتب الإجابة الصحيحة كما ستظهر للطالب..."
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-[#E8D6D6] mb-1">
+                      اختيارات السؤال إن وُجدت (اختياري — كل اختيار في سطر)
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={qaOptionsText}
+                      onChange={(e) => setQaOptionsText(e.target.value)}
+                      className={inputClass}
+                      placeholder="اختيار 1&#10;اختيار 2&#10;اختيار 3"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-[#E8D6D6] mb-1">
+                      شرح أو توضيح الحل (اختياري)
+                    </label>
+                    <input
+                      type="text"
+                      value={qaExplanation}
+                      onChange={(e) => setQaExplanation(e.target.value)}
+                      className={inputClass}
+                      placeholder="مثال: لأن التكلفة الثابتة لا تتغير بتغير حجم الإنتاج..."
+                    />
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleAddSingleQuizEntry}
+                    className="touch-press main-cta-btn shine-sweep w-full py-3 text-sm font-black cursor-pointer"
+                  >
+                    ➕ إضافة السؤال والإجابة وحفظه ←
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <p className="text-xs text-[#E8D6D6]/80 leading-relaxed bg-[#0D0102]/70 border border-[#FF4B4B]/20 rounded-xl p-3">
+                    الصق عدة أسئلة وإجاباتها بهذا الشكل:
+                    <br />
+                    <span className="font-mono text-white text-[11px]">
+                      س: نص السؤال الأول
+                      <br />
+                      ج: الإجابة الصحيحة
+                      <br />
+                      ش: توضيح اختياري
+                      <br />
+                      ---
+                      <br />
+                      س: نص السؤال الثاني
+                      <br />
+                      ج: الإجابة الصحيحة
+                    </span>
+                  </p>
+                  <textarea
+                    rows={7}
+                    value={qaBulkText}
+                    onChange={(e) => setQaBulkText(e.target.value)}
+                    className={inputClass}
+                    placeholder="س: ...&#10;ج: ..."
+                  />
+                  <button
+                    type="button"
+                    onClick={handleBulkImportQuizEntries}
+                    className="touch-press main-cta-btn shine-sweep w-full py-3 text-sm font-black cursor-pointer"
+                  >
+                    ⚡ استيراد وحفظ كل الأسئلة والإجابات الآن ←
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Active Quiz Preview OR All Quizzes List */}
+            {activeQuizObj && (
+              <div className="bg-[#0D0102]/75 border border-[#FF4B4B]/30 rounded-2xl p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h4 className="text-sm font-black text-white">
+                    أسئلة «{activeQuizObj.title}» ({activeQuizObj.items?.length || 0})
+                  </h4>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteWholeQuiz(activeQuizObj.id)}
+                    className="px-3 py-1 rounded-xl bg-[#D90D0D]/80 text-white text-xs font-black cursor-pointer"
+                  >
+                    🗑️ حذف الكويز
+                  </button>
+                </div>
+                {(activeQuizObj.items || []).map((entry, idx) => (
+                  <div
+                    key={entry.id}
+                    className="p-3 rounded-xl bg-[#2A0306]/55 border border-[#FF4B4B]/20 flex items-start justify-between gap-2"
+                  >
+                    <div className="space-y-1 text-xs min-w-0">
+                      <div className="font-black text-white">
+                        {idx + 1}) {entry.question}
+                      </div>
+                      <div className="text-emerald-300 font-bold">✅ {entry.answer}</div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteQuizEntry(activeQuizObj.id, entry.id)}
+                      className="px-2.5 py-1 rounded-lg bg-[#0D0102] border border-[#FF4B4B]/35 text-[#FF4B4B] text-[11px] font-black shrink-0 cursor-pointer"
+                    >
+                      حذف
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {quizzes.length > 0 && (
+              <div className="space-y-2.5">
+                <h4 className="text-sm font-black text-white">
+                  كل الكويزات المنشورة للطلاب ({quizzes.length})
+                </h4>
+                {quizzes.map((q) => (
+                  <div
+                    key={q.id}
+                    className="bg-[#2A0306]/50 border border-[#FF4B4B]/20 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-2"
+                  >
+                    <div className="space-y-0.5 min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-black">
+                        <span className="px-2 py-0.5 rounded-lg bg-[#D90D0D]/35 text-white">
+                          {GRADE_LABELS[q.grade]}
+                        </span>
+                        {q.branch && (
+                          <span className="px-2 py-0.5 rounded-lg bg-[#0D0102] text-[#FF4B4B]">
+                            {GRADE3_BRANCHES[q.branch].title}
+                          </span>
+                        )}
+                        <span className="px-2 py-0.5 rounded-lg bg-[#F4F0F0] text-[#8A0A0A]">
+                          {q.subjectTitle}
+                        </span>
+                      </div>
+                      <p className="text-sm font-black text-white">{q.title}</p>
+                      <p className="text-[11px] text-[#E8D6D6]/70">
+                        {q.items?.length || 0} سؤال بإجابته
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleLoadQuizIntoEditor(q)}
+                        className="px-3 py-1.5 rounded-xl bg-[#F4F0F0] text-[#8A0A0A] text-xs font-black cursor-pointer"
+                      >
+                        تعديل / إضافة أسئلة
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteWholeQuiz(q.id)}
+                        className="px-3 py-1.5 rounded-xl bg-[#0D0102] border border-[#FF4B4B]/35 text-[#FF4B4B] text-xs font-black cursor-pointer"
+                      >
+                        🗑️
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })()}
+
       {/* ================= TAB: SUBJECTS & RESOURCES (PDF / VIDEO) ================= */}
       {activeTab === 'subjects' && (() => {
-        const gradeSubjects = getSubjectsForGrade(siteSettings, resGrade);
+        const gradeSubjects = getSubjectsForGrade(
+          siteSettings,
+          resGrade,
+          resGrade === '3' ? resBranch : null
+        );
         const gradeObj = siteSettings.gradesSection.items.find((g) => g.grade === resGrade);
         const isGradeOpen = Boolean(gradeObj?.enabled);
         const gradeQuestions = allQuestions[resGrade] || [];
@@ -1088,47 +1591,76 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
         return (
           <div className="space-y-5">
             {/* Grade Selector + Open/Lock Toggle */}
-            <div className="bg-[#2A0306]/60 border border-[#FF4B4B]/25 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap gap-2">
-                {(['1', '2', '3'] as Grade[]).map((g) => {
-                  const count = getSubjectsForGrade(siteSettings, g).length;
-                  return (
-                    <button
-                      key={g}
-                      type="button"
-                      onClick={() => {
-                        setResGrade(g);
-                        setExpandedSubjId(null);
-                      }}
-                      className={`px-3.5 py-2 rounded-xl text-xs font-black cursor-pointer transition-all ${
-                        resGrade === g
-                          ? 'bg-[#F4F0F0] text-[#8A0A0A]'
-                          : 'bg-[#0D0102] border border-[#FF4B4B]/30 text-[#E8D6D6]'
-                      }`}
-                    >
-                      {GRADE_LABELS[g]} ({count} مادة)
-                    </button>
-                  );
-                })}
+            <div className="bg-[#2A0306]/60 border border-[#FF4B4B]/25 rounded-2xl p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap gap-2">
+                  {(['1', '2', '3'] as Grade[]).map((g) => {
+                    const count = getSubjectsForGrade(siteSettings, g).length;
+                    return (
+                      <button
+                        key={g}
+                        type="button"
+                        onClick={() => {
+                          setResGrade(g);
+                          setExpandedSubjId(null);
+                        }}
+                        className={`px-3.5 py-2 rounded-xl text-xs font-black cursor-pointer transition-all ${
+                          resGrade === g
+                            ? 'bg-[#F4F0F0] text-[#8A0A0A]'
+                            : 'bg-[#0D0102] border border-[#FF4B4B]/30 text-[#E8D6D6]'
+                        }`}
+                      >
+                        {GRADE_LABELS[g]} ({count} مادة)
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => handleToggleGradeOpen(resGrade)}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-black border cursor-pointer ${
+                    isGradeOpen
+                      ? 'bg-emerald-950/50 border-emerald-500/45 text-emerald-300'
+                      : 'bg-[#0D0102] border-[#FF4B4B]/35 text-[#FF4B4B]'
+                  }`}
+                >
+                  {isGradeOpen ? '🔓 الصف مفتوح للطلاب' : '🔒 الصف مغلق (اضغط لفتحه)'}
+                </button>
               </div>
 
-              <button
-                type="button"
-                onClick={() => handleToggleGradeOpen(resGrade)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-black border cursor-pointer ${
-                  isGradeOpen
-                    ? 'bg-emerald-950/50 border-emerald-500/45 text-emerald-300'
-                    : 'bg-[#0D0102] border-[#FF4B4B]/35 text-[#FF4B4B]'
-                }`}
-              >
-                {isGradeOpen ? '🔓 الصف مفتوح للطلاب' : '🔒 الصف مغلق (اضغط لفتحه)'}
-              </button>
+              {resGrade === '3' && (
+                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#FF4B4B]/20">
+                  <span className="text-xs font-black text-[#FF4B4B]">اختر الشعبة:</span>
+                  {(['BANKS', 'PROJECTS'] as Grade3Branch[]).map((b) => {
+                    const bCount = getSubjectsForGrade(siteSettings, '3', b).length;
+                    return (
+                      <button
+                        key={b}
+                        type="button"
+                        onClick={() => {
+                          setResBranch(b);
+                          setExpandedSubjId(null);
+                        }}
+                        className={`px-3.5 py-2 rounded-xl text-xs font-black cursor-pointer transition-all ${
+                          resBranch === b
+                            ? 'bg-[#D90D0D] text-white shadow-[0_0_16px_rgba(217,13,13,0.45)]'
+                            : 'bg-[#0D0102] border border-[#FF4B4B]/30 text-[#E8D6D6]'
+                        }`}
+                      >
+                        {GRADE3_BRANCHES[b].icon} {GRADE3_BRANCHES[b].title} ({bCount} مادة)
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             {/* Add New Subject Card */}
             <div className="bg-[#2A0306]/50 border border-[#FF4B4B]/25 rounded-2xl p-4 space-y-3">
               <h3 className="text-sm sm:text-base font-black text-white">
                 ➕ إضافة مادة جديدة إلى {GRADE_LABELS[resGrade]}
+                {resGrade === '3' ? ` (${GRADE3_BRANCHES[resBranch].title})` : ''}
               </h3>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <input
@@ -1166,7 +1698,9 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
             {gradeSubjects.length === 0 ? (
               <div className="bg-[#2A0306]/35 border border-[#FF4B4B]/20 rounded-2xl py-10 px-4 text-center space-y-2">
                 <p className="text-sm sm:text-base font-black text-white">
-                  {GRADE_LABELS[resGrade]} فارغ حالياً — لم يتم إضافة أي مواد بعد
+                  {resGrade === '3'
+                    ? `${GRADE3_BRANCHES[resBranch].title} فارغة حالياً — لم يتم إضافة أي مواد بعد`
+                    : `${GRADE_LABELS[resGrade]} فارغ حالياً — لم يتم إضافة أي مواد بعد`}
                 </p>
                 <p className="text-xs text-[#E8D6D6]/75">
                   أضف أول مادة من الخانة بالأعلى، وبعدها أضف لها الأسئلة وملفات الـ PDF والفيديوهات.
@@ -1217,6 +1751,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
                             type="button"
                             onClick={() => {
                               setTargetGrade(resGrade);
+                              if (resGrade === '3') setTargetBranch(subj.branch || resBranch);
                               setTargetSubject(subj.id);
                               setActiveTab('add');
                             }}
@@ -2090,7 +2625,11 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
                 onChange={(e) => {
                   const nextG = e.target.value as Grade;
                   setTargetGrade(nextG);
-                  const firstSubj = getSubjectsForGrade(siteSettings, nextG)[0];
+                  const firstSubj = getSubjectsForGrade(
+                    siteSettings,
+                    nextG,
+                    nextG === '3' ? targetBranch : null
+                  )[0];
                   if (firstSubj) setTargetSubject(firstSubj.id);
                 }}
                 className={inputClass}
@@ -2099,20 +2638,43 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
                 <option value="2">الصف الثاني 25/26</option>
                 <option value="3">الصف الثالث</option>
               </select>
+              {targetGrade === '3' && (
+                <div className="grid grid-cols-2 gap-1.5 mt-2">
+                  {(['BANKS', 'PROJECTS'] as Grade3Branch[]).map((b) => (
+                    <button
+                      key={b}
+                      type="button"
+                      onClick={() => {
+                        setTargetBranch(b);
+                        const firstSubj = getSubjectsForGrade(siteSettings, '3', b)[0];
+                        if (firstSubj) setTargetSubject(firstSubj.id);
+                      }}
+                      className={`py-1.5 px-2 rounded-lg text-[11px] font-black cursor-pointer ${
+                        targetBranch === b
+                          ? 'bg-[#D90D0D] text-white'
+                          : 'bg-[#0D0102] border border-[#FF4B4B]/25 text-[#E8D6D6]'
+                      }`}
+                    >
+                      {GRADE3_BRANCHES[b].icon} {GRADE3_BRANCHES[b].title}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div>
               <label className="block text-xs font-bold text-[#E8D6D6] mb-1">المادة</label>
-              {getSubjectsForGrade(siteSettings, targetGrade).length === 0 ? (
+              {getSubjectsForGrade(siteSettings, targetGrade, targetGrade === '3' ? targetBranch : null).length === 0 ? (
                 <button
                   type="button"
                   onClick={() => {
                     setResGrade(targetGrade);
+                    if (targetGrade === '3') setResBranch(targetBranch);
                     setActiveTab('subjects');
                   }}
                   className="w-full p-2.5 sm:p-3 rounded-xl bg-[#D90D0D]/25 border border-[#FF4B4B]/50 text-white text-xs font-black cursor-pointer text-right"
                 >
-                  ⚠️ لا توجد مواد في هذا الصف — اضغط لإضافة مادة
+                  ⚠️ لا توجد مواد — اضغط لإضافة مادة أولاً
                 </button>
               ) : (
                 <select
@@ -2120,7 +2682,11 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
                   onChange={(e) => setTargetSubject(e.target.value as Subject)}
                   className={inputClass}
                 >
-                  {getSubjectsForGrade(siteSettings, targetGrade).map((s) => (
+                  {getSubjectsForGrade(
+                    siteSettings,
+                    targetGrade,
+                    targetGrade === '3' ? targetBranch : null
+                  ).map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.title}
                     </option>

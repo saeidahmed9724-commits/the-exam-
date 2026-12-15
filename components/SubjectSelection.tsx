@@ -1,11 +1,13 @@
 import React from 'react';
-import { Grade, Subject, SiteSettings } from '../types';
-import { DEFAULT_SITE_SETTINGS, getSubjectsForGrade } from '../services/siteSettings';
+import { Grade, Grade3Branch, Subject, SiteSettings } from '../types';
+import { DEFAULT_SITE_SETTINGS, getSubjectsForGrade, GRADE3_BRANCHES } from '../services/siteSettings';
 import TiltCard from './TiltCard';
 import Glossy3DObject from './Glossy3DObject';
 
 interface SubjectSelectionProps {
   grade: Grade;
+  branch?: Grade3Branch | null;
+  onSelectBranch?: (branch: Grade3Branch | null) => void;
   onSelect: (subject: Subject) => void;
   onBack: () => void;
   subjectCounts?: Record<string, number>;
@@ -96,6 +98,8 @@ const SUBJECT_CARDS: {
 
 const SubjectSelection: React.FC<SubjectSelectionProps> = ({
   grade,
+  branch = null,
+  onSelectBranch,
   onSelect,
   onBack,
   subjectCounts = {},
@@ -108,7 +112,94 @@ const SubjectSelection: React.FC<SubjectSelectionProps> = ({
     gradesSection.items.find((g) => g.grade === grade)?.title ||
     `الصف ${grade}`;
 
-  const configuredSubjects = getSubjectsForGrade(siteSettings, grade).filter((s) => s.enabled);
+  // Grade 3 two branches step: show Banks vs Projects picker first when branch is not selected
+  if (grade === '3' && !branch) {
+    const banksCount = getSubjectsForGrade(siteSettings, '3', 'BANKS').filter((s) => s.enabled).length;
+    const projectsCount = getSubjectsForGrade(siteSettings, '3', 'PROJECTS').filter((s) => s.enabled).length;
+    const branches: { key: Grade3Branch; count: number }[] = [
+      { key: 'BANKS', count: banksCount },
+      { key: 'PROJECTS', count: projectsCount },
+    ];
+
+    return (
+      <div className="w-full max-w-4xl mx-auto flex flex-col gap-6 sm:gap-8 py-2 sm:py-4 px-1 sm:px-2 pb-safe">
+        <div className="relative red-glass-panel holo-border rounded-2xl p-4 sm:p-7 overflow-hidden animate-pop-spring">
+          <div
+            className="pointer-events-none absolute -top-20 -right-20 w-60 h-60 rounded-full blur-[80px] opacity-50"
+            style={{ background: 'radial-gradient(circle, #D90D0D 0%, transparent 72%)' }}
+          />
+          <div className="pointer-events-none absolute -top-6 -left-6 sm:-bottom-5 sm:-left-5 sm:top-auto w-20 h-20 sm:w-28 sm:h-28 animate-float-slow opacity-70 sm:opacity-90">
+            <Glossy3DObject type="folder" blurred className="w-full h-full rotate-6" />
+          </div>
+
+          <div className="relative z-10 flex items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={onBack}
+              className="touch-press px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-2xl bg-[#2A0306]/90 hover:bg-[#6E0508]/70 border border-[#FF4B4B]/35 text-white text-xs sm:text-sm font-black flex items-center gap-1.5 cursor-pointer shrink-0"
+            >
+              <span>→</span>
+              <span>الرئيسية</span>
+            </button>
+
+            <div className="text-center flex-1 space-y-0.5 sm:space-y-1">
+              <p className="text-xs sm:text-sm font-medium text-[#E8D6D6]">
+                {resolvedGradeTitle} • اختر تخصصك
+              </p>
+              <h2 className="text-xl sm:text-3xl font-black text-white tracking-tight">
+                شُعب <span className="red-glow-underline">الصف الثالث</span>
+              </h2>
+            </div>
+
+            <div className="hidden sm:block w-24" />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
+          {branches.map(({ key, count }, idx) => {
+            const meta = GRADE3_BRANCHES[key];
+            return (
+              <TiltCard
+                key={key}
+                onClick={() => onSelectBranch?.(key)}
+                maxTilt={8}
+                style={{ animationDelay: `${60 + idx * 80}ms` }}
+                className="animate-pop-spring touch-press glass-card holo-border glass-card-hover shine-sweep rounded-2xl p-6 sm:p-8 text-right flex flex-col justify-between min-h-[190px] sm:min-h-[220px] cursor-pointer group overflow-hidden"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-[#F4F0F0] text-[#8A0A0A] flex items-center justify-center text-3xl sm:text-4xl shadow-[0_8px_24px_rgba(217,13,13,0.4)] group-hover:scale-110 transition-transform duration-300 shrink-0">
+                    {meta.icon}
+                  </div>
+                  <span className="px-3 py-1 rounded-2xl text-[11px] font-black bg-[#D90D0D]/30 border border-[#FF4B4B]/55 text-white">
+                    {count > 0 ? `${count} مادة متاحة` : 'جاهز لإضافة المواد'}
+                  </span>
+                </div>
+
+                <div className="my-4 space-y-1.5">
+                  <h3 className="text-xl sm:text-2xl font-black text-white">{meta.title}</h3>
+                  <p className="text-xs sm:text-sm text-[#E8D6D6]/85 font-medium">{meta.subtitle}</p>
+                </div>
+
+                <div className="pt-3 border-t border-[#FF4B4B]/20 flex items-center justify-between">
+                  <span className="text-xs sm:text-sm font-black text-[#FF4B4B] group-hover:text-white transition-colors">
+                    دخول مواد الشعبة
+                  </span>
+                  <span className="w-9 h-9 rounded-xl bg-[#F4F0F0] text-[#8A0A0A] flex items-center justify-center text-sm font-black group-hover:-translate-x-1 transition-transform">
+                    ←
+                  </span>
+                </div>
+              </TiltCard>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  const configuredSubjects = getSubjectsForGrade(siteSettings, grade, grade === '3' ? branch : null).filter(
+    (s) => s.enabled
+  );
+  const activeBranchTitle = grade === '3' && branch ? GRADE3_BRANCHES[branch].title : null;
   const resolvedSubjects = configuredSubjects.map((item) => {
     const builtIn = SUBJECT_CARDS.find((c) => c.id === item.id);
     return {
@@ -135,18 +226,25 @@ const SubjectSelection: React.FC<SubjectSelectionProps> = ({
         <div className="relative z-10 flex items-center justify-between gap-3">
           <button
             type="button"
-            onClick={onBack}
+            onClick={() => {
+              if (grade === '3' && branch && onSelectBranch) {
+                onSelectBranch(null);
+              } else {
+                onBack();
+              }
+            }}
             className="touch-press px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-2xl bg-[#2A0306]/90 hover:bg-[#6E0508]/70 border border-[#FF4B4B]/35 text-white text-xs sm:text-sm font-black flex items-center gap-1.5 cursor-pointer shrink-0"
           >
             <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
               <path d="M19 12H5M12 19l-7-7 7-7" />
             </svg>
-            <span>الرئيسية</span>
+            <span>{grade === '3' && branch ? 'تغيير الشعبة' : 'الرئيسية'}</span>
           </button>
 
           <div className="text-center flex-1 space-y-0.5 sm:space-y-1">
             <p className="text-xs sm:text-sm font-medium text-[#E8D6D6]">
-              {resolvedGradeTitle} • {resolvedSubjects.length} {subjectsSection.eyebrowSuffix}
+              {resolvedGradeTitle}
+              {activeBranchTitle ? ` · ${activeBranchTitle}` : ''} • {resolvedSubjects.length} {subjectsSection.eyebrowSuffix}
             </p>
             <h2 className="text-xl sm:text-3xl font-black text-white tracking-tight">
               {subjectsSection.titleStart}{' '}
@@ -162,17 +260,22 @@ const SubjectSelection: React.FC<SubjectSelectionProps> = ({
       {resolvedSubjects.length === 0 ? (
         <div className="red-glass-panel rounded-2xl p-8 sm:p-12 text-center space-y-4">
           <p className="text-lg sm:text-2xl font-black text-white">
-            لم يتم إضافة مواد لهذا الصف بعد
+            {activeBranchTitle
+              ? `لم يتم إضافة مواد لـ ${activeBranchTitle} بعد`
+              : 'لم يتم إضافة مواد لهذا الصف بعد'}
           </p>
           <p className="text-xs sm:text-sm text-[#E8D6D6]/80 max-w-md mx-auto">
             سيتم عرض المواد والأسئلة والملفات هنا فور إضافتها من لوحة الإدارة.
           </p>
           <button
             type="button"
-            onClick={onBack}
+            onClick={() => {
+              if (grade === '3' && branch && onSelectBranch) onSelectBranch(null);
+              else onBack();
+            }}
             className="touch-press main-cta-btn px-7 py-3 text-sm font-black cursor-pointer"
           >
-            ← العودة لاختيار الصف
+            {grade === '3' && branch ? '← العودة لاختيار الشعبة' : '← العودة لاختيار الصف'}
           </button>
         </div>
       ) : (

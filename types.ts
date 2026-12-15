@@ -11,10 +11,12 @@ export enum AppStep {
   ADMIN = 'ADMIN',
   VIEW_QUESTIONS = 'VIEW_QUESTIONS',
   STUDENT_PROFILE = 'STUDENT_PROFILE',
-  CHALLENGE = 'CHALLENGE'
+  CHALLENGE = 'CHALLENGE',
+  QUIZ_ANSWERS = 'QUIZ_ANSWERS'
 }
 
 export type Grade = '1' | '2' | '3';
+export type Grade3Branch = 'BANKS' | 'PROJECTS';
 export type BuiltInSubject =
   | 'BUSINESS_ANALYTICS'
   | 'FINANCIAL_MANAGEMENT'
@@ -31,6 +33,7 @@ export interface Question {
   text: string;
   type: QuestionType;
   subject?: Subject; // Optional for backward compatibility or specifically for Grade 2
+  branch?: Grade3Branch;
   options?: string[]; // For MCQ
   correctAnswer: string; // Index for MCQ/TF ("0", "1"...), Text for Essay
   modelAnswer?: string; // For Essay (to help AI)
@@ -125,6 +128,7 @@ export interface GradeSettingItem {
 export interface SubjectSettingItem {
   id: Subject;
   grade?: Grade;
+  branch?: Grade3Branch;
   title: string;
   desc: string;
   badge: string;
@@ -338,5 +342,28 @@ export interface StudentModerationRecord {
   banReason?: string;
   bannedAt?: string;
   warnings: StudentWarningItem[];
+  updatedAt: string;
+}
+
+// ==================== QUIZ ANSWERS HUB TYPES ====================
+
+export interface QuizAnswerEntry {
+  id: string;
+  question: string;
+  options?: string[];
+  answer: string;
+  explanation?: string;
+}
+
+export interface QuizItem {
+  id: string;
+  title: string;
+  grade: Grade;
+  branch?: Grade3Branch;
+  subjectId?: string;
+  subjectTitle: string;
+  description?: string;
+  items: QuizAnswerEntry[];
+  createdAt: string;
   updatedAt: string;
 }

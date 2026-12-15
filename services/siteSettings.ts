@@ -1,4 +1,24 @@
-import { Grade, SiteSettings, SubjectSettingItem } from '../types';
+import { Grade, Grade3Branch, SiteSettings, SubjectSettingItem } from '../types';
+
+export const GRADE3_BRANCHES: Record<
+  Grade3Branch,
+  { id: Grade3Branch; title: string; subtitle: string; icon: string; badge: string }
+> = {
+  BANKS: {
+    id: 'BANKS',
+    title: 'شعبة بنوك',
+    subtitle: 'المصارف والبنوك والمؤسسات المالية',
+    icon: '🏦',
+    badge: 'بنوك',
+  },
+  PROJECTS: {
+    id: 'PROJECTS',
+    title: 'شعبة مشروعات',
+    subtitle: 'إدارة المشروعات الصناعية والاستثمار',
+    icon: '🏭',
+    badge: 'مشروعات',
+  },
+};
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   topBar: {
@@ -63,7 +83,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
     items: [
       { grade: '1', title: 'الصف الأول', subtitle: 'بنك أسئلة الفرقة الأولى', enabled: false },
       { grade: '2', title: 'الصف الثاني 25/26', subtitle: '6 مواد كاملة • PDF • شرح فيديو', enabled: true },
-      { grade: '3', title: 'الصف الثالث', subtitle: 'بنك أسئلة الفرقة الثالثة', enabled: false },
+      { grade: '3', title: 'الصف الثالث', subtitle: 'شعبة بنوك • شعبة مشروعات', enabled: true },
     ],
   },
   subjectsSection: {
@@ -171,14 +191,21 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   },
 };
 
-export function getSubjectsForGrade(settings: SiteSettings, grade: Grade): SubjectSettingItem[] {
+export function getSubjectsForGrade(
+  settings: SiteSettings,
+  grade: Grade,
+  branch?: Grade3Branch | null
+): SubjectSettingItem[] {
+  let list: SubjectSettingItem[] = [];
   if (settings.gradeSubjects && Array.isArray(settings.gradeSubjects[grade])) {
-    return settings.gradeSubjects[grade];
+    list = settings.gradeSubjects[grade];
+  } else if (grade === '2') {
+    list = settings.subjectsSection.items;
   }
-  if (grade === '2') {
-    return settings.subjectsSection.items;
+  if (grade === '3' && branch) {
+    return list.filter((s) => (s.branch || 'PROJECTS') === branch);
   }
-  return [];
+  return list;
 }
 
 export function mergeSiteSettings(partial?: Partial<SiteSettings> | null): SiteSettings {
@@ -209,7 +236,13 @@ export function mergeSiteSettings(partial?: Partial<SiteSettings> | null): SiteS
       ...(partial.gradesSection || {}),
       items:
         Array.isArray(partial.gradesSection?.items) && partial.gradesSection!.items.length > 0
-          ? partial.gradesSection!.items
+          ? partial.gradesSection!.items.map((item) =>
+              item.grade === '3' &&
+              item.subtitle === 'بنك أسئلة الفرقة الثالثة' &&
+              !item.enabled
+                ? { ...item, subtitle: 'شعبة بنوك • شعبة مشروعات', enabled: true }
+                : item
+            )
           : DEFAULT_SITE_SETTINGS.gradesSection.items,
     },
     subjectsSection: {

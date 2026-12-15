@@ -1,5 +1,5 @@
 import React, { Suspense, useEffect, useRef, useState } from 'react';
-import { AppStep, Question, ExamConfig, UserAnswer, ExamResult, ExamMode, Grade, Subject, SiteSettings, AppNotification, StudentProfileData, ExamAttemptRecord, StudyResourceItem, ChallengeInvitation, CalendarEventItem, StudentModerationRecord } from './types';
+import { AppStep, Question, ExamConfig, UserAnswer, ExamResult, ExamMode, Grade, Grade3Branch, Subject, SiteSettings, AppNotification, StudentProfileData, ExamAttemptRecord, StudyResourceItem, ChallengeInvitation, CalendarEventItem, StudentModerationRecord, QuizItem } from './types';
 import GradeSelection from './components/GradeSelection';
 import SubjectSelection from './components/SubjectSelection';
 import LoadingSpinner from './components/LoadingSpinner';
@@ -17,6 +17,7 @@ const RegistrationsView = React.lazy(() => import('./components/RegistrationsVie
 const StudentProfileView = React.lazy(() => import('./components/StudentProfileView'));
 const ChallengeHub = React.lazy(() => import('./components/ChallengeHub'));
 const CalendarModal = React.lazy(() => import('./components/CalendarModal'));
+const QuizAnswersView = React.lazy(() => import('./components/QuizAnswersView'));
 import { loadIdentity, saveIdentity, recordSignin, StudentIdentity } from './services/registrationService';
 import { buildProfileKey, loadLocalStudentProfile, recordExamAttemptToProfile, syncStudentProfileOnEntry, updateProfileIdentity } from './services/profileService';
 import { dismissChallengeInvitation, fetchMyChallengeInvitations, loadActiveChallengeSession } from './services/challengeService';
@@ -29,6 +30,12 @@ import {
   loadLocalCalendarEvents,
   saveCalendarEvents,
 } from './services/calendarService';
+import {
+  fetchQuizItems,
+  loadLocalQuizItems,
+  QUIZ_ANSWERS_KEY,
+  saveQuizItems,
+} from './services/quizAnswersService';
 import { gradeEssayQuestions } from './services/geminiService';
 import { loginAdminServer } from './services/adminAuthService';
 import { recordAdminAuditLog } from './services/auditService';
@@ -128,6 +135,7 @@ const App: React.FC = () => {
   // --- STATE ---
   const [step, setStep] = useState<AppStep>(AppStep.GRADE_SELECTION);
   const [selectedGrade, setSelectedGrade] = useState<Grade | null>(null);
+  const [selectedBranch, setSelectedBranch] = useState<Grade3Branch | null>(null);
   const [selectedSubject, setSelectedSubject] = useState<Subject | null>(null);
   const [showInfoModal, setShowInfoModal] = useState(false);
   const [showWhatsAppPopup, setShowWhatsAppPopup] = useState(false);
@@ -370,6 +378,9 @@ const App: React.FC = () => {
     () => getUpcomingCalendarEvents(calendarEvents),
     [calendarEvents]
   );
+
+  // Quiz Answers Hub (Admin adds Q&A, all students browse)
+  const [quizzes, setQuizzes] = useState<QuizItem[]>(() => loadLocalQuizItems());
 
   // Study Resources (PDFs & Videos per grade + subject)
   const [studyResources, setStudyResources] = useState<StudyResourceItem[]>(() => loadLocalStudyResources());
@@ -628,6 +639,9 @@ const App: React.FC = () => {
     void fetchCalendarEvents().then((evs) => {
       if (!cancelled) setCalendarEvents(evs);
     });
+    void fetchQuizItems().then((qs) => {
+      if (!cancelled) setQuizzes(qs);
+    });
 
     const channel =
       supabaseEnabled && supabase
@@ -644,6 +658,10 @@ const App: React.FC = () => {
                   void fetchCalendarEvents().then((evs) => {
                     if (!cancelled) setCalendarEvents(evs);
                   });
+                } else if (changedKey === QUIZ_ANSWERS_KEY) {
+                  void fetchQuizItems().then((qs) => {
+                    if (!cancelled) setQuizzes(qs);
+                  });
                 }
               }
             )
@@ -656,6 +674,9 @@ const App: React.FC = () => {
       void syncNotifications();
       void fetchCalendarEvents().then((evs) => {
         if (!cancelled) setCalendarEvents(evs);
+      });
+      void fetchQuizItems().then((qs) => {
+        if (!cancelled) setQuizzes(qs);
       });
     }, 120000);
 
@@ -670,6 +691,10 @@ const App: React.FC = () => {
 
   const handleUpdateCalendarEvents = (next: CalendarEventItem[]) => {
     void saveCalendarEvents(next).then(setCalendarEvents);
+  };
+
+  const handleUpdateQuizzes = (next: QuizItem[]) => {
+    void saveQuizItems(next).then(setQuizzes);
   };
 
   const handleUpdateSiteSettings = (next: SiteSettings) => {
@@ -725,6 +750,7 @@ const App: React.FC = () => {
 
   const handleGradeSelect = (grade: Grade) => {
     setSelectedGrade(grade);
+    setSelectedBranch(null);
     setSelectedSubject(null);
     setImportantOnly(false);
     setStep(AppStep.SUBJECT_SELECTION);
@@ -1289,7 +1315,7 @@ const App: React.FC = () => {
               <img
                 src="/logo.jpg"
                 alt="EXAM COMMUNITY"
-                className="h-9 sm:h-12 w-auto rounded-xl object-contain border border-[#FF4B4B]/25 shadow-[0_0_18px_rgba(217,13,13,0.35)] group-hover:shadow-[0_0_24px_rgba(255,75,75,0.6)] transition-all"
+                className="h-8 sm:h-12 w-auto rounded-xl object-contain border border-[#FF4B4B]/25 shadow-[0_0_18px_rgba(217,13,13,0.35)] group-hover:shadow-[0_0_24px_rgba(255,75,75,0.6)] transition-all"
               />
             </div>
 
@@ -1305,7 +1331,7 @@ const App: React.FC = () => {
               href={siteSettings.header.whatsappUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="touch-press px-2 sm:px-2.5 py-1.5 rounded-2xl bg-[#2A0306]/90 border border-[#FF4B4B]/35 text-[#F4F0F0] hover:bg-[#D90D0D] transition-all text-[11px] sm:text-xs font-black flex items-center gap-1 shrink-0"
+              className="hidden sm:flex touch-press px-2 sm:px-2.5 py-1.5 rounded-2xl bg-[#2A0306]/90 border border-[#FF4B4B]/35 text-[#F4F0F0] hover:bg-[#D90D0D] transition-all text-[11px] sm:text-xs font-black items-center gap-1 shrink-0"
               title="WhatsApp"
             >
               <span>{siteSettings.header.whatsappLabel}</span>
@@ -1364,6 +1390,23 @@ const App: React.FC = () => {
                 {upcomingCalendarEvents.length > 0 && (
                   <span className="px-1.5 py-0.5 rounded-full bg-[#F4F0F0] text-[#8A0A0A] text-[10px] font-black leading-none">
                     {upcomingCalendarEvents.length}
+                  </span>
+                )}
+              </button>
+            )}
+
+            {step !== AppStep.ADMIN && (
+              <button
+                type="button"
+                onClick={() => setStep(AppStep.QUIZ_ANSWERS)}
+                className="touch-press px-2 sm:px-3 py-1.5 rounded-2xl bg-[#2A0306]/90 hover:bg-[#D90D0D] border border-[#FF4B4B]/40 text-white text-[11px] sm:text-xs font-black flex items-center gap-1 cursor-pointer shrink-0 transition-all"
+                title="إجابات الكويزات"
+              >
+                <span>📝</span>
+                <span className="hidden sm:inline">الكويزات</span>
+                {quizzes.length > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-[#F4F0F0] text-[#8A0A0A] text-[10px] font-black leading-none">
+                    {quizzes.length}
                   </span>
                 )}
               </button>
@@ -1478,6 +1521,7 @@ const App: React.FC = () => {
             onOpenInfo={() => setShowInfoModal(true)}
             onOpenProfile={studentIdentity ? () => setStep(AppStep.STUDENT_PROFILE) : undefined}
             onEditIdentity={studentIdentity ? () => setShowEditIdentity(true) : undefined}
+            onOpenQuizAnswers={() => setStep(AppStep.QUIZ_ANSWERS)}
             onOpenChallenge={
               studentIdentity
                 ? () => {
@@ -1521,9 +1565,20 @@ const App: React.FC = () => {
           />
         )}
 
+        {step === AppStep.QUIZ_ANSWERS && (
+          <QuizAnswersView
+            quizzes={quizzes}
+            onBack={() => setStep(AppStep.GRADE_SELECTION)}
+            initialGrade={selectedGrade}
+            initialBranch={selectedBranch}
+          />
+        )}
+
         {step === AppStep.SUBJECT_SELECTION && (
           <SubjectSelection
             grade={selectedGrade || '2'}
+            branch={selectedBranch}
+            onSelectBranch={setSelectedBranch}
             onSelect={handleSubjectSelect}
             onBack={() => setStep(AppStep.GRADE_SELECTION)}
             subjectCounts={subjectCountsForSelectedGrade}
@@ -2063,6 +2118,8 @@ const App: React.FC = () => {
             onUpdateStudyResources={handleUpdateStudyResources}
             calendarEvents={calendarEvents}
             onUpdateCalendarEvents={handleUpdateCalendarEvents}
+            quizzes={quizzes}
+            onUpdateQuizzes={handleUpdateQuizzes}
             notifications={notifications}
             onNotificationsChange={setNotifications}
             onClose={() => setStep(AppStep.GRADE_SELECTION)}

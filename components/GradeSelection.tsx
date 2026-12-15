@@ -11,6 +11,7 @@ interface GradeSelectionProps {
   onOpenProfile?: () => void;
   onEditIdentity?: () => void;
   onOpenChallenge?: () => void;
+  onOpenQuizAnswers?: () => void;
   studentName?: string;
   studentCommittee?: string;
   totalBankCount?: number;
@@ -35,6 +36,7 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
   onOpenProfile,
   onEditIdentity,
   onOpenChallenge,
+  onOpenQuizAnswers,
   studentName,
   studentCommittee,
   totalBankCount = 0,
@@ -175,6 +177,16 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
               <span>{hero.primaryBtn}</span>
               <span>←</span>
             </button>
+            {onOpenQuizAnswers && (
+              <button
+                type="button"
+                onClick={onOpenQuizAnswers}
+                className="touch-press w-full sm:w-auto px-6 py-4 rounded-2xl bg-[#2A0306]/90 hover:bg-[#D90D0D]/45 border border-[#FF4B4B]/50 text-sm sm:text-base font-black text-white shadow-[0_0_20px_rgba(217,13,13,0.25)] transition-all cursor-pointer flex items-center justify-center gap-2"
+              >
+                <span>📝</span>
+                <span>إجابات الكويزات</span>
+              </button>
+            )}
             {onOpenChallenge && (
               <button
                 type="button"

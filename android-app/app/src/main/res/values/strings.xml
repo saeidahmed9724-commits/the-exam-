@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">EXAM COMMUNITY</string>
+    <string name="token_title">كود جهازك للإشعارات</string>
+    <string name="token_body">ابعت الكود ده لبيمو عشان يبعتلك تجربة إشعار على جهازك بس.</string>
+    <string name="token_copy">نسخ</string>
+    <string name="token_close">إغلاق</string>
+    <string name="token_copied">اتنسخ</string>
 </resources>

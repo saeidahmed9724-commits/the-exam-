@@ -2,7 +2,12 @@ package com.examcommunity.app;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
@@ -16,6 +21,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.Toast;
 
 import com.google.firebase.messaging.FirebaseMessaging;
 
@@ -100,6 +106,7 @@ public class MainActivity extends Activity {
         }
 
         FirebaseMessaging.getInstance().subscribeToTopic(TOPIC);
+        showDeviceTokenOnce();
 
         if (state != null) {
             web.restoreState(state);
@@ -108,6 +115,30 @@ public class MainActivity extends Activity {
         }
 
         handleNotificationIntent(getIntent());
+    }
+
+    private void showDeviceTokenOnce() {
+        final SharedPreferences prefs = getSharedPreferences("app", MODE_PRIVATE);
+        FirebaseMessaging.getInstance().getToken().addOnCompleteListener(task -> {
+            if (!task.isSuccessful() || task.getResult() == null) return;
+            final String token = task.getResult();
+            prefs.edit().putString("fcm_token", token).apply();
+            if (prefs.getBoolean("token_shown", false)) return;
+            prefs.edit().putBoolean("token_shown", true).apply();
+            runOnUiThread(() -> {
+                if (isFinishing()) return;
+                new AlertDialog.Builder(MainActivity.this)
+                        .setTitle(R.string.token_title)
+                        .setMessage(getString(R.string.token_body) + "\n\n" + token)
+                        .setPositiveButton(R.string.token_copy, (d, w) -> {
+                            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                            if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("fcm", token));
+                            Toast.makeText(MainActivity.this, R.string.token_copied, Toast.LENGTH_SHORT).show();
+                        })
+                        .setNegativeButton(R.string.token_close, null)
+                        .show();
+            });
+        });
     }
 
     private void openOutside(Uri u) {

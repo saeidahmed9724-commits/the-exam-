@@ -11,8 +11,8 @@ android {
         applicationId "com.examcommunity.app"
         minSdk 23
         targetSdk 34
-        versionCode 2
-        versionName "1.1"
+        versionCode 3
+        versionName "1.2"
     }
     def keystore = file("exam-community-release.jks")
     def keystorePass = System.getenv("KS_PASS")

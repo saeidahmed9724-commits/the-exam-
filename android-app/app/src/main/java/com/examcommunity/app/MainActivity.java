@@ -1,10 +1,8 @@
 package com.examcommunity.app;
 
 import android.Manifest;
+import android.annotation.SuppressLint;
 import android.app.Activity;
-import android.app.AlertDialog;
-import android.content.ClipData;
-import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -14,6 +12,8 @@ import android.os.Build;
 import android.os.Bundle;
 import android.view.KeyEvent;
 import android.view.ViewGroup;
+import android.webkit.CookieManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -21,7 +21,6 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
-import android.widget.Toast;
 
 import com.google.firebase.messaging.FirebaseMessaging;
 
@@ -34,15 +33,56 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> fileCallback;
     private static final int REQ_FILE = 1001;
 
+    public class WebBridge {
+        @JavascriptInterface
+        public void showNotification(String id, String title, String body, String link) {
+            if (id == null || id.trim().isEmpty()) return;
+            SharedPreferences prefs = getSharedPreferences("app", Context.MODE_PRIVATE);
+            String lastId = prefs.getString("last_notified_id", "");
+            if (id.equals(lastId)) return;
+            prefs.edit().putString("last_notified_id", id).apply();
+            PushService.show(
+                    getApplicationContext(),
+                    (title == null || title.trim().isEmpty()) ? "EXAM COMMUNITY" : title,
+                    body == null ? "" : body,
+                    link == null ? "" : link
+            );
+        }
+
+        @JavascriptInterface
+        public void saveSupabaseConfig(String url, String anonKey) {
+            if (url == null || url.trim().isEmpty() || anonKey == null || anonKey.trim().isEmpty()) return;
+            getSharedPreferences("app", Context.MODE_PRIVATE)
+                    .edit()
+                    .putString("supabase_url", url.trim().replaceAll("/+$", ""))
+                    .putString("supabase_key", anonKey.trim())
+                    .apply();
+            NotificationSyncService.schedule(getApplicationContext());
+        }
+
+        @JavascriptInterface
+        public String getAppVersion() {
+            return "1.2";
+        }
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
 
         FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(0xFF0D0102);
         web = new WebView(this);
+        web.setBackgroundColor(0xFF0D0102);
         root.addView(web, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         setContentView(root);
+
+        CookieManager.getInstance().setAcceptCookie(true);
+        if (Build.VERSION.SDK_INT >= 21) {
+            CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
+        }
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -53,11 +93,12 @@ public class MainActivity extends Activity {
         s.setSupportZoom(false);
         s.setBuiltInZoomControls(false);
         s.setMediaPlaybackRequiresUserGesture(false);
-        s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
-        s.setUserAgentString(s.getUserAgentString() + " ExamCommunityApp/1.0");
+        s.setUserAgentString(s.getUserAgentString() + " ExamCommunityApp/1.2");
         if (Build.VERSION.SDK_INT >= 21) {
             s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
         }
+
+        web.addJavascriptInterface(new WebBridge(), "AndroidBridge");
 
         web.setWebViewClient(new WebViewClient() {
             private boolean internal(Uri u) {
@@ -106,7 +147,15 @@ public class MainActivity extends Activity {
         }
 
         FirebaseMessaging.getInstance().subscribeToTopic(TOPIC);
-        showDeviceTokenOnce();
+        FirebaseMessaging.getInstance().getToken().addOnCompleteListener(task -> {
+            if (task.isSuccessful() && task.getResult() != null) {
+                getSharedPreferences("app", MODE_PRIVATE)
+                        .edit()
+                        .putString("fcm_token", task.getResult())
+                        .apply();
+            }
+        });
+        NotificationSyncService.schedule(getApplicationContext());
 
         if (state != null) {
             web.restoreState(state);
@@ -115,30 +164,6 @@ public class MainActivity extends Activity {
         }
 
         handleNotificationIntent(getIntent());
-    }
-
-    private void showDeviceTokenOnce() {
-        final SharedPreferences prefs = getSharedPreferences("app", MODE_PRIVATE);
-        FirebaseMessaging.getInstance().getToken().addOnCompleteListener(task -> {
-            if (!task.isSuccessful() || task.getResult() == null) return;
-            final String token = task.getResult();
-            prefs.edit().putString("fcm_token", token).apply();
-            if (prefs.getBoolean("token_shown", false)) return;
-            prefs.edit().putBoolean("token_shown", true).apply();
-            runOnUiThread(() -> {
-                if (isFinishing()) return;
-                new AlertDialog.Builder(MainActivity.this)
-                        .setTitle(R.string.token_title)
-                        .setMessage(getString(R.string.token_body) + "\n\n" + token)
-                        .setPositiveButton(R.string.token_copy, (d, w) -> {
-                            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-                            if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("fcm", token));
-                            Toast.makeText(MainActivity.this, R.string.token_copied, Toast.LENGTH_SHORT).show();
-                        })
-                        .setNegativeButton(R.string.token_close, null)
-                        .show();
-            });
-        });
     }
 
     private void openOutside(Uri u) {

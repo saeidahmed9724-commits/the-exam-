@@ -9,7 +9,8 @@ export enum AppStep {
   GRADING = 'GRADING',
   RESULT = 'RESULT',
   ADMIN = 'ADMIN',
-  VIEW_QUESTIONS = 'VIEW_QUESTIONS'
+  VIEW_QUESTIONS = 'VIEW_QUESTIONS',
+  STUDENT_PROFILE = 'STUDENT_PROFILE'
 }
 
 export type Grade = '1' | '2' | '3';
@@ -62,6 +63,36 @@ export interface ExamResult {
     }[];
   };
   feedback?: string;
+  durationSeconds?: number;
+}
+
+export interface ExamAttemptRecord {
+  id: string;
+  grade: Grade;
+  gradeTitle: string;
+  subject?: Subject | null;
+  subjectTitle: string;
+  mode: ExamMode;
+  totalQuestions: number;
+  correctCount: number;
+  wrongCount: number;
+  totalScore: number;
+  maxScore: number;
+  percentage: number;
+  isPassed: boolean;
+  durationSeconds: number;
+  createdAt: string;
+}
+
+export interface StudentProfileData {
+  key: string;
+  name: string;
+  committee: string;
+  studentId?: string | null;
+  visits: number;
+  firstSeen: string;
+  lastSeen: string;
+  attempts: ExamAttemptRecord[];
 }
 
 export type NotificationLevel = 'info' | 'exam' | 'urgent';

@@ -73,7 +73,12 @@ export async function saveExamResult(result: ExamResult, meta: ResultMeta = {}):
       tf_score: result.tfScore,
       essay_score: result.essayScore,
       is_passed: result.isPassed,
-      details: result.details as unknown as Record<string, unknown>,
+      details: {
+        ...(result.details as unknown as Record<string, unknown>),
+        ...(typeof result.durationSeconds === 'number'
+          ? { durationSeconds: result.durationSeconds }
+          : {}),
+      },
     });
   } catch (e) {
     console.warn('Supabase result save failed', e);

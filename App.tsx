@@ -1,5 +1,5 @@
 import React, { useState, useEffect , useRef} from 'react';
-import { AppStep, Question, ExamConfig, UserAnswer, ExamResult, ExamMode, Grade, Subject, SiteSettings, AppNotification } from './types';
+import { AppStep, Question, ExamConfig, UserAnswer, ExamResult, ExamMode, Grade, Subject, SiteSettings, AppNotification, StudentProfileData, ExamAttemptRecord } from './types';
 import GradeSelection from './components/GradeSelection';
 import SubjectSelection from './components/SubjectSelection';
 import LoadingSpinner from './components/LoadingSpinner';
@@ -10,10 +10,12 @@ import InfoModal from './components/InfoModal';
 import QuestionsViewer from './components/QuestionsViewer';
 import StudentIdentityGate from './components/StudentIdentity';
 import RegistrationsView from './components/RegistrationsView';
+import StudentProfileView from './components/StudentProfileView';
 import AnimatedBackdrop from './components/AnimatedBackdrop';
 import TiltCard from './components/TiltCard';
 import Glossy3DObject from './components/Glossy3DObject';
 import { loadIdentity, saveIdentity, recordSignin, StudentIdentity } from './services/registrationService';
+import { loadLocalStudentProfile, recordExamAttemptToProfile, syncStudentProfileOnEntry } from './services/profileService';
 import { gradeEssayQuestions } from './services/geminiService';
 import { loadAppState, saveAppState, saveExamResult, supabaseEnabled, getSupabaseCredentials } from './services/supabaseService';
 import { DEFAULT_SITE_SETTINGS, mergeSiteSettings } from './services/siteSettings';
@@ -1071,6 +1073,11 @@ const App: React.FC = () => {
 
   // Student identity (name + committee number), saved once per device
   const [studentIdentity, setStudentIdentity] = useState<StudentIdentity | null>(() => loadIdentity());
+  const [studentProfile, setStudentProfile] = useState<StudentProfileData | null>(() => {
+    const id = loadIdentity();
+    return id ? loadLocalStudentProfile(id) : null;
+  });
+  const examStartAtRef = useRef<number>(Date.now());
 
   // Hidden private registrations view (no link anywhere in the site)
   const [hashPath, setHashPath] = useState(() =>
@@ -1088,11 +1095,14 @@ const App: React.FC = () => {
     ? decodeURIComponent(hashPath.slice('registrations/'.length))
     : undefined;
 
-  // Every page load counts as a visit for the saved student (once per load).
+  // Every page load counts as a visit for the saved student (once per load) & syncs profile.
   const visitRecorded = useRef(false);
   useEffect(() => {
     if (!studentIdentity || visitRecorded.current || isRegistrationsRoute) return;
     visitRecorded.current = true;
+    void syncStudentProfileOnEntry(studentIdentity, true).then((prof) => {
+      setStudentProfile(prof);
+    });
     void recordSignin(studentIdentity).then((id) => {
       if (!id || id === studentIdentity.id) return;
       const next = { ...studentIdentity, id };
@@ -1184,17 +1194,15 @@ const App: React.FC = () => {
     if (!supabaseEnabled) return;
     let cancelled = false;
     (async () => {
-      const [remoteQuestions, remoteConfig, remoteSite] = await Promise.all([
-        loadAppState<Record<Grade, Question[]>>('custom_grade_questions'),
-        loadAppState<ExamConfig>('examConfig'),
-        loadAppState<Partial<SiteSettings>>('site_settings'),
-      ]);
+      const remoteQuestions = await loadAppState<Record<Grade, Question[]>>('custom_grade_questions');
       if (!cancelled && remoteQuestions && typeof remoteQuestions === 'object') {
         setAllQuestions(remoteQuestions);
       }
+      const remoteConfig = await loadAppState<ExamConfig>('examConfig');
       if (!cancelled && remoteConfig && typeof remoteConfig === 'object') {
         setConfig(remoteConfig);
       }
+      const remoteSite = await loadAppState<Partial<SiteSettings>>('site_settings');
       if (!cancelled && remoteSite && typeof remoteSite === 'object') {
         const merged = mergeSiteSettings(remoteSite);
         setSiteSettings(merged);
@@ -1211,11 +1219,7 @@ const App: React.FC = () => {
   // Poll notifications from Supabase (or local fallback) every 25s + on mount
   useEffect(() => {
     let cancelled = false;
-    let syncing = false;
     const syncNotifications = async () => {
-      if (syncing || document.hidden) return;
-      syncing = true;
-      try {
       const [latest, history] = await Promise.all([
         fetchLatestNotification(),
         fetchNotificationHistory(),
@@ -1231,10 +1235,8 @@ const App: React.FC = () => {
           triggerDeviceNotification(latest);
         }
       }
-      } finally { syncing = false; }
     };
 
-    document.addEventListener("visibilitychange", syncNotifications);
     void syncNotifications();
     const interval = setInterval(() => {
       void syncNotifications();
@@ -1242,7 +1244,6 @@ const App: React.FC = () => {
     return () => {
       cancelled = true;
       clearInterval(interval);
-      document.removeEventListener("visibilitychange", syncNotifications);
     };
   }, []);
 
@@ -1389,6 +1390,7 @@ const App: React.FC = () => {
     setExamQuestions([...processedMcqs, ...selectedTfs, ...selectedEssays]);
     setUserAnswers([]);
     setResult(null);
+    examStartAtRef.current = Date.now();
     
     if (processedMcqs.length > 0) setStep(AppStep.EXAM_MCQ);
     else if (selectedTfs.length > 0) setStep(AppStep.EXAM_TF);
@@ -1482,8 +1484,12 @@ const App: React.FC = () => {
 
     const maxScore = mcqs.length + tfs.length + (essays.length * 10); 
     const totalScore = mcqScore + tfScore + essayScore;
-    const percentage = maxScore > 0 ? (totalScore / maxScore) * 100 : 0;
+    const percentage = maxScore > 0 ? Math.round((totalScore / maxScore) * 100) : 0;
     const isPassed = percentage >= config.passingScore;
+    const durationSeconds = Math.max(1, Math.round((Date.now() - examStartAtRef.current) / 1000));
+    const totalQuestionsCount = mcqs.length + tfs.length + essays.length;
+    const totalCorrectCount = correctCount + essayCorrectCount;
+    const totalWrongCount = totalQuestionsCount - totalCorrectCount;
 
     const finalResult: ExamResult = {
       totalScore,
@@ -1492,9 +1498,10 @@ const App: React.FC = () => {
       tfScore,
       essayScore,
       isPassed,
+      durationSeconds,
       details: {
-        correctCount: correctCount + essayCorrectCount, 
-        wrongCount: (mcqs.length + tfs.length + essays.length) - (correctCount + essayCorrectCount),
+        correctCount: totalCorrectCount, 
+        wrongCount: totalWrongCount,
         wrongQuestions
       }
     };
@@ -1506,6 +1513,38 @@ const App: React.FC = () => {
       subject: selectedSubject,
       mode: examMode
     });
+
+    if (studentIdentity) {
+      const gradeCfg = siteSettings.gradesSection.items.find((g) => g.grade === (selectedGrade || '2'));
+      const subjCfg = selectedSubject
+        ? siteSettings.subjectsSection.items.find((s) => s.id === selectedSubject)
+        : undefined;
+      const resolvedGradeTitle = gradeCfg?.title || `الصف ${selectedGrade || '2'}`;
+      const resolvedSubjectTitle = selectedSubject
+        ? subjCfg?.title || SUBJECT_NAMES_AR[selectedSubject]
+        : resolvedGradeTitle;
+
+      const attempt: ExamAttemptRecord = {
+        id: `att_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        grade: selectedGrade || '2',
+        gradeTitle: resolvedGradeTitle,
+        subject: selectedSubject,
+        subjectTitle: resolvedSubjectTitle,
+        mode: examMode,
+        totalQuestions: totalQuestionsCount,
+        correctCount: totalCorrectCount,
+        wrongCount: totalWrongCount,
+        totalScore,
+        maxScore,
+        percentage,
+        isPassed,
+        durationSeconds,
+        createdAt: new Date().toISOString(),
+      };
+      void recordExamAttemptToProfile(studentIdentity, attempt).then((updated) => {
+        setStudentProfile(updated);
+      });
+    }
 
     setStep(AppStep.RESULT);
   };
@@ -1538,6 +1577,7 @@ const App: React.FC = () => {
     setExamQuestions(shuffledMistakes);
     setUserAnswers([]);
     setResult(null);
+    examStartAtRef.current = Date.now();
     
     const firstQ = shuffledMistakes[0];
     if (firstQ.type === 'MCQ') setStep(AppStep.EXAM_MCQ);
@@ -1576,7 +1616,7 @@ const App: React.FC = () => {
   return (
     <div className="min-h-screen font-sans flex flex-col transition-all duration-300 bg-[#0D0102] text-[#E8D6D6] relative">
       {/* Cinematic Red-on-Black Backdrop */}
-      {!window.AndroidBridge && <AnimatedBackdrop />}
+      <AnimatedBackdrop />
 
       {/* Sticky Top Bar for WhatsApp Channel */}
       {siteSettings.topBar.enabled && (
@@ -1624,7 +1664,7 @@ const App: React.FC = () => {
               <img
                 src="/logo.jpg"
                 alt="EXAM COMMUNITY"
-                className="h-10 sm:h-12 w-auto rounded-xl object-contain border border-[#FF4B4B]/25 shadow-[0_0_18px_rgba(217,13,13,0.35)] group-hover:shadow-[0_0_24px_rgba(255,75,75,0.6)] transition-all"
+                className="h-9 sm:h-12 w-auto rounded-xl object-contain border border-[#FF4B4B]/25 shadow-[0_0_18px_rgba(217,13,13,0.35)] group-hover:shadow-[0_0_24px_rgba(255,75,75,0.6)] transition-all"
               />
             </div>
 
@@ -1635,12 +1675,12 @@ const App: React.FC = () => {
           </div>
 
           {/* Left side (RTL end): Actions + Notification Bell + Student Badge + Admin Login */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
             <a
               href={siteSettings.header.whatsappUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="touch-press px-2.5 py-1.5 rounded-2xl bg-[#2A0306]/90 border border-[#FF4B4B]/35 text-[#F4F0F0] hover:bg-[#D90D0D] transition-all text-[11px] sm:text-xs font-black flex items-center gap-1 shrink-0"
+              className="touch-press px-2 sm:px-2.5 py-1.5 rounded-2xl bg-[#2A0306]/90 border border-[#FF4B4B]/35 text-[#F4F0F0] hover:bg-[#D90D0D] transition-all text-[11px] sm:text-xs font-black flex items-center gap-1 shrink-0"
               title="WhatsApp"
             >
               <span>{siteSettings.header.whatsappLabel}</span>
@@ -1684,12 +1724,22 @@ const App: React.FC = () => {
               </svg>
             </button>
 
-            {studentIdentity && (
-              <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-[#2A0306]/80 border border-[#FF4B4B]/25 text-xs font-bold text-[#E8D6D6]">
-                <span className="w-2 h-2 rounded-full bg-[#FF4B4B]" />
-                <span>{studentIdentity.name}</span>
-                <span className="text-white font-black">#{studentIdentity.committee}</span>
-              </div>
+            {studentIdentity && step !== AppStep.ADMIN && (
+              <button
+                type="button"
+                onClick={() => setStep(AppStep.STUDENT_PROFILE)}
+                className="touch-press flex items-center gap-1.5 p-1.5 sm:px-3 sm:py-1.5 rounded-2xl bg-[#2A0306]/85 hover:bg-[#D90D0D] border border-[#FF4B4B]/30 text-[11px] sm:text-xs font-bold text-[#E8D6D6] hover:text-white transition-all cursor-pointer shrink-0"
+                title="بروفايلي وإحصائياتي"
+                aria-label="بروفايلي وإحصائياتي"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" className="md:hidden text-white">
+                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                  <circle cx="12" cy="7" r="4" />
+                </svg>
+                <span className="hidden md:inline-block w-2 h-2 rounded-full bg-[#FF4B4B]" />
+                <span className="hidden md:inline">{studentIdentity.name}</span>
+                <span className="hidden md:inline text-white font-black">#{studentIdentity.committee}</span>
+              </button>
             )}
 
             {step !== AppStep.ADMIN && (
@@ -1712,8 +1762,19 @@ const App: React.FC = () => {
             onSelect={handleGradeSelect}
             availableGrades={siteSettings.gradesSection.items.filter(g => g.enabled).map(g => g.grade)}
             onOpenInfo={() => setShowInfoModal(true)}
+            onOpenProfile={studentIdentity ? () => setStep(AppStep.STUDENT_PROFILE) : undefined}
+            studentName={studentIdentity?.name}
+            studentCommittee={studentIdentity?.committee}
             totalBankCount={totalGrade2Count}
             siteSettings={siteSettings}
+          />
+        )}
+
+        {step === AppStep.STUDENT_PROFILE && studentIdentity && (
+          <StudentProfileView
+            profile={studentProfile || loadLocalStudentProfile(studentIdentity)}
+            onBack={() => setStep(AppStep.GRADE_SELECTION)}
+            onStartExam={() => setStep(AppStep.GRADE_SELECTION)}
           />
         )}
 

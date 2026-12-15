@@ -8,6 +8,9 @@ interface GradeSelectionProps {
   onSelect: (grade: Grade) => void;
   availableGrades: Grade[];
   onOpenInfo?: () => void;
+  onOpenProfile?: () => void;
+  studentName?: string;
+  studentCommittee?: string;
   totalBankCount?: number;
   siteSettings?: SiteSettings;
 }
@@ -23,61 +26,13 @@ const SparkleBullet: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   </li>
 );
 
-const FEATURE_TILES: { label: string; icon: React.ReactNode }[] = [
-  {
-    label: 'تصحيح فوري',
-    icon: (
-      <svg viewBox="0 0 24 24" fill="currentColor" className="w-7 h-7 sm:w-8 sm:h-8">
-        <path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z" />
-      </svg>
-    ),
-  },
-  {
-    label: 'مؤقت ذكي',
-    icon: (
-      <svg viewBox="0 0 24 24" fill="currentColor" className="w-7 h-7 sm:w-8 sm:h-8">
-        <path d="M9 2h6v2H9V2zm3 4a8 8 0 100 16 8 8 0 000-16zm1 4v4.41l3.3 1.9-1 1.73L11 15.5V10h2z" />
-      </svg>
-    ),
-  },
-  {
-    label: 'أسئلة متجددة',
-    icon: (
-      <svg viewBox="0 0 24 24" fill="currentColor" className="w-7 h-7 sm:w-8 sm:h-8">
-        <path d="M4 4h6v6H4V4zm10 0h6v6h-6V4zM4 14h6v6H4v-6zm11 1h4v2h-4v-2zm0 3h4v2h-4v-2zm-1-4h6v6h-6v-6z" />
-      </svg>
-    ),
-  },
-  {
-    label: 'شرح بالخطوات',
-    icon: (
-      <svg viewBox="0 0 24 24" fill="currentColor" className="w-7 h-7 sm:w-8 sm:h-8">
-        <path d="M9 21h6v-1.5H9V21zm3-19a7 7 0 00-4 12.74V17a1 1 0 001 1h6a1 1 0 001-1v-2.26A7 7 0 0012 2z" />
-      </svg>
-    ),
-  },
-  {
-    label: 'امتحن أخطاءك',
-    icon: (
-      <svg viewBox="0 0 24 24" fill="currentColor" className="w-7 h-7 sm:w-8 sm:h-8">
-        <path d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z" />
-      </svg>
-    ),
-  },
-  {
-    label: 'ملخصات PDF',
-    icon: (
-      <svg viewBox="0 0 24 24" fill="currentColor" className="w-7 h-7 sm:w-8 sm:h-8">
-        <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8l-6-6zm1 7V3.5L18.5 7H15zm-7 4h8v2H8v-2zm0 4h5v2H8v-2z" />
-      </svg>
-    ),
-  },
-];
-
 const GradeSelection: React.FC<GradeSelectionProps> = ({
   onSelect,
   availableGrades,
   onOpenInfo,
+  onOpenProfile,
+  studentName,
+  studentCommittee,
   totalBankCount = 0,
   siteSettings = DEFAULT_SITE_SETTINGS,
 }) => {
@@ -86,9 +41,34 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
     const found = gradeItems.find((g) => g.grade === grade);
     return found ? found.enabled : availableGrades.includes(grade);
   };
-  const primaryAvailableGrade =
-    gradeItems.find((g) => g.enabled)?.grade || availableGrades[0] || '2';
-  const { hero, about, features, gradesSection } = siteSettings;
+  const enabledGrades = gradeItems.filter((g) => g.enabled);
+  const singleEnabledGrade = enabledGrades.length === 1 ? enabledGrades[0] : null;
+  const primaryAvailableGrade = enabledGrades[0]?.grade || availableGrades[0] || '2';
+  const { hero, about, gradesSection } = siteSettings;
+
+  const scrollToGrades = () => {
+    const el = document.getElementById('grade-cards-section');
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+
+  const handleUniversalStart = () => {
+    if (singleEnabledGrade) {
+      onSelect(singleEnabledGrade.grade);
+    } else if (enabledGrades.length > 1) {
+      scrollToGrades();
+    } else {
+      onSelect(primaryAvailableGrade);
+    }
+  };
+
+  const resolvedBottomCta = (() => {
+    const raw = (gradesSection.ctaButtonText || '').trim();
+    const isOldOrGenericDefault =
+      !raw || raw === 'دخول الصف الثاني 25/26' || raw === 'ابدأ الامتحان حسب صفك';
+    if (!isOldOrGenericDefault) return raw;
+    if (enabledGrades.length > 1) return 'اختر صفك بالأعلى للبدء';
+    return 'ابدأ الامتحان حسب صفك';
+  })();
 
   return (
     <div className="w-full max-w-4xl mx-auto flex flex-col gap-12 sm:gap-20 py-4 sm:py-8 px-2 pb-safe">
@@ -111,6 +91,36 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
         </div>
 
         <div className="relative z-10 flex flex-col items-center max-w-2xl mx-auto space-y-5 sm:space-y-6">
+          {/* Personalized Student Welcome Banner */}
+          {studentName && (
+            <div className="w-full max-w-xl bg-[#2A0306]/85 border border-[#FF4B4B]/40 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2.5 shadow-[0_0_24px_rgba(217,13,13,0.3)]">
+              <div className="flex items-center gap-2.5 min-w-0 text-right">
+                <span className="w-9 h-9 rounded-xl bg-[#F4F0F0] text-[#8A0A0A] flex items-center justify-center font-black text-base shrink-0">
+                  👋
+                </span>
+                <div className="min-w-0">
+                  <p className="text-sm sm:text-base font-black text-white truncate">
+                    أهلاً يا {studentName}
+                  </p>
+                  {studentCommittee && (
+                    <p className="text-[11px] font-bold text-[#E8D6D6]/80">
+                      لجنة #{studentCommittee} • جاهز للتحدي؟
+                    </p>
+                  )}
+                </div>
+              </div>
+              {onOpenProfile && (
+                <button
+                  type="button"
+                  onClick={onOpenProfile}
+                  className="touch-press px-3.5 py-2 rounded-xl bg-[#F4F0F0] text-[#8A0A0A] hover:bg-white text-xs font-black cursor-pointer shrink-0 shadow-[0_0_14px_rgba(255,75,75,0.4)]"
+                >
+                  👤 بروفايلي وإحصائياتي
+                </button>
+              )}
+            </div>
+          )}
+
           {/* Brand Logo Showcase */}
           <img
             src="/logo.jpg"
@@ -143,7 +153,7 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3 w-full sm:w-auto pt-1">
             <button
               type="button"
-              onClick={() => onSelect(primaryAvailableGrade)}
+              onClick={handleUniversalStart}
               className="touch-press main-cta-btn shine-sweep shine-auto w-full sm:w-auto px-8 py-4 text-base sm:text-lg flex items-center justify-center gap-2.5 cursor-pointer"
             >
               <span>{hero.primaryBtn}</span>
@@ -197,53 +207,9 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
       </section>
 
       {/* ====================================================================
-          SECTION 3: FEATURES (Alternating Glow Top-Right + Off-White Square Tiles)
+          SECTION 3: GRADE SELECTION / CALL TO ACTION
          ==================================================================== */}
-      <section className="relative rounded-2xl red-glass-panel px-5 py-9 sm:px-10 sm:py-12 overflow-hidden animate-pop-spring" style={{ animationDelay: '140ms' }}>
-        {/* Alternating Top-Right Radial Red Glow */}
-        <div
-          className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 sm:w-96 sm:h-96 rounded-full blur-[85px] opacity-55"
-          style={{ background: 'radial-gradient(circle, #FF4B4B 0%, #6E0508 45%, transparent 75%)' }}
-        />
-
-        {/* Glossy 3D Target partly off-screen */}
-        <div className="pointer-events-none absolute -top-7 -left-7 sm:-top-8 sm:-left-6 w-24 h-24 sm:w-32 sm:h-32 animate-float-slow">
-          <Glossy3DObject type="target" blurred className="w-full h-full" />
-        </div>
-
-        <div className="relative z-10 max-w-2xl mx-auto text-center space-y-7">
-          <div className="space-y-2">
-            <p className="text-sm sm:text-base font-medium text-[#E8D6D6]">
-              {features.eyebrow}
-            </p>
-            <h2 className="text-2xl sm:text-4xl font-black text-white tracking-tight leading-snug">
-              {features.titleStart}{' '}
-              <span className="red-glow-underline whitespace-nowrap">{features.titleHighlight}</span>
-              {features.titleEnd && <span className="hidden sm:inline"> {features.titleEnd}</span>}
-            </h2>
-          </div>
-
-          {/* Grid of Off-White Rounded Square Tiles (#F4F0F0 with #8A0A0A icon & short label) */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5 sm:gap-5">
-            {FEATURE_TILES.map((tile, idx) => (
-              <div
-                key={idx}
-                className="light-feature-tile touch-press p-5 sm:p-6 flex flex-col items-center justify-center gap-3 aspect-square sm:aspect-auto sm:min-h-[148px]"
-              >
-                <div className="text-[#8A0A0A]">{tile.icon}</div>
-                <span className="text-sm sm:text-base font-black text-[#8A0A0A] text-center leading-tight">
-                  {features.labels[idx] || tile.label}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ====================================================================
-          SECTION 4: CALL TO ACTION (Alternating Glow Top-Left + Glossy 3D Trophy)
-         ==================================================================== */}
-      <section className="relative rounded-2xl red-glass-panel holo-border px-5 py-9 sm:px-10 sm:py-12 overflow-hidden animate-pop-spring" style={{ animationDelay: '200ms' }}>
+      <section id="grade-cards-section" className="relative rounded-2xl red-glass-panel holo-border px-5 py-9 sm:px-10 sm:py-12 overflow-hidden animate-pop-spring" style={{ animationDelay: '140ms' }}>
         {/* Alternating Top-Left Radial Red Glow */}
         <div
           className="pointer-events-none absolute -top-24 -left-24 w-72 h-72 sm:w-96 sm:h-96 rounded-full blur-[90px] opacity-60"
@@ -308,11 +274,11 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
           <div className="pt-1">
             <button
               type="button"
-              onClick={() => onSelect(primaryAvailableGrade)}
+              onClick={handleUniversalStart}
               className="touch-press main-cta-btn shine-sweep w-full sm:w-auto px-10 py-4 text-base sm:text-lg inline-flex items-center justify-center gap-2 cursor-pointer"
             >
-              <span>{gradesSection.ctaButtonText}</span>
-              <span>←</span>
+              <span>{resolvedBottomCta}</span>
+              <span>{enabledGrades.length > 1 ? '↑' : '←'}</span>
             </button>
           </div>
         </div>

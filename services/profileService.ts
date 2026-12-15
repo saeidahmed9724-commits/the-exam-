@@ -1,0 +1,319 @@
+import { ExamAttemptRecord, StudentProfileData } from '../types';
+import { loadAppState, saveAppState, supabase, supabaseEnabled } from './supabaseService';
+import { StudentIdentity } from './registrationService';
+
+const LOCAL_PROFILE_KEY = 'exam_student_profile_v1';
+const PROFILE_PREFIX = 'student_profile::';
+
+export function formatDurationAr(totalSeconds: number): string {
+  const s = Math.max(0, Math.round(totalSeconds || 0));
+  if (s < 60) return `${s} ث`;
+  const hours = Math.floor(s / 3600);
+  const mins = Math.floor((s % 3600) / 60);
+  const secs = s % 60;
+  if (hours > 0) {
+    return mins > 0 ? `${hours} س ${mins} د` : `${hours} س`;
+  }
+  return secs > 0 ? `${mins} د ${secs} ث` : `${mins} د`;
+}
+
+export function buildProfileKey(name: string, committee: string): string {
+  const cleanName = name.trim().replace(/\s+/g, ' ').toLowerCase();
+  const cleanComm = committee.trim();
+  // Safe deterministic hex encoding of UTF-8 name + committee
+  let hex = '';
+  for (let i = 0; i < cleanName.length; i++) {
+    hex += cleanName.charCodeAt(i).toString(16);
+  }
+  return `${cleanComm}_${hex.slice(0, 64)}`;
+}
+
+function createEmptyProfile(identity: StudentIdentity): StudentProfileData {
+  const now = new Date().toISOString();
+  return {
+    key: buildProfileKey(identity.name, identity.committee),
+    name: identity.name.trim(),
+    committee: identity.committee.trim(),
+    studentId: identity.id ?? null,
+    visits: 1,
+    firstSeen: now,
+    lastSeen: now,
+    attempts: [],
+  };
+}
+
+export function loadLocalStudentProfile(identity: StudentIdentity): StudentProfileData {
+  const expectedKey = buildProfileKey(identity.name, identity.committee);
+  try {
+    const raw = localStorage.getItem(LOCAL_PROFILE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as StudentProfileData;
+      if (parsed && parsed.key === expectedKey && Array.isArray(parsed.attempts)) {
+        return {
+          ...parsed,
+          name: identity.name,
+          committee: identity.committee,
+          studentId: identity.id ?? parsed.studentId ?? null,
+        };
+      }
+    }
+  } catch {
+    /* ignore */
+  }
+  return createEmptyProfile(identity);
+}
+
+export function saveLocalStudentProfile(profile: StudentProfileData): void {
+  try {
+    localStorage.setItem(LOCAL_PROFILE_KEY, JSON.stringify(profile));
+  } catch {
+    /* ignore */
+  }
+}
+
+function mergeAttempts(a: ExamAttemptRecord[], b: ExamAttemptRecord[]): ExamAttemptRecord[] {
+  const map = new Map<string, ExamAttemptRecord>();
+  [...a, ...b].forEach((item) => {
+    if (item && item.id) map.set(item.id, item);
+  });
+  return Array.from(map.values())
+    .sort((x, y) => new Date(y.createdAt).getTime() - new Date(x.createdAt).getTime())
+    .slice(0, 80);
+}
+
+export async function syncStudentProfileOnEntry(
+  identity: StudentIdentity,
+  bumpVisit: boolean
+): Promise<StudentProfileData> {
+  let profile = loadLocalStudentProfile(identity);
+  const now = new Date().toISOString();
+
+  if (supabaseEnabled) {
+    const remote = await loadAppState<StudentProfileData>(`${PROFILE_PREFIX}${profile.key}`);
+    if (remote && Array.isArray(remote.attempts)) {
+      profile = {
+        ...profile,
+        visits: Math.max(profile.visits, remote.visits || 0),
+        firstSeen:
+          remote.firstSeen && remote.firstSeen < profile.firstSeen
+            ? remote.firstSeen
+            : profile.firstSeen,
+        attempts: mergeAttempts(profile.attempts, remote.attempts),
+      };
+    }
+  }
+
+  if (bumpVisit) {
+    profile = {
+      ...profile,
+      visits: Math.max(1, profile.visits + 1),
+      lastSeen: now,
+    };
+  } else {
+    profile = { ...profile, lastSeen: now };
+  }
+
+  saveLocalStudentProfile(profile);
+  if (supabaseEnabled) {
+    void saveAppState(`${PROFILE_PREFIX}${profile.key}`, profile);
+  }
+  return profile;
+}
+
+export async function recordExamAttemptToProfile(
+  identity: StudentIdentity,
+  attempt: ExamAttemptRecord
+): Promise<StudentProfileData> {
+  const current = loadLocalStudentProfile(identity);
+  const next: StudentProfileData = {
+    ...current,
+    studentId: identity.id ?? current.studentId ?? null,
+    lastSeen: new Date().toISOString(),
+    attempts: mergeAttempts([attempt], current.attempts),
+  };
+
+  saveLocalStudentProfile(next);
+  if (supabaseEnabled) {
+    void saveAppState(`${PROFILE_PREFIX}${next.key}`, next);
+  }
+  return next;
+}
+
+export interface SubjectStatBreakdown {
+  subjectKey: string;
+  subjectTitle: string;
+  gradeTitle: string;
+  examsCount: number;
+  totalQuestions: number;
+  correctCount: number;
+  wrongCount: number;
+  durationSeconds: number;
+  accuracyPct: number;
+  bestPct: number;
+  lastExamAt: string;
+}
+
+export interface ComputedProfileStats {
+  totalExams: number;
+  passedExams: number;
+  uniqueSubjectsCount: number;
+  totalQuestions: number;
+  totalCorrect: number;
+  totalWrong: number;
+  overallAccuracyPct: number;
+  avgScorePct: number;
+  totalDurationSeconds: number;
+  avgDurationSeconds: number;
+  subjects: SubjectStatBreakdown[];
+}
+
+export function computeProfileStats(profile: StudentProfileData): ComputedProfileStats {
+  const attempts = profile.attempts || [];
+  let passedExams = 0;
+  let totalQuestions = 0;
+  let totalCorrect = 0;
+  let totalWrong = 0;
+  let sumPct = 0;
+  let totalDurationSeconds = 0;
+
+  const subjectMap = new Map<string, SubjectStatBreakdown>();
+
+  attempts.forEach((a) => {
+    if (a.isPassed) passedExams++;
+    totalQuestions += a.totalQuestions || 0;
+    totalCorrect += a.correctCount || 0;
+    totalWrong += a.wrongCount || 0;
+    sumPct += a.percentage || 0;
+    totalDurationSeconds += a.durationSeconds || 0;
+
+    const sKey = `${a.grade}::${a.subject || a.subjectTitle}`;
+    const existing = subjectMap.get(sKey);
+    if (!existing) {
+      subjectMap.set(sKey, {
+        subjectKey: sKey,
+        subjectTitle: a.subjectTitle,
+        gradeTitle: a.gradeTitle,
+        examsCount: 1,
+        totalQuestions: a.totalQuestions || 0,
+        correctCount: a.correctCount || 0,
+        wrongCount: a.wrongCount || 0,
+        durationSeconds: a.durationSeconds || 0,
+        accuracyPct:
+          (a.totalQuestions || 0) > 0
+            ? Math.round(((a.correctCount || 0) / a.totalQuestions) * 100)
+            : 0,
+        bestPct: Math.round(a.percentage || 0),
+        lastExamAt: a.createdAt,
+      });
+    } else {
+      existing.examsCount += 1;
+      existing.totalQuestions += a.totalQuestions || 0;
+      existing.correctCount += a.correctCount || 0;
+      existing.wrongCount += a.wrongCount || 0;
+      existing.durationSeconds += a.durationSeconds || 0;
+      existing.accuracyPct =
+        existing.totalQuestions > 0
+          ? Math.round((existing.correctCount / existing.totalQuestions) * 100)
+          : 0;
+      existing.bestPct = Math.max(existing.bestPct, Math.round(a.percentage || 0));
+      if (new Date(a.createdAt).getTime() > new Date(existing.lastExamAt).getTime()) {
+        existing.lastExamAt = a.createdAt;
+      }
+    }
+  });
+
+  const subjects = Array.from(subjectMap.values()).sort(
+    (x, y) => new Date(y.lastExamAt).getTime() - new Date(x.lastExamAt).getTime()
+  );
+
+  return {
+    totalExams: attempts.length,
+    passedExams,
+    uniqueSubjectsCount: subjects.length,
+    totalQuestions,
+    totalCorrect,
+    totalWrong,
+    overallAccuracyPct:
+      totalQuestions > 0 ? Math.round((totalCorrect / totalQuestions) * 100) : 0,
+    avgScorePct: attempts.length > 0 ? Math.round(sumPct / attempts.length) : 0,
+    totalDurationSeconds,
+    avgDurationSeconds:
+      attempts.length > 0 ? Math.round(totalDurationSeconds / attempts.length) : 0,
+    subjects,
+  };
+}
+
+/**
+ * ADMIN ONLY: fetches all synced student profiles from Supabase app_state.
+ * Never exposed to normal students.
+ */
+export async function fetchAllStudentProfilesForAdmin(): Promise<StudentProfileData[]> {
+  const byKey = new Map<string, StudentProfileData>();
+
+  // Include current browser's cached profile if any
+  try {
+    const raw = localStorage.getItem(LOCAL_PROFILE_KEY);
+    if (raw) {
+      const local = JSON.parse(raw) as StudentProfileData;
+      if (local && local.key) byKey.set(local.key, local);
+    }
+  } catch {
+    /* ignore */
+  }
+
+  if (supabaseEnabled && supabase) {
+    try {
+      const { data, error } = await supabase
+        .from('app_state')
+        .select('key, value')
+        .like('key', `${PROFILE_PREFIX}%`);
+      if (!error && Array.isArray(data)) {
+        data.forEach((row: any) => {
+          const val = row?.value as StudentProfileData | null;
+          if (val && val.name && val.committee) {
+            const key = val.key || String(row.key).replace(PROFILE_PREFIX, '');
+            const existing = byKey.get(key);
+            if (!existing) {
+              byKey.set(key, { ...val, key, attempts: val.attempts || [] });
+            } else {
+              byKey.set(key, {
+                ...val,
+                key,
+                visits: Math.max(existing.visits || 0, val.visits || 0),
+                attempts: mergeAttempts(existing.attempts || [], val.attempts || []),
+              });
+            }
+          }
+        });
+      }
+    } catch (e) {
+      console.warn('Admin profiles load failed', e);
+    }
+  }
+
+  return Array.from(byKey.values()).sort(
+    (a, b) => new Date(b.lastSeen).getTime() - new Date(a.lastSeen).getTime()
+  );
+}
+
+export async function deleteStudentProfileForAdmin(profileKey: string): Promise<void> {
+  try {
+    const raw = localStorage.getItem(LOCAL_PROFILE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as StudentProfileData;
+      if (parsed?.key === profileKey) {
+        localStorage.removeItem(LOCAL_PROFILE_KEY);
+      }
+    }
+  } catch {
+    /* ignore */
+  }
+
+  if (supabaseEnabled && supabase) {
+    try {
+      await supabase.from('app_state').delete().eq('key', `${PROFILE_PREFIX}${profileKey}`);
+    } catch (e) {
+      console.warn('Delete profile failed', e);
+    }
+  }
+}

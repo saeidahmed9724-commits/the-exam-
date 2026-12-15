@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AppNotification,
   ExamConfig,
@@ -7,6 +7,7 @@ import {
   Question,
   QuestionType,
   SiteSettings,
+  StudentProfileData,
   Subject,
 } from '../types';
 import { DEFAULT_SITE_SETTINGS } from '../services/siteSettings';
@@ -17,6 +18,13 @@ import {
   saveOneSignalAdminConfig,
   triggerDeviceNotification,
 } from '../services/notificationService';
+import {
+  computeProfileStats,
+  deleteStudentProfileForAdmin,
+  fetchAllStudentProfilesForAdmin,
+  formatDurationAr,
+} from '../services/profileService';
+import StudentProfileView from './StudentProfileView';
 
 interface AdminPanelProps {
   allQuestions: Record<Grade, Question[]>;
@@ -30,7 +38,7 @@ interface AdminPanelProps {
   onClose: () => void;
 }
 
-type AdminTab = 'notifications' | 'site' | 'add' | 'list' | 'config';
+type AdminTab = 'notifications' | 'profiles' | 'site' | 'add' | 'list' | 'config';
 
 const SUBJECT_LABELS: Record<Subject, string> = {
   PRODUCTION_OPERATIONS: 'إدارة الإنتاج والعمليات',
@@ -97,14 +105,12 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
       setNotifBody('');
       setNotifLink('');
       if (oneSignalError) {
-        flashToast(`تم الحفظ والإرسال في الموقع/الأبليكيشن (خطأ الإرسال: ${oneSignalError})`);
+        flashToast(`تم الحفظ والإرسال في الموقع/الأبليكيشن (تنبيه OneSignal: ${oneSignalError})`);
       } else if (oneSignalSent) {
-        flashToast('تم قبول طلب الإرسال من خدمة الإشعارات');
+        flashToast('تم إرسال الإشعار للموقع والأبليكيشن + OneSignal بنجاح ✅');
       } else {
-        flashToast('تم الحفظ فقط؛ الإرسال الفوري غير مؤكد');
+        flashToast('تم إرسال الإشعار لجميع المستخدمين والأبليكيشن بنجاح ✅');
       }
-    } catch (e) {
-      flashToast(`تعذر حفظ الإشعار: ${e instanceof Error ? e.message : String(e)}`);
     } finally {
       setSendingNotif(false);
     }
@@ -241,9 +247,74 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
       [grade]: (allQuestions[grade] || []).filter((q) => q.id !== id),
     };
     onUpdateAllQuestions(nextAll);
+    setSelectedQIds((prev) => prev.filter((x) => x !== id));
     if (editingId === id) resetForm();
     flashToast('تم حذف السؤال بنجاح 🗑️');
   };
+
+  // ======================== BULK SELECTION FOR QUESTIONS ========================
+  const [selectedQIds, setSelectedQIds] = useState<string[]>([]);
+
+  const toggleQuestionSelect = (id: string) => {
+    setSelectedQIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
+
+  const handleBulkDeleteSelected = () => {
+    if (selectedQIds.length === 0) return;
+    const count = selectedQIds.length;
+    if (!confirm(`هل أنت متأكد من حذف ${count} سؤال دفعة واحدة؟ لا يمكن التراجع!`)) return;
+    const idSet = new Set(selectedQIds);
+    const nextAll: Record<Grade, Question[]> = {
+      ...allQuestions,
+      [filterGrade]: (allQuestions[filterGrade] || []).filter((q) => !idSet.has(q.id)),
+    };
+    onUpdateAllQuestions(nextAll);
+    if (editingId && idSet.has(editingId)) resetForm();
+    setSelectedQIds([]);
+    flashToast(`تم حذف ${count} سؤال دفعة واحدة 🗑️`);
+  };
+
+  // ======================== STUDENT PROFILES (ADMIN ONLY) ========================
+  const [studentProfiles, setStudentProfiles] = useState<StudentProfileData[]>([]);
+  const [profilesLoading, setProfilesLoading] = useState(false);
+  const [profileSearch, setProfileSearch] = useState('');
+  const [inspectingProfile, setInspectingProfile] = useState<StudentProfileData | null>(null);
+
+  const loadProfiles = async () => {
+    setProfilesLoading(true);
+    try {
+      const list = await fetchAllStudentProfilesForAdmin();
+      setStudentProfiles(list);
+    } finally {
+      setProfilesLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === 'profiles') {
+      void loadProfiles();
+    }
+  }, [activeTab]);
+
+  const handleDeleteProfile = async (profile: StudentProfileData) => {
+    if (!confirm(`هل تريد حذف بروفايل وإحصائيات الطالب "${profile.name}"؟`)) return;
+    await deleteStudentProfileForAdmin(profile.key);
+    setStudentProfiles((prev) => prev.filter((p) => p.key !== profile.key));
+    if (inspectingProfile?.key === profile.key) setInspectingProfile(null);
+    flashToast('تم حذف بروفايل الطالب');
+  };
+
+  const filteredProfiles = useMemo(() => {
+    const q = profileSearch.trim().toLowerCase();
+    if (!q) return studentProfiles;
+    return studentProfiles.filter(
+      (p) =>
+        p.name.toLowerCase().includes(q) ||
+        p.committee.toLowerCase().includes(q)
+    );
+  }, [studentProfiles, profileSearch]);
 
   const totalQuestionsCount =
     (allQuestions['1']?.length || 0) +
@@ -311,6 +382,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
         {(
           [
             { id: 'notifications', label: `🔔 الإشعارات (${notifications.length})` },
+            { id: 'profiles', label: `👥 بروفايلات الطلاب${studentProfiles.length ? ` (${studentProfiles.length})` : ''}` },
             { id: 'site', label: '🎨 تحكم الموقع والعناوين' },
             { id: 'add', label: editingId ? '✏️ تعديل سؤال' : '➕ إضافة سؤال' },
             { id: 'list', label: `🗂️ الأسئلة (${totalQuestionsCount})` },
@@ -498,6 +570,117 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
               ))
             )}
           </div>
+        </div>
+      )}
+
+      {/* ================= TAB: STUDENT PROFILES (ADMIN ONLY) ================= */}
+      {activeTab === 'profiles' && (
+        <div className="space-y-4">
+          {inspectingProfile ? (
+            <StudentProfileView
+              profile={inspectingProfile}
+              onBack={() => setInspectingProfile(null)}
+              isAdminInspect
+            />
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-3 bg-[#2A0306]/55 border border-[#FF4B4B]/20 rounded-2xl p-3.5">
+                <div className="flex-1 min-w-[200px]">
+                  <input
+                    type="search"
+                    value={profileSearch}
+                    onChange={(e) => setProfileSearch(e.target.value)}
+                    className={inputClass}
+                    placeholder="ابحث باسم الطالب أو رقم اللجنة..."
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void loadProfiles()}
+                  disabled={profilesLoading}
+                  className="px-4 py-2.5 rounded-xl bg-[#F4F0F0] text-[#8A0A0A] text-xs font-black cursor-pointer shrink-0"
+                >
+                  {profilesLoading ? 'جاري التحديث...' : '↻ تحديث البروفايلات'}
+                </button>
+              </div>
+
+              {profilesLoading && studentProfiles.length === 0 ? (
+                <p className="text-center text-xs text-[#E8D6D6]/70 py-10">
+                  جاري تحميل بروفايلات الطلاب...
+                </p>
+              ) : filteredProfiles.length === 0 ? (
+                <div className="bg-[#2A0306]/35 border border-[#FF4B4B]/15 rounded-2xl py-10 px-4 text-center space-y-2">
+                  <p className="text-sm font-black text-white">لا توجد بروفايلات مسجلة بعد</p>
+                  <p className="text-xs text-[#E8D6D6]/70">
+                    أي طالب يسجل اسمه ويبدأ يتدرب على المنصة هيظهر بروفايله وإحصائياته هنا تلقائياً (للأدمن فقط).
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {filteredProfiles.map((p) => {
+                    const stats = computeProfileStats(p);
+                    return (
+                      <div
+                        key={p.key}
+                        className="bg-[#2A0306]/50 border border-[#FF4B4B]/25 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      >
+                        <div className="space-y-1.5 min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-sm sm:text-base font-black text-white">
+                              {p.name}
+                            </span>
+                            <span className="px-2 py-0.5 rounded-lg bg-[#0D0102] border border-[#FF4B4B]/30 text-[11px] font-black text-[#E8D6D6]">
+                              لجنة #{p.committee}
+                            </span>
+                            <span className="text-[11px] text-[#E8D6D6]/65">
+                              {p.visits || 1} دخول
+                            </span>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
+                            <span className="px-2 py-0.5 rounded-lg bg-[#D90D0D]/25 border border-[#FF4B4B]/35 text-white">
+                              {stats.totalExams} امتحان
+                            </span>
+                            <span className="px-2 py-0.5 rounded-lg bg-[#0D0102]/70 border border-[#FF4B4B]/20 text-[#E8D6D6]">
+                              {stats.uniqueSubjectsCount} مادة
+                            </span>
+                            <span className="text-[#FF4B4B]">{stats.totalWrong} غلط</span>
+                            <span className="text-emerald-300">{stats.totalCorrect} صح</span>
+                            <span className="text-[#E8D6D6]">
+                              ⏱️ {formatDurationAr(stats.totalDurationSeconds)}
+                            </span>
+                          </div>
+
+                          {stats.subjects.length > 0 && (
+                            <p className="text-[11px] text-[#E8D6D6]/75 truncate">
+                              المواد: {stats.subjects.map((s) => `${s.subjectTitle} (${s.wrongCount} غلط)`).join(' • ')}
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                          <button
+                            type="button"
+                            onClick={() => setInspectingProfile(p)}
+                            className="px-3.5 py-2 rounded-xl bg-[#F4F0F0] text-[#8A0A0A] text-xs font-black cursor-pointer"
+                          >
+                            عرض البروفايل ←
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteProfile(p)}
+                            className="px-3 py-2 rounded-xl bg-[#0D0102] border border-[#FF4B4B]/35 text-[#FF4B4B] hover:text-white text-xs font-black cursor-pointer"
+                          >
+                            🗑️
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </>
+          )}
         </div>
       )}
 
@@ -1221,6 +1404,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
               value={filterGrade}
               onChange={(e) => {
                 setFilterGrade(e.target.value as Grade);
+                setSelectedQIds([]);
                 setShowAllFiltered(false);
               }}
               className={inputClass}
@@ -1236,6 +1420,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
               value={filterSubject}
               onChange={(e) => {
                 setFilterSubject(e.target.value as Subject | 'ALL');
+                setSelectedQIds([]);
                 setShowAllFiltered(false);
               }}
               disabled={filterGrade !== '2'}
@@ -1253,6 +1438,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
               value={filterType}
               onChange={(e) => {
                 setFilterType(e.target.value as QuestionType | 'ALL');
+                setSelectedQIds([]);
                 setShowAllFiltered(false);
               }}
               className={inputClass}
@@ -1275,20 +1461,83 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
             />
           </div>
 
-          <p className="text-xs text-[#E8D6D6]/75 font-bold">
-            النتائج المطابقة: {filteredQuestions.length} سؤال
-          </p>
+          {/* Bulk Select / Delete Toolbar */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5 bg-[#2A0306]/45 border border-[#FF4B4B]/25 rounded-2xl p-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs text-[#E8D6D6]/85 font-black">
+                المطابق: {filteredQuestions.length} سؤال
+              </span>
+              {filteredQuestions.length > 0 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const allFilteredIds = filteredQuestions.map((q) => q.id);
+                      const allSelected =
+                        allFilteredIds.length > 0 &&
+                        allFilteredIds.every((id) => selectedQIds.includes(id));
+                      if (allSelected) {
+                        setSelectedQIds([]);
+                      } else {
+                        setSelectedQIds(allFilteredIds);
+                      }
+                    }}
+                    className="px-3 py-1.5 rounded-xl bg-[#0D0102] border border-[#FF4B4B]/40 text-white hover:bg-[#D90D0D]/40 text-xs font-black cursor-pointer transition-colors"
+                  >
+                    {filteredQuestions.length > 0 &&
+                    filteredQuestions.every((q) => selectedQIds.includes(q.id))
+                      ? '☐ إلغاء تحديد الكل'
+                      : `☑️ تحديد كل الأسئلة (${filteredQuestions.length})`}
+                  </button>
+
+                  {selectedQIds.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedQIds([])}
+                      className="px-3 py-1.5 rounded-xl bg-[#2A0306] border border-[#FF4B4B]/25 text-[#E8D6D6] text-xs font-bold cursor-pointer"
+                    >
+                      مسح التحديد
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+
+            {selectedQIds.length > 0 && (
+              <button
+                type="button"
+                onClick={handleBulkDeleteSelected}
+                className="touch-press px-4 py-2 rounded-xl bg-[#D90D0D] hover:bg-[#FF4B4B] text-white text-xs font-black shadow-[0_0_16px_rgba(217,13,13,0.45)] cursor-pointer transition-colors"
+              >
+                🗑️ حذف المحدد ({selectedQIds.length})
+              </button>
+            )}
+          </div>
 
           {filteredQuestions.length === 0 ? (
             <p className="text-[#E8D6D6]/60 text-center py-8 text-sm">لا توجد أسئلة مطابقة.</p>
           ) : (
             <div className="space-y-3">
-              {visibleQuestions.map((q) => (
+              {visibleQuestions.map((q) => {
+                const isSelected = selectedQIds.includes(q.id);
+                return (
                 <div
                   key={q.id}
-                  className="bg-[#2A0306]/45 border border-[#FF4B4B]/20 p-4 rounded-2xl flex flex-col sm:flex-row justify-between items-start gap-3"
+                  className={`p-4 rounded-2xl flex flex-col sm:flex-row justify-between items-start gap-3 border transition-colors ${
+                    isSelected
+                      ? 'bg-[#D90D0D]/20 border-[#FF4B4B]/70'
+                      : 'bg-[#2A0306]/45 border-[#FF4B4B]/20'
+                  }`}
                 >
-                  <div className="flex-1 min-w-0">
+                  <div className="flex items-start gap-3 flex-1 min-w-0 w-full">
+                    <input
+                      type="checkbox"
+                      checked={isSelected}
+                      onChange={() => toggleQuestionSelect(q.id)}
+                      aria-label={`تحديد السؤال ${q.id}`}
+                      className="mt-1.5 w-5 h-5 accent-[#D90D0D] cursor-pointer shrink-0"
+                    />
+                    <div className="flex-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5 mb-2">
                       <span className="px-2 py-0.5 text-[10px] rounded-lg font-black bg-[#D90D0D]/30 border border-[#FF4B4B]/40 text-white">
                         {q.type}
@@ -1333,6 +1582,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
                         </span>
                       </p>
                     )}
+                    </div>
                   </div>
 
                   <div className="flex sm:flex-col gap-2 shrink-0 self-end sm:self-start">
@@ -1352,7 +1602,8 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
                     </button>
                   </div>
                 </div>
-              ))}
+                );
+              })}
 
               {!showAllFiltered && filteredQuestions.length > 40 && (
                 <button

@@ -24,35 +24,43 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      # The runner image already ships the Android SDK. The old
-      # android-actions/setup-android step was failing with
-      # "Failed to find package 'tools'", which killed the whole build.
+      # The runner image already ships the Android SDK.
       - name: Use the preinstalled Android SDK
         run: |
           set -e
           SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          echo "Using Android SDK at $SDK"
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
           yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$SDK/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0" > /dev/null || true
+
+      # Permanent release signing key, kept only as a repository secret.
+      - name: Restore release keystore
+        env:
+          KS_B64: ${{ secrets.KS_B64 }}
+        run: |
+          set -e
+          if [ -z "$KS_B64" ]; then echo "KS_B64 secret missing"; exit 1; fi
+          echo "$KS_B64" | base64 -d > android-app/app/exam-community-release.jks
+          ls -l android-app/app/exam-community-release.jks
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
 
-      - name: Build Debug APK
+      - name: Build signed release APK
         working-directory: android-app
-        run: gradle assembleDebug --no-daemon
+        env:
+          KS_PASS: ${{ secrets.KS_PASS }}
+        run: gradle assembleRelease --no-daemon
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: EXAM-COMMUNITY-Android-APK
-          path: android-app/app/build/outputs/apk/debug/app-debug.apk
+          path: android-app/app/build/outputs/apk/release/app-release.apk
 
-      # Also publish the APK on a release so it can be downloaded with a plain link.
       - name: Publish APK as release asset
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -60,7 +68,7 @@ jobs:
           set -e
           VERSION=$(grep -m1 'versionName' android-app/app/build.gradle | sed 's/.*"\(.*\)".*/\1/')
           OUT="EXAM-COMMUNITY-v${VERSION}.apk"
-          cp android-app/app/build/outputs/apk/debug/app-debug.apk "$OUT"
+          cp android-app/app/build/outputs/apk/release/app-release.apk "$OUT"
           gh release view apk-latest > /dev/null 2>&1 || gh release create apk-latest --title "EXAM COMMUNITY APK (latest)" --notes "Automated build from main."
           gh release upload apk-latest "$OUT" --clobber
           echo "Published $OUT"

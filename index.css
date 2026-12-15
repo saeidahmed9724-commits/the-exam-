@@ -9,6 +9,10 @@
    - Light tiles & main button: #F4F0F0 with #8A0A0A content
    ========================================================================== */
 
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
 :root {
   --bg-root: #0D0102;
   --red-deep: #2A0306;

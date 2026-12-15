@@ -1,15 +1,11 @@
 import { AppNotification, NotificationLevel } from '../types';
+import { dispatchAdminPushServer } from './adminAuthService';
 import { loadAppState, saveAppState, supabaseEnabled } from './supabaseService';
+import { sanitizePlainText, sanitizeSafeUrl } from '../utils/sanitize';
 
 const LATEST_KEY = 'latest_notification';
 const HISTORY_KEY = 'notification_history';
 const SEEN_IDS_STORAGE = 'exam_seen_notification_ids';
-const ONESIGNAL_STORAGE = 'exam_admin_onesignal_cfg';
-
-export interface OneSignalAdminConfig {
-  appId: string;
-  restApiKey: string;
-}
 
 declare global {
   interface Window {
@@ -87,27 +83,6 @@ export async function fetchLatestNotification(): Promise<AppNotification | null>
   return null;
 }
 
-export function loadOneSignalAdminConfig(): OneSignalAdminConfig {
-  try {
-    const raw = localStorage.getItem(ONESIGNAL_STORAGE);
-    const parsed = raw ? JSON.parse(raw) : {};
-    return {
-      appId: typeof parsed.appId === 'string' ? parsed.appId : '',
-      restApiKey: typeof parsed.restApiKey === 'string' ? parsed.restApiKey : '',
-    };
-  } catch {
-    return { appId: '', restApiKey: '' };
-  }
-}
-
-export function saveOneSignalAdminConfig(cfg: OneSignalAdminConfig): void {
-  try {
-    localStorage.setItem(ONESIGNAL_STORAGE, JSON.stringify(cfg));
-  } catch {
-    // ignore
-  }
-}
-
 export function triggerDeviceNotification(n: AppNotification): void {
   // 1) Native Android APK Bridge (instant system tray notification)
   try {
@@ -137,12 +112,16 @@ export async function broadcastNotification(params: {
   level: NotificationLevel;
   link?: string;
 }): Promise<{ notification: AppNotification; oneSignalSent: boolean; oneSignalError?: string }> {
+  const safeTitle = sanitizePlainText(params.title, 120);
+  const safeBody = sanitizePlainText(params.body, 800);
+  const safeLink = sanitizeSafeUrl(params.link);
+
   const notification: AppNotification = {
     id: `notif_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-    title: params.title.trim(),
-    body: params.body.trim(),
+    title: safeTitle,
+    body: safeBody,
     level: params.level,
-    link: params.link?.trim() || undefined,
+    link: safeLink || undefined,
     createdAt: new Date().toISOString(),
   };
 
@@ -163,46 +142,17 @@ export async function broadcastNotification(params: {
     ]);
   }
 
-  // Server-side FCM; secret is entered per send, never bundled or stored.
-  const secret = window.prompt('مفتاح إرسال Firebase الخاص بالإدارة (اتركه فارغاً للحفظ فقط)');
-  if (secret) {
-    try {
-      const res = await fetch('/api/push', {method:'POST', headers:{'Content-Type':'application/json', Authorization:`Bearer ${secret}`}, body:JSON.stringify(notification)});
-      return {notification, oneSignalSent: res.ok, oneSignalError: res.ok ? undefined : `FCM HTTP ${res.status}`};
-    } catch { return {notification, oneSignalSent:false, oneSignalError:'FCM connection failed'}; }
-  }
-  // Optional OneSignal Web/Push broadcast if configured locally by admin
-  let oneSignalSent = false;
-  let oneSignalError: string | undefined;
-  const osCfg = loadOneSignalAdminConfig();
-  if (osCfg.appId.trim() && osCfg.restApiKey.trim()) {
-    try {
-      const res = await fetch('https://api.onesignal.com/notifications', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Key ${osCfg.restApiKey.trim()}`,
-        },
-        body: JSON.stringify({
-          app_id: osCfg.appId.trim(),
-          included_segments: ['All'],
-          headings: { en: notification.title, ar: notification.title },
-          contents: { en: notification.body, ar: notification.body },
-          ...(notification.link ? { url: notification.link } : {}),
-        }),
-      });
-      if (res.ok) {
-        oneSignalSent = true;
-      } else {
-        const errText = await res.text();
-        oneSignalError = `OneSignal HTTP ${res.status}: ${errText.slice(0, 120)}`;
-      }
-    } catch (e: any) {
-      oneSignalError = e?.message || 'OneSignal request failed';
-    }
-  }
+  // Push via authenticated server endpoint (/api/admin) so OneSignal REST key never touches browser JS
+  const oneSignalSent = await dispatchAdminPushServer({
+    title: notification.title,
+    body: notification.body,
+    link: notification.link,
+  });
 
-  return { notification, oneSignalSent, oneSignalError };
+  return {
+    notification,
+    oneSignalSent,
+  };
 }
 
 export async function deleteNotificationFromHistory(id: string): Promise<AppNotification[]> {

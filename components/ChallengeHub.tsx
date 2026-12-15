@@ -506,7 +506,7 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
 
     return (
       <div className="w-full max-w-4xl mx-auto flex flex-col gap-5 py-3 px-1 sm:px-2 pb-safe text-right">
-        {iWon && <ConfettiBurst />}
+        {iWon && <ConfettiBurst active={true} />}
 
         <div className="relative red-glass-panel holo-border rounded-2xl p-5 sm:p-8 text-center space-y-4 overflow-hidden animate-pop-spring">
           <div className="pointer-events-none hidden sm:block absolute -top-6 -left-6 w-28 h-28 animate-float-slow opacity-80">

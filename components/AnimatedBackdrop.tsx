@@ -14,8 +14,14 @@ interface Particle {
 
 const PALETTE = ['#FF4B4B', '#D90D0D', '#F4F0F0', '#8A0A0A'];
 
-const AnimatedBackdrop: React.FC = () => {
+interface AnimatedBackdropProps {
+  paused?: boolean;
+}
+
+const AnimatedBackdrop: React.FC<AnimatedBackdropProps> = ({ paused = false }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const pausedRef = useRef(paused);
+  pausedRef.current = paused;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -26,14 +32,17 @@ const AnimatedBackdrop: React.FC = () => {
     const prefersReducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     let width = (canvas.width = window.innerWidth);
     let height = (canvas.height = window.innerHeight);
+    let isMobileViewport = width < 640;
 
     const pointer = { x: -9999, y: -9999, active: false };
-    const count = Math.min(48, Math.max(22, Math.floor((width * height) / 36000)));
+    const maxCount = isMobileViewport ? 16 : 38;
+    const minCount = isMobileViewport ? 10 : 20;
+    const count = Math.min(maxCount, Math.max(minCount, Math.floor((width * height) / 42000)));
     const particles: Particle[] = Array.from({ length: count }, () => ({
       x: Math.random() * width,
       y: Math.random() * height,
-      vx: (Math.random() - 0.5) * 0.42,
-      vy: (Math.random() - 0.5) * 0.42,
+      vx: (Math.random() - 0.5) * 0.4,
+      vy: (Math.random() - 0.5) * 0.4,
       size: Math.random() * 2 + 1,
       color: PALETTE[Math.floor(Math.random() * PALETTE.length)],
       alpha: Math.random() * 0.5 + 0.2,
@@ -44,6 +53,7 @@ const AnimatedBackdrop: React.FC = () => {
     const onResize = () => {
       width = canvas.width = window.innerWidth;
       height = canvas.height = window.innerHeight;
+      isMobileViewport = width < 640;
     };
     const onMouseMove = (e: MouseEvent) => {
       pointer.x = e.clientX;
@@ -61,7 +71,7 @@ const AnimatedBackdrop: React.FC = () => {
       pointer.active = false;
     };
 
-    window.addEventListener('resize', onResize);
+    window.addEventListener('resize', onResize, { passive: true });
     window.addEventListener('mousemove', onMouseMove, { passive: true });
     window.addEventListener('mouseleave', onPointerEnd);
     window.addEventListener('touchstart', onTouchMove, { passive: true });
@@ -69,11 +79,26 @@ const AnimatedBackdrop: React.FC = () => {
     window.addEventListener('touchend', onPointerEnd, { passive: true });
 
     let animId = 0;
+    let lastFrameTime = 0;
+    const CONNECT_DIST_SQ = 125 * 125;
+    const POINTER_DIST_SQ = 150 * 150;
 
-    const render = () => {
+    const render = (now: number) => {
+      if (document.hidden || pausedRef.current) {
+        animId = requestAnimationFrame(render);
+        return;
+      }
+
+      const frameIntervalMs = isMobileViewport ? 34 : 20; // ~30fps mobile, ~50fps desktop
+      if (now - lastFrameTime < frameIntervalMs) {
+        animId = requestAnimationFrame(render);
+        return;
+      }
+      lastFrameTime = now;
+
       ctx.clearRect(0, 0, width, height);
 
-      if (pointer.active) {
+      if (pointer.active && !isMobileViewport) {
         const grad = ctx.createRadialGradient(pointer.x, pointer.y, 0, pointer.x, pointer.y, 200);
         grad.addColorStop(0, 'rgba(255, 75, 75, 0.14)');
         grad.addColorStop(0.5, 'rgba(217, 13, 13, 0.05)');
@@ -92,8 +117,9 @@ const AnimatedBackdrop: React.FC = () => {
           if (pointer.active) {
             const dx = pointer.x - p.x;
             const dy = pointer.y - p.y;
-            const dist = Math.hypot(dx, dy);
-            if (dist < 150 && dist > 1) {
+            const distSq = dx * dx + dy * dy;
+            if (distSq < POINTER_DIST_SQ && distSq > 1) {
+              const dist = Math.sqrt(distSq);
               const force = (150 - dist) / 150;
               p.x -= (dx / dist) * force * 0.8;
               p.y -= (dy / dist) * force * 0.8;
@@ -111,20 +137,26 @@ const AnimatedBackdrop: React.FC = () => {
         ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
         ctx.fillStyle = p.color;
         ctx.globalAlpha = glowAlpha;
-        ctx.shadowBlur = 10;
-        ctx.shadowColor = '#FF4B4B';
+        if (!isMobileViewport) {
+          ctx.shadowBlur = 8;
+          ctx.shadowColor = '#FF4B4B';
+        }
         ctx.fill();
-        ctx.shadowBlur = 0;
+        if (!isMobileViewport) {
+          ctx.shadowBlur = 0;
+        }
 
         for (let j = i + 1; j < particles.length; j++) {
           const p2 = particles[j];
-          const dist = Math.hypot(p.x - p2.x, p.y - p2.y);
-          if (dist < 125) {
+          const dx = p.x - p2.x;
+          const dy = p.y - p2.y;
+          const distSq = dx * dx + dy * dy;
+          if (distSq < CONNECT_DIST_SQ) {
             ctx.beginPath();
             ctx.moveTo(p.x, p.y);
             ctx.lineTo(p2.x, p2.y);
             ctx.strokeStyle = '#D90D0D';
-            ctx.globalAlpha = (1 - dist / 125) * 0.16;
+            ctx.globalAlpha = (1 - Math.sqrt(distSq) / 125) * 0.16;
             ctx.lineWidth = 0.8;
             ctx.stroke();
           }
@@ -137,10 +169,18 @@ const AnimatedBackdrop: React.FC = () => {
       }
     };
 
-    render();
+    const handleVisibilityChange = () => {
+      if (!document.hidden && !prefersReducedMotion) {
+        lastFrameTime = performance.now();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    animId = requestAnimationFrame(render);
 
     return () => {
       cancelAnimationFrame(animId);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('resize', onResize);
       window.removeEventListener('mousemove', onMouseMove);
       window.removeEventListener('mouseleave', onPointerEnd);

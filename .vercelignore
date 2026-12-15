@@ -1,0 +1,10 @@
+.env
+.env.*
+*.jks
+*.keystore
+migrated_prompt_history/
+node_modules/
+node_modules2/
+dist/
+android-app/
+*.apk

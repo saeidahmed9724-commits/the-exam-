@@ -132,9 +132,9 @@ export function pickChallengeQuestions(params: {
     return true;
   });
 
-  // Prefer objective types (MCQ / TF) first for crisp instant scoring, include ESSAY only if needed
+  // Enforce objective questions (MCQ / TF) in competitive challenges so scoring & standings resolve instantly without AI delay
   const objective = pool.filter((q) => q.type === 'MCQ' || q.type === 'TF');
-  if (objective.length >= Math.min(params.count, 5)) {
+  if (objective.length > 0) {
     pool = objective;
   }
 
@@ -199,8 +199,15 @@ export async function persistChallengeRoom(room: ChallengeRoom): Promise<void> {
 }
 
 function generateSixDigitCode(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    const arr = new Uint32Array(1);
+    crypto.getRandomValues(arr);
+    return String(100000 + (arr[0] % 900000));
+  }
   return String(Math.floor(100000 + Math.random() * 900000));
 }
+
+const recentJoinAttempts: number[] = [];
 
 // ---------- Active Session (Refresh & Reconnect Recovery) ----------
 export interface ActiveChallengeSession {
@@ -333,6 +340,16 @@ export async function joinChallengeRoom(params: {
   code: string;
   identity: StudentIdentity;
 }): Promise<{ room?: ChallengeRoom; error?: string }> {
+  // Client-side join attempt guard (prevents rapid code brute-forcing in browser; DB RPC enforces server-side)
+  const nowAttempt = Date.now();
+  while (recentJoinAttempts.length > 0 && nowAttempt - recentJoinAttempts[0] > 60_000) {
+    recentJoinAttempts.shift();
+  }
+  if (recentJoinAttempts.length >= 12) {
+    return { error: 'تم تجاوز الحد المسموح لمحاولات إدخال الكود. انتظر دقيقة وحاول مجدداً.' };
+  }
+  recentJoinAttempts.push(nowAttempt);
+
   await syncServerClockOffset();
   const cleanCode = params.code.trim();
   if (!/^\d{6}$/.test(cleanCode)) {

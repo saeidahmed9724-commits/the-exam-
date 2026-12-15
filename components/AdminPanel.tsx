@@ -25,10 +25,10 @@ import { uploadStudyFile } from '../services/resourceService';
 import {
   broadcastNotification,
   deleteNotificationFromHistory,
-  loadOneSignalAdminConfig,
-  saveOneSignalAdminConfig,
   triggerDeviceNotification,
 } from '../services/notificationService';
+import { AuditLogEntry, fetchAuditLogs, recordAdminAuditLog } from '../services/auditService';
+import { sanitizePlainText } from '../utils/sanitize';
 import {
   computeProfileStats,
   deleteStudentProfileForAdmin,
@@ -53,7 +53,7 @@ interface AdminPanelProps {
   onClose: () => void;
 }
 
-type AdminTab = 'notifications' | 'calendar' | 'subjects' | 'profiles' | 'site' | 'add' | 'list' | 'config';
+type AdminTab = 'notifications' | 'calendar' | 'subjects' | 'profiles' | 'site' | 'add' | 'list' | 'config' | 'audit';
 
 const BUILTIN_SUBJECT_LABELS: Record<string, string> = {
   PRODUCTION_OPERATIONS: 'إدارة الإنتاج والعمليات',
@@ -100,11 +100,6 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
   const [notifLink, setNotifLink] = useState('');
   const [sendingNotif, setSendingNotif] = useState(false);
 
-  const [showOneSignal, setShowOneSignal] = useState(false);
-  const initialOs = useMemo(() => loadOneSignalAdminConfig(), []);
-  const [osAppId, setOsAppId] = useState(initialOs.appId);
-  const [osRestKey, setOsRestKey] = useState(initialOs.restApiKey);
-
   const handleSendNotification = async () => {
     if (!notifTitle.trim() || !notifBody.trim()) {
       alert('اكتب عنوان الإشعار ونص الرسالة أولاً');
@@ -118,13 +113,14 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
         level: notifLevel,
         link: notifLink,
       });
+      void recordAdminAuditLog('NOTIFICATION_SENT', notification.title, `إرسال إشعار: ${notification.title}`);
       onNotificationsChange([notification, ...notifications].slice(0, 25));
       triggerDeviceNotification(notification);
       setNotifTitle('');
       setNotifBody('');
       setNotifLink('');
       if (oneSignalError) {
-        flashToast(`تم الحفظ والإرسال في الموقع/الأبليكيشن (تنبيه OneSignal: ${oneSignalError})`);
+        flashToast(`تم الحفظ والإرسال في الموقع/الأبليكيشن (تنبيه Push: ${oneSignalError})`);
       } else if (oneSignalSent) {
         flashToast('تم إرسال الإشعار للموقع والأبليكيشن + OneSignal بنجاح ✅');
       } else {
@@ -138,12 +134,8 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
   const handleDeleteNotification = async (id: string) => {
     const updated = await deleteNotificationFromHistory(id);
     onNotificationsChange(updated);
+    void recordAdminAuditLog('NOTIFICATION_DELETED', id, `حذف إشعار ${id}`);
     flashToast('تم حذف الإشعار');
-  };
-
-  const handleSaveOneSignal = () => {
-    saveOneSignalAdminConfig({ appId: osAppId, restApiKey: osRestKey });
-    flashToast('تم حفظ إعدادات OneSignal في متصفحك ✅');
   };
 
   // ======================== 2) SITE CMS STATE ========================
@@ -154,6 +146,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
 
   const handleSaveSiteSettings = () => {
     onUpdateSiteSettings(siteDraft);
+    void recordAdminAuditLog('SITE_SETTINGS_UPDATED', 'site_settings', 'تحديث نصوص وعناوين وإعدادات الموقع');
     flashToast('تم حفظ ونشر تعديلات الموقع والعناوين بنجاح ✅');
   };
 
@@ -421,12 +414,17 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
     flashToast('تم حذف الحدث 🗑️');
   };
 
-  // List filter state
+  // List filter & pagination state
   const [filterGrade, setFilterGrade] = useState<Grade>('2');
   const [filterSubject, setFilterSubject] = useState<Subject | 'ALL'>('ALL');
   const [filterType, setFilterType] = useState<QuestionType | 'ALL'>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
-  const [showAllFiltered, setShowAllFiltered] = useState(false);
+  const [qPage, setQPage] = useState(1);
+  const Q_PAGE_SIZE = 25;
+
+  useEffect(() => {
+    setQPage(1);
+  }, [filterGrade, filterSubject, filterType, searchQuery]);
 
   const resetForm = () => {
     setNewQText('');
@@ -453,12 +451,12 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
 
     const questionData: Question = {
       id: editingId ? editingId : `custom_${Date.now()}`,
-      text: newQText.trim(),
+      text: sanitizePlainText(newQText, 2000),
       type: newQType,
       subject: resolvedSubject,
       correctAnswer: newQCorrect,
-      options: newQType === 'MCQ' ? newQOptions : undefined,
-      modelAnswer: newQType === 'ESSAY' ? newQModelAnswer : undefined,
+      options: newQType === 'MCQ' ? newQOptions.map((o) => sanitizePlainText(o, 500)) : undefined,
+      modelAnswer: newQType === 'ESSAY' ? sanitizePlainText(newQModelAnswer, 2000) : undefined,
       isImportant: newQImportant || undefined,
       media: mediaType !== 'none' && mediaUrl ? { type: mediaType, url: mediaUrl } : undefined,
     };
@@ -479,10 +477,12 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
         nextAll[targetGrade] = [questionData, ...nextAll[targetGrade]];
       }
       onUpdateAllQuestions(nextAll);
+      void recordAdminAuditLog('QUESTION_UPDATED', questionData.id, `تعديل سؤال (${questionData.id}) في الصف ${targetGrade}`);
       flashToast('تم تعديل السؤال وحفظه بنجاح ✅');
     } else {
       nextAll[targetGrade] = [questionData, ...nextAll[targetGrade]];
       onUpdateAllQuestions(nextAll);
+      void recordAdminAuditLog('QUESTION_ADDED', questionData.id, `إضافة سؤال (${questionData.id}) في الصف ${targetGrade}`);
       flashToast('تمت إضافة السؤال في البنك بنجاح ✅');
     }
 
@@ -520,6 +520,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
     onUpdateAllQuestions(nextAll);
     setSelectedQIds((prev) => prev.filter((x) => x !== id));
     if (editingId === id) resetForm();
+    void recordAdminAuditLog('QUESTION_DELETED', id, `حذف سؤال (${id}) من الصف ${grade}`);
     flashToast('تم حذف السؤال بنجاح 🗑️');
   };
 
@@ -544,8 +545,29 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
     onUpdateAllQuestions(nextAll);
     if (editingId && idSet.has(editingId)) resetForm();
     setSelectedQIds([]);
+    void recordAdminAuditLog('QUESTIONS_BULK_DELETED', `grade_${filterGrade}`, `حذف ${count} سؤال دفعة واحدة من الصف ${filterGrade}`);
     flashToast(`تم حذف ${count} سؤال دفعة واحدة 🗑️`);
   };
+
+  // ======================== AUDIT LOGS (SECURITY) ========================
+  const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
+  const [auditLoading, setAuditLoading] = useState(false);
+
+  const loadAuditLogs = async () => {
+    setAuditLoading(true);
+    try {
+      const list = await fetchAuditLogs();
+      setAuditLogs(list);
+    } finally {
+      setAuditLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === 'audit') {
+      void loadAuditLogs();
+    }
+  }, [activeTab]);
 
   // ======================== STUDENT PROFILES (ADMIN ONLY) ========================
   const [studentProfiles, setStudentProfiles] = useState<StudentProfileData[]>([]);
@@ -574,6 +596,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
     await deleteStudentProfileForAdmin(profile.key);
     setStudentProfiles((prev) => prev.filter((p) => p.key !== profile.key));
     if (inspectingProfile?.key === profile.key) setInspectingProfile(null);
+    void recordAdminAuditLog('STUDENT_PROFILE_DELETED', profile.key, `حذف بروفايل الطالب: ${profile.name} (${profile.committee})`);
     flashToast('تم حذف بروفايل الطالب');
   };
 
@@ -611,7 +634,12 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
     });
   }, [allQuestions, filterGrade, filterSubject, filterType, searchQuery]);
 
-  const visibleQuestions = showAllFiltered ? filteredQuestions : filteredQuestions.slice(0, 40);
+  const totalQPages = Math.max(1, Math.ceil(filteredQuestions.length / Q_PAGE_SIZE));
+  const safeQPage = Math.min(qPage, totalQPages);
+  const visibleQuestions = filteredQuestions.slice(
+    (safeQPage - 1) * Q_PAGE_SIZE,
+    safeQPage * Q_PAGE_SIZE
+  );
 
   const inputClass =
     'w-full p-2.5 sm:p-3 bg-[#0D0102] border border-[#FF4B4B]/30 text-white rounded-xl focus:outline-none focus:border-[#FF4B4B] placeholder:text-[#E8D6D6]/35 text-sm';
@@ -661,6 +689,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
             { id: 'add', label: editingId ? '✏️ تعديل سؤال' : '➕ إضافة سؤال' },
             { id: 'list', label: `🗂️ الأسئلة (${totalQuestionsCount})` },
             { id: 'config', label: '⚙️ إعدادات الامتحان' },
+            { id: 'audit', label: '🛡️ سجل العمليات' },
           ] as { id: AdminTab; label: string }[]
         ).map((tab) => (
           <button
@@ -762,48 +791,15 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
             </button>
           </div>
 
-          {/* Optional OneSignal Extra Instant Push */}
-          <div className="bg-[#0D0102]/70 border border-[#FF4B4B]/20 rounded-2xl p-4 space-y-3">
-            <button
-              type="button"
-              onClick={() => setShowOneSignal((v) => !v)}
-              className="w-full flex items-center justify-between text-xs sm:text-sm font-bold text-[#E8D6D6] cursor-pointer"
-            >
-              <span>⚡ ربط إضافي بـ OneSignal (اختياري لإشعارات الويب Push)</span>
-              <span>{showOneSignal ? '▲' : '▼'}</span>
-            </button>
-            {showOneSignal && (
-              <div className="space-y-3 pt-2 border-t border-[#FF4B4B]/15">
-                <p className="text-[11px] text-[#E8D6D6]/75 leading-relaxed">
-                  يُحفظ هذا الإعداد محلياً على متصفحك فقط ولا يُنشر للزوار. لو سبته فاضي، الإشعارات شغالة بالفعل عبر الموقع والأبليكيشن مباشرة.
-                </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <input
-                    type="text"
-                    dir="ltr"
-                    value={osAppId}
-                    onChange={(e) => setOsAppId(e.target.value)}
-                    className={`${inputClass} text-left`}
-                    placeholder="OneSignal App ID"
-                  />
-                  <input
-                    type="password"
-                    dir="ltr"
-                    value={osRestKey}
-                    onChange={(e) => setOsRestKey(e.target.value)}
-                    className={`${inputClass} text-left`}
-                    placeholder="OneSignal REST API Key"
-                  />
-                </div>
-                <button
-                  type="button"
-                  onClick={handleSaveOneSignal}
-                  className="px-4 py-2 rounded-xl bg-[#2A0306] border border-[#FF4B4B]/40 text-xs font-black text-white cursor-pointer"
-                >
-                  حفظ بيانات OneSignal
-                </button>
-              </div>
-            )}
+          {/* Server-side OneSignal Push Notice */}
+          <div className="bg-[#0D0102]/70 border border-emerald-500/25 rounded-2xl p-4 space-y-1.5">
+            <div className="flex items-center justify-between text-xs sm:text-sm font-black text-emerald-300">
+              <span>🛡️ إرسال الإشعارات الفورية محمي عبر السيرفر</span>
+              <span className="text-[10px] px-2 py-0.5 rounded-lg bg-emerald-950/60 border border-emerald-500/35">Server API</span>
+            </div>
+            <p className="text-[11px] text-[#E8D6D6]/75 leading-relaxed">
+              تصل الإشعارات لجميع الطلاب داخل الموقع وتطبيق الأندرويد تلقائياً، ولـ OneSignal Web Push يتم استخدام مفاتيح البيئة الآمنة على السيرفر (<span dir="ltr" className="font-mono text-white">ONESIGNAL_APP_ID</span> و <span dir="ltr" className="font-mono text-white">ONESIGNAL_REST_API_KEY</span>) دون تخزين أي مفاتيح سرية في المتصفح.
+            </p>
           </div>
 
           {/* Notification History */}
@@ -2256,7 +2252,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
                 setFilterGrade(e.target.value as Grade);
                 setFilterSubject('ALL');
                 setSelectedQIds([]);
-                setShowAllFiltered(false);
+                setQPage(1);
               }}
               className={inputClass}
             >
@@ -2272,7 +2268,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
               onChange={(e) => {
                 setFilterSubject(e.target.value as Subject | 'ALL');
                 setSelectedQIds([]);
-                setShowAllFiltered(false);
+                setQPage(1);
               }}
               className={inputClass}
             >
@@ -2289,7 +2285,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
               onChange={(e) => {
                 setFilterType(e.target.value as QuestionType | 'ALL');
                 setSelectedQIds([]);
-                setShowAllFiltered(false);
+                setQPage(1);
               }}
               className={inputClass}
             >
@@ -2304,7 +2300,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value);
-                setShowAllFiltered(false);
+                setQPage(1);
               }}
               className={inputClass}
               placeholder="ابحث داخل الأسئلة..."
@@ -2455,14 +2451,28 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
                 );
               })}
 
-              {!showAllFiltered && filteredQuestions.length > 40 && (
-                <button
-                  type="button"
-                  onClick={() => setShowAllFiltered(true)}
-                  className="w-full py-3 rounded-xl bg-[#2A0306] border border-[#FF4B4B]/30 text-white text-xs font-black cursor-pointer"
-                >
-                  عرض كل الأسئلة ({filteredQuestions.length})
-                </button>
+              {totalQPages > 1 && (
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[#FF4B4B]/20">
+                  <button
+                    type="button"
+                    disabled={safeQPage <= 1}
+                    onClick={() => setQPage((p) => Math.max(1, p - 1))}
+                    className="px-4 py-2 rounded-xl bg-[#2A0306] border border-[#FF4B4B]/35 text-xs font-black text-white disabled:opacity-40 cursor-pointer"
+                  >
+                    → الصفحة السابقة
+                  </button>
+                  <span className="text-xs font-black text-[#E8D6D6]">
+                    صفحة {safeQPage} من {totalQPages} ({filteredQuestions.length} سؤال)
+                  </span>
+                  <button
+                    type="button"
+                    disabled={safeQPage >= totalQPages}
+                    onClick={() => setQPage((p) => Math.min(totalQPages, p + 1))}
+                    className="px-4 py-2 rounded-xl bg-[#2A0306] border border-[#FF4B4B]/35 text-xs font-black text-white disabled:opacity-40 cursor-pointer"
+                  >
+                    الصفحة التالية ←
+                  </button>
+                </div>
               )}
             </div>
           )}
@@ -2532,6 +2542,54 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
           <p className="text-[11px] text-[#E8D6D6]/75">
             ✦ تُحفظ هذه التغييرات تلقائياً وتُزامَن مع قاعدة البيانات المشتركة.
           </p>
+        </div>
+      )}
+
+      {/* ================= TAB 9: SECURITY AUDIT LOGS ================= */}
+      {activeTab === 'audit' && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-[#2A0306]/55 border border-[#FF4B4B]/25 rounded-2xl p-4">
+            <div>
+              <h3 className="text-base sm:text-lg font-black text-white">🛡️ سجل العمليات الإدارية (Audit Log)</h3>
+              <p className="text-xs text-[#E8D6D6]/75">
+                يتتبع آخر الإجراءات الحساسة في لوحة الإدارة (تسجيل الدخول، تعديل/حذف الأسئلة، الإشعارات، والإعدادات).
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void loadAuditLogs()}
+              className="px-3.5 py-2 rounded-xl bg-[#0D0102] border border-[#FF4B4B]/40 text-xs font-black text-white cursor-pointer"
+            >
+              🔄 تحديث السجل
+            </button>
+          </div>
+
+          {auditLoading ? (
+            <p className="text-xs text-[#E8D6D6]/70 py-8 text-center">جاري تحميل سجل العمليات...</p>
+          ) : auditLogs.length === 0 ? (
+            <p className="text-xs text-[#E8D6D6]/60 py-8 text-center bg-[#2A0306]/30 rounded-2xl border border-[#FF4B4B]/15">
+              لا توجد عمليات مسجلة بعد.
+            </p>
+          ) : (
+            <div className="space-y-2.5 max-h-[55vh] overflow-y-auto custom-scrollbar pr-1">
+              {auditLogs.map((entry) => (
+                <div
+                  key={entry.id}
+                  className="bg-[#2A0306]/45 border border-[#FF4B4B]/20 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-2"
+                >
+                  <div className="space-y-0.5 min-w-0">
+                    <span className="inline-block px-2 py-0.5 rounded-lg bg-[#D90D0D]/30 border border-[#FF4B4B]/40 text-[10px] font-black text-white">
+                      {entry.action}
+                    </span>
+                    <p className="text-xs sm:text-sm font-bold text-white">{entry.details}</p>
+                  </div>
+                  <span className="text-[10px] text-[#E8D6D6]/60 font-mono" dir="ltr">
+                    {new Date(entry.createdAt).toLocaleString('ar-EG')}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>

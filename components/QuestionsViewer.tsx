@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Grade, Question, QuestionType, Subject } from '../types';
 
 interface QuestionsViewerProps {
@@ -31,6 +31,12 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
   const [showSolutionModal57, setShowSolutionModal57] = useState<boolean>(false);
   const [showSolutionModal55, setShowSolutionModal55] = useState<boolean>(false);
   const [searchTerm, setSearchTerm] = useState<string>('');
+  const [page, setPage] = useState<number>(1);
+  const PAGE_SIZE = 30;
+
+  useEffect(() => {
+    setPage(1);
+  }, [activeTab, searchTerm]);
 
   const normalizeArabicText = (text: string): string => {
     if (!text) return '';
@@ -61,6 +67,13 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
       normalizedOptions.includes(normalizedQuery)
     );
   });
+
+  const totalPages = Math.max(1, Math.ceil(filteredQuestions.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const paginatedQuestions = filteredQuestions.slice(
+    (safePage - 1) * PAGE_SIZE,
+    safePage * PAGE_SIZE
+  );
 
   const isBusinessAnalytics = grade === '2' && (subject === 'BUSINESS_ANALYTICS' || subject === 'FINANCIAL_ACCOUNTING');
 
@@ -179,7 +192,7 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
             )}
           </div>
         ) : (
-          filteredQuestions.map((q) => (
+          paginatedQuestions.map((q) => (
             <div key={q.id} className="red-glass-panel rounded-2xl p-5 sm:p-6 hover:border-[#FF4B4B]/55 transition-all duration-300 group max-w-full">
               <div className="flex gap-3 sm:gap-4 items-start">
                 <span className="bg-[#F4F0F0] text-[#8A0A0A] rounded-xl w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center text-xs sm:text-sm font-black shrink-0 shadow-[0_0_12px_rgba(255,75,75,0.3)]">
@@ -511,6 +524,30 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
               </div>
             </div>
           ))
+        )}
+
+        {totalPages > 1 && (
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-3 pb-1 border-t border-[#FF4B4B]/20">
+            <button
+              type="button"
+              disabled={safePage <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="touch-press px-4 py-2 rounded-xl bg-[#2A0306] border border-[#FF4B4B]/35 text-xs font-black text-white disabled:opacity-40 cursor-pointer"
+            >
+              → الصفحة السابقة
+            </button>
+            <span className="text-xs font-black text-[#E8D6D6]">
+              صفحة {safePage} من {totalPages} ({filteredQuestions.length} سؤال)
+            </span>
+            <button
+              type="button"
+              disabled={safePage >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              className="touch-press px-4 py-2 rounded-xl bg-[#2A0306] border border-[#FF4B4B]/35 text-xs font-black text-white disabled:opacity-40 cursor-pointer"
+            >
+              الصفحة التالية ←
+            </button>
+          </div>
         )}
       </div>
 

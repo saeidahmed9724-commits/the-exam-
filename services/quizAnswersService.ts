@@ -1,9 +1,32 @@
 import { QuizAnswerEntry, QuizItem } from '../types';
-import { sanitizePlainText } from '../utils/sanitize';
+import { sanitizePlainText, sanitizeSafeUrl } from '../utils/sanitize';
 import { loadAppState, saveAppState, supabaseEnabled } from './supabaseService';
 
 export const QUIZ_ANSWERS_KEY = 'quiz_answers_v1';
 const LOCAL_QUIZZES_KEY = 'exam_quiz_answers_v1';
+
+export function normalizeArabicSearch(text: string): string {
+  if (!text) return '';
+  return text
+    .replace(/[\u064B-\u065F\u0670]/g, '')
+    .replace(/[أإآا]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/[ىي]/g, 'ي')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+export function matchesArabicQuery(haystack: string, rawQuery: string): boolean {
+  const normQuery = normalizeArabicSearch(rawQuery);
+  if (!normQuery) return true;
+  const normHaystack = normalizeArabicSearch(haystack);
+  const words = normQuery.split(' ').filter(Boolean);
+  return words.every((w) => {
+    const stripped = w.startsWith('ال') && w.length > 3 ? w.slice(2) : w;
+    return normHaystack.includes(w) || normHaystack.includes(stripped);
+  });
+}
 
 export function loadLocalQuizItems(): QuizItem[] {
   try {
@@ -35,6 +58,7 @@ export async function saveQuizItems(items: QuizItem[]): Promise<QuizItem[]> {
     title: sanitizePlainText(quiz.title, 140),
     subjectTitle: sanitizePlainText(quiz.subjectTitle, 120),
     description: quiz.description ? sanitizePlainText(quiz.description, 400) : undefined,
+    externalUrl: quiz.externalUrl ? sanitizeSafeUrl(quiz.externalUrl) : undefined,
     items: (quiz.items || []).map((entry) => ({
       id: entry.id,
       question: sanitizePlainText(entry.question, 1500),

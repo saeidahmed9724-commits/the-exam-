@@ -362,6 +362,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
   const [qzBranch, setQzBranch] = useState<Grade3Branch>('PROJECTS');
   const [qzSubjectTitle, setQzSubjectTitle] = useState('');
   const [qzDesc, setQzDesc] = useState('');
+  const [qzExternalUrl, setQzExternalUrl] = useState('');
   const [qzMode, setQzMode] = useState<'single' | 'bulk'>('single');
   const [qaQuestion, setQaQuestion] = useState('');
   const [qaOptionsText, setQaOptionsText] = useState('');
@@ -376,6 +377,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
     setQzBranch(quiz.branch || 'PROJECTS');
     setQzSubjectTitle(quiz.subjectTitle);
     setQzDesc(quiz.description || '');
+    setQzExternalUrl(quiz.externalUrl || '');
   };
 
   const handleSaveQuizEntries = (incomingEntries: QuizAnswerEntry[], labelForToast: string) => {
@@ -393,6 +395,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
         branch: qzGrade === '3' ? qzBranch : undefined,
         subjectTitle: qzSubjectTitle.trim(),
         description: qzDesc.trim() || undefined,
+        externalUrl: qzExternalUrl.trim() || undefined,
         items: [...(existing.items || []), ...incomingEntries],
         updatedAt: now,
       };
@@ -405,6 +408,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
         branch: qzGrade === '3' ? qzBranch : undefined,
         subjectTitle: qzSubjectTitle.trim(),
         description: qzDesc.trim() || undefined,
+        externalUrl: qzExternalUrl.trim() || undefined,
         items: incomingEntries,
         createdAt: now,
         updatedAt: now,
@@ -468,6 +472,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
       setSelectedQuizId('NEW');
       setQzTitle('');
       setQzDesc('');
+      setQzExternalUrl('');
     }
     void recordAdminAuditLog('QUIZ_DELETED', quizId, 'حذف كويز من خانة إجابات الكويزات');
     flashToast('تم حذف الكويز بالكامل 🗑️');
@@ -1243,6 +1248,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
                       setSelectedQuizId('NEW');
                       setQzTitle('');
                       setQzDesc('');
+                      setQzExternalUrl('');
                     }}
                     className="px-3 py-1.5 rounded-xl bg-[#0D0102] border border-[#FF4B4B]/35 text-xs font-black text-white cursor-pointer"
                   >
@@ -1265,6 +1271,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
                         setSelectedQuizId('NEW');
                         setQzTitle('');
                         setQzDesc('');
+                        setQzExternalUrl('');
                       } else {
                         const found = quizzes.find((q) => q.id === val);
                         if (found) handleLoadQuizIntoEditor(found);
@@ -1348,13 +1355,23 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
                 </div>
               </div>
 
-              <input
-                type="text"
-                value={qzDesc}
-                onChange={(e) => setQzDesc(e.target.value)}
-                className={inputClass}
-                placeholder="ملاحظة أو وصف اختياري للكويز (مثال: كل الأسئلة شاملة الإجابات المعتمدة)"
-              />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <input
+                  type="text"
+                  value={qzDesc}
+                  onChange={(e) => setQzDesc(e.target.value)}
+                  className={inputClass}
+                  placeholder="ملاحظة أو وصف اختياري للكويز"
+                />
+                <input
+                  type="url"
+                  dir="ltr"
+                  value={qzExternalUrl}
+                  onChange={(e) => setQzExternalUrl(e.target.value)}
+                  className={`${inputClass} text-left`}
+                  placeholder="رابط بوابة المعهد أو الكويز (اختياري https://...)"
+                />
+              </div>
             </div>
 
             {/* Step 2: Add Question & Answer */}

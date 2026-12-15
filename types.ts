@@ -363,6 +363,7 @@ export interface QuizItem {
   subjectId?: string;
   subjectTitle: string;
   description?: string;
+  externalUrl?: string;
   items: QuizAnswerEntry[];
   createdAt: string;
   updatedAt: string;

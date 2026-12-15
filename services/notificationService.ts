@@ -1,5 +1,5 @@
 import { AppNotification, NotificationLevel } from '../types';
-import { dispatchAdminPushServer } from './adminAuthService';
+import { sendPush } from './pushService';
 import { loadAppState, saveAppState, supabaseEnabled } from './supabaseService';
 import { sanitizePlainText, sanitizeSafeUrl } from '../utils/sanitize';
 
@@ -111,7 +111,7 @@ export async function broadcastNotification(params: {
   body: string;
   level: NotificationLevel;
   link?: string;
-}): Promise<{ notification: AppNotification; oneSignalSent: boolean; oneSignalError?: string }> {
+}): Promise<{ notification: AppNotification; pushSent: boolean; pushError?: string }> {
   const safeTitle = sanitizePlainText(params.title, 120);
   const safeBody = sanitizePlainText(params.body, 800);
   const safeLink = sanitizeSafeUrl(params.link);
@@ -142,8 +142,9 @@ export async function broadcastNotification(params: {
     ]);
   }
 
-  // Push via authenticated server endpoint (/api/admin) so OneSignal REST key never touches browser JS
-  const oneSignalSent = await dispatchAdminPushServer({
+  // Real FCM push to every installed app, through /api/push (admin session token authorises it)
+  const push = await sendPush({
+    id: notification.id,
     title: notification.title,
     body: notification.body,
     link: notification.link,
@@ -151,7 +152,8 @@ export async function broadcastNotification(params: {
 
   return {
     notification,
-    oneSignalSent,
+    pushSent: push.ok,
+    pushError: push.ok ? undefined : push.error,
   };
 }
 

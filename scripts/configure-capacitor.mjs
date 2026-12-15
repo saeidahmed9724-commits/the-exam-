@@ -6,7 +6,7 @@ const pkg='/java/com/examcommunity/app/';
 fs.copyFileSync('android-app/app/google-services.json',app+'/google-services.json');
 fs.copyFileSync(old+pkg+'PushService.java',main+pkg+'PushService.java');
 fs.mkdirSync(main+'/res/drawable',{recursive:true});
-fs.copyFileSync(old+'/res/drawable/ic_stat.xml',main+'/res/drawable/ic_stat.xml');
+fs.writeFileSync(main+'/res/drawable/ic_stat.xml', '<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24"><path android:fillColor="#FFFFFFFF" android:pathData="M12,2L2,7L12,12L22,7Z M5,10L5,16L12,20L19,16L19,10L12,14Z"/></vector>');
 fs.writeFileSync(main+pkg+'MainActivity.java',`package com.examcommunity.app;
 import android.os.Bundle;
 import android.os.Build;

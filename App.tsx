@@ -1,5 +1,5 @@
 import React, { useState, useEffect , useRef} from 'react';
-import { AppStep, Question, ExamConfig, UserAnswer, ExamResult, ExamMode, Grade, Subject, SiteSettings, AppNotification, StudentProfileData, ExamAttemptRecord, StudyResourceItem, ChallengeInvitation } from './types';
+import { AppStep, Question, ExamConfig, UserAnswer, ExamResult, ExamMode, Grade, Subject, SiteSettings, AppNotification, StudentProfileData, ExamAttemptRecord, StudyResourceItem, ChallengeInvitation, CalendarEventItem } from './types';
 import GradeSelection from './components/GradeSelection';
 import SubjectSelection from './components/SubjectSelection';
 import LoadingSpinner from './components/LoadingSpinner';
@@ -12,12 +12,22 @@ import StudentIdentityGate from './components/StudentIdentity';
 import RegistrationsView from './components/RegistrationsView';
 import StudentProfileView from './components/StudentProfileView';
 import ChallengeHub from './components/ChallengeHub';
+import CalendarModal from './components/CalendarModal';
 import AnimatedBackdrop from './components/AnimatedBackdrop';
 import TiltCard from './components/TiltCard';
 import Glossy3DObject from './components/Glossy3DObject';
 import { loadIdentity, saveIdentity, recordSignin, StudentIdentity } from './services/registrationService';
 import { buildProfileKey, loadLocalStudentProfile, recordExamAttemptToProfile, syncStudentProfileOnEntry } from './services/profileService';
 import { dismissChallengeInvitation, fetchMyChallengeInvitations, loadActiveChallengeSession } from './services/challengeService';
+import {
+  fetchCalendarEvents,
+  formatEventDateAr,
+  formatEventTimeAr,
+  getDaysLeftBadge,
+  getUpcomingCalendarEvents,
+  loadLocalCalendarEvents,
+  saveCalendarEvents,
+} from './services/calendarService';
 import { gradeEssayQuestions } from './services/geminiService';
 import { loadAppState, saveAppState, saveExamResult, supabaseEnabled, getSupabaseCredentials } from './services/supabaseService';
 import { DEFAULT_SITE_SETTINGS, getSubjectsForGrade, mergeSiteSettings } from './services/siteSettings';
@@ -1054,6 +1064,14 @@ const App: React.FC = () => {
   const [showNotifDrawer, setShowNotifDrawer] = useState(false);
   const [hasUnreadNotifs, setHasUnreadNotifs] = useState(false);
 
+  // Public Events Calendar (Admin manages, everyone sees)
+  const [calendarEvents, setCalendarEvents] = useState<CalendarEventItem[]>(() => loadLocalCalendarEvents());
+  const [showCalendarModal, setShowCalendarModal] = useState(false);
+  const upcomingCalendarEvents = React.useMemo(
+    () => getUpcomingCalendarEvents(calendarEvents),
+    [calendarEvents]
+  );
+
   // Study Resources (PDFs & Videos per grade + subject)
   const [studyResources, setStudyResources] = useState<StudyResourceItem[]>(() => loadLocalStudyResources());
   const [activePdfIdx, setActivePdfIdx] = useState<number>(0);
@@ -1220,14 +1238,24 @@ const App: React.FC = () => {
     };
 
     void syncNotifications();
+    void fetchCalendarEvents().then((evs) => {
+      if (!cancelled) setCalendarEvents(evs);
+    });
     const interval = setInterval(() => {
       void syncNotifications();
+      void fetchCalendarEvents().then((evs) => {
+        if (!cancelled) setCalendarEvents(evs);
+      });
     }, 25000);
     return () => {
       cancelled = true;
       clearInterval(interval);
     };
   }, []);
+
+  const handleUpdateCalendarEvents = (next: CalendarEventItem[]) => {
+    void saveCalendarEvents(next).then(setCalendarEvents);
+  };
 
   const handleUpdateSiteSettings = (next: SiteSettings) => {
     setSiteSettings(next);
@@ -1747,6 +1775,23 @@ const App: React.FC = () => {
               </svg>
             </button>
 
+            {step !== AppStep.ADMIN && (
+              <button
+                type="button"
+                onClick={() => setShowCalendarModal(true)}
+                className="hidden md:flex touch-press items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-[#2A0306]/90 hover:bg-[#D90D0D] border border-[#FF4B4B]/35 text-white text-xs font-black cursor-pointer shrink-0 transition-all"
+                title="تقويم الأحداث القادمة"
+              >
+                <span>📅</span>
+                <span>الكالندر</span>
+                {upcomingCalendarEvents.length > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-[#F4F0F0] text-[#8A0A0A] text-[10px] font-black leading-none">
+                    {upcomingCalendarEvents.length}
+                  </span>
+                )}
+              </button>
+            )}
+
             {studentIdentity && step !== AppStep.ADMIN && (
               <button
                 type="button"
@@ -1793,6 +1838,58 @@ const App: React.FC = () => {
           </div>
         </div>
       </header>
+
+      {/* Top Upcoming Events Calendar Strip (Visible on Mobile & Desktop above content) */}
+      {step !== AppStep.ADMIN &&
+        step !== AppStep.EXAM_MCQ &&
+        step !== AppStep.EXAM_TF &&
+        step !== AppStep.EXAM_ESSAY &&
+        step !== AppStep.GRADING && (
+          <div className="relative z-40 px-2.5 sm:px-3 pt-2">
+            <button
+              type="button"
+              onClick={() => setShowCalendarModal(true)}
+              className="touch-press w-full max-w-5xl mx-auto red-glass-panel hover:border-[#FF4B4B]/60 rounded-2xl px-3.5 sm:px-5 py-2 sm:py-2.5 flex items-center justify-between gap-2.5 text-right cursor-pointer transition-all shadow-[0_6px_22px_rgba(217,13,13,0.18)]"
+            >
+              <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+                <span className="w-8 h-8 rounded-xl bg-[#F4F0F0] text-[#8A0A0A] flex items-center justify-center text-sm font-black shrink-0">
+                  📅
+                </span>
+                {upcomingCalendarEvents.length > 0 ? (
+                  <div className="flex items-center gap-2 min-w-0 flex-wrap sm:flex-nowrap">
+                    <span className="px-2 py-0.5 rounded-lg bg-[#D90D0D]/35 border border-[#FF4B4B]/50 text-[10px] font-black text-white shrink-0">
+                      {getDaysLeftBadge(upcomingCalendarEvents[0].date)}
+                    </span>
+                    <span className="text-xs sm:text-sm font-black text-white truncate">
+                      {upcomingCalendarEvents[0].title}
+                    </span>
+                    <span className="hidden sm:inline text-[11px] font-bold text-[#E8D6D6]/80 shrink-0">
+                      • {formatEventDateAr(upcomingCalendarEvents[0].date)}
+                      {formatEventTimeAr(upcomingCalendarEvents[0].time)
+                        ? ` (${formatEventTimeAr(upcomingCalendarEvents[0].time)})`
+                        : ''}
+                    </span>
+                  </div>
+                ) : (
+                  <div className="min-w-0">
+                    <span className="text-xs sm:text-sm font-black text-white block truncate">
+                      تقويم الأحداث والمواعيد القادمة
+                    </span>
+                    <span className="text-[10px] text-[#E8D6D6]/70 font-bold hidden sm:block">
+                      اضغط لعرض الكالندر ومواعيد الامتحانات والمراجعات
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              <span className="px-2.5 sm:px-3 py-1 rounded-xl bg-[#2A0306] border border-[#FF4B4B]/35 text-[11px] font-black text-[#E8D6D6] hover:text-white shrink-0">
+                {upcomingCalendarEvents.length > 1
+                  ? `عرض الكالندر (+${upcomingCalendarEvents.length - 1})`
+                  : 'عرض الكالندر ←'}
+              </span>
+            </button>
+          </div>
+        )}
 
       <main className="flex-1 flex flex-col items-center justify-center p-2.5 sm:p-5 relative z-10 min-h-[82dvh]">
 
@@ -2376,6 +2473,8 @@ const App: React.FC = () => {
             onUpdateSiteSettings={handleUpdateSiteSettings}
             studyResources={studyResources}
             onUpdateStudyResources={handleUpdateStudyResources}
+            calendarEvents={calendarEvents}
+            onUpdateCalendarEvents={handleUpdateCalendarEvents}
             notifications={notifications}
             onNotificationsChange={setNotifications}
             onClose={() => setStep(AppStep.GRADE_SELECTION)}
@@ -2383,6 +2482,14 @@ const App: React.FC = () => {
         )}
 
       </main>
+
+      {/* Interactive Public Calendar Modal */}
+      {showCalendarModal && (
+        <CalendarModal
+          events={calendarEvents}
+          onClose={() => setShowCalendarModal(false)}
+        />
+      )}
 
       {/* WhatsApp Interactive Popup Modal (Mobile Bottom Sheet / Desktop Centered) */}
       {showWhatsAppPopup && (

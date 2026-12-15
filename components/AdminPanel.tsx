@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AppNotification,
+  CalendarEventCategory,
+  CalendarEventItem,
   ExamConfig,
   Grade,
   NotificationLevel,
@@ -12,6 +14,12 @@ import {
   Subject,
   SubjectSettingItem,
 } from '../types';
+import {
+  CALENDAR_CATEGORY_META,
+  formatEventDateAr,
+  formatEventTimeAr,
+  getTodayYYYYMMDD,
+} from '../services/calendarService';
 import { DEFAULT_SITE_SETTINGS, getSubjectsForGrade } from '../services/siteSettings';
 import { uploadStudyFile } from '../services/resourceService';
 import {
@@ -38,12 +46,14 @@ interface AdminPanelProps {
   onUpdateSiteSettings: (next: SiteSettings) => void;
   studyResources: StudyResourceItem[];
   onUpdateStudyResources: (next: StudyResourceItem[]) => void;
+  calendarEvents: CalendarEventItem[];
+  onUpdateCalendarEvents: (next: CalendarEventItem[]) => void;
   notifications: AppNotification[];
   onNotificationsChange: (next: AppNotification[]) => void;
   onClose: () => void;
 }
 
-type AdminTab = 'notifications' | 'subjects' | 'profiles' | 'site' | 'add' | 'list' | 'config';
+type AdminTab = 'notifications' | 'calendar' | 'subjects' | 'profiles' | 'site' | 'add' | 'list' | 'config';
 
 const BUILTIN_SUBJECT_LABELS: Record<string, string> = {
   PRODUCTION_OPERATIONS: 'إدارة الإنتاج والعمليات',
@@ -69,6 +79,8 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
   onUpdateSiteSettings,
   studyResources,
   onUpdateStudyResources,
+  calendarEvents,
+  onUpdateCalendarEvents,
   notifications,
   onNotificationsChange,
   onClose,
@@ -342,6 +354,73 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
   const [mediaType, setMediaType] = useState<'none' | 'image' | 'video' | 'audio'>('none');
   const [mediaUrl, setMediaUrl] = useState('');
 
+  // ======================== CALENDAR EVENTS STATE ========================
+  const [evEditingId, setEvEditingId] = useState<string | null>(null);
+  const [evTitle, setEvTitle] = useState('');
+  const [evDate, setEvDate] = useState(() => getTodayYYYYMMDD());
+  const [evTime, setEvTime] = useState('');
+  const [evCategory, setEvCategory] = useState<CalendarEventCategory>('exam');
+  const [evSubjectTitle, setEvSubjectTitle] = useState('');
+  const [evDesc, setEvDesc] = useState('');
+  const [evLink, setEvLink] = useState('');
+
+  const resetEventForm = () => {
+    setEvEditingId(null);
+    setEvTitle('');
+    setEvDate(getTodayYYYYMMDD());
+    setEvTime('');
+    setEvCategory('exam');
+    setEvSubjectTitle('');
+    setEvDesc('');
+    setEvLink('');
+  };
+
+  const handleSaveCalendarEvent = () => {
+    if (!evTitle.trim()) return alert('اكتب عنوان الحدث');
+    if (!evDate) return alert('اختر تاريخ الحدث');
+
+    const item: CalendarEventItem = {
+      id: evEditingId || `ev_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      title: evTitle.trim(),
+      date: evDate,
+      time: evTime.trim() || undefined,
+      category: evCategory,
+      subjectTitle: evSubjectTitle.trim() || undefined,
+      description: evDesc.trim() || undefined,
+      link: evLink.trim() || undefined,
+      createdAt: new Date().toISOString(),
+    };
+
+    const next = evEditingId
+      ? calendarEvents.map((e) => (e.id === evEditingId ? item : e))
+      : [item, ...calendarEvents];
+    onUpdateCalendarEvents(next);
+    flashToast(
+      evEditingId
+        ? 'تم تحديث الحدث في الكالندر للجميع ✅'
+        : 'تمت إضافة الحدث إلى الكالندر وسيظهر لجميع الطلاب ✅'
+    );
+    resetEventForm();
+  };
+
+  const handleEditCalendarEvent = (ev: CalendarEventItem) => {
+    setEvEditingId(ev.id);
+    setEvTitle(ev.title);
+    setEvDate(ev.date);
+    setEvTime(ev.time || '');
+    setEvCategory(ev.category);
+    setEvSubjectTitle(ev.subjectTitle || '');
+    setEvDesc(ev.description || '');
+    setEvLink(ev.link || '');
+  };
+
+  const handleDeleteCalendarEvent = (id: string) => {
+    if (!confirm('هل تريد حذف هذا الحدث من الكالندر؟')) return;
+    onUpdateCalendarEvents(calendarEvents.filter((e) => e.id !== id));
+    if (evEditingId === id) resetEventForm();
+    flashToast('تم حذف الحدث 🗑️');
+  };
+
   // List filter state
   const [filterGrade, setFilterGrade] = useState<Grade>('2');
   const [filterSubject, setFilterSubject] = useState<Subject | 'ALL'>('ALL');
@@ -575,6 +654,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
         {(
           [
             { id: 'notifications', label: `🔔 الإشعارات (${notifications.length})` },
+            { id: 'calendar', label: `📅 الكالندر (${calendarEvents.length})` },
             { id: 'subjects', label: '📚 المواد والملفات (PDF/فيديو)' },
             { id: 'profiles', label: `👥 بروفايلات الطلاب${studentProfiles.length ? ` (${studentProfiles.length})` : ''}` },
             { id: 'site', label: '🎨 تحكم الموقع والعناوين' },
@@ -762,6 +842,195 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
                   </button>
                 </div>
               ))
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ================= TAB: CALENDAR EVENTS MANAGER ================= */}
+      {activeTab === 'calendar' && (
+        <div className="space-y-5">
+          <div className="bg-[#2A0306]/60 border border-[#FF4B4B]/25 rounded-2xl p-4 sm:p-5 space-y-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-base sm:text-lg font-black text-white">
+                  {evEditingId ? '✏️ تعديل حدث في الكالندر' : '📅 إضافة حدث جديد للكالندر العام'}
+                </h3>
+                <p className="text-xs text-[#E8D6D6]/75">
+                  كل الأحداث المضافة هنا تظهر تلقائياً في الكالندر أعلى الموقع لجميع الطلاب.
+                </p>
+              </div>
+              {evEditingId && (
+                <button
+                  type="button"
+                  onClick={resetEventForm}
+                  className="px-3 py-1 rounded-xl bg-[#0D0102] border border-[#FF4B4B]/35 text-xs font-black text-white cursor-pointer"
+                >
+                  إلغاء التعديل
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-bold text-[#E8D6D6] mb-1">عنوان الحدث</label>
+                <input
+                  type="text"
+                  value={evTitle}
+                  onChange={(e) => setEvTitle(e.target.value)}
+                  className={inputClass}
+                  placeholder="مثال: مراجعة ليلة الامتحان - المحاسبة الإدارية"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[#E8D6D6] mb-1">التاريخ</label>
+                <input
+                  type="date"
+                  dir="ltr"
+                  value={evDate}
+                  onChange={(e) => setEvDate(e.target.value)}
+                  className={inputClass}
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[#E8D6D6] mb-1">
+                  الساعة (اختياري)
+                </label>
+                <input
+                  type="time"
+                  dir="ltr"
+                  value={evTime}
+                  onChange={(e) => setEvTime(e.target.value)}
+                  className={inputClass}
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[#E8D6D6] mb-1">نوع الحدث</label>
+                <select
+                  value={evCategory}
+                  onChange={(e) => setEvCategory(e.target.value as CalendarEventCategory)}
+                  className={inputClass}
+                >
+                  <option value="exam">📝 امتحان</option>
+                  <option value="revision">📚 مراجعة</option>
+                  <option value="live">🔴 بث مباشر</option>
+                  <option value="deadline">⏰ موعد مهم</option>
+                  <option value="general">📢 حدث عام</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[#E8D6D6] mb-1">
+                  المادة (اختياري)
+                </label>
+                <input
+                  type="text"
+                  value={evSubjectTitle}
+                  onChange={(e) => setEvSubjectTitle(e.target.value)}
+                  className={inputClass}
+                  placeholder="مثال: مبادئ المحاسبة الإدارية"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-bold text-[#E8D6D6] mb-1">
+                  تفاصيل إضافية (اختياري)
+                </label>
+                <textarea
+                  value={evDesc}
+                  onChange={(e) => setEvDesc(e.target.value)}
+                  className={`${inputClass} h-20`}
+                  placeholder="اكتب ملاحظات أو مواضيع الحدث للطلاب..."
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-bold text-[#E8D6D6] mb-1">
+                  رابط اختياري (زوم / واتساب / ملف)
+                </label>
+                <input
+                  type="url"
+                  dir="ltr"
+                  value={evLink}
+                  onChange={(e) => setEvLink(e.target.value)}
+                  className={`${inputClass} text-left`}
+                  placeholder="https://..."
+                />
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleSaveCalendarEvent}
+              className="touch-press main-cta-btn shine-sweep w-full py-3.5 text-sm sm:text-base font-black cursor-pointer"
+            >
+              {evEditingId ? 'حفظ تعديلات الحدث ✅' : '📅 نشر الحدث في الكالندر للجميع ←'}
+            </button>
+          </div>
+
+          <div className="space-y-2.5">
+            <h4 className="text-sm font-black text-white">
+              كل الأحداث المضافة ({calendarEvents.length})
+            </h4>
+            {calendarEvents.length === 0 ? (
+              <p className="text-xs text-[#E8D6D6]/60 text-center py-6 bg-[#2A0306]/30 rounded-2xl border border-[#FF4B4B]/15">
+                لا توجد أحداث مضافة في الكالندر بعد.
+              </p>
+            ) : (
+              calendarEvents.map((ev) => {
+                const meta = CALENDAR_CATEGORY_META[ev.category] || CALENDAR_CATEGORY_META.general;
+                const timeAr = formatEventTimeAr(ev.time);
+                const isPast = ev.date < getTodayYYYYMMDD();
+                return (
+                  <div
+                    key={ev.id}
+                    className={`rounded-2xl p-3.5 border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                      isPast
+                        ? 'bg-[#0D0102]/60 border-[#FF4B4B]/15 opacity-70'
+                        : 'bg-[#2A0306]/55 border-[#FF4B4B]/30'
+                    }`}
+                  >
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="px-2 py-0.5 rounded-lg bg-[#D90D0D]/30 border border-[#FF4B4B]/40 text-[10px] font-black text-white">
+                          {meta.emoji} {meta.label}
+                        </span>
+                        <span className="text-xs font-bold text-[#E8D6D6]">
+                          📆 {formatEventDateAr(ev.date)}
+                          {timeAr ? ` • ${timeAr}` : ''}
+                        </span>
+                        {isPast && (
+                          <span className="text-[10px] text-[#E8D6D6]/60 font-bold">(منتهي)</span>
+                        )}
+                      </div>
+                      <h5 className="text-sm sm:text-base font-black text-white">{ev.title}</h5>
+                      {ev.subjectTitle && (
+                        <p className="text-[11px] text-[#E8D6D6]/80 font-bold">{ev.subjectTitle}</p>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                      <button
+                        type="button"
+                        onClick={() => handleEditCalendarEvent(ev)}
+                        className="px-3 py-1.5 rounded-xl bg-[#F4F0F0] text-[#8A0A0A] text-xs font-black cursor-pointer"
+                      >
+                        ✏️ تعديل
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteCalendarEvent(ev.id)}
+                        className="px-3 py-1.5 rounded-xl bg-[#0D0102] border border-[#FF4B4B]/35 text-[#FF4B4B] hover:text-white text-xs font-black cursor-pointer"
+                      >
+                        🗑️ حذف
+                      </button>
+                    </div>
+                  </div>
+                );
+              })
             )}
           </div>
         </div>

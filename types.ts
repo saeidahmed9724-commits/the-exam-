@@ -303,3 +303,19 @@ export interface ChallengeInvitation {
   gradeTitle: string;
   createdAt: string;
 }
+
+// ==================== CALENDAR EVENTS TYPES ====================
+
+export type CalendarEventCategory = 'exam' | 'revision' | 'deadline' | 'live' | 'general';
+
+export interface CalendarEventItem {
+  id: string;
+  title: string;
+  date: string; // YYYY-MM-DD
+  time?: string; // HH:mm
+  category: CalendarEventCategory;
+  subjectTitle?: string;
+  description?: string;
+  link?: string;
+  createdAt: string;
+}

@@ -8,6 +8,9 @@ on:
       - 'android-app/**'
       - '.github/workflows/build-apk.yml'
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -22,7 +25,7 @@ jobs:
           java-version: '17'
 
       # The runner image already ships the Android SDK. The old
-      # android-actions/setup-android step was failing here with
+      # android-actions/setup-android step was failing with
       # "Failed to find package 'tools'", which killed the whole build.
       - name: Use the preinstalled Android SDK
         run: |
@@ -33,7 +36,6 @@ jobs:
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
           yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$SDK/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0" > /dev/null || true
-          ls "$SDK/platforms"
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -44,8 +46,21 @@ jobs:
         working-directory: android-app
         run: gradle assembleDebug --no-daemon
 
-      - name: Upload EXAM COMMUNITY APK
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: EXAM-COMMUNITY-Android-APK
           path: android-app/app/build/outputs/apk/debug/app-debug.apk
+
+      # Also publish the APK on a release so it can be downloaded with a plain link.
+      - name: Publish APK as release asset
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          VERSION=$(grep -m1 'versionName' android-app/app/build.gradle | sed 's/.*"\(.*\)".*/\1/')
+          OUT="EXAM-COMMUNITY-v${VERSION}.apk"
+          cp android-app/app/build/outputs/apk/debug/app-debug.apk "$OUT"
+          gh release view apk-latest > /dev/null 2>&1 || gh release create apk-latest --title "EXAM COMMUNITY APK (latest)" --notes "Automated build from main."
+          gh release upload apk-latest "$OUT" --clobber
+          echo "Published $OUT"

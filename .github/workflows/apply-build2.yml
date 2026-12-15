@@ -1,0 +1,28 @@
+name: Apply APK build workflow v2
+on:
+  push:
+    paths:
+      - '.github/workflows/apply-build2.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+      - name: Install the signed release build workflow
+        run: |
+          set -e
+          git config user.name "exam-community-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git checkout -B main
+          cp ci/build-apk.yml.tpl .github/workflows/build-apk.yml
+          rm -f ".github/workflows/build-apk (2).yml"
+          git add -A
+          if git diff --cached --quiet; then echo "nothing to change"; else
+            git commit -m "APK build: sign with the permanent release key from repository secrets"
+            git push origin main
+          fi

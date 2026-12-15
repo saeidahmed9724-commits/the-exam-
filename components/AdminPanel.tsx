@@ -8,9 +8,12 @@ import {
   QuestionType,
   SiteSettings,
   StudentProfileData,
+  StudyResourceItem,
   Subject,
+  SubjectSettingItem,
 } from '../types';
-import { DEFAULT_SITE_SETTINGS } from '../services/siteSettings';
+import { DEFAULT_SITE_SETTINGS, getSubjectsForGrade } from '../services/siteSettings';
+import { uploadStudyFile } from '../services/resourceService';
 import {
   broadcastNotification,
   deleteNotificationFromHistory,
@@ -33,14 +36,16 @@ interface AdminPanelProps {
   onUpdateConfig: (cfg: ExamConfig) => void;
   siteSettings: SiteSettings;
   onUpdateSiteSettings: (next: SiteSettings) => void;
+  studyResources: StudyResourceItem[];
+  onUpdateStudyResources: (next: StudyResourceItem[]) => void;
   notifications: AppNotification[];
   onNotificationsChange: (next: AppNotification[]) => void;
   onClose: () => void;
 }
 
-type AdminTab = 'notifications' | 'profiles' | 'site' | 'add' | 'list' | 'config';
+type AdminTab = 'notifications' | 'subjects' | 'profiles' | 'site' | 'add' | 'list' | 'config';
 
-const SUBJECT_LABELS: Record<Subject, string> = {
+const BUILTIN_SUBJECT_LABELS: Record<string, string> = {
   PRODUCTION_OPERATIONS: 'إدارة الإنتاج والعمليات',
   ENGLISH: 'اللغة الانجليزية',
   FINANCIAL_ACCOUNTING: 'مبادئ المحاسبة الإدارية',
@@ -62,6 +67,8 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
   onUpdateConfig,
   siteSettings,
   onUpdateSiteSettings,
+  studyResources,
+  onUpdateStudyResources,
   notifications,
   onNotificationsChange,
   onClose,
@@ -129,6 +136,9 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
 
   // ======================== 2) SITE CMS STATE ========================
   const [siteDraft, setSiteDraft] = useState<SiteSettings>(siteSettings);
+  useEffect(() => {
+    setSiteDraft(siteSettings);
+  }, [siteSettings]);
 
   const handleSaveSiteSettings = () => {
     onUpdateSiteSettings(siteDraft);
@@ -143,11 +153,185 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
     }
   };
 
+  // ======================== SUBJECTS & RESOURCES (PDF / VIDEO) ========================
+  const [resGrade, setResGrade] = useState<Grade>('1');
+  const [newSubjTitle, setNewSubjTitle] = useState('');
+  const [newSubjDesc, setNewSubjDesc] = useState('');
+  const [newSubjBadge, setNewSubjBadge] = useState('بنك أسئلة');
+
+  const [expandedSubjId, setExpandedSubjId] = useState<string | null>(null);
+  const [resKind, setResKind] = useState<'pdf' | 'video'>('pdf');
+  const [resSourceType, setResSourceType] = useState<'drive' | 'upload'>('drive');
+  const [resTitle, setResTitle] = useState('');
+  const [resDesc, setResDesc] = useState('');
+  const [resUrl, setResUrl] = useState('');
+  const [resUploading, setResUploading] = useState(false);
+
+  const getSubjectTitle = (grade: Grade, subjId?: string): string => {
+    if (!subjId) return 'عام';
+    const fromGrade = getSubjectsForGrade(siteSettings, grade).find((s) => s.id === subjId);
+    if (fromGrade) return fromGrade.title;
+    return BUILTIN_SUBJECT_LABELS[subjId] || subjId;
+  };
+
+  const handleToggleGradeOpen = (grade: Grade) => {
+    const updatedItems = siteSettings.gradesSection.items.map((g) =>
+      g.grade === grade ? { ...g, enabled: !g.enabled } : g
+    );
+    const next: SiteSettings = {
+      ...siteSettings,
+      gradesSection: { ...siteSettings.gradesSection, items: updatedItems },
+    };
+    onUpdateSiteSettings(next);
+    const isNowOpen = updatedItems.find((g) => g.grade === grade)?.enabled;
+    flashToast(isNowOpen ? `تم فتح ${GRADE_LABELS[grade]} للطلاب ✅` : `تم غلق ${GRADE_LABELS[grade]} 🔒`);
+  };
+
+  const handleAddSubjectToGrade = () => {
+    if (!newSubjTitle.trim()) return alert('اكتب اسم المادة أولاً');
+    const newId = `subj_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
+    const newItem: SubjectSettingItem = {
+      id: newId,
+      grade: resGrade,
+      title: newSubjTitle.trim(),
+      desc: newSubjDesc.trim() || 'بنك أسئلة وشروحات وملفات المادة',
+      badge: newSubjBadge.trim() || 'بنك أسئلة',
+      enabled: true,
+    };
+    const existingList = getSubjectsForGrade(siteSettings, resGrade);
+    const nextGradeList = [...existingList, newItem];
+    const nextSettings: SiteSettings = {
+      ...siteSettings,
+      subjectsSection:
+        resGrade === '2'
+          ? { ...siteSettings.subjectsSection, items: nextGradeList }
+          : siteSettings.subjectsSection,
+      gradeSubjects: {
+        '1': getSubjectsForGrade(siteSettings, '1'),
+        '2': getSubjectsForGrade(siteSettings, '2'),
+        '3': getSubjectsForGrade(siteSettings, '3'),
+        [resGrade]: nextGradeList,
+      },
+    };
+    onUpdateSiteSettings(nextSettings);
+    setNewSubjTitle('');
+    setNewSubjDesc('');
+    setExpandedSubjId(newId);
+    flashToast(`تمت إضافة "${newItem.title}" إلى ${GRADE_LABELS[resGrade]} ✅`);
+  };
+
+  const handleToggleSubjectEnabled = (grade: Grade, subjId: string) => {
+    const list = getSubjectsForGrade(siteSettings, grade).map((s) =>
+      s.id === subjId ? { ...s, enabled: !s.enabled } : s
+    );
+    onUpdateSiteSettings({
+      ...siteSettings,
+      subjectsSection:
+        grade === '2' ? { ...siteSettings.subjectsSection, items: list } : siteSettings.subjectsSection,
+      gradeSubjects: {
+        '1': getSubjectsForGrade(siteSettings, '1'),
+        '2': getSubjectsForGrade(siteSettings, '2'),
+        '3': getSubjectsForGrade(siteSettings, '3'),
+        [grade]: list,
+      },
+    });
+  };
+
+  const handleDeleteSubject = (grade: Grade, subj: SubjectSettingItem) => {
+    if (
+      !confirm(
+        `هل تريد حذف المادة "${subj.title}"؟ يمكنك أيضاً حذف أسئلتها من تبويب الأسئلة إذا أردت.`
+      )
+    ) {
+      return;
+    }
+    const list = getSubjectsForGrade(siteSettings, grade).filter((s) => s.id !== subj.id);
+    onUpdateSiteSettings({
+      ...siteSettings,
+      subjectsSection:
+        grade === '2' ? { ...siteSettings.subjectsSection, items: list } : siteSettings.subjectsSection,
+      gradeSubjects: {
+        '1': getSubjectsForGrade(siteSettings, '1'),
+        '2': getSubjectsForGrade(siteSettings, '2'),
+        '3': getSubjectsForGrade(siteSettings, '3'),
+        [grade]: list,
+      },
+    });
+    onUpdateStudyResources(
+      studyResources.filter((r) => !(r.grade === grade && r.subjectId === subj.id))
+    );
+    flashToast(`تم حذف "${subj.title}" 🗑️`);
+  };
+
+  const handleAddDriveResource = (grade: Grade, subjectId: string) => {
+    if (!resTitle.trim()) return alert('اكتب عنوان الـ PDF أو الفيديو');
+    if (!resUrl.trim()) return alert('ضع رابط Google Drive أو الرابط المباشر');
+    const item: StudyResourceItem = {
+      id: `res_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      grade,
+      subjectId,
+      kind: resKind,
+      sourceType: 'drive',
+      title: resTitle.trim(),
+      description: resDesc.trim() || undefined,
+      url: resUrl.trim(),
+      createdAt: new Date().toISOString(),
+    };
+    onUpdateStudyResources([item, ...studyResources]);
+    setResTitle('');
+    setResDesc('');
+    setResUrl('');
+    flashToast(`تمت إضافة ${resKind === 'pdf' ? 'ملف PDF' : 'فيديو الشرح'} بنجاح ✅`);
+  };
+
+  const handleUploadStudyFileForSubject = async (
+    grade: Grade,
+    subjectId: string,
+    file: File
+  ) => {
+    setResUploading(true);
+    try {
+      const uploaded = await uploadStudyFile(file);
+      const item: StudyResourceItem = {
+        id: `res_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        grade,
+        subjectId,
+        kind: resKind,
+        sourceType: 'upload',
+        title: resTitle.trim() || file.name.replace(/\.[^/.]+$/, ''),
+        description: resDesc.trim() || undefined,
+        url: uploaded.url,
+        fileName: file.name,
+        mimeType: file.type || undefined,
+        createdAt: new Date().toISOString(),
+      };
+      onUpdateStudyResources([item, ...studyResources]);
+      setResTitle('');
+      setResDesc('');
+      if (uploaded.note) {
+        flashToast(uploaded.note);
+      } else {
+        flashToast(`تم رفع "${item.title}" للمادة بنجاح ✅`);
+      }
+    } catch (e: any) {
+      alert(`تعذر رفع الملف: ${e?.message || 'خطأ غير معروف'}`);
+    } finally {
+      setResUploading(false);
+    }
+  };
+
+  const handleDeleteResource = (resId: string) => {
+    if (!confirm('هل تريد حذف هذا الملف/الفيديو من المادة؟')) return;
+    onUpdateStudyResources(studyResources.filter((r) => r.id !== resId));
+    flashToast('تم الحذف 🗑️');
+  };
+
   // ======================== 3) QUESTIONS CRUD STATE ========================
   const [targetGrade, setTargetGrade] = useState<Grade>('2');
   const [targetSubject, setTargetSubject] = useState<Subject>('FINANCIAL_ACCOUNTING');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingOriginGrade, setEditingOriginGrade] = useState<Grade>('2');
+  const [qMediaUploading, setQMediaUploading] = useState(false);
 
   const [newQText, setNewQText] = useState('');
   const [newQType, setNewQType] = useState<QuestionType>('MCQ');
@@ -180,11 +364,19 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
   const handleSaveQuestion = () => {
     if (!newQText.trim()) return alert('اكتب نص السؤال');
 
+    const subjectsForTargetGrade = getSubjectsForGrade(siteSettings, targetGrade);
+    const resolvedSubject =
+      subjectsForTargetGrade.length > 0
+        ? subjectsForTargetGrade.some((s) => s.id === targetSubject)
+          ? targetSubject
+          : subjectsForTargetGrade[0].id
+        : undefined;
+
     const questionData: Question = {
       id: editingId ? editingId : `custom_${Date.now()}`,
       text: newQText.trim(),
       type: newQType,
-      subject: targetGrade === '2' ? targetSubject : undefined,
+      subject: resolvedSubject,
       correctAnswer: newQCorrect,
       options: newQType === 'MCQ' ? newQOptions : undefined,
       modelAnswer: newQType === 'ESSAY' ? newQModelAnswer : undefined,
@@ -325,8 +517,9 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
     const base = allQuestions[filterGrade] || [];
     const qLower = searchQuery.trim().toLowerCase();
     return base.filter((q) => {
-      if (filterGrade === '2' && filterSubject !== 'ALL') {
-        const effSubject = q.subject || 'FINANCIAL_MANAGEMENT';
+      if (filterSubject !== 'ALL') {
+        const effSubject =
+          filterGrade === '2' ? q.subject || 'FINANCIAL_MANAGEMENT' : q.subject;
         if (effSubject !== filterSubject) return false;
       }
       if (filterType !== 'ALL' && q.type !== filterType) return false;
@@ -382,6 +575,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
         {(
           [
             { id: 'notifications', label: `🔔 الإشعارات (${notifications.length})` },
+            { id: 'subjects', label: '📚 المواد والملفات (PDF/فيديو)' },
             { id: 'profiles', label: `👥 بروفايلات الطلاب${studentProfiles.length ? ` (${studentProfiles.length})` : ''}` },
             { id: 'site', label: '🎨 تحكم الموقع والعناوين' },
             { id: 'add', label: editingId ? '✏️ تعديل سؤال' : '➕ إضافة سؤال' },
@@ -572,6 +766,347 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
           </div>
         </div>
       )}
+
+      {/* ================= TAB: SUBJECTS & RESOURCES (PDF / VIDEO) ================= */}
+      {activeTab === 'subjects' && (() => {
+        const gradeSubjects = getSubjectsForGrade(siteSettings, resGrade);
+        const gradeObj = siteSettings.gradesSection.items.find((g) => g.grade === resGrade);
+        const isGradeOpen = Boolean(gradeObj?.enabled);
+        const gradeQuestions = allQuestions[resGrade] || [];
+
+        return (
+          <div className="space-y-5">
+            {/* Grade Selector + Open/Lock Toggle */}
+            <div className="bg-[#2A0306]/60 border border-[#FF4B4B]/25 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap gap-2">
+                {(['1', '2', '3'] as Grade[]).map((g) => {
+                  const count = getSubjectsForGrade(siteSettings, g).length;
+                  return (
+                    <button
+                      key={g}
+                      type="button"
+                      onClick={() => {
+                        setResGrade(g);
+                        setExpandedSubjId(null);
+                      }}
+                      className={`px-3.5 py-2 rounded-xl text-xs font-black cursor-pointer transition-all ${
+                        resGrade === g
+                          ? 'bg-[#F4F0F0] text-[#8A0A0A]'
+                          : 'bg-[#0D0102] border border-[#FF4B4B]/30 text-[#E8D6D6]'
+                      }`}
+                    >
+                      {GRADE_LABELS[g]} ({count} مادة)
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => handleToggleGradeOpen(resGrade)}
+                className={`px-3.5 py-2 rounded-xl text-xs font-black border cursor-pointer ${
+                  isGradeOpen
+                    ? 'bg-emerald-950/50 border-emerald-500/45 text-emerald-300'
+                    : 'bg-[#0D0102] border-[#FF4B4B]/35 text-[#FF4B4B]'
+                }`}
+              >
+                {isGradeOpen ? '🔓 الصف مفتوح للطلاب' : '🔒 الصف مغلق (اضغط لفتحه)'}
+              </button>
+            </div>
+
+            {/* Add New Subject Card */}
+            <div className="bg-[#2A0306]/50 border border-[#FF4B4B]/25 rounded-2xl p-4 space-y-3">
+              <h3 className="text-sm sm:text-base font-black text-white">
+                ➕ إضافة مادة جديدة إلى {GRADE_LABELS[resGrade]}
+              </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <input
+                  type="text"
+                  value={newSubjTitle}
+                  onChange={(e) => setNewSubjTitle(e.target.value)}
+                  className={inputClass}
+                  placeholder="اسم المادة (مثال: مبادئ التسويق)"
+                />
+                <input
+                  type="text"
+                  value={newSubjDesc}
+                  onChange={(e) => setNewSubjDesc(e.target.value)}
+                  className={inputClass}
+                  placeholder="وصف مختصر للمادة"
+                />
+                <input
+                  type="text"
+                  value={newSubjBadge}
+                  onChange={(e) => setNewSubjBadge(e.target.value)}
+                  className={inputClass}
+                  placeholder="الشارة (مثال: أسئلة + PDF)"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={handleAddSubjectToGrade}
+                className="touch-press main-cta-btn px-6 py-2.5 text-xs sm:text-sm font-black cursor-pointer"
+              >
+                ➕ إضافة المادة للصف
+              </button>
+            </div>
+
+            {/* Subjects List + PDF/Video Manager per Subject */}
+            {gradeSubjects.length === 0 ? (
+              <div className="bg-[#2A0306]/35 border border-[#FF4B4B]/20 rounded-2xl py-10 px-4 text-center space-y-2">
+                <p className="text-sm sm:text-base font-black text-white">
+                  {GRADE_LABELS[resGrade]} فارغ حالياً — لم يتم إضافة أي مواد بعد
+                </p>
+                <p className="text-xs text-[#E8D6D6]/75">
+                  أضف أول مادة من الخانة بالأعلى، وبعدها أضف لها الأسئلة وملفات الـ PDF والفيديوهات.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {gradeSubjects.map((subj) => {
+                  const qCount = gradeQuestions.filter((q) =>
+                    resGrade === '2' && subj.id === 'FINANCIAL_MANAGEMENT'
+                      ? q.subject === 'FINANCIAL_MANAGEMENT' || (!q.subject && !q.id.startsWith('g1'))
+                      : q.subject === subj.id
+                  ).length;
+                  const subjRes = studyResources.filter(
+                    (r) => r.grade === resGrade && r.subjectId === subj.id
+                  );
+                  const pdfCount = subjRes.filter((r) => r.kind === 'pdf').length;
+                  const vidCount = subjRes.filter((r) => r.kind === 'video').length;
+                  const isExpanded = expandedSubjId === subj.id;
+
+                  return (
+                    <div
+                      key={subj.id}
+                      className="bg-[#2A0306]/50 border border-[#FF4B4B]/25 rounded-2xl p-4 space-y-3"
+                    >
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="space-y-1 min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h4 className="text-sm sm:text-base font-black text-white">
+                              {subj.title}
+                            </h4>
+                            <span className="px-2 py-0.5 rounded-lg bg-[#0D0102] border border-[#FF4B4B]/25 text-[10px] font-black text-[#E8D6D6]">
+                              {subj.badge}
+                            </span>
+                            {!subj.enabled && (
+                              <span className="px-2 py-0.5 rounded-lg bg-[#D90D0D]/30 text-[10px] font-black text-white">
+                                مخفية
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs text-[#E8D6D6]/80">
+                            {qCount} سؤال • {pdfCount} PDF • {vidCount} فيديو
+                          </p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setTargetGrade(resGrade);
+                              setTargetSubject(subj.id);
+                              setActiveTab('add');
+                            }}
+                            className="px-3 py-1.5 rounded-xl bg-[#F4F0F0] text-[#8A0A0A] text-xs font-black cursor-pointer"
+                          >
+                            ➕ سؤال
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setExpandedSubjId(isExpanded ? null : subj.id)}
+                            className="px-3 py-1.5 rounded-xl bg-[#D90D0D]/35 border border-[#FF4B4B]/50 text-white text-xs font-black cursor-pointer"
+                          >
+                            {isExpanded ? '▲ إغلاق الملفات' : '📄 PDF وفيديوهات'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleToggleSubjectEnabled(resGrade, subj.id)}
+                            className="px-3 py-1.5 rounded-xl bg-[#0D0102] border border-[#FF4B4B]/30 text-xs font-bold text-[#E8D6D6] cursor-pointer"
+                          >
+                            {subj.enabled ? 'إخفاء' : 'إظهار'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteSubject(resGrade, subj)}
+                            className="px-3 py-1.5 rounded-xl bg-[#0D0102] border border-[#FF4B4B]/35 text-[#FF4B4B] hover:text-white text-xs font-black cursor-pointer"
+                          >
+                            🗑️
+                          </button>
+                        </div>
+                      </div>
+
+                      {isExpanded && (
+                        <div className="pt-3 border-t border-[#FF4B4B]/20 space-y-4">
+                          {/* Add PDF or Video to this subject */}
+                          <div className="bg-[#0D0102]/70 border border-[#FF4B4B]/25 rounded-xl p-3.5 space-y-3">
+                            <div className="flex flex-wrap gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setResKind('pdf')}
+                                className={`px-3 py-1.5 rounded-xl text-xs font-black cursor-pointer ${
+                                  resKind === 'pdf'
+                                    ? 'bg-[#F4F0F0] text-[#8A0A0A]'
+                                    : 'bg-[#2A0306] text-[#E8D6D6]'
+                                }`}
+                              >
+                                📄 إضافة ملف PDF
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setResKind('video')}
+                                className={`px-3 py-1.5 rounded-xl text-xs font-black cursor-pointer ${
+                                  resKind === 'video'
+                                    ? 'bg-[#F4F0F0] text-[#8A0A0A]'
+                                    : 'bg-[#2A0306] text-[#E8D6D6]'
+                                }`}
+                              >
+                                🎬 إضافة فيديو شرح
+                              </button>
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                              <input
+                                type="text"
+                                value={resTitle}
+                                onChange={(e) => setResTitle(e.target.value)}
+                                className={inputClass}
+                                placeholder={
+                                  resKind === 'pdf'
+                                    ? 'عنوان الـ PDF (مثال: ملخص الفصل الأول)'
+                                    : 'عنوان الفيديو (مثال: شرح الدرس الأول)'
+                                }
+                              />
+                              <input
+                                type="text"
+                                value={resDesc}
+                                onChange={(e) => setResDesc(e.target.value)}
+                                className={inputClass}
+                                placeholder="وصف مختصر (اختياري)"
+                              />
+                            </div>
+
+                            <div className="flex flex-wrap gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setResSourceType('drive')}
+                                className={`px-3 py-1.5 rounded-xl text-xs font-black border cursor-pointer ${
+                                  resSourceType === 'drive'
+                                    ? 'bg-[#D90D0D]/35 border-[#FF4B4B] text-white'
+                                    : 'bg-[#2A0306]/50 border-[#FF4B4B]/25 text-[#E8D6D6]'
+                                }`}
+                              >
+                                🔗 رابط Google Drive / يوتيوب
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setResSourceType('upload')}
+                                className={`px-3 py-1.5 rounded-xl text-xs font-black border cursor-pointer ${
+                                  resSourceType === 'upload'
+                                    ? 'bg-[#D90D0D]/35 border-[#FF4B4B] text-white'
+                                    : 'bg-[#2A0306]/50 border-[#FF4B4B]/25 text-[#E8D6D6]'
+                                }`}
+                              >
+                                📤 رفع الملف نفسه من الجهاز
+                              </button>
+                            </div>
+
+                            {resSourceType === 'drive' ? (
+                              <div className="flex flex-col sm:flex-row gap-2">
+                                <input
+                                  type="url"
+                                  dir="ltr"
+                                  value={resUrl}
+                                  onChange={(e) => setResUrl(e.target.value)}
+                                  className={`${inputClass} text-left flex-1`}
+                                  placeholder="https://drive.google.com/file/d/.../view"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => handleAddDriveResource(resGrade, subj.id)}
+                                  className="px-4 py-2.5 rounded-xl bg-[#F4F0F0] text-[#8A0A0A] text-xs font-black cursor-pointer shrink-0"
+                                >
+                                  حفظ الرابط ✅
+                                </button>
+                              </div>
+                            ) : (
+                              <div className="space-y-2">
+                                <label className="block w-full p-4 rounded-xl border border-dashed border-[#FF4B4B]/50 bg-[#2A0306]/40 text-center cursor-pointer hover:bg-[#2A0306]/70 transition-colors">
+                                  <input
+                                    type="file"
+                                    accept={resKind === 'pdf' ? '.pdf,application/pdf' : 'video/*,.mp4,.webm,.mov'}
+                                    disabled={resUploading}
+                                    onChange={(e) => {
+                                      const file = e.target.files?.[0];
+                                      if (file) {
+                                        void handleUploadStudyFileForSubject(resGrade, subj.id, file);
+                                        e.target.value = '';
+                                      }
+                                    }}
+                                    className="hidden"
+                                  />
+                                  <span className="text-xs sm:text-sm font-black text-white">
+                                    {resUploading
+                                      ? '⏳ جاري رفع الملف وحفظه...'
+                                      : `📤 اضغط لاختيار ${
+                                          resKind === 'pdf' ? 'ملف PDF' : 'ملف الفيديو'
+                                        } من جهازك ورفعه فوراً`}
+                                  </span>
+                                </label>
+                                <p className="text-[11px] text-[#E8D6D6]/70">
+                                  ✦ يُنصح للـ PDF والفيديوهات الصغيرة (&le; 3.5MB) بالرفع المباشر، وللفيديوهات الكبيرة برابط Google Drive أو YouTube.
+                                </p>
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Attached PDFs & Videos List */}
+                          <div className="space-y-2">
+                            {subjRes.length === 0 ? (
+                              <p className="text-xs text-[#E8D6D6]/60 text-center py-2">
+                                لا توجد ملفات PDF أو فيديوهات مضافة لهذه المادة بعد.
+                              </p>
+                            ) : (
+                              subjRes.map((r) => (
+                                <div
+                                  key={r.id}
+                                  className="bg-[#0D0102]/60 border border-[#FF4B4B]/20 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2"
+                                >
+                                  <div className="min-w-0">
+                                    <div className="flex items-center gap-2">
+                                      <span className="px-2 py-0.5 rounded-lg bg-[#D90D0D]/30 text-[10px] font-black text-white">
+                                        {r.kind === 'pdf' ? '📄 PDF' : '🎬 فيديو'}
+                                      </span>
+                                      <span className="text-[10px] text-[#E8D6D6]/75 font-bold">
+                                        {r.sourceType === 'upload' ? 'مرفوع من الجهاز' : 'رابط خارجي'}
+                                      </span>
+                                    </div>
+                                    <p className="text-xs sm:text-sm font-black text-white truncate mt-1">
+                                      {r.title}
+                                    </p>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteResource(r.id)}
+                                    className="px-2.5 py-1 rounded-lg bg-[#2A0306] border border-[#FF4B4B]/30 text-[#FF4B4B] hover:text-white text-xs font-black cursor-pointer shrink-0"
+                                  >
+                                    حذف
+                                  </button>
+                                </div>
+                              ))
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {/* ================= TAB: STUDENT PROFILES (ADMIN ONLY) ================= */}
       {activeTab === 'profiles' && (
@@ -1202,7 +1737,12 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
               <label className="block text-xs font-bold text-[#E8D6D6] mb-1">الصف الدراسي</label>
               <select
                 value={targetGrade}
-                onChange={(e) => setTargetGrade(e.target.value as Grade)}
+                onChange={(e) => {
+                  const nextG = e.target.value as Grade;
+                  setTargetGrade(nextG);
+                  const firstSubj = getSubjectsForGrade(siteSettings, nextG)[0];
+                  if (firstSubj) setTargetSubject(firstSubj.id);
+                }}
                 className={inputClass}
               >
                 <option value="1">الصف الأول</option>
@@ -1211,22 +1751,33 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
               </select>
             </div>
 
-            {targetGrade === '2' && (
-              <div>
-                <label className="block text-xs font-bold text-[#E8D6D6] mb-1">المادة</label>
+            <div>
+              <label className="block text-xs font-bold text-[#E8D6D6] mb-1">المادة</label>
+              {getSubjectsForGrade(siteSettings, targetGrade).length === 0 ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setResGrade(targetGrade);
+                    setActiveTab('subjects');
+                  }}
+                  className="w-full p-2.5 sm:p-3 rounded-xl bg-[#D90D0D]/25 border border-[#FF4B4B]/50 text-white text-xs font-black cursor-pointer text-right"
+                >
+                  ⚠️ لا توجد مواد في هذا الصف — اضغط لإضافة مادة
+                </button>
+              ) : (
                 <select
                   value={targetSubject}
                   onChange={(e) => setTargetSubject(e.target.value as Subject)}
                   className={inputClass}
                 >
-                  {(Object.keys(SUBJECT_LABELS) as Subject[]).map((s) => (
-                    <option key={s} value={s}>
-                      {SUBJECT_LABELS[s]}
+                  {getSubjectsForGrade(siteSettings, targetGrade).map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.title}
                     </option>
                   ))}
                 </select>
-              </div>
-            )}
+              )}
+            </div>
 
             <div>
               <label className="block text-xs font-bold text-[#E8D6D6] mb-1">نوع السؤال</label>
@@ -1271,14 +1822,44 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
           </div>
 
           {mediaType !== 'none' && (
-            <input
-              type="text"
-              dir="ltr"
-              value={mediaUrl}
-              onChange={(e) => setMediaUrl(e.target.value)}
-              className={`${inputClass} text-left`}
-              placeholder="https://example.com/media"
-            />
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <input
+                type="text"
+                dir="ltr"
+                value={mediaUrl}
+                onChange={(e) => setMediaUrl(e.target.value)}
+                className={`${inputClass} text-left sm:col-span-2`}
+                placeholder="رابط مباشر أو Google Drive..."
+              />
+              <label className="px-3 py-2.5 rounded-xl bg-[#2A0306] border border-[#FF4B4B]/40 text-white text-xs font-black text-center cursor-pointer flex items-center justify-center">
+                <input
+                  type="file"
+                  accept={
+                    mediaType === 'image'
+                      ? 'image/*'
+                      : mediaType === 'video'
+                        ? 'video/*'
+                        : 'audio/*'
+                  }
+                  disabled={qMediaUploading}
+                  onChange={async (e) => {
+                    const f = e.target.files?.[0];
+                    if (!f) return;
+                    setQMediaUploading(true);
+                    try {
+                      const up = await uploadStudyFile(f);
+                      setMediaUrl(up.url);
+                      flashToast('تم رفع ملف الميديا للسؤال ✅');
+                    } finally {
+                      setQMediaUploading(false);
+                      e.target.value = '';
+                    }
+                  }}
+                  className="hidden"
+                />
+                {qMediaUploading ? 'جاري الرفع...' : '📤 أو ارفع الملف'}
+              </label>
+            </div>
           )}
 
           <div>
@@ -1404,6 +1985,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
               value={filterGrade}
               onChange={(e) => {
                 setFilterGrade(e.target.value as Grade);
+                setFilterSubject('ALL');
                 setSelectedQIds([]);
                 setShowAllFiltered(false);
               }}
@@ -1423,13 +2005,12 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
                 setSelectedQIds([]);
                 setShowAllFiltered(false);
               }}
-              disabled={filterGrade !== '2'}
               className={inputClass}
             >
               <option value="ALL">كل المواد</option>
-              {(Object.keys(SUBJECT_LABELS) as Subject[]).map((s) => (
-                <option key={s} value={s}>
-                  {SUBJECT_LABELS[s]}
+              {getSubjectsForGrade(siteSettings, filterGrade).map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.title}
                 </option>
               ))}
             </select>
@@ -1544,7 +2125,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
                       </span>
                       {q.subject && (
                         <span className="px-2 py-0.5 text-[10px] rounded-lg font-bold bg-[#0D0102] border border-[#FF4B4B]/25 text-[#E8D6D6]">
-                          {SUBJECT_LABELS[q.subject] || q.subject}
+                          {getSubjectTitle(filterGrade, q.subject)}
                         </span>
                       )}
                       {q.isImportant && (

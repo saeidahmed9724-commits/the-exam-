@@ -14,7 +14,14 @@ export enum AppStep {
 }
 
 export type Grade = '1' | '2' | '3';
-export type Subject = 'BUSINESS_ANALYTICS' | 'FINANCIAL_MANAGEMENT' | 'MIS' | 'FINANCIAL_ACCOUNTING' | 'ENGLISH' | 'PRODUCTION_OPERATIONS';
+export type BuiltInSubject =
+  | 'BUSINESS_ANALYTICS'
+  | 'FINANCIAL_MANAGEMENT'
+  | 'MIS'
+  | 'FINANCIAL_ACCOUNTING'
+  | 'ENGLISH'
+  | 'PRODUCTION_OPERATIONS';
+export type Subject = BuiltInSubject | (string & {});
 export type QuestionType = 'MCQ' | 'TF' | 'ESSAY';
 export type ExamMode = 'FULL' | 'MCQ' | 'TF' | 'TRANSLATION';
 
@@ -115,10 +122,25 @@ export interface GradeSettingItem {
 
 export interface SubjectSettingItem {
   id: Subject;
+  grade?: Grade;
   title: string;
   desc: string;
   badge: string;
   enabled: boolean;
+}
+
+export interface StudyResourceItem {
+  id: string;
+  grade: Grade;
+  subjectId: Subject;
+  kind: 'pdf' | 'video';
+  sourceType: 'drive' | 'upload';
+  title: string;
+  description?: string;
+  url: string;
+  fileName?: string;
+  mimeType?: string;
+  createdAt: string;
 }
 
 export interface SiteSettings {
@@ -175,4 +197,5 @@ export interface SiteSettings {
     titleHighlight: string;
     items: SubjectSettingItem[];
   };
+  gradeSubjects?: Record<Grade, SubjectSettingItem[]>;
 }

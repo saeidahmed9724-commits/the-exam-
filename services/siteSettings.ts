@@ -1,4 +1,4 @@
-import { SiteSettings } from '../types';
+import { Grade, SiteSettings, SubjectSettingItem } from '../types';
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   topBar: {
@@ -115,7 +115,71 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
       },
     ],
   },
+  gradeSubjects: {
+    '1': [],
+    '2': [
+      {
+        id: 'PRODUCTION_OPERATIONS',
+        grade: '2',
+        title: 'إدارة الإنتاج والعمليات',
+        desc: 'العمليات الإنتاجية والجودة وتخطيط الطاقة',
+        badge: 'أسئلة + PDF',
+        enabled: true,
+      },
+      {
+        id: 'ENGLISH',
+        grade: '2',
+        title: 'اللغة الانجليزية',
+        desc: 'اختيارات، صح وغلط، ترجمة، وملخص PDF',
+        badge: 'ترجمة + PDF',
+        enabled: true,
+      },
+      {
+        id: 'FINANCIAL_ACCOUNTING',
+        grade: '2',
+        title: 'مبادئ المحاسبة الإدارية',
+        desc: 'التعادل والموازنات مع شرح الحل بالخطوات',
+        badge: 'حل + فيديو',
+        enabled: true,
+      },
+      {
+        id: 'BUSINESS_ANALYTICS',
+        grade: '2',
+        title: 'تحليلات الأعمال',
+        desc: 'مصفوفة ماكنزي وهوفر وشرح بالفيديو',
+        badge: 'فيديو + PDF',
+        enabled: true,
+      },
+      {
+        id: 'MIS',
+        grade: '2',
+        title: 'نظم المعلومات الإدارية',
+        desc: 'بنك أسئلة نظم المعلومات وتطبيقاتها',
+        badge: 'بنك أسئلة',
+        enabled: true,
+      },
+      {
+        id: 'FINANCIAL_MANAGEMENT',
+        grade: '2',
+        title: 'مبادئ الإدارة المالية',
+        desc: 'القوائم المالية والتحليل المالي',
+        badge: 'بنك أسئلة',
+        enabled: true,
+      },
+    ],
+    '3': [],
+  },
 };
+
+export function getSubjectsForGrade(settings: SiteSettings, grade: Grade): SubjectSettingItem[] {
+  if (settings.gradeSubjects && Array.isArray(settings.gradeSubjects[grade])) {
+    return settings.gradeSubjects[grade];
+  }
+  if (grade === '2') {
+    return settings.subjectsSection.items;
+  }
+  return [];
+}
 
 export function mergeSiteSettings(partial?: Partial<SiteSettings> | null): SiteSettings {
   if (!partial || typeof partial !== 'object') return DEFAULT_SITE_SETTINGS;
@@ -155,6 +219,16 @@ export function mergeSiteSettings(partial?: Partial<SiteSettings> | null): SiteS
         Array.isArray(partial.subjectsSection?.items) && partial.subjectsSection!.items.length > 0
           ? partial.subjectsSection!.items
           : DEFAULT_SITE_SETTINGS.subjectsSection.items,
+    },
+    gradeSubjects: {
+      '1': Array.isArray(partial.gradeSubjects?.['1']) ? partial.gradeSubjects!['1'] : [],
+      '2':
+        Array.isArray(partial.gradeSubjects?.['2']) && partial.gradeSubjects!['2'].length > 0
+          ? partial.gradeSubjects!['2']
+          : Array.isArray(partial.subjectsSection?.items) && partial.subjectsSection!.items.length > 0
+            ? partial.subjectsSection!.items.map((s) => ({ ...s, grade: '2' as Grade }))
+            : DEFAULT_SITE_SETTINGS.gradeSubjects!['2'],
+      '3': Array.isArray(partial.gradeSubjects?.['3']) ? partial.gradeSubjects!['3'] : [],
     },
   };
 }

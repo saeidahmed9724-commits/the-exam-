@@ -1,5 +1,5 @@
 import React, { useState, useEffect , useRef} from 'react';
-import { AppStep, Question, ExamConfig, UserAnswer, ExamResult, ExamMode, Grade, Subject, SiteSettings, AppNotification, StudentProfileData, ExamAttemptRecord } from './types';
+import { AppStep, Question, ExamConfig, UserAnswer, ExamResult, ExamMode, Grade, Subject, SiteSettings, AppNotification, StudentProfileData, ExamAttemptRecord, StudyResourceItem } from './types';
 import GradeSelection from './components/GradeSelection';
 import SubjectSelection from './components/SubjectSelection';
 import LoadingSpinner from './components/LoadingSpinner';
@@ -18,7 +18,13 @@ import { loadIdentity, saveIdentity, recordSignin, StudentIdentity } from './ser
 import { loadLocalStudentProfile, recordExamAttemptToProfile, syncStudentProfileOnEntry } from './services/profileService';
 import { gradeEssayQuestions } from './services/geminiService';
 import { loadAppState, saveAppState, saveExamResult, supabaseEnabled, getSupabaseCredentials } from './services/supabaseService';
-import { DEFAULT_SITE_SETTINGS, mergeSiteSettings } from './services/siteSettings';
+import { DEFAULT_SITE_SETTINGS, getSubjectsForGrade, mergeSiteSettings } from './services/siteSettings';
+import {
+  loadLocalStudyResources,
+  resolveStudyResourceUrl,
+  syncLoadStudyResources,
+  syncSaveStudyResources,
+} from './services/resourceService';
 import {
   fetchLatestNotification,
   fetchNotificationHistory,
@@ -47,6 +53,7 @@ const SUBJECT_NAMES_AR: Record<Subject, string> = {
 };
 
 const GRADE_QUESTIONS: Record<Grade, Question[]> = {
+  '1': [],
   '2': [
     // --- Financial Accounting MCQs ---
     { id: 'fa_mcq_1', type: 'MCQ', text: 'يقصد بالتخطيط في الفكر الإداري الحديث أنه:', options: ['الرقابة اللاحقة على تنفيذ الأنشطة الفعلية.', 'توزيع المسؤوليات بين الإدارات المختلفة.', 'الإعداد المسبق للأنشطة المستقبلية من خلال تحديد الأهداف ووضع الخطط اللازمة لتحقيقها.', 'قياس الأداء الفعلي ومقارنته بالمخطط.'], correctAnswer: '2', subject: 'FINANCIAL_ACCOUNTING' },
@@ -853,97 +860,7 @@ const GRADE_QUESTIONS: Record<Grade, Question[]> = {
     { id: 'po_tf_54', type: 'TF', text: 'تتعلق النظم المكانية بكافة عمليات اللوجستيات والنقل.', correctAnswer: 'true', subject: 'PRODUCTION_OPERATIONS' },
     { id: 'po_tf_55', type: 'TF', text: 'الإنتاجية الكلية تقيس إنتاجية جميع عناصر المدخلات.', correctAnswer: 'true', subject: 'PRODUCTION_OPERATIONS' }
   ],
-  '3': [
-    // --- Grade 3 MCQs ---
-    { id: 'g3m1', type: 'MCQ', text: 'تتصف الالتزامات المتداولة بخصائص أساسية منها:', options: ['أنها تعهد حالي', 'أنها تنشأ من أحداث ماضية', 'أنها تتضمن تضحيات مستقبلية لموارد المنشأة', 'كل الإجابات صحيحة'], correctAnswer: '3' },
-    { id: 'g3m2', type: 'MCQ', text: 'تسمى حقوق المنشأة طرف الغير:', options: ['المدينون', 'الدائنون', 'الإيرادات', 'المصروفات'], correctAnswer: '1' },
-    { id: 'g3m3', type: 'MCQ', text: 'طبقًا لأساس النقدي فإن العمليات تسجل:', options: ['عند التحصيل والسداد النقدي', 'عند إعداد حساب الأرباح والخسائر', 'عند حدوث العملية', 'عند إعداد الميزانية العمومية'], correctAnswer: '0' },
-    { id: 'g3m4', type: 'MCQ', text: 'الحسابات التي يكون رصيدها الطبيعي مدين هي:', options: ['الالتزامات وحقوق الملكية والإيرادات', 'الأصول والمصروفات ورأس المال', 'الأصول والمصروفات والإيرادات', 'الأصول والمصروفات والمسحوبات'], correctAnswer: '3' },
-    { id: 'g3m5', type: 'MCQ', text: 'طبقًا لأساس الاستحقاق فإن العمليات تسجل:', options: ['عند التحصيل والسداد النقدي', 'عند إعداد حساب الأرباح والخسائر', 'عند حدوث العملية', 'عند إعداد الميزانية العمومية'], correctAnswer: '2' },
-    { id: 'g3m6', type: 'MCQ', text: 'فإن ربحية السهم العادي تبلغ:', options: ['80 جنيه للسهم', '100 جنيه للسهم', '160 جنيه للسهم', '66 جنيه للسهم'], correctAnswer: '0' },
-    { id: 'g3m7', type: 'MCQ', text: 'فإن قسط الإهلاك عن عام 2025 يساوي:', options: ['12000 جنيه', '9000 جنيه', '11000 جنيه', 'إجابة أخرى'], correctAnswer: '1' },
-    { id: 'g3m8', type: 'MCQ', text: 'فإن قسط الإهلاك عن عام 2025 يساوي:', options: ['18000 جنيه', '24000 جنيه', '1800 جنيه', 'إجابة أخرى'], correctAnswer: '0' },
-    { id: 'g3m9', type: 'MCQ', text: 'فإن قيد الإعلان عن التوزيعات في 27/12/2024 هو:', options: ['من ح/ توزيعات الأرباح المستحقة إلى ح/ النقدية', 'من ح/ الأرباح والخسائر إلى ح/ توزيعات الأرباح المستحقة', 'من ح/ توزيعات الأرباح المستحقة إلى ح/ الأرباح المحتجزة', 'من ح/ الأرباح المحتجزة إلى ح/ توزيعات الأرباح المستحقة'], correctAnswer: '3' },
-    { id: 'g3m10', type: 'MCQ', text: 'فإن قيد سداد التوزيعات في 25/1/2025 هو:', options: ['من ح/ توزيعات الأرباح المستحقة إلى ح/ النقدية', 'من ح/ الأرباح المحتجزة إلى ح/ توزيعات الأرباح المستحقة', 'من ح/ توزيعات الأرباح المستحقة إلى ح/ الأرباح المحتجزة', 'من ح/ الأرباح والخسائر إلى ح/ توزيعات الأرباح المستحقة'], correctAnswer: '0' },
-    { id: 'g3m11', type: 'MCQ', text: 'تبلغ تكلفة الأصول 30000 جنيه ويتم حساب مصروف إهلاك سنوي لها على مدار 15 سنة فإن هذا يمثل:', options: ['مبدأ مقابلة الإيرادات بالمصروفات', 'مفهوم وحدة النقد', 'مبدأ الإفصاح الكامل', 'مفهوم الحيطة والحذر'], correctAnswer: '0' },
-    { id: 'g3m12', type: 'MCQ', text: 'لاحظ مراقب الحسابات أن القوائم المالية لشركة الفاتح لا يوجد عليها بعض الملاحظات الهامة للمستخدمين فإن هذا العمل يخالف:', options: ['مفهوم الأهمية النسبية', 'فرض استمرار المشروع', 'فرض الوحدة المحاسبية', 'مبدأ الإفصاح الكامل'], correctAnswer: '3' },
-    { id: 'g3m13', type: 'MCQ', text: 'يبلغ قسط إهلاك 2025:', options: ['35000 جنيه', '42000 جنيه', '18000 جنيه', 'إجابة أخرى'], correctAnswer: '0' },
-    { id: 'g3m14', type: 'MCQ', text: 'احسب التكلفة التي تظهر بها الأراضي في قائمة المركز المالي في 31/12/2024:', options: ['500000 جنيه', '514000 جنيه', '520000 جنيه', 'إجابة أخرى'], correctAnswer: '1' },
-    { id: 'g3m15', type: 'MCQ', text: 'فإن نصيب شركة الغزالي من صافي ربح الشركة المستثمر فيها يسجل بالقيد الآتي:', options: ['من ح/ الاستثمارات في الأسهم إلى ح/ إيراد الاستثمار', 'من ح/ الاستثمارات في الأسهم إلى ح/ إيراد الاستثمار (42000)', 'من ح/ النقدية إلى ح/ الاستثمارات في الأسهم', 'من ح/ الاستثمارات في الأسهم إلى ح/ إيراد الاستثمار (98000)'], correctAnswer: '0' },
-    { id: 'g3m16', type: 'MCQ', text: 'فإن حساب الاستثمارات في الأسهم يظهر في قائمة المركز المالي بمبلغ:', options: ['242000 جنيه', '254000 جنيه', '220000 جنيه', 'إجابة أخرى'], correctAnswer: '2' },
-    { id: 'g3m17', type: 'MCQ', text: 'فإن قيد إثبات شراء الاستثمارات هو:', options: ['من ح/ الاستثمارات في سندات بغرض الاحتفاظ إلى ح/ النقدية 95196', 'من ح/ النقدية إلى ح/ الاستثمارات في سندات بغرض الاحتفاظ 95196', 'من ح/ الاستثمارات في سندات بغرض الاحتفاظ 100000 إلى ح/ النقدية', 'من ح/ النقدية 100000 إلى ح/ الاستثمارات في سندات بغرض الاحتفاظ'], correctAnswer: '0' },
-    { id: 'g3m18', type: 'MCQ', text: 'تعتبر جزء من رأس مال الشركة المستثمر فيها وبالتالي حاملها يعتبر أحد مالكي الشركة:', options: ['السندات', 'الأسهم', 'أوراق القبض', 'أ و ب معًا'], correctAnswer: '1' },
-    { id: 'g3m19', type: 'MCQ', text: 'تعتبر بمثابة إقراض للشركة المستثمر فيها وبالتالي حاملها يعتبر أحد مقرضي الشركة:', options: ['السندات', 'الأسهم', 'أوراق القبض', 'أ و ب معًا'], correctAnswer: '0' },
-    { id: 'g3m20', type: 'MCQ', text: 'يظهر في الجانب الدائن من القيد:', options: ['ح/ إيرادات المباريات', 'ح/ إيرادات مكتسبة', 'ح/ أوراق الدفع', 'ح/ إيرادات مستحقة'], correctAnswer: '1' },
-    { id: 'g3m21', type: 'MCQ', text: 'يتم إجراء قيد تسوية بمبلغ:', options: ['175000 جنيه', '140000 جنيه', '350000 جنيه', '700000 جنيه'], correctAnswer: '2' },
-    { id: 'g3m22', type: 'MCQ', text: 'فإن ربحية السهم العادي تبلغ:', options: ['40 جنيه للسهم', '50 جنيه للسهم', '80 جنيه للسهم', '33 جنيه للسهم'], correctAnswer: '0' },
-    { id: 'g3m23', type: 'MCQ', text: 'فإن نصيب شركة السلام من توزيعات الأرباح يسجل بالقيد الآتي:', options: ['من ح/ النقدية 2000 إلى ح/ الاستثمارات في الأسهم', 'من ح/ النقدية 14000 إلى ح/ الاستثمارات في الأسهم', 'من ح/ النقدية 6000 إلى ح/ الاستثمارات في الأسهم', 'من ح/ إيراد توزيعات الأسهم إلى ح/ النقدية'], correctAnswer: '2' },
-    { id: 'g3m24', type: 'MCQ', text: 'فإن نصيب شركة السلام من صافي ربح الشركة المستثمر فيها يسجل بالقيد الآتي:', options: ['من ح/ الاستثمارات في الأسهم 21000 إلى ح/ إيراد الاستثمار', 'من ح/ الاستثمارات في الأسهم 7000 إلى ح/ إيراد الاستثمار', 'من ح/ النقدية إلى ح/ الاستثمارات في الأسهم', 'من ح/ الاستثمارات في الأسهم 49000 إلى ح/ إيراد الاستثمار'], correctAnswer: '0' },
-    { id: 'g3m25', type: 'MCQ', text: 'فإن حساب الاستثمارات في الأسهم يظهر في قائمة المركز المالي بمبلغ:', options: ['77000 جنيه', '115000 جنيه', '121000 جنيه', 'إجابة أخرى'], correctAnswer: '3' },
-    { id: 'g3m26', type: 'MCQ', text: 'فإن قيد تسجيل عملية الشراء هو:', options: ['من ح/ النقدية 900000 إلى ح/ الاستثمارات في أسهم بغرض المتاجرة', 'من ح/ الاستثمارات في أسهم بغرض المتاجرة 900000 إلى ح/ النقدية', 'من ح/ النقدية 5000 إلى ح/ إيراد توزيعات أسهم', 'من ح/ إيراد توزيعات أسهم إلى ح/ النقدية'], correctAnswer: '1' },
-    { id: 'g3m27', type: 'MCQ', text: 'فإن قيد تسجيل توزيعات الأرباح في 7/12/2025 هو:', options: ['من ح/ الاستثمارات في أسهم بغرض المتاجرة 70000 إلى ح/ النقدية', 'من ح/ النقدية 70000 إلى ح/ الاستثمارات في أسهم بغرض المتاجرة', 'من ح/ النقدية 5000 إلى ح/ إيراد توزيعات أسهم', 'من ح/ إيراد توزيعات أسهم إلى ح/ النقدية 5000'], correctAnswer: '2' },
-    { id: 'g3m28', type: 'MCQ', text: 'أي مما يلي يعد من طرق الإهلاك الخاصة:', options: ['طريقة إهلاك الأصول المركبة', 'طريقة مجموع أرقام السنوات', 'طريقة وحدات الإنتاج', 'طريقة القسط الثابت'], correctAnswer: '0' },
-    { id: 'g3m29', type: 'MCQ', text: 'أي مما يلي لا يعد من طرق الإهلاك التقليدية:', options: ['طريقة إهلاك الأصول المركبة', 'طريقة مجموع أرقام السنوات', 'طريقة وحدات الإنتاج', 'طريقة القسط الثابت'], correctAnswer: '0' },
-    { id: 'g3m30', type: 'MCQ', text: 'فإن قسط الإهلاك عن عام 2025 يساوي:', options: ['12000 جنيه', '9000 جنيه', '6000 جنيه', 'إجابة أخرى'], correctAnswer: '1' },
-    { id: 'g3m31', type: 'MCQ', text: 'فإن قسط الإهلاك عن عام 2025 يساوي:', options: ['18000 جنيه', '24000 جنيه', '2400 جنيه', 'إجابة أخرى'], correctAnswer: '0' },
-    { id: 'g3m32', type: 'MCQ', text: 'احسب التكلفة التي تظهر بها الأراضي في قائمة المركز المالي في 31/12/2025:', options: ['863000 جنيه', '810000 جنيه', '828500 جنيه', 'إجابة أخرى'], correctAnswer: '2' },
-    { id: 'g3m33', type: 'MCQ', text: 'فإن قيد الإعلان عن التوزيعات في 27/12/2024 هو:', options: ['من ح/ توزيعات الأرباح المستحقة إلى ح/ النقدية', 'من ح/ الأرباح والخسائر إلى ح/ توزيعات الأرباح المستحقة', 'من ح/ توزيعات الأرباح المستحقة إلى ح/ الأرباح المحتجزة', 'من ح/ الأرباح المحتجزة إلى ح/ توزيعات الأرباح المستحقة'], correctAnswer: '3' },
-    { id: 'g3m34', type: 'MCQ', text: 'فإن قيد سداد التوزيعات في 25/1/2025 هو:', options: ['من ح/ توزيعات الأرباح المستحقة إلى ح/ النقدية', 'من ح/ الأرباح المحتجزة إلى ح/ توزيعات الأرباح المستحقة', 'من ح/ توزيعات الأرباح المستحقة إلى ح/ الأرباح المحتجزة', 'من ح/ الأرباح والخسائر إلى ح/ توزيعات الأرباح المستحقة'], correctAnswer: '0' },
-    { id: 'g3m35', type: 'MCQ', text: 'فإن قيد تحصيل الإيراد المقدم في 1/3/2025 هو:', options: ['من ح/ النقدية إلى ح/ الإيرادات غير المكتسبة', 'من ح/ الإيرادات غير المكتسبة إلى ح/ النقدية', 'من ح/ النقدية إلى ح/ الإيرادات', 'من ح/ الإيرادات غير المكتسبة إلى ح/ الإيرادات'], correctAnswer: '0' },
-    { id: 'g3m36', type: 'MCQ', text: 'فإن قيد التسوية في 15/3/2025 هو:', options: ['من ح/ الإيرادات إلى ح/ الإيرادات غير المكتسبة', 'من ح/ الإيرادات غير المكتسبة إلى ح/ الإيرادات', 'من ح/ النقدية إلى ح/ الإيرادات غير المكتسبة', 'من ح/ الإيرادات غير المكتسبة إلى ح/ النقدية'], correctAnswer: '1' },
-    { id: 'g3m37', type: 'MCQ', text: 'فإن قيد تسجيل عملية الشراء هو:', options: ['من ح/ النقدية 70000 إلى ح/ الاستثمارات في أسهم بغرض المتاجرة', 'من ح/ الاستثمارات في أسهم بغرض المتاجرة 70000 إلى ح/ النقدية', 'من ح/ النقدية 4000 إلى ح/ إيراد توزيعات أسهم', 'من ح/ إيراد توزيعات أسهم إلى ح/ النقدية'], correctAnswer: '1' },
-    { id: 'g3m38', type: 'MCQ', text: 'فإن قيد تحصيل توزيعات الأرباح في 7/12/2024 هو:', options: ['من ح/ الاستثمارات في أسهم بغرض المتاجرة 70000 إلى ح/ النقدية', 'من ح/ النقدية 70000 إلى ح/ الاستثمارات في أسهم بغرض المتاجرة', 'من ح/ النقدية 4000 إلى ح/ إيراد توزيعات أسهم', 'من ح/ إيراد توزيعات أسهم إلى ح/ النقدية'], correctAnswer: '2' },
-    { id: 'g3m39', type: 'MCQ', text: 'فإن قيد تسجيل عملية الشراء هو:', options: ['من ح/ الاستثمارات في أسهم بغرض المتاجرة 400000 إلى ح/ النقدية', 'من ح/ النقدية 400000 إلى ح/ الاستثمارات في أسهم بغرض المتاجرة', 'من ح/ الاستثمارات في أسهم بغرض الاحتفاظ 400000 إلى ح/ النقدية', 'من ح/ الاستثمارات في أسهم بغرض المتاجرة 80000 إلى ح/ النقدية'], correctAnswer: '0' },
-    { id: 'g3m40', type: 'MCQ', text: 'فإن قيد تسجيل توزيعات الأرباح في 7/12/2025 هو:', options: ['من ح/ الاستثمارات في أسهم بغرض المتاجرة 40000 إلى ح/ النقدية', 'من ح/ النقدية 40000 إلى ح/ الاستثمارات في أسهم بغرض المتاجرة', 'من ح/ النقدية 4000 إلى ح/ إيراد توزيعات أسهم', 'من ح/ إيراد توزيعات أسهم إلى ح/ النقدية'], correctAnswer: '2' },
-    { id: 'g3m41', type: 'MCQ', text: 'فإن تكلفة الآلة التي تظهر في قائمة المركز المالي هي:', options: ['17250 جنيه', '16750 جنيه', '16875 جنيه', '16625 جنيه'], correctAnswer: '0' },
-    { id: 'g3m42', type: 'MCQ', text: 'عند تسجيل العملية في 15 ديسمبر 2025 فإن الطرف الدائن من القيد في ح/ توزيعات الأرباح المستحقة بينما الطرف المدين يمثل:', options: ['الأرباح المحتجزة', 'الأرباح والخسائر', 'ح/ توزيعات الأرباح', 'رأس المال'], correctAnswer: '0' },
-    { id: 'g3m43', type: 'MCQ', text: 'تبلغ قيمة ح/ توزيعات الأرباح المستحقة:', options: ['15000 جنيه', '10000 جنيه', '5000 جنيه', '7500 جنيه'], correctAnswer: '3' },
-    // --- Grade 3 TF Questions ---
-    { id: 'g3t1', type: 'TF', text: 'السند هو صك ملكية غير قابل للتداول، ويمثل علاقة شراكة بين الطرف المصدر له والطرف الذي يشتريه.', correctAnswer: 'false' },
-    { id: 'g3t2', type: 'TF', text: 'حامل السند يعتبر بمثابة دائن للشركة المصدرة ويستحق له الحصول على فائدة دورية بمعدل اسمي محدد مسبقًا وبغض النظر عن نتيجة أعمال الشركة المصدرة للسند (ربح أو خسارة).', correctAnswer: 'true' },
-    { id: 'g3t3', type: 'TF', text: 'يحق لمشتري السند المطالبة بالقيمة الاسمية للسند قبل تاريخ استحقاقه.', correctAnswer: 'false' },
-    { id: 'g3t4', type: 'TF', text: 'لا يحق لمشتري السند المطالبة بالقيمة الاسمية للسند في تاريخ استحقاقه.', correctAnswer: 'false' },
-    { id: 'g3t5', type: 'TF', text: 'الاستثمارات المحتفظ بها حتى تاريخ الاستحقاق هي سندات يتم الاحتفاظ بها حتى تاريخ الاستحقاق.', correctAnswer: 'true' },
-    { id: 'g3t6', type: 'TF', text: 'الاستثمارات المحتفظ بها حتى تاريخ الاستحقاق هي أسهم يتم الاحتفاظ بها حتى تاريخ الاستحقاق.', correctAnswer: 'false' },
-    { id: 'g3t7', type: 'TF', text: 'السندات تعتبر بمثابة إقراض للشركة المستثمر فيها، وبالتالي حامل السند يعتبر أحد مقرضي الشركة.', correctAnswer: 'true' },
-    { id: 'g3t8', type: 'TF', text: 'الأسهم تعتبر بمثابة إقراض للشركة المستثمر فيها، وبالتالي حامل السهم يعتبر أحد مقرضي الشركة.', correctAnswer: 'false' },
-    { id: 'g3t9', type: 'TF', text: 'يتمثل عائد السهم في إيراد الفوائد والتي تدفع في تواريخ ثابتة بغض النظر عن نتيجة النشاط.', correctAnswer: 'false' },
-    { id: 'g3t10', type: 'TF', text: 'يتمثل عائد السند في توزيعات الأرباح في حالة تحقيق أرباح فقط.', correctAnswer: 'false' },
-    { id: 'g3t11', type: 'TF', text: 'تمثل التوزيعات المستحقة التزامًا على المنشأة تجاه المساهمين نتيجة إعلان مجلس الإدارة عن هذه التوزيعات.', correctAnswer: 'true' },
-    { id: 'g3t12', type: 'TF', text: 'في تاريخ الإعلان عن التوزيعات يتحول المساهمين إلى دائنين للمنشأة.', correctAnswer: 'true' },
-    { id: 'g3t13', type: 'TF', text: 'فوائد القروض المستخدمة في تمويل إنشاء الأصل تعتبر من ضمن تكلفة الأصل.', correctAnswer: 'true' },
-    { id: 'g3t14', type: 'TF', text: 'السندات تعتبر جزءًا من رأس مال الشركة المستثمر فيها، وبالتالي حامل السند يعتبر أحد مالكي الشركة.', correctAnswer: 'false' },
-    { id: 'g3t15', type: 'TF', text: 'الأسهم تعتبر جزءًا من رأس مال الشركة المستثمر فيها، وبالتالي حامل السهم يعتبر أحد مالكي الشركة.', correctAnswer: 'true' },
-    { id: 'g3t16', type: 'TF', text: 'وفقًا لطريقة حقوق الملكية والتي تقضي بتسجيل الاستثمارات في الأسهم بتكلفة الحصول عليها، يتم تخفيض حساب الاستثمارات بنصيب المستثمر في التوزيعات المحصلة.', correctAnswer: 'true' },
-    { id: 'g3t17', type: 'TF', text: 'الأصول الثابتة هي الأصول التي يتم الحصول عليها بغرض استخدامها لفترة طويلة بهدف الحصول على منافع منها، ولذلك تخضع جميع الأصول الثابتة للإهلاك ما عدا الأراضي.', correctAnswer: 'true' },
-    { id: 'g3t18', type: 'TF', text: 'من خصائص التأجير التمويلي أن مجموع القيمة الحالية لأقساط الإيجار المدفوعة خلال مدة العقد أكبر من قيمة شراء الأصل من المؤجر.', correctAnswer: 'true' },
-    { id: 'g3t19', type: 'TF', text: 'استثمارات بغرض المتاجرة هي استثمارات في أسهم وسندات بغرض الشراء والبيع في الأجل القصير.', correctAnswer: 'true' },
-    { id: 'g3t20', type: 'TF', text: 'استثمارات متاحة للبيع هي استثمارات في أسهم وسندات بغرض الشراء والبيع في الأجل القصير.', correctAnswer: 'false' },
-    { id: 'g3t21', type: 'TF', text: 'استثمارات متاحة للبيع هي استثمارات في أسهم وسندات بغرض البيع في المستقبل.', correctAnswer: 'true' },
-    { id: 'g3t22', type: 'TF', text: 'استثمارات بغرض المتاجرة هي استثمارات في أسهم وسندات بغرض البيع في المستقبل.', correctAnswer: 'false' },
-    { id: 'g3t23', type: 'TF', text: 'وفقًا لطريقة حقوق الملكية والتي تقضي بتسجيل الاستثمارات في الأسهم بتكلفة الحصول عليها، يتم زيادة حساب الاستثمارات بنصيب المستثمر في أرباح الشركة المستثمر فيها.', correctAnswer: 'true' },
-    { id: 'g3t24', type: 'TF', text: 'يتمثل عائد السهم في توزيعات الأرباح في حالة تحقيق أرباح فقط.', correctAnswer: 'true' },
-    { id: 'g3t25', type: 'TF', text: 'ينظر إلى التوزيعات المستحقة على أنها التزامات متداولة.', correctAnswer: 'true' },
-    { id: 'g3t26', type: 'TF', text: 'فوائد القروض المستخدمة في تمويل إنشاء الأصل لا تعتبر من ضمن تكلفة الأصل.', correctAnswer: 'false' },
-    { id: 'g3t27', type: 'TF', text: 'التأجير التمويلي يعتبر علاقة تعاقدية يقتضيها مالك الأصل محل العقد يمنح المؤسسة المستأجرة حق الانتفاع بأصل معين خلال فترة زمنية معينة مقابل مبلغ يدفعه بشكل دوري ويتضمن في العادة حقًا للمستأجر بشراء العين المؤجرة في نهاية العقد بسعر محدد في العقد نفسه.', correctAnswer: 'true' },
-    { id: 'g3t28', type: 'TF', text: 'القيمة الدفترية للأصل المباع هي تكلفة الأصل مطروحًا منها مجمع إهلاكه حتى تاريخ البيع.', correctAnswer: 'true' },
-    { id: 'g3t29', type: 'TF', text: 'يتمثل عائد السند في إيراد الفوائد والتي تدفع في تواريخ ثابتة بغض النظر عن نتيجة النشاط.', correctAnswer: 'true' },
-    { id: 'g3t30', type: 'TF', text: 'تختلف الأصول غير الملموسة عن الأصول الثابتة، حيث أن الأصول الثابتة تتصف بأن لها كيان مادي ملموس وأن هناك درجة من اليقين بشأن المنافع المستقبلية المتوقع أن تحصل عليها المنشأة من هذه الأصول.', correctAnswer: 'true' },
-    { id: 'g3t31', type: 'TF', text: 'الأصول غير الملموسة كثيرًا ما تكون من الأصول المملوكة للمنشأة لابد أن تتوافر للمنشأة القدرة على التحكم فيها.', correctAnswer: 'true' },
-    { id: 'g3t32', type: 'TF', text: 'تطبيقًا لمبدأ المقابلة يتم توزيع تكلفة الأصل الثابت على الفترات التي يتوقع أن تستفيد من خدمته.', correctAnswer: 'true' },
-    { id: 'g3t33', type: 'TF', text: 'وفقًا لطريقة إهلاك القسط الثابت يتم حساب الإهلاك السنوي بناءً على عدد الوحدات المنتجة خلال العام وليس تاريخ الاستخدام أي تجاهل الزمن.', correctAnswer: 'false' },
-    { id: 'g3t34', type: 'TF', text: 'الأصول غير الملموسة لها وجود مادي فعلي وواضح يمكن ملاحظته وإدراكه بالحواس.', correctAnswer: 'false' },
-    { id: 'g3t35', type: 'TF', text: 'يتم إقفال مجمع إهلاك الأصل المباع بحملة مدينًا.', correctAnswer: 'true' },
-    { id: 'g3t36', type: 'TF', text: 'يتم إقفال مجمع إهلاك الأصل المباع بحملة دائنًا.', correctAnswer: 'false' },
-    { id: 'g3t37', type: 'TF', text: 'وفقًا لطريقة حقوق الملكية والتي تقضي بتسجيل الاستثمارات في الأسهم بتكلفة الحصول عليها، يتم تخفيض حساب الاستثمارات بنصيب المستثمر في أرباح الشركة المستثمر فيها.', correctAnswer: 'false' },
-    { id: 'g3t38', type: 'TF', text: 'وفقًا لطريقة حقوق الملكية والتي تقضي بتسجيل الاستثمارات في الأسهم بتكلفة الحصول عليها، يتم زيادة حساب الاستثمارات بنصيب المستثمر في التوزيعات المحصلة.', correctAnswer: 'false' },
-    { id: 'g3t39', type: 'TF', text: 'السند هو صك قابل للتداول، يمثل علاقة مديونية بين الطرف المصدر له والطرف الذي يشتريه.', correctAnswer: 'true' },
-    { id: 'g3t40', type: 'TF', text: 'الأصول الثابتة هي الأصول التي يتم الحصول عليها بغرض استخدامها لفترة طويلة بهدف الحصول على منافع منها ولذلك تخضع جميع الأصول الثابتة للإهلاك عدا الأراضي.', correctAnswer: 'true' },
-    { id: 'g3t41', type: 'TF', text: 'استثمارات بغرض المتاجرة هي استثمارات في أسهم وسندات بغرض الشراء والبيع في الأجل الطويل.', correctAnswer: 'false' },
-    { id: 'g3t42', type: 'TF', text: 'استثمارات متاحة للبيع هي استثمارات في أسهم وسندات بغرض الشراء والبيع في الأجل الطويل.', correctAnswer: 'true' },
-    { id: 'g3t43', type: 'TF', text: 'القيمة الدفترية للأصل المباع هي تكلفة الأصل مضافًا إليها مجمع إهلاكه حتى تاريخ البيع.', correctAnswer: 'false' },
-    { id: 'g3t44', type: 'TF', text: 'الالتزامات قصيرة الأجل هي ديون على المشروع تستحق السداد خلال سنة أو دورة التشغيل أيهما أطول.', correctAnswer: 'true' }
-  ]
+  '3': []
 };
 
 // Post-process GRADE_QUESTIONS to set isImportant: true for specific Managerial/Financial Accounting questions
@@ -1035,9 +952,17 @@ const App: React.FC = () => {
     return merged;
   });
 
-  // Data
+  // Data & Site CMS Settings
   const [questionPool, setQuestionPool] = useState<Question[]>([]);
   const [config, setConfig] = useState<ExamConfig>(INITIAL_CONFIG);
+  const [siteSettings, setSiteSettings] = useState<SiteSettings>(() => {
+    try {
+      const raw = localStorage.getItem('site_settings');
+      return raw ? mergeSiteSettings(JSON.parse(raw)) : DEFAULT_SITE_SETTINGS;
+    } catch {
+      return DEFAULT_SITE_SETTINGS;
+    }
+  });
 
   const displayedQuestionPool = React.useMemo(() => {
     let pool = questionPool;
@@ -1050,18 +975,21 @@ const App: React.FC = () => {
     return pool;
   }, [questionPool, selectedGrade, selectedSubject, includeCancelledQuestions, importantOnly]);
 
-  const grade2SubjectCounts = React.useMemo(() => {
-    const counts: Partial<Record<Subject, number>> = {};
-    const grade2Qs = allQuestions['2'] || [];
-    (Object.keys(SUBJECT_NAMES_AR) as Subject[]).forEach((subj) => {
-      counts[subj] = grade2Qs.filter(q => {
-        if (subj === 'FINANCIAL_ACCOUNTING') return q.subject === 'FINANCIAL_ACCOUNTING';
-        if (subj === 'FINANCIAL_MANAGEMENT') return q.subject === 'FINANCIAL_MANAGEMENT' || (!q.subject && !q.id.startsWith('g1'));
-        return q.subject === subj;
+  const subjectCountsForSelectedGrade = React.useMemo(() => {
+    const counts: Record<string, number> = {};
+    const activeGrade: Grade = selectedGrade || '2';
+    const gradeQs = allQuestions[activeGrade] || [];
+    const list = getSubjectsForGrade(siteSettings, activeGrade);
+    list.forEach((subj) => {
+      counts[subj.id] = gradeQs.filter((q) => {
+        if (activeGrade === '2' && subj.id === 'FINANCIAL_MANAGEMENT') {
+          return q.subject === 'FINANCIAL_MANAGEMENT' || (!q.subject && !q.id.startsWith('g1'));
+        }
+        return q.subject === subj.id;
       }).length;
     });
     return counts;
-  }, [allQuestions]);
+  }, [allQuestions, selectedGrade, siteSettings]);
 
   const totalGrade2Count = React.useMemo(() => (allQuestions['2'] || []).length, [allQuestions]);
   
@@ -1118,19 +1046,25 @@ const App: React.FC = () => {
   const [showAdminLogin, setShowAdminLogin] = useState(false);
   const [adminPass, setAdminPass] = useState('');
 
-  // Site CMS Settings & Live Notifications
-  const [siteSettings, setSiteSettings] = useState<SiteSettings>(() => {
-    try {
-      const raw = localStorage.getItem('site_settings');
-      return raw ? mergeSiteSettings(JSON.parse(raw)) : DEFAULT_SITE_SETTINGS;
-    } catch {
-      return DEFAULT_SITE_SETTINGS;
-    }
-  });
+  // Live Notifications
   const [notifications, setNotifications] = useState<AppNotification[]>(() => loadLocalNotificationHistory());
   const [activeToastNotif, setActiveToastNotif] = useState<AppNotification | null>(null);
   const [showNotifDrawer, setShowNotifDrawer] = useState(false);
   const [hasUnreadNotifs, setHasUnreadNotifs] = useState(false);
+
+  // Study Resources (PDFs & Videos per grade + subject)
+  const [studyResources, setStudyResources] = useState<StudyResourceItem[]>(() => loadLocalStudyResources());
+  const [activePdfIdx, setActivePdfIdx] = useState<number>(0);
+  const [resolvedPdfUrl, setResolvedPdfUrl] = useState<{ playableUrl: string; externalUrl: string }>({
+    playableUrl: '',
+    externalUrl: '',
+  });
+  const [activeVideoRes, setActiveVideoRes] = useState<StudyResourceItem | null>(null);
+  const [resolvedVideoUrl, setResolvedVideoUrl] = useState<{
+    playableUrl: string;
+    externalUrl: string;
+    isIframe: boolean;
+  }>({ playableUrl: '', externalUrl: '', isIframe: true });
 
   // --- EFFECTS ---
   useEffect(() => {
@@ -1212,9 +1146,18 @@ const App: React.FC = () => {
           // ignore
         }
       }
+      const remoteResources = await syncLoadStudyResources();
+      if (!cancelled && remoteResources) {
+        setStudyResources(remoteResources);
+      }
     })();
     return () => { cancelled = true; };
   }, []);
+
+  const handleUpdateStudyResources = (next: StudyResourceItem[]) => {
+    setStudyResources(next);
+    void syncSaveStudyResources(next);
+  };
 
   // Poll notifications from Supabase (or local fallback) every 25s + on mount
   useEffect(() => {
@@ -1299,24 +1242,19 @@ const App: React.FC = () => {
     setSelectedGrade(grade);
     setSelectedSubject(null);
     setImportantOnly(false);
-    if (grade === '2') {
-      setStep(AppStep.SUBJECT_SELECTION);
-    } else {
-      setQuestionPool(allQuestions[grade] || []);
-      setCustomCount(Math.min(20, (allQuestions[grade] || []).length));
-      setStep(AppStep.MODE_SELECTION);
-    }
+    setStep(AppStep.SUBJECT_SELECTION);
   };
 
   const handleSubjectSelect = (subject: Subject) => {
     setSelectedSubject(subject);
     setImportantOnly(false);
-    
-    const filteredQuestions = (allQuestions['2'] || []).filter(q => {
-      if (subject === 'FINANCIAL_ACCOUNTING') {
+    const activeGrade = selectedGrade || '2';
+
+    const filteredQuestions = (allQuestions[activeGrade] || []).filter(q => {
+      if (activeGrade === '2' && subject === 'FINANCIAL_ACCOUNTING') {
         return q.subject === 'FINANCIAL_ACCOUNTING';
       }
-      if (subject === 'FINANCIAL_MANAGEMENT') {
+      if (activeGrade === '2' && subject === 'FINANCIAL_MANAGEMENT') {
         return q.subject === 'FINANCIAL_MANAGEMENT' || (!q.subject && !q.id.startsWith('g1'));
       }
       return q.subject === subject;
@@ -1607,11 +1545,57 @@ const App: React.FC = () => {
     return <RegistrationsView accessKey={registrationsKey} />;
   }
 
-  const hasPdfSummary =
-    selectedSubject === 'BUSINESS_ANALYTICS' ||
-    selectedSubject === 'FINANCIAL_ACCOUNTING' ||
-    selectedSubject === 'ENGLISH' ||
-    selectedSubject === 'PRODUCTION_OPERATIONS';
+  const subjectPdfs = React.useMemo(
+    () =>
+      studyResources.filter(
+        (r) =>
+          r.grade === (selectedGrade || '2') &&
+          r.subjectId === selectedSubject &&
+          r.kind === 'pdf'
+      ),
+    [studyResources, selectedGrade, selectedSubject]
+  );
+
+  const subjectVideos = React.useMemo(
+    () =>
+      studyResources.filter(
+        (r) =>
+          r.grade === (selectedGrade || '2') &&
+          r.subjectId === selectedSubject &&
+          r.kind === 'video'
+      ),
+    [studyResources, selectedGrade, selectedSubject]
+  );
+
+  const hasPdfSummary = subjectPdfs.length > 0;
+
+  useEffect(() => {
+    if (!showPdfModal || subjectPdfs.length === 0) return;
+    const current = subjectPdfs[Math.min(activePdfIdx, subjectPdfs.length - 1)];
+    if (!current) return;
+    let cancelled = false;
+    void resolveStudyResourceUrl(current.url).then((res) => {
+      if (!cancelled) {
+        setResolvedPdfUrl({ playableUrl: res.playableUrl, externalUrl: res.externalUrl });
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [showPdfModal, activePdfIdx, subjectPdfs]);
+
+  useEffect(() => {
+    if (!activeVideoRes) return;
+    let cancelled = false;
+    void resolveStudyResourceUrl(activeVideoRes.url).then((res) => {
+      if (!cancelled) {
+        setResolvedVideoUrl(res);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeVideoRes]);
 
   return (
     <div className="min-h-screen font-sans flex flex-col transition-all duration-300 bg-[#0D0102] text-[#E8D6D6] relative">
@@ -1780,9 +1764,10 @@ const App: React.FC = () => {
 
         {step === AppStep.SUBJECT_SELECTION && (
           <SubjectSelection
+            grade={selectedGrade || '2'}
             onSelect={handleSubjectSelect}
             onBack={() => setStep(AppStep.GRADE_SELECTION)}
-            subjectCounts={grade2SubjectCounts}
+            subjectCounts={subjectCountsForSelectedGrade}
             siteSettings={siteSettings}
             gradeTitle={siteSettings.gradesSection.items.find(g => g.grade === (selectedGrade || '2'))?.title}
           />
@@ -1798,10 +1783,7 @@ const App: React.FC = () => {
               />
               <div className="flex items-center gap-3 min-w-0 relative z-10">
                 <button
-                  onClick={() => {
-                    if (selectedGrade === '2') setStep(AppStep.SUBJECT_SELECTION);
-                    else setStep(AppStep.GRADE_SELECTION);
-                  }}
+                  onClick={() => setStep(AppStep.SUBJECT_SELECTION)}
                   className="touch-press flex items-center gap-1.5 text-white bg-[#2A0306] hover:bg-[#D90D0D] border border-[#FF4B4B]/35 px-3 sm:px-4 py-2 sm:py-2.5 rounded-2xl cursor-pointer shrink-0 text-xs sm:text-sm font-black transition-all"
                 >
                   <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -1815,8 +1797,9 @@ const App: React.FC = () => {
                   <span className="text-[11px] font-medium text-[#E8D6D6] block">إعداد الامتحان</span>
                   <h2 className="text-lg sm:text-2xl font-black text-white truncate">
                     {selectedSubject
-                      ? siteSettings.subjectsSection.items.find((s) => s.id === selectedSubject)?.title ||
-                        SUBJECT_NAMES_AR[selectedSubject]
+                      ? getSubjectsForGrade(siteSettings, selectedGrade || '2').find((s) => s.id === selectedSubject)?.title ||
+                        SUBJECT_NAMES_AR[selectedSubject] ||
+                        selectedSubject
                       : 'بنك الأسئلة'}
                   </h2>
                 </div>
@@ -2160,7 +2143,10 @@ const App: React.FC = () => {
 
                     {hasPdfSummary && (
                       <button
-                        onClick={() => setShowPdfModal(true)}
+                        onClick={() => {
+                          setActivePdfIdx(0);
+                          setShowPdfModal(true);
+                        }}
                         className="touch-press group relative neon-glow-btn-primary shine-sweep rounded-2xl p-3.5 sm:p-5 flex flex-col sm:flex-row items-center gap-2 sm:gap-4 text-center sm:text-right cursor-pointer"
                       >
                         <span className="bg-[#F4F0F0] text-[#8A0A0A] rounded-2xl w-11 h-11 sm:w-12 sm:h-12 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
@@ -2169,96 +2155,56 @@ const App: React.FC = () => {
                           </svg>
                         </span>
                         <div className="flex-1 select-none">
-                          <h4 className="text-sm sm:text-lg font-black text-white leading-tight">PDF المادة</h4>
-                          <p className="hidden sm:block text-white/85 text-xs mt-0.5">ملخص شامل لمعايير المنهج</p>
+                          <h4 className="text-sm sm:text-lg font-black text-white leading-tight">
+                            PDF المادة ({subjectPdfs.length})
+                          </h4>
+                          <p className="hidden sm:block text-white/85 text-xs mt-0.5">ملخصات وملفات المنهج</p>
                         </div>
                       </button>
                     )}
                   </div>
 
-                  {/* شرح المقالي Section */}
-                  {selectedGrade === '2' && (selectedSubject === 'BUSINESS_ANALYTICS' || selectedSubject === 'FINANCIAL_ACCOUNTING') && (
+                  {/* Dynamic Study Videos Section (Google Drive + Uploaded Videos) */}
+                  {subjectVideos.length > 0 && (
                     <div id="essay-videos-section" className="red-glass-panel rounded-2xl p-5 space-y-4 animate-pop-spring relative overflow-hidden" style={{ animationDelay: '410ms' }}>
-                      {selectedSubject === 'FINANCIAL_ACCOUNTING' ? (
-                        <>
-                          <div className="flex items-center gap-3 border-b border-[#FF4B4B]/20 pb-3">
-                            <span className="text-white text-xl">✦</span>
-                            <div className="text-right">
-                              <h3 className="text-base font-black text-white">شرح الأسئلة المقالية بالفيديو</h3>
-                              <p className="text-[11px] text-[#E8D6D6]/80 font-medium">اضغط لمشاهدة شرح مسائل المحاسبة الإدارية</p>
+                      <div className="flex items-center gap-3 border-b border-[#FF4B4B]/20 pb-3">
+                        <span className="text-white text-xl">✦</span>
+                        <div className="text-right">
+                          <h3 className="text-base font-black text-white">
+                            فيديوهات الشرح ({subjectVideos.length})
+                          </h3>
+                          <p className="text-[11px] text-[#E8D6D6]/80 font-medium">
+                            اضغط لمشاهدة فيديوهات وشروحات المادة
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className={`grid grid-cols-1 ${subjectVideos.length > 1 ? 'sm:grid-cols-2' : ''} gap-3`}>
+                        {subjectVideos.map((vid, vIdx) => (
+                          <button
+                            key={vid.id}
+                            type="button"
+                            onClick={() => setActiveVideoRes(vid)}
+                            className="touch-press group relative overflow-hidden glass-card shine-sweep rounded-2xl p-4 transition-all duration-300 flex justify-between items-center text-right cursor-pointer"
+                          >
+                            <div className="flex items-center gap-3.5 z-10 min-w-0">
+                              <div className="bg-[#F4F0F0] text-[#8A0A0A] rounded-2xl w-11 h-11 flex items-center justify-center shrink-0 shadow-[0_0_15px_rgba(255,75,75,0.4)] group-hover:scale-110 transition-transform text-sm font-black">
+                                ▶
+                              </div>
+                              <div className="space-y-0.5 min-w-0">
+                                <span className="inline-block bg-[#D90D0D]/30 text-white border border-[#FF4B4B]/40 text-[10px] font-black px-2 py-0.5 rounded-2xl">
+                                  فيديو {vIdx + 1}
+                                </span>
+                                <h4 className="text-sm font-black text-white truncate">{vid.title}</h4>
+                                {vid.description && (
+                                  <p className="text-[11px] text-[#E8D6D6]/75 truncate">{vid.description}</p>
+                                )}
+                              </div>
                             </div>
-                          </div>
-
-                          <div className="grid grid-cols-1 gap-3">
-                            <a
-                              href="https://drive.google.com/file/d/15-mpAjhgZOIMQxvBSOSFWSG1oZ_EU0vB/view?usp=sharing"
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="touch-press group relative overflow-hidden glass-card shine-sweep rounded-2xl p-4 transition-all duration-300 flex justify-between items-center"
-                            >
-                              <div className="flex items-center gap-3.5 z-10 text-right">
-                                <div className="bg-[#F4F0F0] text-[#8A0A0A] rounded-2xl w-11 h-11 flex items-center justify-center shrink-0 shadow-[0_0_15px_rgba(255,75,75,0.4)] group-hover:scale-110 transition-transform text-sm font-black">
-                                  ▶
-                                </div>
-                                <div className="space-y-0.5">
-                                  <span className="inline-block bg-[#D90D0D]/30 text-white border border-[#FF4B4B]/40 text-[10px] font-black px-2 py-0.5 rounded-2xl">الدرس الأول</span>
-                                  <h4 className="text-sm font-black text-white">شرح أول وثاني مسألة في المقالي</h4>
-                                  <p className="text-[11px] text-[#E8D6D6]/75">فيديو شرح تفصيلي لأول وثاني مسألة</p>
-                                </div>
-                              </div>
-                              <span className="text-[#FF4B4B] group-hover:-translate-x-1 transition-transform z-10 text-sm">◀</span>
-                            </a>
-                          </div>
-                        </>
-                      ) : (
-                        <>
-                          <div className="flex items-center gap-3 border-b border-[#FF4B4B]/20 pb-3">
-                            <span className="text-white text-xl">✦</span>
-                            <div className="text-right">
-                              <h3 className="text-base font-black text-white">شرح الأسئلة المقالية بالفيديو</h3>
-                              <p className="text-[11px] text-[#E8D6D6]/80 font-medium">اضغط لمشاهدة شرح مصفوفات المنهج</p>
-                            </div>
-                          </div>
-
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <a
-                              href="https://drive.google.com/file/d/1SdZuG42VFxeiccmZ0RCMy9zUPiGQG0Ol/view?usp=drive_link"
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="touch-press group relative overflow-hidden glass-card shine-sweep rounded-2xl p-4 transition-all duration-300 flex justify-between items-center"
-                            >
-                              <div className="flex items-center gap-3 z-10 text-right">
-                                <div className="bg-[#F4F0F0] text-[#8A0A0A] rounded-2xl w-10 h-10 flex items-center justify-center shrink-0 shadow-[0_0_15px_rgba(255,75,75,0.4)] group-hover:scale-110 transition-transform text-xs font-black">
-                                  ▶
-                                </div>
-                                <div className="space-y-0.5">
-                                  <span className="inline-block bg-[#D90D0D]/30 text-white text-[9px] font-black px-2 py-0.5 rounded-2xl">الدرس الأول</span>
-                                  <h4 className="text-sm font-black text-white">مصفوفة ماكنزي</h4>
-                                  <p className="text-[10px] text-[#E8D6D6]/75">شرح تفاعلي لأسئلة المقالي</p>
-                                </div>
-                              </div>
-                            </a>
-
-                            <a
-                              href="https://drive.google.com/file/d/1e_YwXlOM8r3uWZhSbl_Fu158lkG5ZXzw/view?usp=drive_link"
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="touch-press group relative overflow-hidden glass-card shine-sweep rounded-2xl p-4 transition-all duration-300 flex justify-between items-center"
-                            >
-                              <div className="flex items-center gap-3 z-10 text-right">
-                                <div className="bg-[#F4F0F0] text-[#8A0A0A] rounded-2xl w-10 h-10 flex items-center justify-center shrink-0 shadow-[0_0_15px_rgba(255,75,75,0.4)] group-hover:scale-110 transition-transform text-xs font-black">
-                                  ▶
-                                </div>
-                                <div className="space-y-0.5">
-                                  <span className="inline-block bg-[#D90D0D]/30 text-white text-[9px] font-black px-2 py-0.5 rounded-2xl">الدرس الثاني</span>
-                                  <h4 className="text-sm font-black text-white">مصفوفة هوفر</h4>
-                                  <p className="text-[10px] text-[#E8D6D6]/75">شرح تفاعلي لأسئلة المقالي</p>
-                                </div>
-                              </div>
-                            </a>
-                          </div>
-                        </>
-                      )}
+                            <span className="text-[#FF4B4B] group-hover:-translate-x-1 transition-transform z-10 text-sm shrink-0">◀</span>
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   )}
                   {/* Mobile Sticky Bottom Quick-Launch Thumb Bar */}
@@ -2346,6 +2292,8 @@ const App: React.FC = () => {
             onUpdateConfig={setConfig}
             siteSettings={siteSettings}
             onUpdateSiteSettings={handleUpdateSiteSettings}
+            studyResources={studyResources}
+            onUpdateStudyResources={handleUpdateStudyResources}
             notifications={notifications}
             onNotificationsChange={setNotifications}
             onClose={() => setStep(AppStep.GRADE_SELECTION)}
@@ -2574,7 +2522,7 @@ const App: React.FC = () => {
       )}
 
       {/* Large Floating PDF Viewer Modal */}
-      {showPdfModal && (
+      {showPdfModal && subjectPdfs.length > 0 && (
         <div id="pdf-viewer-overlay" className="fixed inset-0 bg-[#0D0102]/92 backdrop-blur-md flex items-end sm:items-center justify-center z-[120] p-0 sm:p-4 md:p-6 animate-fade-in">
           <div
             id="pdf-viewer-card"
@@ -2583,39 +2531,36 @@ const App: React.FC = () => {
             <div className="sm:hidden flex justify-center pb-2">
               <span className="w-12 h-1.5 rounded-full bg-[#FF4B4B]/45" />
             </div>
-            <div className="flex flex-row-reverse justify-between items-center border-b border-[#FF4B4B]/25 pb-3 sm:pb-4 mb-3 sm:mb-4 gap-2">
+            <div className="flex flex-row-reverse justify-between items-center border-b border-[#FF4B4B]/25 pb-3 sm:pb-4 mb-3 gap-2">
               <div className="flex items-center gap-2 sm:gap-3 min-w-0">
                 <span className="text-white text-xl shrink-0">✦</span>
                 <div className="text-right min-w-0">
                   <h3 className="text-sm sm:text-lg md:text-xl font-black text-white truncate">
-                    ملخص {SUBJECT_NAMES_AR[selectedSubject as keyof typeof SUBJECT_NAMES_AR] || selectedSubject}
+                    {subjectPdfs[Math.min(activePdfIdx, subjectPdfs.length - 1)]?.title || 'ملف PDF'}
                   </h3>
-                  <p className="text-[10px] sm:text-xs text-[#E8D6D6] font-bold truncate">عرض تفاعلي شامل بصيغة PDF</p>
+                  <p className="text-[10px] sm:text-xs text-[#E8D6D6] font-bold truncate">
+                    عرض تفاعلي شامل بصيغة PDF
+                  </p>
                 </div>
               </div>
 
               <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                <a
-                  href={
-                    selectedSubject === 'PRODUCTION_OPERATIONS'
-                      ? "https://drive.google.com/file/d/162dVa3_hQuJWiQ2Q2CUhK4qJLPzbsERA/view?usp=sharing"
-                      : (selectedSubject === 'ENGLISH'
-                        ? "https://drive.google.com/file/d/1joM5U6kDrMBWeb3Tz-EgsQ6PXomBjZc1/view?usp=sharing"
-                        : (selectedSubject === 'FINANCIAL_ACCOUNTING'
-                          ? "https://drive.google.com/file/d/1MZz299Hmhralk5Tqjz0yudD9Vgifux6w/view?usp=drive_link"
-                          : "https://drive.google.com/file/d/1eNvzPqHbOwQEPLqQppQcQ6tSLSMEJpOu/view?usp=drive_link"))
-                  }
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="touch-press main-cta-btn text-[11px] sm:text-xs font-black px-2.5 sm:px-3.5 py-2 flex items-center gap-1"
-                >
-                  <span>فتح خارجياً</span>
-                  <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
-                    <polyline points="15 3 21 3 21 9"></polyline>
-                    <line x1="10" y1="14" x2="21" y2="3"></line>
-                  </svg>
-                </a>
+                {resolvedPdfUrl.externalUrl && (
+                  <a
+                    href={resolvedPdfUrl.externalUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    download={subjectPdfs[Math.min(activePdfIdx, subjectPdfs.length - 1)]?.fileName || undefined}
+                    className="touch-press main-cta-btn text-[11px] sm:text-xs font-black px-2.5 sm:px-3.5 py-2 flex items-center gap-1"
+                  >
+                    <span>فتح / تحميل</span>
+                    <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                      <polyline points="15 3 21 3 21 9"></polyline>
+                      <line x1="10" y1="14" x2="21" y2="3"></line>
+                    </svg>
+                  </a>
+                )}
 
                 <button
                   id="pdf-close-btn"
@@ -2631,27 +2576,98 @@ const App: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex-1 w-full bg-[#0D0102] rounded-2xl overflow-hidden relative border border-[#FF4B4B]/25 shadow-inner">
-              <iframe
-                src={
-                  selectedSubject === 'PRODUCTION_OPERATIONS'
-                    ? "https://drive.google.com/file/d/162dVa3_hQuJWiQ2Q2CUhK4qJLPzbsERA/preview"
-                    : (selectedSubject === 'ENGLISH'
-                      ? "https://drive.google.com/file/d/1joM5U6kDrMBWeb3Tz-EgsQ6PXomBjZc1/preview"
-                      : (selectedSubject === 'FINANCIAL_ACCOUNTING'
-                        ? "https://drive.google.com/file/d/1MZz299Hmhralk5Tqjz0yudD9Vgifux6w/preview"
-                        : "https://drive.google.com/file/d/1eNvzPqHbOwQEPLqQppQcQ6tSLSMEJpOu/preview"))
-                }
-                className="w-full h-full border-0 absolute inset-0"
-                allow="autoplay"
-                title="مستعرض ملخص PDF"
-                referrerPolicy="no-referrer"
-              ></iframe>
+            {subjectPdfs.length > 1 && (
+              <div className="flex flex-wrap gap-2 pb-3">
+                {subjectPdfs.map((pdf, idx) => (
+                  <button
+                    key={pdf.id}
+                    type="button"
+                    onClick={() => setActivePdfIdx(idx)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-black cursor-pointer transition-colors ${
+                      idx === Math.min(activePdfIdx, subjectPdfs.length - 1)
+                        ? 'bg-[#F4F0F0] text-[#8A0A0A]'
+                        : 'bg-[#2A0306] border border-[#FF4B4B]/30 text-[#E8D6D6]'
+                    }`}
+                  >
+                    📄 {pdf.title}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div className="flex-1 w-full bg-[#0D0102] rounded-2xl overflow-hidden relative border border-[#FF4B4B]/25 shadow-inner flex items-center justify-center">
+              {resolvedPdfUrl.playableUrl ? (
+                <iframe
+                  src={resolvedPdfUrl.playableUrl}
+                  className="w-full h-full border-0 absolute inset-0"
+                  allow="autoplay"
+                  title="مستعرض ملخص PDF"
+                  referrerPolicy="no-referrer"
+                ></iframe>
+              ) : (
+                <p className="text-xs font-bold text-[#E8D6D6]">جاري تحميل الملف...</p>
+              )}
             </div>
 
             <div className="text-center pt-2.5 sm:pt-3 text-[11px] sm:text-sm text-[#FF4B4B] font-extrabold flex items-center justify-center gap-1.5 select-none animate-pulse">
               <span>✦</span>
-              <span>لوضع أوضح على الموبايل اضغط "فتح خارجياً" بالأعلى</span>
+              <span>لوضع أوضح على الموبايل اضغط "فتح / تحميل" بالأعلى</span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Video Player Modal (Drive + YouTube + Uploaded Videos) */}
+      {activeVideoRes && (
+        <div className="fixed inset-0 bg-[#0D0102]/92 backdrop-blur-md flex items-end sm:items-center justify-center z-[120] p-0 sm:p-4 animate-fade-in">
+          <div className="w-full max-w-4xl red-glass-panel holo-border rounded-t-2xl sm:rounded-2xl p-4 sm:p-6 pb-safe sm:pb-6 shadow-2xl space-y-4 animate-sheet-up sm:animate-card-3d-in text-right">
+            <div className="flex flex-row-reverse items-center justify-between gap-2 border-b border-[#FF4B4B]/25 pb-3">
+              <div className="min-w-0">
+                <h3 className="text-sm sm:text-lg font-black text-white truncate">{activeVideoRes.title}</h3>
+                {activeVideoRes.description && (
+                  <p className="text-xs text-[#E8D6D6]/75 truncate">{activeVideoRes.description}</p>
+                )}
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                {resolvedVideoUrl.externalUrl && (
+                  <a
+                    href={resolvedVideoUrl.externalUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="touch-press main-cta-btn px-3 py-2 text-xs font-black"
+                  >
+                    فتح خارجياً ←
+                  </a>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setActiveVideoRes(null)}
+                  className="p-2 rounded-xl bg-[#2A0306] text-[#FF4B4B] hover:text-white text-xs font-black cursor-pointer"
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+
+            <div className="w-full aspect-video bg-[#0D0102] rounded-2xl overflow-hidden border border-[#FF4B4B]/25 flex items-center justify-center">
+              {!resolvedVideoUrl.playableUrl ? (
+                <p className="text-xs font-bold text-[#E8D6D6]">جاري تحميل الفيديو...</p>
+              ) : resolvedVideoUrl.isIframe ? (
+                <iframe
+                  src={resolvedVideoUrl.playableUrl}
+                  className="w-full h-full border-0"
+                  allow="autoplay; fullscreen"
+                  allowFullScreen
+                  title={activeVideoRes.title}
+                />
+              ) : (
+                <video
+                  src={resolvedVideoUrl.playableUrl}
+                  controls
+                  autoPlay
+                  className="w-full h-full object-contain bg-black"
+                />
+              )}
             </div>
           </div>
         </div>

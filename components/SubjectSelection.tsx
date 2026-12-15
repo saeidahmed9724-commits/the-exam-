@@ -1,16 +1,23 @@
 import React from 'react';
-import { Subject, SiteSettings } from '../types';
-import { DEFAULT_SITE_SETTINGS } from '../services/siteSettings';
+import { Grade, Subject, SiteSettings } from '../types';
+import { DEFAULT_SITE_SETTINGS, getSubjectsForGrade } from '../services/siteSettings';
 import TiltCard from './TiltCard';
 import Glossy3DObject from './Glossy3DObject';
 
 interface SubjectSelectionProps {
+  grade: Grade;
   onSelect: (subject: Subject) => void;
   onBack: () => void;
-  subjectCounts?: Partial<Record<Subject, number>>;
+  subjectCounts?: Record<string, number>;
   siteSettings?: SiteSettings;
   gradeTitle?: string;
 }
+
+const DEFAULT_CUSTOM_ICON = (
+  <svg viewBox="0 0 24 24" fill="currentColor" className="w-6 h-6 sm:w-7 sm:h-7">
+    <path d="M18 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 4h5v8l-2.5-1.5L6 12V4z" />
+  </svg>
+);
 
 const SUBJECT_CARDS: {
   id: Subject;
@@ -88,6 +95,7 @@ const SUBJECT_CARDS: {
 ];
 
 const SubjectSelection: React.FC<SubjectSelectionProps> = ({
+  grade,
   onSelect,
   onBack,
   subjectCounts = {},
@@ -97,18 +105,20 @@ const SubjectSelection: React.FC<SubjectSelectionProps> = ({
   const { subjectsSection, gradesSection } = siteSettings;
   const resolvedGradeTitle =
     gradeTitle ||
-    gradesSection.items.find((g) => g.grade === '2')?.title ||
-    'الصف الثاني 25/26';
-  const resolvedSubjects = SUBJECT_CARDS.map((card) => {
-    const override = subjectsSection.items.find((s) => s.id === card.id);
+    gradesSection.items.find((g) => g.grade === grade)?.title ||
+    `الصف ${grade}`;
+
+  const configuredSubjects = getSubjectsForGrade(siteSettings, grade).filter((s) => s.enabled);
+  const resolvedSubjects = configuredSubjects.map((item) => {
+    const builtIn = SUBJECT_CARDS.find((c) => c.id === item.id);
     return {
-      ...card,
-      title: override?.title || card.title,
-      desc: override?.desc || card.desc,
-      badge: override?.badge || card.badge,
-      enabled: override ? override.enabled : true,
+      id: item.id,
+      title: item.title,
+      desc: item.desc,
+      badge: item.badge || 'بنك أسئلة',
+      icon: builtIn?.icon || DEFAULT_CUSTOM_ICON,
     };
-  }).filter((s) => s.enabled);
+  });
 
   return (
     <div className="w-full max-w-4xl mx-auto flex flex-col gap-6 sm:gap-8 py-2 sm:py-4 px-1 sm:px-2 pb-safe">
@@ -148,7 +158,24 @@ const SubjectSelection: React.FC<SubjectSelectionProps> = ({
         </div>
       </div>
 
-      {/* 2-Column Mobile / 3-Column Desktop Subject Grid */}
+      {/* Empty State OR 2-Column Mobile / 3-Column Desktop Subject Grid */}
+      {resolvedSubjects.length === 0 ? (
+        <div className="red-glass-panel rounded-2xl p-8 sm:p-12 text-center space-y-4">
+          <p className="text-lg sm:text-2xl font-black text-white">
+            لم يتم إضافة مواد لهذا الصف بعد
+          </p>
+          <p className="text-xs sm:text-sm text-[#E8D6D6]/80 max-w-md mx-auto">
+            سيتم عرض المواد والأسئلة والملفات هنا فور إضافتها من لوحة الإدارة.
+          </p>
+          <button
+            type="button"
+            onClick={onBack}
+            className="touch-press main-cta-btn px-7 py-3 text-sm font-black cursor-pointer"
+          >
+            ← العودة لاختيار الصف
+          </button>
+        </div>
+      ) : (
       <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-5">
         {resolvedSubjects.map((subj, idx) => {
           const count = subjectCounts[subj.id];
@@ -201,6 +228,7 @@ const SubjectSelection: React.FC<SubjectSelectionProps> = ({
           );
         })}
       </div>
+      )}
     </div>
   );
 };

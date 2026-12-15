@@ -26,6 +26,7 @@ const CalendarModal: React.FC<CalendarModalProps> = ({ events, onClose }) => {
   const [viewYear, setViewYear] = useState(nowDate.getFullYear());
   const [viewMonth, setViewMonth] = useState(nowDate.getMonth()); // 0..11
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
+  const [showAllSchedule, setShowAllSchedule] = useState(false);
 
   const upcomingEvents = useMemo(() => getUpcomingCalendarEvents(events), [events]);
 
@@ -78,7 +79,9 @@ const CalendarModal: React.FC<CalendarModalProps> = ({ events, onClose }) => {
 
   const displayedEvents = selectedDay
     ? eventsByDate.get(selectedDay) || []
-    : upcomingEvents;
+    : showAllSchedule
+      ? events
+      : upcomingEvents;
 
   return (
     <div className="fixed inset-0 bg-[#0D0102]/92 backdrop-blur-md flex items-end sm:items-center justify-center z-[115] p-0 sm:p-4 animate-fade-in">
@@ -204,21 +207,34 @@ const CalendarModal: React.FC<CalendarModalProps> = ({ events, onClose }) => {
 
           {/* Events List */}
           <div className="lg:col-span-6 space-y-3">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm sm:text-base font-black text-white">
                 {selectedDay
                   ? `أحداث يوم ${formatEventDateAr(selectedDay)}`
-                  : `الأحداث القادمة (${upcomingEvents.length})`}
+                  : showAllSchedule
+                    ? `كل الجدول (${events.length})`
+                    : `الأحداث القادمة (${upcomingEvents.length})`}
               </h3>
-              {selectedDay && (
-                <button
-                  type="button"
-                  onClick={() => setSelectedDay(null)}
-                  className="px-3 py-1 rounded-xl bg-[#2A0306] border border-[#FF4B4B]/35 text-xs font-black text-[#FF4B4B] hover:text-white cursor-pointer"
-                >
-                  عرض كل الأحداث القادمة
-                </button>
-              )}
+              <div className="flex items-center gap-1.5">
+                {!selectedDay && events.length > upcomingEvents.length && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllSchedule((v) => !v)}
+                    className="px-3 py-1 rounded-xl bg-[#2A0306] border border-[#FF4B4B]/35 text-xs font-black text-white cursor-pointer"
+                  >
+                    {showAllSchedule ? `القادمة فقط (${upcomingEvents.length})` : `كل الجدول (${events.length})`}
+                  </button>
+                )}
+                {selectedDay && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDay(null)}
+                    className="px-3 py-1 rounded-xl bg-[#2A0306] border border-[#FF4B4B]/35 text-xs font-black text-[#FF4B4B] hover:text-white cursor-pointer"
+                  >
+                    عرض كل الأحداث
+                  </button>
+                )}
+              </div>
             </div>
 
             {displayedEvents.length === 0 ? (

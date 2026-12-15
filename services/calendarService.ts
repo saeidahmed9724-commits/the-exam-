@@ -2,7 +2,63 @@ import { CalendarEventCategory, CalendarEventItem } from '../types';
 import { loadAppState, saveAppState, supabaseEnabled } from './supabaseService';
 
 const CALENDAR_KEY = 'calendar_events_v1';
-const LOCAL_STORAGE_KEY = 'exam_calendar_events_v1';
+const LOCAL_STORAGE_KEY = 'exam_calendar_events_v2';
+
+const QUIZ2_DESC =
+  'أونلاين من 6:00 مساءً إلى 11:00 مساءً • مدة الحل: 20 دقيقة (الفرقة الثالثة - إدارة المشروعات الصناعية)';
+
+export const DEFAULT_CALENDAR_EVENTS: CalendarEventItem[] = [
+  {
+    id: 'quiz2_2026_12_12',
+    title: 'Quiz 2: أخلاقيات الأعمال والحوكمة',
+    date: '2026-12-12',
+    time: '18:00',
+    category: 'exam',
+    subjectTitle: 'الفرقة الثالثة — إدارة المشروعات الصناعية',
+    description: QUIZ2_DESC,
+    createdAt: '2026-12-12T00:00:00.000Z',
+  },
+  {
+    id: 'quiz2_2026_12_13',
+    title: 'Quiz 2: نظم التكاليف',
+    date: '2026-12-13',
+    time: '18:00',
+    category: 'exam',
+    subjectTitle: 'الفرقة الثالثة — إدارة المشروعات الصناعية',
+    description: QUIZ2_DESC,
+    createdAt: '2026-12-13T00:00:00.000Z',
+  },
+  {
+    id: 'quiz2_2026_12_14',
+    title: 'Quiz 2: مبادئ الاستثمار',
+    date: '2026-12-14',
+    time: '18:00',
+    category: 'exam',
+    subjectTitle: 'الفرقة الثالثة — إدارة المشروعات الصناعية',
+    description: QUIZ2_DESC,
+    createdAt: '2026-12-14T00:00:00.000Z',
+  },
+  {
+    id: 'quiz2_2026_12_15',
+    title: 'Quiz 2: مبادئ الاقتصاد الكلي',
+    date: '2026-12-15',
+    time: '18:00',
+    category: 'exam',
+    subjectTitle: 'الفرقة الثالثة — إدارة المشروعات الصناعية',
+    description: QUIZ2_DESC,
+    createdAt: '2026-12-15T00:00:00.000Z',
+  },
+  {
+    id: 'quiz2_2026_12_16',
+    title: 'Quiz 2: التأمين وإدارة المخاطر (آخر كويز)',
+    date: '2026-12-16',
+    time: '18:00',
+    category: 'exam',
+    subjectTitle: 'الفرقة الثالثة — إدارة المشروعات الصناعية',
+    description: QUIZ2_DESC,
+    createdAt: '2026-12-15T00:00:00.000Z',
+  },
+];
 
 export const CALENDAR_CATEGORY_META: Record<
   CalendarEventCategory,
@@ -75,11 +131,11 @@ export function getDaysLeftBadge(dateStr: string): string {
 export function loadLocalCalendarEvents(): CalendarEventItem[] {
   try {
     const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
-    if (!raw) return [];
+    if (!raw) return sortCalendarEvents(DEFAULT_CALENDAR_EVENTS);
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? sortCalendarEvents(parsed) : [];
+    return Array.isArray(parsed) ? sortCalendarEvents(parsed) : sortCalendarEvents(DEFAULT_CALENDAR_EVENTS);
   } catch {
-    return [];
+    return sortCalendarEvents(DEFAULT_CALENDAR_EVENTS);
   }
 }
 
@@ -94,7 +150,7 @@ export function saveLocalCalendarEvents(events: CalendarEventItem[]): void {
 export async function fetchCalendarEvents(): Promise<CalendarEventItem[]> {
   if (!supabaseEnabled) return loadLocalCalendarEvents();
   const remote = await loadAppState<CalendarEventItem[]>(CALENDAR_KEY);
-  if (Array.isArray(remote)) {
+  if (Array.isArray(remote) && remote.length > 0) {
     const sorted = sortCalendarEvents(remote);
     saveLocalCalendarEvents(sorted);
     return sorted;

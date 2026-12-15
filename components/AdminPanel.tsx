@@ -31,6 +31,7 @@ import {
   deleteNotificationFromHistory,
   triggerDeviceNotification,
 } from '../services/notificationService';
+import { announceNewContent } from '../services/pushService';
 import { AuditLogEntry, fetchAuditLogs, recordAdminAuditLog } from '../services/auditService';
 import {
   banStudent,
@@ -84,6 +85,11 @@ const GRADE_LABELS: Record<Grade, string> = {
   '3': 'الصف الثالث',
 };
 
+function subjectTitleFor(settings: SiteSettings, grade: Grade, subjectId: string): string {
+  const found = getSubjectsForGrade(settings, grade).find((s) => s.id === subjectId);
+  return found ? found.title : '';
+}
+
 const AdminPanel: React.FC<AdminPanelProps> = ({
   allQuestions,
   onUpdateAllQuestions,
@@ -123,7 +129,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
     }
     setSendingNotif(true);
     try {
-      const { notification, oneSignalSent, oneSignalError } = await broadcastNotification({
+      const { notification, pushSent, pushError } = await broadcastNotification({
         title: notifTitle,
         body: notifBody,
         level: notifLevel,
@@ -135,12 +141,10 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
       setNotifTitle('');
       setNotifBody('');
       setNotifLink('');
-      if (oneSignalError) {
-        flashToast(`تم الحفظ والإرسال في الموقع/الأبليكيشن (تنبيه Push: ${oneSignalError})`);
-      } else if (oneSignalSent) {
-        flashToast('تم إرسال الإشعار للموقع والأبليكيشن + OneSignal بنجاح ✅');
+      if (pushSent) {
+        flashToast('تم إرسال الإشعار في الموقع ووصل Push لكل الأجهزة ✅');
       } else {
-        flashToast('تم إرسال الإشعار لجميع المستخدمين والأبليكيشن بنجاح ✅');
+        flashToast(`تم نشر الإشعار في الموقع (Push: ${pushError || 'لم يتم الإرسال'})`);
       }
     } finally {
       setSendingNotif(false);
@@ -306,6 +310,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
     setResDesc('');
     setResUrl('');
     flashToast(`تمت إضافة ${resKind === 'pdf' ? 'ملف PDF' : 'فيديو الشرح'} بنجاح ✅`);
+    announceNewContent('resource', { title: item.title, detail: subjectTitleFor(grade, subjectId) });
   };
 
   const handleUploadStudyFileForSubject = async (
@@ -330,6 +335,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
         createdAt: new Date().toISOString(),
       };
       onUpdateStudyResources([item, ...studyResources]);
+      announceNewContent('resource', { title: item.title, detail: subjectTitleFor(grade, subjectId) });
       setResTitle('');
       setResDesc('');
       if (uploaded.note) {
@@ -415,6 +421,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
       };
       nextList = [created, ...quizzes];
       setSelectedQuizId(created.id);
+      announceNewContent('quiz', { title: created.title, detail: created.subjectTitle });
     }
 
     onUpdateQuizzes(nextList);
@@ -536,6 +543,10 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
         ? 'تم تحديث الحدث في الكالندر للجميع ✅'
         : 'تمت إضافة الحدث إلى الكالندر وسيظهر لجميع الطلاب ✅'
     );
+    if (!evEditingId) {
+      const when = [formatEventDateAr(item.date), item.time].filter(Boolean).join(' · ');
+      announceNewContent('calendar', { title: item.title, detail: when });
+    }
     resetEventForm();
   };
 
@@ -978,14 +989,14 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
             </button>
           </div>
 
-          {/* Server-side OneSignal Push Notice */}
+          {/* Server-side FCM Push Notice */}
           <div className="bg-[#0D0102]/70 border border-emerald-500/25 rounded-2xl p-4 space-y-1.5">
             <div className="flex items-center justify-between text-xs sm:text-sm font-black text-emerald-300">
               <span>🛡️ إرسال الإشعارات الفورية محمي عبر السيرفر</span>
-              <span className="text-[10px] px-2 py-0.5 rounded-lg bg-emerald-950/60 border border-emerald-500/35">Server API</span>
+              <span className="text-[10px] px-2 py-0.5 rounded-lg bg-emerald-950/60 border border-emerald-500/35">Firebase FCM</span>
             </div>
             <p className="text-[11px] text-[#E8D6D6]/75 leading-relaxed">
-              تصل الإشعارات لجميع الطلاب داخل الموقع وتطبيق الأندرويد تلقائياً، ولـ OneSignal Web Push يتم استخدام مفاتيح البيئة الآمنة على السيرفر (<span dir="ltr" className="font-mono text-white">ONESIGNAL_APP_ID</span> و <span dir="ltr" className="font-mono text-white">ONESIGNAL_REST_API_KEY</span>) دون تخزين أي مفاتيح سرية في المتصفح.
+              الإشعارات بتوصل لكل الأجهزة اللي عليها تطبيق EXAM COMMUNITY تلقائياً عبر Firebase، ومفتاح الخدمة محفوظ على السيرفر فقط. وكمان أول ما تضيف موعد جديد في الكالندر، أو ترفع ملف/فيديو لمادة، أو تعمل كويز جديد، بيتبعت تنبيه للموبايلات لوحدك من غير ما تفتح Firebase.
             </p>
           </div>
 

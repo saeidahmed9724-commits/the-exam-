@@ -97,12 +97,14 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
       setNotifBody('');
       setNotifLink('');
       if (oneSignalError) {
-        flashToast(`تم الحفظ والإرسال في الموقع/الأبليكيشن (تنبيه OneSignal: ${oneSignalError})`);
+        flashToast(`تم الحفظ والإرسال في الموقع/الأبليكيشن (خطأ الإرسال: ${oneSignalError})`);
       } else if (oneSignalSent) {
-        flashToast('تم إرسال الإشعار للموقع والأبليكيشن + OneSignal بنجاح ✅');
+        flashToast('تم قبول طلب الإرسال من خدمة الإشعارات');
       } else {
-        flashToast('تم إرسال الإشعار لجميع المستخدمين والأبليكيشن بنجاح ✅');
+        flashToast('تم الحفظ فقط؛ الإرسال الفوري غير مؤكد');
       }
+    } catch (e) {
+      flashToast(`تعذر حفظ الإشعار: ${e instanceof Error ? e.message : String(e)}`);
     } finally {
       setSendingNotif(false);
     }

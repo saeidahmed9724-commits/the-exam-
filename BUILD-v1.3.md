@@ -1,0 +1,7 @@
+# EXAM COMMUNITY v1.3
+1. Upload source to GitHub and deploy website to the existing Vercel project. Keep VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY configured.
+2. In Firebase project matching android-app/app/google-services.json enable FCM HTTP v1. Generate a service account credential with permission to send FCM messages. In Vercel server environment set FIREBASE_SERVICE_ACCOUNT to the JSON and PUSH_ADMIN_SECRET to a strong random secret. Never use VITE_ for either. Redeploy.
+3. Admin sends a notification and enters PUSH_ADMIN_SECRET when prompted. HTTP success means accepted by FCM, not delivered. Existing OneSignal fallback remains optional.
+4. GitHub Actions > Build Android APK > Run workflow > download artifact. Existing workflow builds debug APK. For updating installed app use the original signing key; otherwise uninstall old version first (local data may be lost).
+5. Test on Android 13+ with permission allowed: foreground, background, screen off, notification tap, duplicate delivery, and slow network. Force-stop prevents normal delivery until reopening. Supabase periodic fallback remains best effort.
+6. No Android SDK/Gradle or network in editing environment: APK and website builds and device delivery were not tested. Existing client-side admin gate and Supabase policies need independent security review; server push has a separate secret. Removed stale dist; Vercel must run npm ci and npm run build.

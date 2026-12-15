@@ -1184,15 +1184,17 @@ const App: React.FC = () => {
     if (!supabaseEnabled) return;
     let cancelled = false;
     (async () => {
-      const remoteQuestions = await loadAppState<Record<Grade, Question[]>>('custom_grade_questions');
+      const [remoteQuestions, remoteConfig, remoteSite] = await Promise.all([
+        loadAppState<Record<Grade, Question[]>>('custom_grade_questions'),
+        loadAppState<ExamConfig>('examConfig'),
+        loadAppState<Partial<SiteSettings>>('site_settings'),
+      ]);
       if (!cancelled && remoteQuestions && typeof remoteQuestions === 'object') {
         setAllQuestions(remoteQuestions);
       }
-      const remoteConfig = await loadAppState<ExamConfig>('examConfig');
       if (!cancelled && remoteConfig && typeof remoteConfig === 'object') {
         setConfig(remoteConfig);
       }
-      const remoteSite = await loadAppState<Partial<SiteSettings>>('site_settings');
       if (!cancelled && remoteSite && typeof remoteSite === 'object') {
         const merged = mergeSiteSettings(remoteSite);
         setSiteSettings(merged);
@@ -1209,7 +1211,11 @@ const App: React.FC = () => {
   // Poll notifications from Supabase (or local fallback) every 25s + on mount
   useEffect(() => {
     let cancelled = false;
+    let syncing = false;
     const syncNotifications = async () => {
+      if (syncing || document.hidden) return;
+      syncing = true;
+      try {
       const [latest, history] = await Promise.all([
         fetchLatestNotification(),
         fetchNotificationHistory(),
@@ -1225,8 +1231,10 @@ const App: React.FC = () => {
           triggerDeviceNotification(latest);
         }
       }
+      } finally { syncing = false; }
     };
 
+    document.addEventListener("visibilitychange", syncNotifications);
     void syncNotifications();
     const interval = setInterval(() => {
       void syncNotifications();
@@ -1234,6 +1242,7 @@ const App: React.FC = () => {
     return () => {
       cancelled = true;
       clearInterval(interval);
+      document.removeEventListener("visibilitychange", syncNotifications);
     };
   }, []);
 
@@ -1567,7 +1576,7 @@ const App: React.FC = () => {
   return (
     <div className="min-h-screen font-sans flex flex-col transition-all duration-300 bg-[#0D0102] text-[#E8D6D6] relative">
       {/* Cinematic Red-on-Black Backdrop */}
-      <AnimatedBackdrop />
+      {!window.AndroidBridge && <AnimatedBackdrop />}
 
       {/* Sticky Top Bar for WhatsApp Channel */}
       {siteSettings.topBar.enabled && (

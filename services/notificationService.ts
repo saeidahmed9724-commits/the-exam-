@@ -163,6 +163,14 @@ export async function broadcastNotification(params: {
     ]);
   }
 
+  // Server-side FCM; secret is entered per send, never bundled or stored.
+  const secret = window.prompt('مفتاح إرسال Firebase الخاص بالإدارة (اتركه فارغاً للحفظ فقط)');
+  if (secret) {
+    try {
+      const res = await fetch('/api/push', {method:'POST', headers:{'Content-Type':'application/json', Authorization:`Bearer ${secret}`}, body:JSON.stringify(notification)});
+      return {notification, oneSignalSent: res.ok, oneSignalError: res.ok ? undefined : `FCM HTTP ${res.status}`};
+    } catch { return {notification, oneSignalSent:false, oneSignalError:'FCM connection failed'}; }
+  }
   // Optional OneSignal Web/Push broadcast if configured locally by admin
   let oneSignalSent = false;
   let oneSignalError: string | undefined;

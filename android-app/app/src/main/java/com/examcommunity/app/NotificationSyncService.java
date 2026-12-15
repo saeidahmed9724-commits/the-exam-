@@ -80,15 +80,14 @@ public class NotificationSyncService extends JobService {
                             String title = val.optString("title", "EXAM COMMUNITY");
                             String body = val.optString("body", "");
                             String link = val.optString("link", "");
-                            String lastId = prefs.getString("last_notified_id", "");
-                            if (!id.isEmpty() && !body.isEmpty() && !id.equals(lastId)) {
-                                prefs.edit().putString("last_notified_id", id).apply();
-                                PushService.show(getApplicationContext(), title, body, link);
+                            if (!id.isEmpty() && !body.isEmpty()) {
+                                PushService.showOnce(getApplicationContext(), id, title, body, link);
                             }
                         }
                     }
                 }
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                android.util.Log.w("ExamPush", "Fallback sync failed", e);
             } finally {
                 if (conn != null) conn.disconnect();
                 jobFinished(params, false);

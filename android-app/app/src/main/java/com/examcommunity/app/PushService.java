@@ -30,12 +30,40 @@ public class PushService extends FirebaseMessagingService {
         if (msg.getData().containsKey("link")) link = msg.getData().get("link");
         if (title == null && body == null) return;
         if (title == null) title = "EXAM COMMUNITY";
-        show(this, title, body == null ? "" : body, link == null ? "" : link);
+        showOnce(this, msg.getData().get("id"), title, body == null ? "" : body, link == null ? "" : link);
     }
 
     @Override
     public void onNewToken(String token) {
-        FirebaseMessaging.getInstance().subscribeToTopic("all");
+        getSharedPreferences("app", MODE_PRIVATE).edit().putString("fcm_token", token).apply();
+        subscribe();
+    }
+
+    static void subscribe() {
+        FirebaseMessaging.getInstance().subscribeToTopic("all").addOnFailureListener(
+            e -> android.util.Log.w("ExamPush", "Topic subscription failed", e));
+    }
+
+    static void createChannel(Context ctx) {
+        if (Build.VERSION.SDK_INT >= 26) {
+            NotificationManager nm = ctx.getSystemService(NotificationManager.class);
+            NotificationChannel ch = new NotificationChannel(CHANNEL_ID, "تنبيهات الامتحان", NotificationManager.IMPORTANCE_HIGH);
+            ch.enableVibration(true);
+            nm.createNotificationChannel(ch);
+        }
+    }
+
+    static synchronized void showOnce(Context ctx, String id, String title, String body, String link) {
+        if (!androidx.core.app.NotificationManagerCompat.from(ctx).areNotificationsEnabled()) return;
+        android.content.SharedPreferences prefs = ctx.getSharedPreferences("app", Context.MODE_PRIVATE);
+        java.util.Set<String> seen = new java.util.HashSet<>(prefs.getStringSet("seen_push_ids", java.util.Collections.emptySet()));
+        if (id != null && !id.isEmpty() && (seen.contains(id) || id.equals(prefs.getString("last_notified_id", "")))) return;
+        show(ctx, title, body, link);
+        if (id != null && !id.isEmpty()) {
+            if (seen.size() >= 100) seen.clear();
+            seen.add(id);
+            prefs.edit().putStringSet("seen_push_ids", seen).apply();
+        }
     }
 
     static void show(Context ctx, String title, String body) {

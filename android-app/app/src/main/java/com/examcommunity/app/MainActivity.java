@@ -37,12 +37,8 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void showNotification(String id, String title, String body, String link) {
             if (id == null || id.trim().isEmpty()) return;
-            SharedPreferences prefs = getSharedPreferences("app", Context.MODE_PRIVATE);
-            String lastId = prefs.getString("last_notified_id", "");
-            if (id.equals(lastId)) return;
-            prefs.edit().putString("last_notified_id", id).apply();
-            PushService.show(
-                    getApplicationContext(),
+            PushService.showOnce(
+                    getApplicationContext(), id,
                     (title == null || title.trim().isEmpty()) ? "EXAM COMMUNITY" : title,
                     body == null ? "" : body,
                     link == null ? "" : link
@@ -62,7 +58,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String getAppVersion() {
-            return "1.2";
+            return "1.3";
         }
     }
 
@@ -93,9 +89,9 @@ public class MainActivity extends Activity {
         s.setSupportZoom(false);
         s.setBuiltInZoomControls(false);
         s.setMediaPlaybackRequiresUserGesture(false);
-        s.setUserAgentString(s.getUserAgentString() + " ExamCommunityApp/1.2");
+        s.setUserAgentString(s.getUserAgentString() + " ExamCommunityApp/1.3");
         if (Build.VERSION.SDK_INT >= 21) {
-            s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
+            s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         }
 
         web.addJavascriptInterface(new WebBridge(), "AndroidBridge");
@@ -103,7 +99,7 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             private boolean internal(Uri u) {
                 String h = u.getHost();
-                return h != null && (h.equals("the-exam-six.vercel.app") || h.endsWith(".vercel.app"));
+                return "https".equals(u.getScheme()) && "the-exam-six.vercel.app".equals(h);
             }
 
             @Override
@@ -140,13 +136,14 @@ public class MainActivity extends Activity {
 
         web.setDownloadListener((url, ua, contentDisposition, mimeType, len) -> openOutside(Uri.parse(url)));
 
+        PushService.createChannel(this);
         if (Build.VERSION.SDK_INT >= 33
                 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
                 != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 2);
         }
 
-        FirebaseMessaging.getInstance().subscribeToTopic(TOPIC);
+        PushService.subscribe();
         FirebaseMessaging.getInstance().getToken().addOnCompleteListener(task -> {
             if (task.isSuccessful() && task.getResult() != null) {
                 getSharedPreferences("app", MODE_PRIVATE)
@@ -157,8 +154,7 @@ public class MainActivity extends Activity {
         });
         NotificationSyncService.schedule(getApplicationContext());
 
-        if (state != null) {
-            web.restoreState(state);
+        if (state != null && web.restoreState(state) != null) {
         } else {
             web.loadUrl(START_URL);
         }
@@ -174,9 +170,7 @@ public class MainActivity extends Activity {
     }
 
     private void handleNotificationIntent(Intent i) {
-        if (i != null && i.getBooleanExtra("open_home", false) && web != null) {
-            web.loadUrl(START_URL);
-        }
+        // Keep the current page; tapping a general notification must not reset an exam.
     }
 
     @Override

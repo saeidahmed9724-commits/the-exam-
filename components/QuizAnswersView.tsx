@@ -12,8 +12,6 @@ interface QuizAnswersViewProps {
   initialSubjectTitle?: string | null;
 }
 
-const INSTITUTE_EXAMS_URL = 'https://institute.agamyinst.com/student/en/electronic-exams';
-
 const GRADE_BADGE: Record<Grade, string> = {
   '1': 'الصف الأول',
   '2': 'الصف الثاني 25/26',
@@ -35,17 +33,6 @@ const QuizAnswersView: React.FC<QuizAnswersViewProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
-  const [portalOpened, setPortalOpened] = useState(false);
-
-  const openInstituteSideWindow = () => {
-    const availW = window.screen?.availWidth || 1280;
-    const availH = window.screen?.availHeight || 800;
-    const width = Math.max(460, Math.round(availW * 0.56));
-    const height = Math.max(580, availH);
-    const features = `width=${width},height=${height},left=0,top=0,resizable=yes,scrollbars=yes`;
-    window.open(INSTITUTE_EXAMS_URL, 'AgamyInstituteExams', features);
-    setPortalOpened(true);
-  };
 
   const availableSubjects = useMemo(() => {
     const set = new Set<string>();
@@ -147,39 +134,9 @@ const QuizAnswersView: React.FC<QuizAnswersViewProps> = ({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={openInstituteSideWindow}
-              className="touch-press px-3.5 py-2 rounded-2xl bg-[#F4F0F0] text-[#8A0A0A] hover:bg-white text-xs sm:text-sm font-black flex items-center gap-1.5 cursor-pointer shadow-[0_0_16px_rgba(255,75,75,0.45)]"
-              title="يفتح بوابة المعهد في نافذة متصفح مستقلة حتى يعمل تسجيل الدخول بشكل طبيعي"
-            >
-              <span>🏛️</span>
-              <span>فتح بوابة المعهد بجانبك</span>
-            </button>
-            <a
-              href={INSTITUTE_EXAMS_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="touch-press px-3 py-2 rounded-2xl bg-[#2A0306]/90 hover:bg-[#D90D0D] border border-[#FF4B4B]/40 text-white text-xs font-black flex items-center gap-1 transition-colors"
-            >
-              <span>↗️</span>
-              <span className="hidden sm:inline">تبويب جديد</span>
-            </a>
-          </div>
+          <div className="hidden sm:block w-20" />
         </div>
-
-        {portalOpened && (
-          <div className="relative z-10 mt-3 p-3 rounded-xl bg-emerald-950/50 border border-emerald-500/40 text-[11px] sm:text-xs text-emerald-200 font-bold flex flex-wrap items-center justify-between gap-2">
-            <span>
-              ✅ تم فتح بوابة المعهد في نافذة مستقلة (لتسجيل الدخول بشكل طبيعي بالكامل). على الكمبيوتر اسحب هذه النافذة للنصف الآخر (أو اضغط <span dir="ltr" className="font-mono">Win + ⬅️ / ➡️</span>) لوضع الصفحتين جنباً إلى جنب.
-            </span>
-          </div>
-        )}
       </section>
-
-      <div className="flex flex-col gap-5 sm:gap-6">
-        <div className="flex flex-col gap-5 sm:gap-6">
 
       {/* Filters & Instant Smart Arabic Search */}
       <section className="red-glass-panel rounded-2xl p-3.5 sm:p-4 space-y-3">
@@ -405,8 +362,6 @@ const QuizAnswersView: React.FC<QuizAnswersViewProps> = ({
           })}
         </div>
       )}
-        </div>
-      </div>
     </div>
   );
 };

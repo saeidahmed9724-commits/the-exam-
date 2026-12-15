@@ -9,6 +9,7 @@ interface GradeSelectionProps {
   availableGrades: Grade[];
   onOpenInfo?: () => void;
   onOpenProfile?: () => void;
+  onEditIdentity?: () => void;
   onOpenChallenge?: () => void;
   studentName?: string;
   studentCommittee?: string;
@@ -32,6 +33,7 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
   availableGrades,
   onOpenInfo,
   onOpenProfile,
+  onEditIdentity,
   onOpenChallenge,
   studentName,
   studentCommittee,
@@ -111,15 +113,27 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
                   )}
                 </div>
               </div>
-              {onOpenProfile && (
-                <button
-                  type="button"
-                  onClick={onOpenProfile}
-                  className="touch-press px-3.5 py-2 rounded-xl bg-[#F4F0F0] text-[#8A0A0A] hover:bg-white text-xs font-black cursor-pointer shrink-0 shadow-[0_0_14px_rgba(255,75,75,0.4)]"
-                >
-                  👤 بروفايلي وإحصائياتي
-                </button>
-              )}
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {onEditIdentity && (
+                  <button
+                    type="button"
+                    onClick={onEditIdentity}
+                    className="touch-press px-3 py-2 rounded-xl bg-[#0D0102]/80 border border-[#FF4B4B]/35 text-[#F4F0F0] hover:bg-[#D90D0D] text-xs font-black cursor-pointer transition-colors"
+                    title="تعديل الاسم أو رقم اللجنة"
+                  >
+                    ✏️ تعديل البيانات
+                  </button>
+                )}
+                {onOpenProfile && (
+                  <button
+                    type="button"
+                    onClick={onOpenProfile}
+                    className="touch-press px-3.5 py-2 rounded-xl bg-[#F4F0F0] text-[#8A0A0A] hover:bg-white text-xs font-black cursor-pointer shrink-0 shadow-[0_0_14px_rgba(255,75,75,0.4)]"
+                  >
+                    👤 بروفايلي وإحصائياتي
+                  </button>
+                )}
+              </div>
             </div>
           )}
 

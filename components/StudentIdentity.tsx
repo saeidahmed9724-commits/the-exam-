@@ -4,11 +4,18 @@ import { normalizeDigits, validateCommittee, validateName } from '../services/st
 
 interface StudentIdentityGateProps {
   onSave: (identity: StudentIdentity) => void;
+  initialIdentity?: StudentIdentity | null;
+  onCancel?: () => void;
 }
 
-const StudentIdentityGate: React.FC<StudentIdentityGateProps> = ({ onSave }) => {
-  const [name, setName] = useState('');
-  const [committee, setCommittee] = useState('');
+const StudentIdentityGate: React.FC<StudentIdentityGateProps> = ({
+  onSave,
+  initialIdentity = null,
+  onCancel,
+}) => {
+  const isEditMode = Boolean(onCancel && initialIdentity);
+  const [name, setName] = useState(initialIdentity?.name || '');
+  const [committee, setCommittee] = useState(initialIdentity?.committee || '');
   const [nameError, setNameError] = useState('');
   const [committeeError, setCommitteeError] = useState('');
 
@@ -22,15 +29,20 @@ const StudentIdentityGate: React.FC<StudentIdentityGateProps> = ({ onSave }) => 
     onSave({
       name: name.trim().replace(/\s+/g, ' '),
       committee: normalizeDigits(committee.trim()),
+      id: isEditMode ? initialIdentity?.id ?? null : null,
     });
   };
 
   return (
-    <div className="fixed inset-0 z-[120] flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div
+      className="fixed inset-0 z-[150] flex items-end sm:items-center justify-center p-0 sm:p-4"
+      onClick={onCancel}
+    >
       <div className="absolute inset-0 bg-[#0D0102]/92 backdrop-blur-lg animate-fade-in" />
 
       <form
         onSubmit={submit}
+        onClick={(e) => e.stopPropagation()}
         noValidate
         className="red-glass-panel holo-border rounded-t-2xl sm:rounded-2xl shadow-2xl w-full max-w-md relative overflow-hidden animate-sheet-up sm:animate-card-3d-in pb-safe sm:pb-0"
       >
@@ -39,15 +51,31 @@ const StudentIdentityGate: React.FC<StudentIdentityGateProps> = ({ onSave }) => 
         </div>
 
         <div className="bg-gradient-to-b from-[#2A0306] to-[#0D0102]/90 border-b border-[#FF4B4B]/25 p-5 sm:p-6 text-white text-center relative overflow-hidden">
+          {onCancel && (
+            <button
+              type="button"
+              onClick={onCancel}
+              className="absolute top-3.5 left-3.5 p-2 rounded-xl bg-[#0D0102]/70 border border-[#FF4B4B]/35 text-[#FF4B4B] hover:text-white text-xs font-black cursor-pointer"
+              title="إغلاق"
+            >
+              ✕
+            </button>
+          )}
           <img
             src="/logo-icon.png"
             alt="EXAM COMMUNITY"
             className="w-16 h-16 mx-auto mb-2.5 rounded-2xl border border-[#FF4B4B]/50 shadow-[0_0_24px_rgba(217,13,13,0.5)]"
           />
-          <p className="text-xs font-medium text-[#E8D6D6]">تسجيل الدخول السريع</p>
-          <h2 className="text-2xl font-black text-white mt-0.5">قبل ما تبدأ</h2>
+          <p className="text-xs font-medium text-[#E8D6D6]">
+            {isEditMode ? 'تحديث الاسم ورقم اللجنة فقط' : 'تسجيل الدخول السريع'}
+          </p>
+          <h2 className="text-2xl font-black text-white mt-0.5">
+            {isEditMode ? 'تعديل بياناتك' : 'قبل ما تبدأ'}
+          </h2>
           <p className="text-[#E8D6D6]/85 text-xs font-medium mt-1">
-            اكتب اسمك ورقم اللجنة — بيتحفظوا مرة واحدة بس
+            {isEditMode
+              ? 'عدّل اسمك أو رقم لجنتك مع الحفاظ على سجل امتحاناتك'
+              : 'اكتب اسمك ورقم اللجنة — وتقدر تعدّلهم بعدين من بروفايلك'}
           </p>
         </div>
 
@@ -99,16 +127,29 @@ const StudentIdentityGate: React.FC<StudentIdentityGateProps> = ({ onSave }) => 
             )}
           </div>
 
-          <button
-            type="submit"
-            className="touch-press main-cta-btn shine-sweep w-full py-3.5 text-lg cursor-pointer mt-2"
-          >
-            يلا نبدأ ←
-          </button>
+          <div className="flex items-center gap-2 pt-2">
+            <button
+              type="submit"
+              className="flex-1 touch-press main-cta-btn shine-sweep py-3.5 text-base sm:text-lg cursor-pointer"
+            >
+              {isEditMode ? 'حفظ التعديلات ←' : 'يلا نبدأ ←'}
+            </button>
+            {onCancel && (
+              <button
+                type="button"
+                onClick={onCancel}
+                className="px-4 py-3.5 rounded-2xl bg-[#2A0306] border border-[#FF4B4B]/35 text-xs sm:text-sm font-black text-[#E8D6D6] hover:text-white cursor-pointer"
+              >
+                إلغاء
+              </button>
+            )}
+          </div>
 
-          <p className="text-[11px] text-[#E8D6D6]/75 font-bold text-center leading-relaxed">
-            راجع الاسم ورقم اللجنة قبل التأكيد — مش هتقدر تعدّلهم بعد كده.
-          </p>
+          {!isEditMode && (
+            <p className="text-[11px] text-[#E8D6D6]/75 font-bold text-center leading-relaxed">
+              راجع الاسم ورقم اللجنة — ويمكنك تعديلهما لاحقاً من الرئيسية أو البروفايل.
+            </p>
+          )}
         </div>
       </form>
     </div>

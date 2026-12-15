@@ -153,6 +153,49 @@ export async function recordExamAttemptToProfile(
   return next;
 }
 
+/**
+ * Updates the student's profile when they edit their Name or Committee only,
+ * preserving their past attempts & visits across the typo/committee correction.
+ */
+export async function updateProfileIdentity(
+  oldIdentity: StudentIdentity,
+  nextIdentity: StudentIdentity
+): Promise<StudentProfileData> {
+  const oldProfile = loadLocalStudentProfile(oldIdentity);
+  const newKey = buildProfileKey(nextIdentity.name, nextIdentity.committee);
+  const now = new Date().toISOString();
+
+  let targetRemote: StudentProfileData | null = null;
+  if (supabaseEnabled) {
+    targetRemote = await loadAppState<StudentProfileData>(`${PROFILE_PREFIX}${newKey}`);
+  }
+
+  const nextProfile: StudentProfileData = {
+    key: newKey,
+    name: nextIdentity.name.trim(),
+    committee: normalizeCommitteeSafe(nextIdentity.committee),
+    studentId: nextIdentity.id ?? targetRemote?.studentId ?? oldProfile.studentId ?? null,
+    visits: Math.max(oldProfile.visits || 1, targetRemote?.visits || 1),
+    firstSeen:
+      targetRemote?.firstSeen && targetRemote.firstSeen < oldProfile.firstSeen
+        ? targetRemote.firstSeen
+        : oldProfile.firstSeen,
+    lastSeen: now,
+    deviceLabel: detectDeviceLabel(),
+    attempts: mergeAttempts(oldProfile.attempts || [], targetRemote?.attempts || []),
+  };
+
+  saveLocalStudentProfile(nextProfile);
+  if (supabaseEnabled) {
+    void saveAppState(`${PROFILE_PREFIX}${newKey}`, nextProfile);
+  }
+  return nextProfile;
+}
+
+function normalizeCommitteeSafe(committee: string): string {
+  return committee.trim();
+}
+
 export interface SubjectStatBreakdown {
   subjectKey: string;
   subjectTitle: string;

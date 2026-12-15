@@ -18,7 +18,7 @@ const StudentProfileView = React.lazy(() => import('./components/StudentProfileV
 const ChallengeHub = React.lazy(() => import('./components/ChallengeHub'));
 const CalendarModal = React.lazy(() => import('./components/CalendarModal'));
 import { loadIdentity, saveIdentity, recordSignin, StudentIdentity } from './services/registrationService';
-import { buildProfileKey, loadLocalStudentProfile, recordExamAttemptToProfile, syncStudentProfileOnEntry } from './services/profileService';
+import { buildProfileKey, loadLocalStudentProfile, recordExamAttemptToProfile, syncStudentProfileOnEntry, updateProfileIdentity } from './services/profileService';
 import { dismissChallengeInvitation, fetchMyChallengeInvitations, loadActiveChallengeSession } from './services/challengeService';
 import {
   fetchCalendarEvents,
@@ -215,6 +215,7 @@ const App: React.FC = () => {
     return id ? loadLocalStudentProfile(id) : null;
   });
   const [studentModeration, setStudentModeration] = useState<StudentModerationRecord | null>(null);
+  const [showEditIdentity, setShowEditIdentity] = useState(false);
   const examStartAtRef = useRef<number>(Date.now());
 
   // Hidden private registrations view (no link anywhere in the site)
@@ -316,6 +317,35 @@ const App: React.FC = () => {
     const myKey = buildProfileKey(studentIdentity.name, studentIdentity.committee);
     const updated = await acknowledgeStudentWarning(myKey, warningId);
     if (updated) setStudentModeration(updated);
+  };
+
+  const handleEditStudentIdentity = (nextIdentity: StudentIdentity) => {
+    if (!studentIdentity || studentModeration?.isBanned) {
+      setShowEditIdentity(false);
+      return;
+    }
+    if (
+      nextIdentity.name === studentIdentity.name &&
+      nextIdentity.committee === studentIdentity.committee
+    ) {
+      setShowEditIdentity(false);
+      return;
+    }
+
+    const prevIdentity = studentIdentity;
+    saveIdentity(nextIdentity);
+    setStudentIdentity(nextIdentity);
+    setShowEditIdentity(false);
+
+    void updateProfileIdentity(prevIdentity, nextIdentity).then((updatedProf) => {
+      setStudentProfile(updatedProf);
+    });
+    void recordSignin(nextIdentity).then((id) => {
+      if (!id) return;
+      const synced = { ...nextIdentity, id };
+      saveIdentity(synced);
+      setStudentIdentity(synced);
+    });
   };
 
   // Manual Question Count
@@ -1232,6 +1262,14 @@ const App: React.FC = () => {
         />
       )}
 
+      {studentIdentity && showEditIdentity && !studentModeration?.isBanned && !unackedWarning && (
+        <StudentIdentityGate
+          initialIdentity={studentIdentity}
+          onSave={handleEditStudentIdentity}
+          onCancel={() => setShowEditIdentity(false)}
+        />
+      )}
+
       {showInfoModal && (
         <Suspense fallback={null}>
           <InfoModal onClose={() => setShowInfoModal(false)} />
@@ -1439,6 +1477,7 @@ const App: React.FC = () => {
             availableGrades={siteSettings.gradesSection.items.filter(g => g.enabled).map(g => g.grade)}
             onOpenInfo={() => setShowInfoModal(true)}
             onOpenProfile={studentIdentity ? () => setStep(AppStep.STUDENT_PROFILE) : undefined}
+            onEditIdentity={studentIdentity ? () => setShowEditIdentity(true) : undefined}
             onOpenChallenge={
               studentIdentity
                 ? () => {
@@ -1478,6 +1517,7 @@ const App: React.FC = () => {
             profile={studentProfile || loadLocalStudentProfile(studentIdentity)}
             onBack={() => setStep(AppStep.GRADE_SELECTION)}
             onStartExam={() => setStep(AppStep.GRADE_SELECTION)}
+            onEditIdentity={() => setShowEditIdentity(true)}
           />
         )}
 

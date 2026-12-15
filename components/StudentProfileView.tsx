@@ -7,6 +7,7 @@ interface StudentProfileViewProps {
   profile: StudentProfileData;
   onBack: () => void;
   onStartExam?: () => void;
+  onEditIdentity?: () => void;
   isAdminInspect?: boolean;
 }
 
@@ -21,6 +22,7 @@ const StudentProfileView: React.FC<StudentProfileViewProps> = ({
   profile,
   onBack,
   onStartExam,
+  onEditIdentity,
   isAdminInspect = false,
 }) => {
   const stats = computeProfileStats(profile);
@@ -63,7 +65,16 @@ const StudentProfileView: React.FC<StudentProfileViewProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
+            {onEditIdentity && !isAdminInspect && (
+              <button
+                type="button"
+                onClick={onEditIdentity}
+                className="touch-press px-3.5 py-2.5 rounded-2xl bg-[#2A0306]/90 hover:bg-[#6E0508] border border-[#FF4B4B]/40 text-white text-xs sm:text-sm font-black cursor-pointer transition-colors"
+              >
+                ✏️ تعديل الاسم واللجنة
+              </button>
+            )}
             {onStartExam && !isAdminInspect && (
               <button
                 type="button"

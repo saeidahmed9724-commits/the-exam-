@@ -35,14 +35,16 @@ const QuizAnswersView: React.FC<QuizAnswersViewProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
-  const [showInstituteWindow, setShowInstituteWindow] = useState(false);
+  const [portalOpened, setPortalOpened] = useState(false);
 
-  const openInstitutePopup = () => {
-    window.open(
-      INSTITUTE_EXAMS_URL,
-      'AgamyInstituteExams',
-      'width=960,height=720,resizable=yes,scrollbars=yes'
-    );
+  const openInstituteSideWindow = () => {
+    const availW = window.screen?.availWidth || 1280;
+    const availH = window.screen?.availHeight || 800;
+    const width = Math.max(460, Math.round(availW * 0.56));
+    const height = Math.max(580, availH);
+    const features = `width=${width},height=${height},left=0,top=0,resizable=yes,scrollbars=yes`;
+    window.open(INSTITUTE_EXAMS_URL, 'AgamyInstituteExams', features);
+    setPortalOpened(true);
   };
 
   const availableSubjects = useMemo(() => {
@@ -110,9 +112,7 @@ const QuizAnswersView: React.FC<QuizAnswersViewProps> = ({
 
   return (
     <div
-      className={`w-full mx-auto flex flex-col gap-5 sm:gap-6 py-2 sm:py-4 px-1 sm:px-2 pb-safe text-right ${
-        showInstituteWindow ? 'max-w-7xl' : 'max-w-4xl'
-      }`}
+      className="w-full max-w-4xl mx-auto flex flex-col gap-5 sm:gap-6 py-2 sm:py-4 px-1 sm:px-2 pb-safe text-right"
       dir="rtl"
     >
       {/* Hero Banner */}
@@ -150,91 +150,36 @@ const QuizAnswersView: React.FC<QuizAnswersViewProps> = ({
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => setShowInstituteWindow((v) => !v)}
+              onClick={openInstituteSideWindow}
               className="touch-press px-3.5 py-2 rounded-2xl bg-[#F4F0F0] text-[#8A0A0A] hover:bg-white text-xs sm:text-sm font-black flex items-center gap-1.5 cursor-pointer shadow-[0_0_16px_rgba(255,75,75,0.45)]"
+              title="يفتح بوابة المعهد في نافذة متصفح مستقلة حتى يعمل تسجيل الدخول بشكل طبيعي"
             >
               <span>🏛️</span>
-              <span>{showInstituteWindow ? 'إخفاء نافذة المعهد' : 'فتح بوابة المعهد'}</span>
+              <span>فتح بوابة المعهد بجانبك</span>
             </button>
-            <button
-              type="button"
-              onClick={openInstitutePopup}
-              className="touch-press px-3 py-2 rounded-2xl bg-[#2A0306]/90 hover:bg-[#D90D0D] border border-[#FF4B4B]/40 text-white text-xs font-black flex items-center gap-1 cursor-pointer transition-colors"
-              title="فتح بوابة اختبارات المعهد في نافذة مستقلة"
+            <a
+              href={INSTITUTE_EXAMS_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="touch-press px-3 py-2 rounded-2xl bg-[#2A0306]/90 hover:bg-[#D90D0D] border border-[#FF4B4B]/40 text-white text-xs font-black flex items-center gap-1 transition-colors"
             >
               <span>↗️</span>
-              <span className="hidden sm:inline">نافذة مستقلة</span>
-            </button>
+              <span className="hidden sm:inline">تبويب جديد</span>
+            </a>
           </div>
         </div>
+
+        {portalOpened && (
+          <div className="relative z-10 mt-3 p-3 rounded-xl bg-emerald-950/50 border border-emerald-500/40 text-[11px] sm:text-xs text-emerald-200 font-bold flex flex-wrap items-center justify-between gap-2">
+            <span>
+              ✅ تم فتح بوابة المعهد في نافذة مستقلة (لتسجيل الدخول بشكل طبيعي بالكامل). على الكمبيوتر اسحب هذه النافذة للنصف الآخر (أو اضغط <span dir="ltr" className="font-mono">Win + ⬅️ / ➡️</span>) لوضع الصفحتين جنباً إلى جنب.
+            </span>
+          </div>
+        )}
       </section>
 
-      {/* Main Content Layout: Split Screen when Institute Window is open */}
-      <div
-        className={
-          showInstituteWindow
-            ? 'grid grid-cols-1 md:grid-cols-12 gap-4 items-start'
-            : 'flex flex-col gap-5 sm:gap-6'
-        }
-      >
-        {/* Embedded Institute Exam Portal Window */}
-        {showInstituteWindow && (
-          <section className="md:col-span-7 red-glass-panel holo-border rounded-2xl overflow-hidden flex flex-col">
-            <div className="p-3 sm:p-4 bg-[#2A0306]/90 border-b border-[#FF4B4B]/25 flex flex-wrap items-center justify-between gap-2">
-              <div className="min-w-0">
-                <h2 className="text-xs sm:text-sm font-black text-white truncate">
-                  🏛️ بوابة اختبارات Agamy Higher Institute
-                </h2>
-                <p className="text-[10px] sm:text-[11px] text-[#E8D6D6]/75 truncate" dir="ltr">
-                  {INSTITUTE_EXAMS_URL}
-                </p>
-              </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={openInstitutePopup}
-                  className="px-2.5 py-1.5 rounded-xl bg-[#F4F0F0] text-[#8A0A0A] text-[11px] font-black cursor-pointer"
-                >
-                  ↗️ نافذة مستقلة
-                </button>
-                <a
-                  href={INSTITUTE_EXAMS_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-2.5 py-1.5 rounded-xl bg-[#0D0102] border border-[#FF4B4B]/35 text-white text-[11px] font-black"
-                >
-                  تبويب جديد
-                </a>
-                <button
-                  type="button"
-                  onClick={() => setShowInstituteWindow(false)}
-                  className="px-2.5 py-1.5 rounded-xl bg-[#0D0102] border border-[#FF4B4B]/40 text-[#FF4B4B] hover:text-white text-xs font-black cursor-pointer"
-                  title="إغلاق النافذة"
-                >
-                  ✕
-                </button>
-              </div>
-            </div>
-
-            <div className="bg-white w-full h-[65vh] sm:h-[74vh]">
-              <iframe
-                src={INSTITUTE_EXAMS_URL}
-                title="بوابة اختبارات المعهد"
-                className="w-full h-full border-0"
-                allow="fullscreen"
-              />
-            </div>
-
-            <div className="px-3.5 py-2.5 bg-[#0D0102]/90 border-t border-[#FF4B4B]/20 text-[11px] text-[#E8D6D6]/85 flex flex-wrap items-center justify-between gap-2">
-              <span>
-                ✦ لو طلب المتصفح تسجيل الدخول مرة أخرى أو منع الكوكيز داخل الإطار، استخدم زر <strong>«نافذة مستقلة»</strong> بالأعلى.
-              </span>
-            </div>
-          </section>
-        )}
-
-        {/* Quiz Answers Column */}
-        <div className={showInstituteWindow ? 'md:col-span-5 flex flex-col gap-4' : 'flex flex-col gap-5 sm:gap-6'}>
+      <div className="flex flex-col gap-5 sm:gap-6">
+        <div className="flex flex-col gap-5 sm:gap-6">
 
       {/* Filters & Instant Smart Arabic Search */}
       <section className="red-glass-panel rounded-2xl p-3.5 sm:p-4 space-y-3">

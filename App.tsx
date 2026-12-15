@@ -1,5 +1,5 @@
 import React, { Suspense, useEffect, useRef, useState } from 'react';
-import { AppStep, Question, ExamConfig, UserAnswer, ExamResult, ExamMode, Grade, Subject, SiteSettings, AppNotification, StudentProfileData, ExamAttemptRecord, StudyResourceItem, ChallengeInvitation, CalendarEventItem } from './types';
+import { AppStep, Question, ExamConfig, UserAnswer, ExamResult, ExamMode, Grade, Subject, SiteSettings, AppNotification, StudentProfileData, ExamAttemptRecord, StudyResourceItem, ChallengeInvitation, CalendarEventItem, StudentModerationRecord } from './types';
 import GradeSelection from './components/GradeSelection';
 import SubjectSelection from './components/SubjectSelection';
 import LoadingSpinner from './components/LoadingSpinner';
@@ -32,6 +32,11 @@ import {
 import { gradeEssayQuestions } from './services/geminiService';
 import { loginAdminServer } from './services/adminAuthService';
 import { recordAdminAuditLog } from './services/auditService';
+import {
+  acknowledgeStudentWarning,
+  fetchStudentModeration,
+  MODERATION_PREFIX,
+} from './services/moderationService';
 import { idbGetJson, idbSetJson, reportClientError } from './services/resilienceService';
 import { loadAppState, saveAppState, saveExamResult, supabase, supabaseEnabled, getSupabaseCredentials } from './services/supabaseService';
 import { DEFAULT_SITE_SETTINGS, getSubjectsForGrade, mergeSiteSettings } from './services/siteSettings';
@@ -209,6 +214,7 @@ const App: React.FC = () => {
     const id = loadIdentity();
     return id ? loadLocalStudentProfile(id) : null;
   });
+  const [studentModeration, setStudentModeration] = useState<StudentModerationRecord | null>(null);
   const examStartAtRef = useRef<number>(Date.now());
 
   // Hidden private registrations view (no link anywhere in the site)
@@ -242,6 +248,75 @@ const App: React.FC = () => {
       setStudentIdentity(next);
     });
   }, [studentIdentity, isRegistrationsRoute]);
+
+  // Check Student Moderation Status (Bans & Warnings) in real-time + on entry/focus
+  useEffect(() => {
+    if (!studentIdentity || isRegistrationsRoute) {
+      setStudentModeration(null);
+      return;
+    }
+    const myKey = buildProfileKey(studentIdentity.name, studentIdentity.committee);
+    let cancelled = false;
+
+    const refreshMod = async () => {
+      const rec = await fetchStudentModeration(myKey);
+      if (!cancelled) setStudentModeration(rec);
+    };
+
+    void refreshMod();
+
+    const ch =
+      supabaseEnabled && supabase
+        ? supabase
+            .channel(`student_mod_${myKey}`)
+            .on(
+              'postgres_changes',
+              {
+                event: '*',
+                schema: 'public',
+                table: 'app_state',
+                filter: `key=eq.${MODERATION_PREFIX}${myKey}`,
+              },
+              () => {
+                void refreshMod();
+              }
+            )
+            .subscribe()
+        : null;
+
+    const onStorageOrFocus = () => {
+      void refreshMod();
+    };
+    window.addEventListener('focus', onStorageOrFocus);
+    window.addEventListener('storage', onStorageOrFocus);
+    window.addEventListener('exam-moderation-updated', onStorageOrFocus);
+    const modPoll = setInterval(() => {
+      if (!document.hidden) void refreshMod();
+    }, 45000);
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener('focus', onStorageOrFocus);
+      window.removeEventListener('storage', onStorageOrFocus);
+      window.removeEventListener('exam-moderation-updated', onStorageOrFocus);
+      clearInterval(modPoll);
+      if (ch && supabase) {
+        void supabase.removeChannel(ch);
+      }
+    };
+  }, [studentIdentity, isRegistrationsRoute]);
+
+  const unackedWarning = React.useMemo(
+    () => studentModeration?.warnings?.find((w) => !w.acknowledgedAt) ?? null,
+    [studentModeration]
+  );
+
+  const handleAcknowledgeWarning = async (warningId: string) => {
+    if (!studentIdentity) return;
+    const myKey = buildProfileKey(studentIdentity.name, studentIdentity.committee);
+    const updated = await acknowledgeStudentWarning(myKey, warningId);
+    if (updated) setStudentModeration(updated);
+  };
 
   // Manual Question Count
   const [customCount, setCustomCount] = useState<number>(20);
@@ -1025,6 +1100,126 @@ const App: React.FC = () => {
             <span>{siteSettings.topBar.buttonText}</span>
             <span>←</span>
           </a>
+        </div>
+      )}
+
+      {/* Ban Lockout Gate (Blocks student access when banned by Admin) */}
+      {studentModeration?.isBanned && step !== AppStep.ADMIN && (
+        <div
+          id="student-ban-lockout"
+          className="fixed inset-0 z-[200] bg-[#0D0102] flex items-center justify-center p-4 animate-fade-in text-right"
+          dir="rtl"
+        >
+          <div className="w-full max-w-md red-glass-panel holo-border rounded-2xl p-6 sm:p-8 text-center space-y-5 shadow-[0_0_60px_rgba(217,13,13,0.55)] border border-[#D90D0D]/80">
+            <div className="w-16 h-16 mx-auto rounded-2xl bg-[#D90D0D]/25 border border-[#FF4B4B]/60 flex items-center justify-center text-4xl shadow-[0_0_25px_rgba(217,13,13,0.6)]">
+              🚫
+            </div>
+
+            <div className="space-y-1.5">
+              <span className="inline-block px-3 py-1 rounded-full bg-[#D90D0D] text-white text-[11px] font-black">
+                تم إيقاف الحساب من الإدارة
+              </span>
+              <h2 className="text-xl sm:text-2xl font-black text-white">
+                عذراً يا {studentIdentity?.name}، تم حظرك من استخدام الموقع
+              </h2>
+              {studentIdentity?.committee && (
+                <p className="text-xs font-bold text-[#E8D6D6]/75">
+                  لجنة #{studentIdentity.committee}
+                </p>
+              )}
+            </div>
+
+            <div className="p-4 rounded-2xl bg-[#2A0306]/85 border border-[#FF4B4B]/45 text-right space-y-1.5">
+              <div className="text-xs font-black text-[#FF4B4B]">سبب الحظر من الإدارة:</div>
+              <p className="text-sm font-bold text-white leading-relaxed whitespace-pre-wrap">
+                {studentModeration.banReason || 'مخالفة قواعد استخدام المنصة.'}
+              </p>
+              {studentModeration.bannedAt && (
+                <div className="text-[10px] text-[#E8D6D6]/60 pt-1">
+                  تاريخ الحظر:{' '}
+                  {new Date(studentModeration.bannedAt).toLocaleString('ar-EG', {
+                    dateStyle: 'medium',
+                    timeStyle: 'short',
+                  })}
+                </div>
+              )}
+            </div>
+
+            {siteSettings.header.whatsappUrl && (
+              <a
+                href={siteSettings.header.whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="touch-press main-cta-btn shine-sweep w-full py-3 text-xs sm:text-sm font-black inline-flex items-center justify-center gap-2"
+              >
+                <span>التواصل مع الإدارة لمراجعة الحظر</span>
+                <span>←</span>
+              </a>
+            )}
+
+            <div className="pt-2 flex justify-center">
+              <button
+                type="button"
+                onClick={() => setShowAdminLogin(true)}
+                className="text-[11px] text-[#E8D6D6]/40 hover:text-white font-bold cursor-pointer"
+                title="دخول الإدارة"
+              >
+                ⚙️ دخول الإدارة
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Official Ban Warning Modal (Must read reason & acknowledge) */}
+      {!studentModeration?.isBanned && unackedWarning && step !== AppStep.ADMIN && (
+        <div
+          id="student-warning-modal"
+          className="fixed inset-0 z-[190] bg-[#0D0102]/96 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in text-right"
+          dir="rtl"
+        >
+          <div className="w-full max-w-md red-glass-panel holo-border rounded-t-2xl sm:rounded-2xl p-6 pb-safe sm:pb-6 space-y-4 shadow-[0_0_50px_rgba(245,158,11,0.35)] border border-amber-500/60 animate-sheet-up sm:animate-card-3d-in">
+            <div className="sm:hidden w-12 h-1.5 rounded-full bg-amber-400/50 mx-auto" />
+
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 rounded-2xl bg-amber-950/80 border border-amber-400/60 flex items-center justify-center text-2xl shrink-0">
+                ⚠️
+              </div>
+              <div>
+                <span className="inline-block px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-300 text-[10px] font-black mb-1">
+                  تحذير إداري بالحظر ({studentModeration?.warnings.length || 1})
+                </span>
+                <h3 className="text-base sm:text-lg font-black text-white">
+                  تنبيه هام يا {studentIdentity?.name}
+                </h3>
+              </div>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-[#2A0306]/85 border border-amber-500/45 space-y-1.5">
+              <div className="text-xs font-black text-amber-300">سبب التحذير بالحظر:</div>
+              <p className="text-sm font-bold text-white leading-relaxed whitespace-pre-wrap">
+                {unackedWarning.reason}
+              </p>
+              <div className="text-[10px] text-[#E8D6D6]/60 pt-1">
+                {new Date(unackedWarning.createdAt).toLocaleString('ar-EG', {
+                  dateStyle: 'short',
+                  timeStyle: 'short',
+                })}
+              </div>
+            </div>
+
+            <p className="text-xs text-[#E8D6D6]/80 leading-relaxed">
+              يرجى الالتزام بقواعد المنصة فوراً، حيث قد يؤدي تكرار المخالفة إلى حظر حسابك نهائياً من الدخول إلى الموقع.
+            </p>
+
+            <button
+              type="button"
+              onClick={() => void handleAcknowledgeWarning(unackedWarning.id)}
+              className="touch-press main-cta-btn shine-sweep w-full py-3.5 text-sm font-black cursor-pointer"
+            >
+              فهمت التحذير وسألتزم ←
+            </button>
+          </div>
         </div>
       )}
 
@@ -1848,7 +2043,7 @@ const App: React.FC = () => {
       )}
 
       {/* WhatsApp Interactive Popup Modal (Mobile Bottom Sheet / Desktop Centered) */}
-      {showWhatsAppPopup && (
+      {showWhatsAppPopup && !studentModeration?.isBanned && !unackedWarning && (
         <div id="whatsapp-popup-overlay" className="fixed inset-0 bg-[#0D0102]/90 backdrop-blur-md flex items-end sm:items-center justify-center z-[100] p-0 sm:p-4 animate-fade-in">
           <div
             id="whatsapp-popup-card"
@@ -1918,7 +2113,7 @@ const App: React.FC = () => {
 
       {/* Admin Password Login Modal */}
       {showAdminLogin && (
-        <div className="fixed inset-0 bg-[#0D0102]/90 backdrop-blur-md flex items-end sm:items-center justify-center z-[110] p-0 sm:p-4 animate-fade-in">
+        <div className="fixed inset-0 bg-[#0D0102]/90 backdrop-blur-md flex items-end sm:items-center justify-center z-[250] p-0 sm:p-4 animate-fade-in">
           <div className="w-full max-w-sm red-glass-panel holo-border rounded-t-2xl sm:rounded-2xl p-6 pb-safe sm:pb-6 space-y-4 animate-sheet-up sm:animate-card-3d-in text-right">
             <div className="sm:hidden w-12 h-1.5 rounded-full bg-[#FF4B4B]/45 mx-auto" />
             <div className="flex items-center justify-between">

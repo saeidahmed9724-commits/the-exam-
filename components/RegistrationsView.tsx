@@ -14,14 +14,26 @@ import {
   formatDurationAr,
 } from '../services/profileService';
 import { fetchChallengeLeaderboard } from '../services/challengeService';
+import {
+  banStudent,
+  fetchAllModerationRecords,
+  sendStudentBanWarning,
+  unbanStudent,
+} from '../services/moderationService';
 import { supabaseEnabled } from '../services/supabaseService';
-import { ChallengeLeaderboardRow, ExamMode, StudentProfileData } from '../types';
+import {
+  ChallengeLeaderboardRow,
+  ExamMode,
+  StudentModerationRecord,
+  StudentProfileData,
+} from '../types';
 import AnimatedBackdrop from './AnimatedBackdrop';
+import ModerationActionModal from './ModerationActionModal';
 
 const REFRESH_MS = 30000;
 const PAGE_SIZE = 25;
 
-type FilterPreset = 'all' | 'active24h' | 'top' | 'tested' | 'untested' | 'challengers';
+type FilterPreset = 'all' | 'active24h' | 'top' | 'tested' | 'untested' | 'challengers' | 'moderated';
 type SortField = 'last_seen' | 'visits' | 'avg_pct' | 'exams' | 'duration';
 
 interface EnrichedStudent {
@@ -30,6 +42,7 @@ interface EnrichedStudent {
   profile: StudentProfileData | null;
   stats: ComputedProfileStats | null;
   challenge: ChallengeLeaderboardRow | null;
+  moderation: StudentModerationRecord | null;
 }
 
 const MODE_LABELS: Record<ExamMode, string> = {
@@ -95,8 +108,20 @@ const RegistrationsView: React.FC<{ accessKey?: string }> = ({ accessKey }) => {
   const [data, setData] = useState<RegistrationsPayload | null>(null);
   const [profilesByKey, setProfilesByKey] = useState<Record<string, StudentProfileData>>({});
   const [challengesByKey, setChallengesByKey] = useState<Record<string, ChallengeLeaderboardRow>>({});
+  const [moderationByKey, setModerationByKey] = useState<Record<string, StudentModerationRecord>>({});
   const [updatedAt, setUpdatedAt] = useState<string>('');
   const [deletingKey, setDeletingKey] = useState<string>('');
+  const [modModal, setModModal] = useState<{
+    mode: 'warn' | 'ban';
+    student: EnrichedStudent;
+  } | null>(null);
+  const [modBusy, setModBusy] = useState(false);
+  const [actionToast, setActionToast] = useState<string | null>(null);
+
+  const flashModToast = (msg: string) => {
+    setActionToast(msg);
+    setTimeout(() => setActionToast((prev) => (prev === msg ? null : prev)), 3500);
+  };
 
   const [searchQuery, setSearchQuery] = useState('');
   const [filterPreset, setFilterPreset] = useState<FilterPreset>('all');
@@ -122,9 +147,10 @@ const RegistrationsView: React.FC<{ accessKey?: string }> = ({ accessKey }) => {
         payload = res.data ?? null;
       }
 
-      const [profilesList, leaderboard] = await Promise.all([
+      const [profilesList, leaderboard, modMap] = await Promise.all([
         fetchAllStudentProfilesForAdmin().catch(() => [] as StudentProfileData[]),
         fetchChallengeLeaderboard().catch(() => [] as ChallengeLeaderboardRow[]),
+        fetchAllModerationRecords().catch(() => ({} as Record<string, StudentModerationRecord>)),
       ]);
 
       if (!mounted.current) return;
@@ -152,6 +178,7 @@ const RegistrationsView: React.FC<{ accessKey?: string }> = ({ accessKey }) => {
       setData(payload);
       setProfilesByKey(pMap);
       setChallengesByKey(cMap);
+      setModerationByKey(modMap);
       setBusy(false);
       setUpdatedAt(
         new Date().toLocaleTimeString('ar-EG', {
@@ -228,7 +255,8 @@ const RegistrationsView: React.FC<{ accessKey?: string }> = ({ accessKey }) => {
       const prof = profilesByKey[pKey] ?? null;
       const stats = prof ? computeProfileStats(prof) : null;
       const challenge = challengesByKey[pKey] ?? null;
-      return { row, profileKey: pKey, profile: prof, stats, challenge };
+      const moderation = moderationByKey[pKey] ?? null;
+      return { row, profileKey: pKey, profile: prof, stats, challenge, moderation };
     });
 
     // Also surface any synced profiles that have attempts even if RPC lag occurs
@@ -257,11 +285,59 @@ const RegistrationsView: React.FC<{ accessKey?: string }> = ({ accessKey }) => {
         profile: prof,
         stats,
         challenge: challengesByKey[prof.key] ?? null,
+        moderation: moderationByKey[prof.key] ?? null,
       });
     });
 
     return list;
-  }, [data?.students, profilesByKey, challengesByKey]);
+  }, [data?.students, profilesByKey, challengesByKey, moderationByKey]);
+
+  const handleConfirmModeration = async (reason: string) => {
+    if (!modModal) return;
+    setModBusy(true);
+    try {
+      const target = modModal.student;
+      const updatedRec =
+        modModal.mode === 'ban'
+          ? await banStudent({
+              name: target.row.name,
+              committee: target.row.committee,
+              reason,
+            })
+          : await sendStudentBanWarning({
+              name: target.row.name,
+              committee: target.row.committee,
+              reason,
+            });
+      setModerationByKey((prev) => ({ ...prev, [updatedRec.profileKey]: updatedRec }));
+      if (inspectingStudent?.profileKey === updatedRec.profileKey) {
+        setInspectingStudent({ ...inspectingStudent, moderation: updatedRec });
+      }
+      flashModToast(
+        modModal.mode === 'ban'
+          ? `تم حظر الطالب "${target.row.name}" من الموقع 🚫`
+          : `تم إرسال تحذير بالحظر إلى "${target.row.name}" ⚠️`
+      );
+      setModModal(null);
+    } finally {
+      setModBusy(false);
+    }
+  };
+
+  const handleUnban = async (item: EnrichedStudent) => {
+    if (!window.confirm(`هل تريد إلغاء حظر "${item.row.name}" (لجنة #${item.row.committee})؟`)) {
+      return;
+    }
+    const updatedRec = await unbanStudent({
+      name: item.row.name,
+      committee: item.row.committee,
+    });
+    setModerationByKey((prev) => ({ ...prev, [updatedRec.profileKey]: updatedRec }));
+    if (inspectingStudent?.profileKey === updatedRec.profileKey) {
+      setInspectingStudent({ ...inspectingStudent, moderation: updatedRec });
+    }
+    flashModToast(`تم فك الحظر عن "${item.row.name}" بنجاح 🔓`);
+  };
 
   // Global Analytics Summary
   const summary = useMemo(() => {
@@ -344,7 +420,7 @@ const RegistrationsView: React.FC<{ accessKey?: string }> = ({ accessKey }) => {
     const q = searchQuery.trim().toLowerCase();
     const now = Date.now();
 
-    const filtered = enrichedStudents.filter(({ row, stats, challenge }) => {
+    const filtered = enrichedStudents.filter(({ row, stats, challenge, moderation }) => {
       if (q) {
         const matchName = row.name.toLowerCase().includes(q);
         const matchComm = row.committee.toLowerCase().includes(q);
@@ -369,6 +445,9 @@ const RegistrationsView: React.FC<{ accessKey?: string }> = ({ accessKey }) => {
       }
       if (filterPreset === 'challengers') {
         return Boolean(challenge && challenge.matches > 0);
+      }
+      if (filterPreset === 'moderated') {
+        return Boolean(moderation?.isBanned || (moderation?.warnings?.length || 0) > 0);
       }
       return true;
     });
@@ -679,6 +758,7 @@ const RegistrationsView: React.FC<{ accessKey?: string }> = ({ accessKey }) => {
                     { id: 'tested', label: '📝 امتحنوا' },
                     { id: 'top', label: '⭐ متفوقون (≥80%)' },
                     { id: 'challengers', label: '⚔️ لاعبو التحدي' },
+                    { id: 'moderated', label: '🚫 محظورين / محذّرين' },
                     { id: 'untested', label: '⏳ لم يمتحنوا بعد' },
                   ] as { id: FilterPreset; label: string }[]
                 ).map((pill) => (
@@ -708,9 +788,10 @@ const RegistrationsView: React.FC<{ accessKey?: string }> = ({ accessKey }) => {
                 {/* Mobile Cards View (< lg) */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3 lg:hidden">
                   {paginatedStudents.map((item) => {
-                    const { row, profileKey, profile, stats, challenge } = item;
+                    const { row, profileKey, profile, stats, challenge, moderation } = item;
                     const tier = getActivityTier(row.last_seen);
                     const isDeleting = deletingKey === profileKey;
+                    const warnCount = moderation?.warnings?.length || 0;
                     const effExams = Math.max(row.exams || 0, stats?.totalExams || 0);
                     const effAvg = row.avg_pct ?? (stats && stats.totalExams > 0 ? stats.avgScorePct : null);
                     const effBest = row.best_pct ?? (stats?.subjects?.[0] ? Math.max(...stats.subjects.map((x) => x.bestPct)) : null);
@@ -718,11 +799,25 @@ const RegistrationsView: React.FC<{ accessKey?: string }> = ({ accessKey }) => {
                     return (
                       <div
                         key={profileKey}
-                        className="red-glass-panel holo-border rounded-2xl p-4 space-y-3"
+                        className={`red-glass-panel holo-border rounded-2xl p-4 space-y-3 ${
+                          moderation?.isBanned ? 'border-[#D90D0D]/80 bg-[#2A0306]/75' : ''
+                        }`}
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <h3 className="text-base font-black text-white truncate">{row.name}</h3>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <h3 className="text-base font-black text-white truncate">{row.name}</h3>
+                              {moderation?.isBanned && (
+                                <span className="px-2 py-0.5 rounded-full bg-[#D90D0D] text-white text-[10px] font-black">
+                                  🚫 محظور
+                                </span>
+                              )}
+                              {!moderation?.isBanned && warnCount > 0 && (
+                                <span className="px-2 py-0.5 rounded-full bg-amber-950/80 border border-amber-500/45 text-amber-300 text-[10px] font-black">
+                                  ⚠️ {warnCount} تحذير
+                                </span>
+                              )}
+                            </div>
                             <div className="flex flex-wrap items-center gap-1.5 mt-1 text-[11px] font-bold">
                               <span className="px-2 py-0.5 rounded-lg bg-[#2A0306] border border-[#FF4B4B]/30 text-white">
                                 لجنة #{row.committee}
@@ -775,21 +870,46 @@ const RegistrationsView: React.FC<{ accessKey?: string }> = ({ accessKey }) => {
                           </div>
                         )}
 
-                        <div className="flex items-center justify-between gap-2 pt-1">
+                        <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1">
                           <button
                             type="button"
                             onClick={() => setInspectingStudent(item)}
-                            className="flex-1 touch-press py-2 rounded-xl bg-[#F4F0F0] text-[#8A0A0A] text-xs font-black cursor-pointer"
+                            className="flex-1 min-w-[110px] touch-press py-2 rounded-xl bg-[#F4F0F0] text-[#8A0A0A] text-xs font-black cursor-pointer"
                           >
-                            📊 التفاصيل الكاملة
+                            📊 التفاصيل
                           </button>
+                          <button
+                            type="button"
+                            onClick={() => setModModal({ mode: 'warn', student: item })}
+                            className="px-2.5 py-2 rounded-xl bg-amber-950/60 border border-amber-500/40 text-amber-300 hover:bg-amber-900/60 text-xs font-black cursor-pointer"
+                            title="إرسال تحذير بالحظر"
+                          >
+                            ⚠️ تحذير
+                          </button>
+                          {moderation?.isBanned ? (
+                            <button
+                              type="button"
+                              onClick={() => void handleUnban(item)}
+                              className="px-2.5 py-2 rounded-xl bg-emerald-950/70 border border-emerald-500/45 text-emerald-300 hover:bg-emerald-900/60 text-xs font-black cursor-pointer"
+                            >
+                              🔓 فك الحظر
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setModModal({ mode: 'ban', student: item })}
+                              className="px-2.5 py-2 rounded-xl bg-[#D90D0D]/80 hover:bg-[#D90D0D] text-white text-xs font-black cursor-pointer"
+                            >
+                              🚫 حظر
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => void remove(item)}
                             disabled={isDeleting}
-                            className="px-3.5 py-2 rounded-xl bg-[#0D0102] border border-[#FF4B4B]/40 text-[#FF4B4B] hover:text-white text-xs font-black cursor-pointer disabled:opacity-50"
+                            className="px-2.5 py-2 rounded-xl bg-[#0D0102] border border-[#FF4B4B]/40 text-[#FF4B4B] hover:text-white text-xs font-black cursor-pointer disabled:opacity-50"
                           >
-                            {isDeleting ? '...' : 'حذف'}
+                            {isDeleting ? '...' : '🗑️'}
                           </button>
                         </div>
                       </div>
@@ -815,9 +935,10 @@ const RegistrationsView: React.FC<{ accessKey?: string }> = ({ accessKey }) => {
                       </thead>
                       <tbody>
                         {paginatedStudents.map((item) => {
-                          const { row, profileKey, profile, stats, challenge } = item;
+                          const { row, profileKey, profile, stats, challenge, moderation } = item;
                           const tier = getActivityTier(row.last_seen);
                           const isDeleting = deletingKey === profileKey;
+                          const warnCount = moderation?.warnings?.length || 0;
                           const effExams = Math.max(row.exams || 0, stats?.totalExams || 0);
                           const effAvg = row.avg_pct ?? (stats && stats.totalExams > 0 ? stats.avgScorePct : null);
                           const effBest = row.best_pct ?? (stats?.subjects?.[0] ? Math.max(...stats.subjects.map((x) => x.bestPct)) : null);
@@ -825,10 +946,24 @@ const RegistrationsView: React.FC<{ accessKey?: string }> = ({ accessKey }) => {
                           return (
                             <tr
                               key={profileKey}
-                              className="border-t border-[#FF4B4B]/12 hover:bg-[#2A0306]/45 transition-colors"
+                              className={`border-t border-[#FF4B4B]/12 hover:bg-[#2A0306]/45 transition-colors ${
+                                moderation?.isBanned ? 'bg-[#D90D0D]/10' : ''
+                              }`}
                             >
                               <td className="p-3.5">
-                                <div className="font-black text-white">{row.name}</div>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="font-black text-white">{row.name}</span>
+                                  {moderation?.isBanned && (
+                                    <span className="px-2 py-0.5 rounded-full bg-[#D90D0D] text-white text-[10px] font-black">
+                                      🚫 محظور
+                                    </span>
+                                  )}
+                                  {!moderation?.isBanned && warnCount > 0 && (
+                                    <span className="px-2 py-0.5 rounded-full bg-amber-950/80 border border-amber-500/45 text-amber-300 text-[10px] font-black">
+                                      ⚠️ {warnCount}
+                                    </span>
+                                  )}
+                                </div>
                                 <div className="flex flex-wrap items-center gap-1.5 mt-0.5 text-[11px] text-[#E8D6D6]/70">
                                   {profile?.deviceLabel && <span>{profile.deviceLabel}</span>}
                                   {challenge && challenge.matches > 0 && (
@@ -882,21 +1017,49 @@ const RegistrationsView: React.FC<{ accessKey?: string }> = ({ accessKey }) => {
                                 </div>
                               </td>
                               <td className="p-3.5">
-                                <div className="flex items-center justify-center gap-1.5">
+                                <div className="flex items-center justify-center gap-1">
                                   <button
                                     type="button"
                                     onClick={() => setInspectingStudent(item)}
-                                    className="touch-press px-3 py-1.5 rounded-xl bg-[#F4F0F0] text-[#8A0A0A] hover:bg-white text-xs font-black cursor-pointer"
+                                    className="touch-press px-2.5 py-1.5 rounded-xl bg-[#F4F0F0] text-[#8A0A0A] hover:bg-white text-xs font-black cursor-pointer"
                                   >
                                     تفاصيل
                                   </button>
                                   <button
                                     type="button"
+                                    onClick={() => setModModal({ mode: 'warn', student: item })}
+                                    className="px-2 py-1.5 rounded-xl bg-amber-950/60 border border-amber-500/40 text-amber-300 hover:bg-amber-900/60 text-xs font-black cursor-pointer"
+                                    title="تحذير بالحظر"
+                                  >
+                                    ⚠️
+                                  </button>
+                                  {moderation?.isBanned ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => void handleUnban(item)}
+                                      className="px-2 py-1.5 rounded-xl bg-emerald-950/70 border border-emerald-500/45 text-emerald-300 text-xs font-black cursor-pointer"
+                                      title="فك الحظر"
+                                    >
+                                      🔓
+                                    </button>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => setModModal({ mode: 'ban', student: item })}
+                                      className="px-2 py-1.5 rounded-xl bg-[#D90D0D]/80 hover:bg-[#D90D0D] text-white text-xs font-black cursor-pointer"
+                                      title="حظر من الموقع"
+                                    >
+                                      🚫
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
                                     onClick={() => void remove(item)}
                                     disabled={isDeleting}
-                                    className="px-2.5 py-1.5 rounded-xl bg-[#0D0102] border border-[#FF4B4B]/35 text-[#FF4B4B] hover:text-white text-xs font-black cursor-pointer disabled:opacity-50"
+                                    className="px-2 py-1.5 rounded-xl bg-[#0D0102] border border-[#FF4B4B]/35 text-[#FF4B4B] hover:text-white text-xs font-black cursor-pointer disabled:opacity-50"
+                                    title="حذف"
                                   >
-                                    {isDeleting ? '...' : 'حذف'}
+                                    {isDeleting ? '...' : '🗑️'}
                                   </button>
                                 </div>
                               </td>
@@ -1101,17 +1264,89 @@ const RegistrationsView: React.FC<{ accessKey?: string }> = ({ accessKey }) => {
               )}
             </div>
 
+            {/* Ban & Warnings History for Selected Student */}
+            {(inspectingStudent.moderation?.isBanned ||
+              (inspectingStudent.moderation?.warnings?.length || 0) > 0) && (
+              <div className="space-y-2.5 p-3.5 rounded-2xl bg-[#2A0306]/70 border border-[#FF4B4B]/40">
+                <h3 className="text-xs sm:text-sm font-black text-white flex items-center gap-1.5">
+                  <span>🛡️</span>
+                  <span>سجل التحذيرات والحظر لهذا الطالب</span>
+                </h3>
+                {inspectingStudent.moderation?.isBanned && (
+                  <div className="p-3 rounded-xl bg-[#D90D0D]/25 border border-[#FF4B4B]/60 space-y-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-black text-white">🚫 الطالب محظور حالياً من الموقع</span>
+                      {inspectingStudent.moderation.bannedAt && (
+                        <span className="text-[10px] text-[#E8D6D6]/75">
+                          {fmtDate(inspectingStudent.moderation.bannedAt)}
+                        </span>
+                      )}
+                    </div>
+                    {inspectingStudent.moderation.banReason && (
+                      <p className="text-xs text-[#F4F0F0] font-bold">
+                        السبب: {inspectingStudent.moderation.banReason}
+                      </p>
+                    )}
+                  </div>
+                )}
+                {(inspectingStudent.moderation?.warnings || []).map((w) => (
+                  <div
+                    key={w.id}
+                    className="p-2.5 rounded-xl bg-[#0D0102]/70 border border-amber-500/35 flex flex-wrap items-center justify-between gap-2 text-xs"
+                  >
+                    <div className="space-y-0.5 min-w-0">
+                      <div className="font-bold text-amber-200">⚠️ {w.reason}</div>
+                      <div className="text-[10px] text-[#E8D6D6]/60">{fmtDate(w.createdAt)}</div>
+                    </div>
+                    <span
+                      className={`px-2 py-0.5 rounded-lg text-[10px] font-black shrink-0 ${
+                        w.acknowledgedAt
+                          ? 'bg-emerald-950/70 border border-emerald-500/40 text-emerald-300'
+                          : 'bg-amber-950/60 border border-amber-500/35 text-amber-300'
+                      }`}
+                    >
+                      {w.acknowledgedAt ? 'قرأه الطالب ✅' : 'بانتظار القراءة ⏳'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+
             <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#FF4B4B]/20">
-              <button
-                type="button"
-                onClick={() => void remove(inspectingStudent)}
-                disabled={deletingKey === inspectingStudent.profileKey}
-                className="px-4 py-2 rounded-xl bg-[#D90D0D]/80 hover:bg-[#D90D0D] text-white text-xs font-black cursor-pointer disabled:opacity-50"
-              >
-                {deletingKey === inspectingStudent.profileKey
-                  ? 'جاري الحذف...'
-                  : '🗑️ حذف الطالب وجميع بياناته'}
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setModModal({ mode: 'warn', student: inspectingStudent })}
+                  className="px-3.5 py-2 rounded-xl bg-amber-950/70 border border-amber-500/45 text-amber-200 hover:bg-amber-900/70 text-xs font-black cursor-pointer"
+                >
+                  ⚠️ إرسال تحذير بالحظر
+                </button>
+                {inspectingStudent.moderation?.isBanned ? (
+                  <button
+                    type="button"
+                    onClick={() => void handleUnban(inspectingStudent)}
+                    className="px-3.5 py-2 rounded-xl bg-emerald-950/75 border border-emerald-500/50 text-emerald-300 text-xs font-black cursor-pointer"
+                  >
+                    🔓 فك الحظر
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setModModal({ mode: 'ban', student: inspectingStudent })}
+                    className="px-3.5 py-2 rounded-xl bg-[#D90D0D] hover:bg-[#FF4B4B] text-white text-xs font-black cursor-pointer"
+                  >
+                    🚫 حظر من الموقع
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => void remove(inspectingStudent)}
+                  disabled={deletingKey === inspectingStudent.profileKey}
+                  className="px-3 py-2 rounded-xl bg-[#0D0102] border border-[#FF4B4B]/40 text-[#FF4B4B] hover:text-white text-xs font-black cursor-pointer disabled:opacity-50"
+                >
+                  {deletingKey === inspectingStudent.profileKey ? '...' : '🗑️ حذف'}
+                </button>
+              </div>
               <button
                 type="button"
                 onClick={() => setInspectingStudent(null)}
@@ -1122,6 +1357,25 @@ const RegistrationsView: React.FC<{ accessKey?: string }> = ({ accessKey }) => {
             </div>
           </div>
         </div>
+      )}
+
+      {actionToast && (
+        <div className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-5 sm:max-w-sm z-[170] animate-sheet-up">
+          <div className="red-glass-panel holo-border rounded-2xl px-4 py-3 text-xs sm:text-sm font-black text-white shadow-[0_10px_30px_rgba(217,13,13,0.5)]">
+            {actionToast}
+          </div>
+        </div>
+      )}
+
+      {modModal && (
+        <ModerationActionModal
+          mode={modModal.mode}
+          studentName={modModal.student.row.name}
+          committee={modModal.student.row.committee}
+          busy={modBusy}
+          onConfirm={(reason) => void handleConfirmModeration(reason)}
+          onClose={() => setModModal(null)}
+        />
       )}
     </div>
   );

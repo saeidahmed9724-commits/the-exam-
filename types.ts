@@ -320,3 +320,23 @@ export interface CalendarEventItem {
   link?: string;
   createdAt: string;
 }
+
+// ==================== MODERATION (WARNINGS & BANS) TYPES ====================
+
+export interface StudentWarningItem {
+  id: string;
+  reason: string;
+  createdAt: string;
+  acknowledgedAt?: string;
+}
+
+export interface StudentModerationRecord {
+  profileKey: string;
+  name: string;
+  committee: string;
+  isBanned: boolean;
+  banReason?: string;
+  bannedAt?: string;
+  warnings: StudentWarningItem[];
+  updatedAt: string;
+}

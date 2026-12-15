@@ -28,6 +28,12 @@ import {
   triggerDeviceNotification,
 } from '../services/notificationService';
 import { AuditLogEntry, fetchAuditLogs, recordAdminAuditLog } from '../services/auditService';
+import {
+  banStudent,
+  fetchAllModerationRecords,
+  sendStudentBanWarning,
+  unbanStudent,
+} from '../services/moderationService';
 import { sanitizePlainText } from '../utils/sanitize';
 import {
   computeProfileStats,
@@ -35,7 +41,9 @@ import {
   fetchAllStudentProfilesForAdmin,
   formatDurationAr,
 } from '../services/profileService';
+import { StudentModerationRecord } from '../types';
 import StudentProfileView from './StudentProfileView';
+import ModerationActionModal from './ModerationActionModal';
 
 interface AdminPanelProps {
   allQuestions: Record<Grade, Question[]>;
@@ -571,18 +579,56 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
 
   // ======================== STUDENT PROFILES (ADMIN ONLY) ========================
   const [studentProfiles, setStudentProfiles] = useState<StudentProfileData[]>([]);
+  const [moderationMap, setModerationMap] = useState<Record<string, StudentModerationRecord>>({});
   const [profilesLoading, setProfilesLoading] = useState(false);
   const [profileSearch, setProfileSearch] = useState('');
   const [inspectingProfile, setInspectingProfile] = useState<StudentProfileData | null>(null);
+  const [modModal, setModModal] = useState<{
+    mode: 'warn' | 'ban';
+    profile: StudentProfileData;
+  } | null>(null);
+  const [modBusy, setModBusy] = useState(false);
 
   const loadProfiles = async () => {
     setProfilesLoading(true);
     try {
-      const list = await fetchAllStudentProfilesForAdmin();
+      const [list, modRecords] = await Promise.all([
+        fetchAllStudentProfilesForAdmin(),
+        fetchAllModerationRecords().catch(() => ({} as Record<string, StudentModerationRecord>)),
+      ]);
       setStudentProfiles(list);
+      setModerationMap(modRecords);
     } finally {
       setProfilesLoading(false);
     }
+  };
+
+  const handleConfirmProfileMod = async (reason: string) => {
+    if (!modModal) return;
+    setModBusy(true);
+    try {
+      const target = modModal.profile;
+      const updated =
+        modModal.mode === 'ban'
+          ? await banStudent({ name: target.name, committee: target.committee, reason })
+          : await sendStudentBanWarning({ name: target.name, committee: target.committee, reason });
+      setModerationMap((prev) => ({ ...prev, [updated.profileKey]: updated }));
+      flashToast(
+        modModal.mode === 'ban'
+          ? `تم حظر الطالب "${target.name}" من الموقع 🚫`
+          : `تم إرسال تحذير بالحظر إلى "${target.name}" ⚠️`
+      );
+      setModModal(null);
+    } finally {
+      setModBusy(false);
+    }
+  };
+
+  const handleUnbanProfile = async (p: StudentProfileData) => {
+    if (!confirm(`هل تريد إلغاء حظر الطالب "${p.name}"؟`)) return;
+    const updated = await unbanStudent({ name: p.name, committee: p.committee });
+    setModerationMap((prev) => ({ ...prev, [updated.profileKey]: updated }));
+    flashToast(`تم فك الحظر عن "${p.name}" بنجاح 🔓`);
   };
 
   useEffect(() => {
@@ -1419,10 +1465,14 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
                 <div className="space-y-3">
                   {filteredProfiles.map((p) => {
                     const stats = computeProfileStats(p);
+                    const mod = moderationMap[p.key];
+                    const warnCount = mod?.warnings?.length || 0;
                     return (
                       <div
                         key={p.key}
-                        className="bg-[#2A0306]/50 border border-[#FF4B4B]/25 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                        className={`bg-[#2A0306]/50 border rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                          mod?.isBanned ? 'border-[#D90D0D]/80 bg-[#D90D0D]/15' : 'border-[#FF4B4B]/25'
+                        }`}
                       >
                         <div className="space-y-1.5 min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
@@ -1435,6 +1485,16 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
                             <span className="text-[11px] text-[#E8D6D6]/65">
                               {p.visits || 1} دخول
                             </span>
+                            {mod?.isBanned && (
+                              <span className="px-2 py-0.5 rounded-full bg-[#D90D0D] text-white text-[10px] font-black">
+                                🚫 محظور
+                              </span>
+                            )}
+                            {!mod?.isBanned && warnCount > 0 && (
+                              <span className="px-2 py-0.5 rounded-full bg-amber-950/80 border border-amber-500/45 text-amber-300 text-[10px] font-black">
+                                ⚠️ {warnCount} تحذير
+                              </span>
+                            )}
                           </div>
 
                           <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
@@ -1458,18 +1518,43 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
                           )}
                         </div>
 
-                        <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                        <div className="flex flex-wrap items-center gap-1.5 shrink-0 self-end sm:self-center">
                           <button
                             type="button"
                             onClick={() => setInspectingProfile(p)}
-                            className="px-3.5 py-2 rounded-xl bg-[#F4F0F0] text-[#8A0A0A] text-xs font-black cursor-pointer"
+                            className="px-3 py-2 rounded-xl bg-[#F4F0F0] text-[#8A0A0A] text-xs font-black cursor-pointer"
                           >
                             عرض البروفايل ←
                           </button>
                           <button
                             type="button"
+                            onClick={() => setModModal({ mode: 'warn', profile: p })}
+                            className="px-2.5 py-2 rounded-xl bg-amber-950/70 border border-amber-500/45 text-amber-300 hover:bg-amber-900/70 text-xs font-black cursor-pointer"
+                            title="إرسال تحذير بالحظر"
+                          >
+                            ⚠️ تحذير
+                          </button>
+                          {mod?.isBanned ? (
+                            <button
+                              type="button"
+                              onClick={() => void handleUnbanProfile(p)}
+                              className="px-2.5 py-2 rounded-xl bg-emerald-950/75 border border-emerald-500/45 text-emerald-300 text-xs font-black cursor-pointer"
+                            >
+                              🔓 فك الحظر
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setModModal({ mode: 'ban', profile: p })}
+                              className="px-2.5 py-2 rounded-xl bg-[#D90D0D] hover:bg-[#FF4B4B] text-white text-xs font-black cursor-pointer"
+                            >
+                              🚫 حظر
+                            </button>
+                          )}
+                          <button
+                            type="button"
                             onClick={() => void handleDeleteProfile(p)}
-                            className="px-3 py-2 rounded-xl bg-[#0D0102] border border-[#FF4B4B]/35 text-[#FF4B4B] hover:text-white text-xs font-black cursor-pointer"
+                            className="px-2.5 py-2 rounded-xl bg-[#0D0102] border border-[#FF4B4B]/35 text-[#FF4B4B] hover:text-white text-xs font-black cursor-pointer"
                           >
                             🗑️
                           </button>
@@ -2591,6 +2676,16 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
             </div>
           )}
         </div>
+      )}
+      {modModal && (
+        <ModerationActionModal
+          mode={modModal.mode}
+          studentName={modModal.profile.name}
+          committee={modModal.profile.committee}
+          busy={modBusy}
+          onConfirm={(reason) => void handleConfirmProfileMod(reason)}
+          onClose={() => setModModal(null)}
+        />
       )}
     </div>
   );

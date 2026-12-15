@@ -935,14 +935,6 @@ const App: React.FC = () => {
     return false;
   })();
 
-  if (isRegistrationsRoute) {
-    return (
-      <Suspense fallback={<LoadingSpinner />}>
-        <RegistrationsView accessKey={registrationsKey} />
-      </Suspense>
-    );
-  }
-
   const subjectPdfs = React.useMemo(
     () =>
       studyResources.filter(
@@ -994,6 +986,14 @@ const App: React.FC = () => {
       cancelled = true;
     };
   }, [activeVideoRes]);
+
+  if (isRegistrationsRoute) {
+    return (
+      <Suspense fallback={<LoadingSpinner />}>
+        <RegistrationsView accessKey={registrationsKey} />
+      </Suspense>
+    );
+  }
 
   const isExamActiveStep =
     step === AppStep.EXAM_MCQ ||

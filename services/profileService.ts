@@ -28,6 +28,17 @@ export function buildProfileKey(name: string, committee: string): string {
   return `${cleanComm}_${hex.slice(0, 64)}`;
 }
 
+function detectDeviceLabel(): string {
+  if (typeof navigator === 'undefined') return 'غير معروف';
+  const ua = navigator.userAgent || '';
+  const isWebView = /; wv\)/i.test(ua) || typeof (window as any).AndroidBridge !== 'undefined';
+  if (/android/i.test(ua)) return isWebView ? '📱 تطبيق الأندرويد' : '📱 موبايل أندرويد';
+  if (/iphone|ipad|ipod/i.test(ua)) return '📱 آيفون / آيباد';
+  if (/windows/i.test(ua)) return '💻 كمبيوتر (Windows)';
+  if (/macintosh|mac os/i.test(ua)) return '💻 ماك (Mac)';
+  return '🌐 متصفح';
+}
+
 function createEmptyProfile(identity: StudentIdentity): StudentProfileData {
   const now = new Date().toISOString();
   return {
@@ -38,6 +49,7 @@ function createEmptyProfile(identity: StudentIdentity): StudentProfileData {
     visits: 1,
     firstSeen: now,
     lastSeen: now,
+    deviceLabel: detectDeviceLabel(),
     attempts: [],
   };
 }
@@ -103,14 +115,16 @@ export async function syncStudentProfileOnEntry(
     }
   }
 
+  const currentDevice = detectDeviceLabel();
   if (bumpVisit) {
     profile = {
       ...profile,
       visits: Math.max(1, profile.visits + 1),
       lastSeen: now,
+      deviceLabel: currentDevice,
     };
   } else {
-    profile = { ...profile, lastSeen: now };
+    profile = { ...profile, lastSeen: now, deviceLabel: currentDevice };
   }
 
   saveLocalStudentProfile(profile);

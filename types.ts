@@ -100,6 +100,7 @@ export interface StudentProfileData {
   visits: number;
   firstSeen: string;
   lastSeen: string;
+  deviceLabel?: string;
   attempts: ExamAttemptRecord[];
 }
 

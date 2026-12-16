@@ -32,8 +32,6 @@ import {
 import { dismissChallengeInvitation, fetchMyChallengeInvitations, loadActiveChallengeSession } from './services/challengeService';
 import {
   fetchCalendarEvents,
-  formatEventDateAr,
-  formatEventTimeAr,
   getDaysLeftBadge,
   getUpcomingCalendarEvents,
   loadLocalCalendarEvents,
@@ -1182,21 +1180,21 @@ const App: React.FC = () => {
       {/* Cinematic Red-on-Black Backdrop (pauses during exams to save CPU & battery) */}
       <AnimatedBackdrop paused={isExamActiveStep} />
 
-      {/* Sticky Top Bar for WhatsApp Channel */}
+      {/* Subtle Top Announcement Strip for Official Channel */}
       {siteSettings.topBar.enabled && (
         <div
           id="sticky-whatsapp-bar"
-          className="sticky top-0 z-[60] w-full bg-gradient-to-r from-[#2A0306] via-[#D90D0D] to-[#2A0306] animate-gradient-flow text-white py-1.5 sm:py-2 px-3 sm:px-4 shadow-[0_4px_25px_rgba(217,13,13,0.4)] flex items-center justify-between sm:justify-center gap-2 sm:gap-3 text-right sm:text-center select-none border-b border-[#FF4B4B]/25 pt-safe"
+          className="relative z-[55] w-full bg-[#140305] text-[#E8D6D6] py-1.5 px-3 sm:px-4 flex items-center justify-between sm:justify-center gap-2 sm:gap-3 text-right sm:text-center select-none border-b border-white/[0.07] pt-safe"
         >
-          <div className="flex items-center gap-1.5 sm:gap-2 font-black text-[11px] sm:text-sm min-w-0">
-            <span className="text-white text-xs sm:text-sm shrink-0">✦</span>
+          <div className="flex items-center gap-2 font-bold text-[11px] sm:text-xs min-w-0">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#FF4B4B] shrink-0 animate-pulse" />
             <span className="truncate">{siteSettings.topBar.text}</span>
           </div>
           <a
             href={siteSettings.topBar.link}
             target="_blank"
             rel="noopener noreferrer"
-            className="touch-press shine-sweep shine-auto bg-[#F4F0F0] text-[#8A0A0A] hover:bg-white px-3 sm:px-4 py-1 rounded-2xl text-[11px] sm:text-xs font-black shadow-[0_0_16px_rgba(255,75,75,0.45)] transition-all duration-300 inline-flex items-center gap-1 shrink-0"
+            className="touch-press bg-[#D90D0D]/20 hover:bg-[#D90D0D] border border-[#FF4B4B]/40 text-[#FFD6D6] hover:text-white px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-black transition-colors inline-flex items-center gap-1 shrink-0"
           >
             <span>{siteSettings.topBar.buttonText}</span>
             <span>←</span>
@@ -1401,40 +1399,97 @@ const App: React.FC = () => {
         </Suspense>
       )}
 
-      {/* Floating Glass Header */}
-      <header className="relative z-50 px-2.5 sm:px-3 pt-2.5 sm:pt-3">
-        <div className="max-w-5xl mx-auto red-glass-panel rounded-2xl px-3 sm:px-6 py-2.5 sm:py-3 flex justify-between items-center gap-2 sm:gap-3">
-          <div className="flex items-center gap-2 sm:gap-4 min-w-0">
-            {/* Brand Logo (EXAM COMMUNITY) */}
-            <div
-              onClick={() => setStep(AppStep.GRADE_SELECTION)}
-              className="touch-press flex items-center select-none cursor-pointer group shrink-0"
-              title="العودة للرئيسية"
-            >
-              <img
-                src="/logo.jpg"
-                alt="EXAM COMMUNITY"
-                className="h-8 sm:h-12 w-auto rounded-xl object-contain border border-[#FF4B4B]/25 shadow-[0_0_18px_rgba(217,13,13,0.35)] group-hover:shadow-[0_0_24px_rgba(255,75,75,0.6)] transition-all"
-              />
-            </div>
+      {/* Minimal Translucent Sticky Navigation Bar */}
+      <header className="sticky top-0 z-50 w-full backdrop-blur-xl bg-[#0D0102]/82 border-b border-white/[0.08]">
+        <div className="max-w-5xl mx-auto px-3 sm:px-5 h-14 flex items-center justify-between gap-2 sm:gap-4">
+          {/* Right (RTL Start): Clean Brand Mark */}
+          <button
+            type="button"
+            onClick={() => setStep(AppStep.GRADE_SELECTION)}
+            className="touch-press flex items-center gap-2.5 select-none cursor-pointer group shrink-0"
+            title="العودة للرئيسية"
+          >
+            <img
+              src="/logo.jpg"
+              alt="EXAM COMMUNITY"
+              width={72}
+              height={34}
+              className="h-8 sm:h-9 w-auto rounded-lg object-contain border border-white/10 group-hover:border-[#FF4B4B]/50 transition-colors"
+            />
+          </button>
 
-            <span className="hidden lg:inline-flex text-[11px] font-bold px-3.5 py-1.5 rounded-2xl border border-[#FF4B4B]/25 select-none items-center gap-1.5 bg-[#2A0306]/70 text-[#E8D6D6]">
-              <span className="text-white">✦</span>
-              <span>{siteSettings.header.noticeText}</span>
-            </span>
-          </div>
+          {/* Center: Clean Ghost Nav Links (Desktop) */}
+          {step !== AppStep.ADMIN && (
+            <nav className="hidden md:flex items-center gap-1" aria-label="التنقل السريع">
+              <button
+                type="button"
+                onClick={() => setStep(AppStep.GRADE_SELECTION)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                  step === AppStep.GRADE_SELECTION
+                    ? 'bg-white/[0.08] text-white'
+                    : 'text-[#E8D6D6]/70 hover:text-white hover:bg-white/[0.05]'
+                }`}
+              >
+                الرئيسية
+              </button>
+              <button
+                type="button"
+                onClick={() => setStep(AppStep.QUIZ_ANSWERS)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${
+                  step === AppStep.QUIZ_ANSWERS
+                    ? 'bg-white/[0.08] text-white'
+                    : 'text-[#E8D6D6]/70 hover:text-white hover:bg-white/[0.05]'
+                }`}
+              >
+                <span>الكويزات</span>
+                {quizzes.length > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-white/10 text-[10px] font-black text-[#E8D6D6] leading-none">
+                    {quizzes.length}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowCalendarModal(true)}
+                className="px-3 py-1.5 rounded-lg text-xs font-bold text-[#E8D6D6]/70 hover:text-white hover:bg-white/[0.05] transition-colors cursor-pointer flex items-center gap-1.5"
+              >
+                <span>الكالندر</span>
+                {upcomingCalendarEvents.length > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-[#D90D0D]/30 text-[#FFD6D6] text-[10px] font-black leading-none">
+                    {upcomingCalendarEvents.length}
+                  </span>
+                )}
+              </button>
+              {studentIdentity && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setChallengeJoinCode(null);
+                    setStep(AppStep.CHALLENGE);
+                  }}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                    step === AppStep.CHALLENGE
+                      ? 'bg-white/[0.08] text-white'
+                      : 'text-[#E8D6D6]/70 hover:text-white hover:bg-white/[0.05]'
+                  }`}
+                >
+                  تحدي الأصدقاء
+                </button>
+              )}
+            </nav>
+          )}
 
-          {/* Left side (RTL end): Actions + Notification Bell + Student Badge + Admin Login */}
-          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+          {/* Left (RTL End): Minimal Utilities */}
+          <div className="flex items-center gap-1.5 shrink-0">
             <a
               href={siteSettings.header.whatsappUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="hidden sm:flex touch-press px-2 sm:px-2.5 py-1.5 rounded-2xl bg-[#2A0306]/90 border border-[#FF4B4B]/35 text-[#F4F0F0] hover:bg-[#D90D0D] transition-all text-[11px] sm:text-xs font-black items-center gap-1 shrink-0"
-              title="WhatsApp"
+              className="touch-press w-9 h-9 rounded-full flex items-center justify-center text-[#E8D6D6]/75 hover:text-white hover:bg-white/[0.07] transition-colors shrink-0"
+              title="قناة التحديثات"
+              aria-label="WhatsApp"
             >
-              <span>{siteSettings.header.whatsappLabel}</span>
-              <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
                 <path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981zm11.387-5.464c-.074-.124-.272-.198-.57-.347-.297-.149-1.758-.868-2.031-.967-.272-.099-.47-.149-.669.149-.198.297-.768.967-.941 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.521.151-.172.2-.296.3-.495.099-.198.05-.372-.025-.521-.075-.148-.669-1.611-.916-2.206-.242-.579-.487-.501-.669-.51l-.57-.01c-.198 0-.52.074-.792.372-.272.297-1.04 1.017-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.095 3.2 5.076 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.695.248-1.29.173-1.414z" />
               </svg>
             </a>
@@ -1448,17 +1503,17 @@ const App: React.FC = () => {
                   if (history.length > 0) setNotifications(history);
                 });
               }}
-              className="touch-press relative p-1.5 sm:p-2 rounded-2xl bg-[#2A0306]/90 hover:bg-[#D90D0D] border border-[#FF4B4B]/35 text-white transition-all cursor-pointer"
+              className="touch-press relative w-9 h-9 rounded-full flex items-center justify-center text-[#E8D6D6]/75 hover:text-white hover:bg-white/[0.07] transition-colors cursor-pointer"
               title="الإشعارات"
               aria-label="الإشعارات"
             >
-              <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
                 <path d="M13.73 21a2 2 0 0 1-3.46 0" />
               </svg>
               {(hasUnreadNotifs || notifications.length > 0) && (
                 <span
-                  className={`absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#FF4B4B] border border-[#0D0102] ${
+                  className={`absolute top-2 right-2 w-2 h-2 rounded-full bg-[#FF4B4B] ${
                     hasUnreadNotifs ? 'animate-ping' : ''
                   }`}
                 />
@@ -1466,82 +1521,32 @@ const App: React.FC = () => {
             </button>
 
             <button
+              type="button"
               onClick={() => setShowInfoModal(true)}
-              className="touch-press p-1.5 sm:p-2 rounded-2xl bg-[#2A0306]/90 hover:bg-[#D90D0D] border border-[#FF4B4B]/35 text-white transition-all cursor-pointer"
+              className="hidden sm:flex touch-press w-9 h-9 rounded-full items-center justify-center text-[#E8D6D6]/75 hover:text-white hover:bg-white/[0.07] transition-colors cursor-pointer"
               title="عن المنصة"
+              aria-label="عن المنصة"
             >
-              <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <circle cx="12" cy="12" r="10"></circle>
                 <line x1="12" y1="16" x2="12" y2="12"></line>
                 <line x1="12" y1="8" x2="12.01" y2="8"></line>
               </svg>
             </button>
 
-            {step !== AppStep.ADMIN && (
-              <button
-                type="button"
-                onClick={() => setShowCalendarModal(true)}
-                className="hidden md:flex touch-press items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-[#2A0306]/90 hover:bg-[#D90D0D] border border-[#FF4B4B]/35 text-white text-xs font-black cursor-pointer shrink-0 transition-all"
-                title="تقويم الأحداث القادمة"
-              >
-                <span>📅</span>
-                <span>الكالندر</span>
-                {upcomingCalendarEvents.length > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-full bg-[#F4F0F0] text-[#8A0A0A] text-[10px] font-black leading-none">
-                    {upcomingCalendarEvents.length}
-                  </span>
-                )}
-              </button>
-            )}
-
-            {step !== AppStep.ADMIN && (
-              <button
-                type="button"
-                onClick={() => setStep(AppStep.QUIZ_ANSWERS)}
-                className="touch-press px-2 sm:px-3 py-1.5 rounded-2xl bg-[#2A0306]/90 hover:bg-[#D90D0D] border border-[#FF4B4B]/40 text-white text-[11px] sm:text-xs font-black flex items-center gap-1 cursor-pointer shrink-0 transition-all"
-                title="إجابات الكويزات"
-              >
-                <span>📝</span>
-                <span className="hidden sm:inline">الكويزات</span>
-                {quizzes.length > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-full bg-[#F4F0F0] text-[#8A0A0A] text-[10px] font-black leading-none">
-                    {quizzes.length}
-                  </span>
-                )}
-              </button>
-            )}
-
-            {studentIdentity && step !== AppStep.ADMIN && (
-              <button
-                type="button"
-                onClick={() => {
-                  setChallengeJoinCode(null);
-                  setStep(AppStep.CHALLENGE);
-                }}
-                className="touch-press px-2 sm:px-3 py-1.5 rounded-2xl bg-[#D90D0D]/30 hover:bg-[#D90D0D] border border-[#FF4B4B]/45 text-white text-[11px] sm:text-xs font-black flex items-center gap-1 cursor-pointer shrink-0 transition-all"
-                title="تحدي الأصدقاء"
-                aria-label="تحدي الأصدقاء"
-              >
-                <span>⚔️</span>
-                <span className="hidden lg:inline">تحدي</span>
-              </button>
-            )}
-
             {studentIdentity && step !== AppStep.ADMIN && (
               <button
                 type="button"
                 onClick={() => setStep(AppStep.STUDENT_PROFILE)}
-                className="touch-press flex items-center gap-1.5 p-1.5 sm:px-3 sm:py-1.5 rounded-2xl bg-[#2A0306]/85 hover:bg-[#D90D0D] border border-[#FF4B4B]/30 text-[11px] sm:text-xs font-bold text-[#E8D6D6] hover:text-white transition-all cursor-pointer shrink-0"
+                className="touch-press flex items-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-full bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.09] text-xs font-bold text-[#E8D6D6] hover:text-white transition-colors cursor-pointer shrink-0"
                 title="بروفايلي وإحصائياتي"
                 aria-label="بروفايلي وإحصائياتي"
               >
-                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" className="md:hidden text-white">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-[#FF4B4B]">
                   <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
                   <circle cx="12" cy="7" r="4" />
                 </svg>
-                <span className="hidden md:inline-block w-2 h-2 rounded-full bg-[#FF4B4B]" />
-                <span className="hidden md:inline">{studentIdentity.name}</span>
-                <span className="hidden md:inline text-white font-black">#{studentIdentity.committee}</span>
+                <span className="hidden sm:inline max-w-[110px] truncate text-white">{studentIdentity.name}</span>
               </button>
             )}
 
@@ -1549,7 +1554,7 @@ const App: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowAdminLogin(true)}
-                className="touch-press px-2.5 sm:px-3.5 py-1.5 rounded-2xl bg-[#2A0306]/90 hover:bg-[#D90D0D] border border-[#FF4B4B]/25 text-[11px] sm:text-xs font-bold text-[#E8D6D6] hover:text-white transition-all cursor-pointer"
+                className="touch-press h-9 px-3 rounded-full border border-white/[0.1] hover:border-white/25 text-[11px] font-bold text-[#E8D6D6]/75 hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0"
               >
                 الإدارة
               </button>
@@ -1558,54 +1563,32 @@ const App: React.FC = () => {
         </div>
       </header>
 
-      {/* Top Upcoming Events Calendar Strip (Visible on Mobile & Desktop above content) */}
-      {step !== AppStep.ADMIN &&
+      {/* Quiet Inline Next-Event Ticker Pill (Shown only when upcoming events exist) */}
+      {upcomingCalendarEvents.length > 0 &&
+        step !== AppStep.ADMIN &&
         step !== AppStep.EXAM_MCQ &&
         step !== AppStep.EXAM_TF &&
         step !== AppStep.EXAM_ESSAY &&
         step !== AppStep.GRADING && (
-          <div className="relative z-40 px-2.5 sm:px-3 pt-2">
+          <div className="relative z-40 px-3 pt-2.5 flex justify-center">
             <button
               type="button"
               onClick={() => setShowCalendarModal(true)}
-              className="touch-press w-full max-w-5xl mx-auto red-glass-panel hover:border-[#FF4B4B]/60 rounded-2xl px-3.5 sm:px-5 py-2 sm:py-2.5 flex items-center justify-between gap-2.5 text-right cursor-pointer transition-all shadow-[0_6px_22px_rgba(217,13,13,0.18)]"
+              className="touch-press max-w-full inline-flex items-center gap-2 rounded-full bg-[#160305]/90 hover:bg-[#220508] border border-white/[0.08] hover:border-[#FF4B4B]/40 px-3.5 py-1.5 text-right cursor-pointer transition-colors shadow-[0_6px_18px_rgba(0,0,0,0.35)]"
             >
-              <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-                <span className="w-8 h-8 rounded-xl bg-[#F4F0F0] text-[#8A0A0A] flex items-center justify-center text-sm font-black shrink-0">
-                  📅
-                </span>
-                {upcomingCalendarEvents.length > 0 ? (
-                  <div className="flex items-center gap-2 min-w-0 flex-wrap sm:flex-nowrap">
-                    <span className="px-2 py-0.5 rounded-lg bg-[#D90D0D]/35 border border-[#FF4B4B]/50 text-[10px] font-black text-white shrink-0">
-                      {getDaysLeftBadge(upcomingCalendarEvents[0].date)}
-                    </span>
-                    <span className="text-xs sm:text-sm font-black text-white truncate">
-                      {upcomingCalendarEvents[0].title}
-                    </span>
-                    <span className="hidden sm:inline text-[11px] font-bold text-[#E8D6D6]/80 shrink-0">
-                      • {formatEventDateAr(upcomingCalendarEvents[0].date)}
-                      {formatEventTimeAr(upcomingCalendarEvents[0].time)
-                        ? ` (${formatEventTimeAr(upcomingCalendarEvents[0].time)})`
-                        : ''}
-                    </span>
-                  </div>
-                ) : (
-                  <div className="min-w-0">
-                    <span className="text-xs sm:text-sm font-black text-white block truncate">
-                      تقويم الأحداث والمواعيد القادمة
-                    </span>
-                    <span className="text-[10px] text-[#E8D6D6]/70 font-bold hidden sm:block">
-                      اضغط لعرض الكالندر ومواعيد الامتحانات والمراجعات
-                    </span>
-                  </div>
-                )}
-              </div>
-
-              <span className="px-2.5 sm:px-3 py-1 rounded-xl bg-[#2A0306] border border-[#FF4B4B]/35 text-[11px] font-black text-[#E8D6D6] hover:text-white shrink-0">
-                {upcomingCalendarEvents.length > 1
-                  ? `عرض الكالندر (+${upcomingCalendarEvents.length - 1})`
-                  : 'عرض الكالندر ←'}
+              <span className="w-2 h-2 rounded-full bg-[#FF4B4B] shrink-0" />
+              <span className="text-[10px] font-black text-[#FF4B4B] shrink-0">
+                {getDaysLeftBadge(upcomingCalendarEvents[0].date)}
               </span>
+              <span className="text-[11px] sm:text-xs font-bold text-white truncate max-w-[200px] sm:max-w-[360px]">
+                {upcomingCalendarEvents[0].title}
+              </span>
+              {upcomingCalendarEvents.length > 1 && (
+                <span className="text-[10px] font-bold text-[#E8D6D6]/60 shrink-0">
+                  +{upcomingCalendarEvents.length - 1}
+                </span>
+              )}
+              <span className="text-[11px] text-[#E8D6D6]/50 shrink-0">←</span>
             </button>
           </div>
         )}

@@ -1,8 +1,12 @@
+import { Grade3Branch } from '../types';
 import { supabase } from './supabaseService';
+
+export type StudentBranchChoice = Grade3Branch | 'OTHER';
 
 export interface StudentIdentity {
   name: string;
   committee: string;
+  branch?: StudentBranchChoice | null;
   id?: string | null;
 }
 
@@ -21,9 +25,14 @@ export function loadIdentity(): StudentIdentity | null {
       parsed.name.trim() &&
       parsed.committee.trim()
     ) {
+      const validBranch: StudentBranchChoice | null =
+        parsed.branch === 'BANKS' || parsed.branch === 'PROJECTS' || parsed.branch === 'OTHER'
+          ? parsed.branch
+          : null;
       return {
         name: parsed.name.trim(),
         committee: parsed.committee.trim(),
+        branch: validBranch,
         id: typeof parsed.id === 'string' ? parsed.id : null,
       };
     }

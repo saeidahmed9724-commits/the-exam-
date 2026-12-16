@@ -18,7 +18,7 @@ const StudentProfileView = React.lazy(() => import('./components/StudentProfileV
 const ChallengeHub = React.lazy(() => import('./components/ChallengeHub'));
 const CalendarModal = React.lazy(() => import('./components/CalendarModal'));
 const QuizAnswersView = React.lazy(() => import('./components/QuizAnswersView'));
-import { loadIdentity, saveIdentity, recordSignin, StudentIdentity } from './services/registrationService';
+import { loadIdentity, saveIdentity, recordSignin, StudentBranchChoice, StudentIdentity } from './services/registrationService';
 import { buildProfileKey, loadLocalStudentProfile, recordExamAttemptToProfile, syncStudentProfileOnEntry, updateProfileIdentity } from './services/profileService';
 import { dismissChallengeInvitation, fetchMyChallengeInvitations, loadActiveChallengeSession } from './services/challengeService';
 import {
@@ -135,7 +135,10 @@ const App: React.FC = () => {
   // --- STATE ---
   const [step, setStep] = useState<AppStep>(AppStep.GRADE_SELECTION);
   const [selectedGrade, setSelectedGrade] = useState<Grade | null>(null);
-  const [selectedBranch, setSelectedBranch] = useState<Grade3Branch | null>(null);
+  const [selectedBranch, setSelectedBranch] = useState<Grade3Branch | null>(() => {
+    const saved = loadIdentity();
+    return saved?.branch === 'BANKS' || saved?.branch === 'PROJECTS' ? saved.branch : null;
+  });
   const [selectedSubject, setSelectedSubject] = useState<Subject | null>(null);
   const [showInfoModal, setShowInfoModal] = useState(false);
   const [showWhatsAppPopup, setShowWhatsAppPopup] = useState(false);
@@ -327,15 +330,24 @@ const App: React.FC = () => {
     if (updated) setStudentModeration(updated);
   };
 
+  const handleSelectStudentBranch = (branch: StudentBranchChoice) => {
+    setSelectedBranch(branch === 'BANKS' || branch === 'PROJECTS' ? branch : null);
+    if (!studentIdentity) return;
+    const nextIdentity: StudentIdentity = { ...studentIdentity, branch };
+    saveIdentity(nextIdentity);
+    setStudentIdentity(nextIdentity);
+  };
+
   const handleEditStudentIdentity = (nextIdentity: StudentIdentity) => {
     if (!studentIdentity || studentModeration?.isBanned) {
       setShowEditIdentity(false);
       return;
     }
-    if (
-      nextIdentity.name === studentIdentity.name &&
-      nextIdentity.committee === studentIdentity.committee
-    ) {
+    const nameOrCommitteeChanged =
+      nextIdentity.name !== studentIdentity.name ||
+      nextIdentity.committee !== studentIdentity.committee;
+    const branchChanged = (nextIdentity.branch ?? null) !== (studentIdentity.branch ?? null);
+    if (!nameOrCommitteeChanged && !branchChanged) {
       setShowEditIdentity(false);
       return;
     }
@@ -343,7 +355,14 @@ const App: React.FC = () => {
     const prevIdentity = studentIdentity;
     saveIdentity(nextIdentity);
     setStudentIdentity(nextIdentity);
+    if (nextIdentity.branch === 'BANKS' || nextIdentity.branch === 'PROJECTS') {
+      setSelectedBranch(nextIdentity.branch);
+    } else if (nextIdentity.branch === 'OTHER') {
+      setSelectedBranch(null);
+    }
     setShowEditIdentity(false);
+
+    if (!nameOrCommitteeChanged) return;
 
     void updateProfileIdentity(prevIdentity, nextIdentity).then((updatedProf) => {
       setStudentProfile(updatedProf);
@@ -360,13 +379,7 @@ const App: React.FC = () => {
   const [customCount, setCustomCount] = useState<number>(20);
 
   // Admin
-  const [showAdminLogin, setShowAdminLogin] = useState(() => {
-    try {
-      return new URLSearchParams(window.location.search).get('admin') === '1';
-    } catch {
-      return false;
-    }
-  });
+  const [showAdminLogin, setShowAdminLogin] = useState(false);
   const [adminPass, setAdminPass] = useState('');
   const [adminLoginLoading, setAdminLoginLoading] = useState(false);
   const [adminLoginError, setAdminLoginError] = useState<string | null>(null);
@@ -756,7 +769,11 @@ const App: React.FC = () => {
 
   const handleGradeSelect = (grade: Grade) => {
     setSelectedGrade(grade);
-    setSelectedBranch(null);
+    setSelectedBranch(
+      grade === '3' && (studentIdentity?.branch === 'BANKS' || studentIdentity?.branch === 'PROJECTS')
+        ? studentIdentity.branch
+        : null
+    );
     setSelectedSubject(null);
     setImportantOnly(false);
     setStep(AppStep.SUBJECT_SELECTION);
@@ -1290,6 +1307,9 @@ const App: React.FC = () => {
           onSave={(identity) => {
             saveIdentity(identity);
             setStudentIdentity(identity);
+            if (identity.branch === 'BANKS' || identity.branch === 'PROJECTS') {
+              setSelectedBranch(identity.branch);
+            }
           }}
         />
       )}
@@ -1577,6 +1597,8 @@ const App: React.FC = () => {
             onBack={() => setStep(AppStep.GRADE_SELECTION)}
             initialGrade={selectedGrade}
             initialBranch={selectedBranch}
+            studentBranch={studentIdentity?.branch ?? null}
+            onSelectStudentBranch={handleSelectStudentBranch}
           />
         )}
 
@@ -2140,6 +2162,11 @@ const App: React.FC = () => {
         <Suspense fallback={null}>
           <CalendarModal
             events={calendarEvents}
+            initialBranch={
+              studentIdentity?.branch === 'BANKS' || studentIdentity?.branch === 'PROJECTS'
+                ? studentIdentity.branch
+                : selectedBranch
+            }
             onClose={() => setShowCalendarModal(false)}
           />
         </Suspense>

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { StudentIdentity } from '../services/registrationService';
+import { StudentBranchChoice, StudentIdentity } from '../services/registrationService';
 import { normalizeDigits, validateCommittee, validateName } from '../services/studentValidation';
 
 interface StudentIdentityGateProps {
@@ -16,6 +16,7 @@ const StudentIdentityGate: React.FC<StudentIdentityGateProps> = ({
   const isEditMode = Boolean(onCancel && initialIdentity);
   const [name, setName] = useState(initialIdentity?.name || '');
   const [committee, setCommittee] = useState(initialIdentity?.committee || '');
+  const [branch, setBranch] = useState<StudentBranchChoice | null>(initialIdentity?.branch ?? null);
   const [nameError, setNameError] = useState('');
   const [committeeError, setCommitteeError] = useState('');
 
@@ -29,6 +30,7 @@ const StudentIdentityGate: React.FC<StudentIdentityGateProps> = ({
     onSave({
       name: name.trim().replace(/\s+/g, ' '),
       committee: normalizeDigits(committee.trim()),
+      branch,
       id: isEditMode ? initialIdentity?.id ?? null : null,
     });
   };
@@ -125,6 +127,37 @@ const StudentIdentityGate: React.FC<StudentIdentityGateProps> = ({
             ) : (
               <p className="text-[#E8D6D6]/75 text-[11px] font-bold mt-1.5">أرقام فقط</p>
             )}
+          </div>
+
+          <div>
+            <label className="block text-sm font-black text-white mb-2">
+              الشعبة <span className="text-[11px] font-bold text-[#E8D6D6]/65">(للفرقة الثالثة)</span>
+            </label>
+            <div className="grid grid-cols-3 gap-2">
+              {(
+                [
+                  { id: 'BANKS', label: '🏦 شعبة بنوك' },
+                  { id: 'PROJECTS', label: '🏭 مشروعات' },
+                  { id: 'OTHER', label: '📚 صف آخر' },
+                ] as { id: StudentBranchChoice; label: string }[]
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setBranch((prev) => (prev === opt.id ? null : opt.id))}
+                  className={`touch-press px-2 py-2.5 rounded-xl text-[11px] sm:text-xs font-black border transition-all cursor-pointer ${
+                    branch === opt.id
+                      ? 'bg-[#F4F0F0] text-[#8A0A0A] border-white shadow-[0_0_12px_rgba(255,75,75,0.4)]'
+                      : 'bg-[#2A0306]/65 text-[#E8D6D6] border-[#FF4B4B]/25 hover:border-[#FF4B4B]/60'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            <p className="text-[#E8D6D6]/70 text-[11px] font-bold mt-1.5">
+              بتساعدنا نرتبلك الكويزات ومواعيد الكالندر تلقائياً حسب شعبتك
+            </p>
           </div>
 
           <div className="flex items-center gap-2 pt-2">

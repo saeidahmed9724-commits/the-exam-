@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { CalendarEventItem } from '../types';
+import { CalendarEventItem, Grade3Branch } from '../types';
 import {
   CALENDAR_CATEGORY_META,
   formatEventDateAr,
@@ -12,6 +12,7 @@ import {
 interface CalendarModalProps {
   events: CalendarEventItem[];
   onClose: () => void;
+  initialBranch?: Grade3Branch | null;
 }
 
 const WEEKDAYS_AR = ['السبت', 'الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة'];
@@ -22,14 +23,18 @@ function toYYYYMMDD(year: number, monthZeroBased: number, day: number): string {
 
 type CalendarBranchFilter = 'ALL' | 'BANKS' | 'PROJECTS' | 'EXAMS';
 
-const CalendarModal: React.FC<CalendarModalProps> = ({ events, onClose }) => {
+const CalendarModal: React.FC<CalendarModalProps> = ({
+  events,
+  onClose,
+  initialBranch = null,
+}) => {
   const todayStr = getTodayYYYYMMDD();
   const nowDate = new Date();
   const [viewYear, setViewYear] = useState(nowDate.getFullYear());
   const [viewMonth, setViewMonth] = useState(nowDate.getMonth()); // 0..11
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [showAllSchedule, setShowAllSchedule] = useState(false);
-  const [branchFilter, setBranchFilter] = useState<CalendarBranchFilter>('ALL');
+  const [branchFilter, setBranchFilter] = useState<CalendarBranchFilter>(initialBranch || 'ALL');
 
   const filteredEvents = useMemo(() => {
     if (branchFilter === 'ALL') return events;

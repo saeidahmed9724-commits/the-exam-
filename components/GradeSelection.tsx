@@ -294,80 +294,68 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
   return (
     <div className="w-full max-w-4xl mx-auto flex flex-col gap-12 sm:gap-20 py-4 sm:py-8 px-2 pb-safe">
       {/* ====================================================================
-          SECTION 1: HERO (Radial Glow Top-Right + Glossy 3D Crown)
+          SECTION 1: UNBOXED HERO STAGE + SWIPEABLE QUICK LAUNCHER
          ==================================================================== */}
-      <section className="relative rounded-2xl red-glass-panel px-4 py-6 sm:px-8 sm:py-10 text-center overflow-hidden">
-        {/* Top-Right Radial Red Glow */}
+      <section className="relative px-1 sm:px-2 pt-2 pb-4 sm:py-6 text-center">
+        {/* Subtle Single Ambient Glow Behind Brand Logo */}
         <div
-          className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 sm:w-96 sm:h-96 rounded-full blur-[80px] opacity-55"
-          style={{ background: 'radial-gradient(circle, #D90D0D 0%, #6E0508 45%, transparent 72%)' }}
+          className="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 w-72 h-44 sm:w-[460px] sm:h-56 rounded-full blur-[95px] opacity-45"
+          style={{ background: 'radial-gradient(circle, #D90D0D 0%, #6E0508 55%, transparent 75%)' }}
         />
 
-        {/* Glossy 3D Object (subtle ambient depth) */}
-        <div className="pointer-events-none absolute -top-7 -left-7 sm:-top-8 sm:-left-6 w-20 h-20 sm:w-32 sm:h-32 animate-float-slow opacity-75">
-          <Glossy3DObject type="crown" className="w-full h-full -rotate-12" />
-        </div>
-
-        <div className="relative z-10 w-full min-w-0 flex flex-col items-center max-w-3xl mx-auto space-y-4 sm:space-y-6">
-          {/* Personalized Student Welcome Banner */}
+        <div className="relative z-10 w-full min-w-0 flex flex-col items-center max-w-4xl mx-auto space-y-5 sm:space-y-7">
+          {/* Quiet Hairline Student Status Pill */}
           {studentName && (
-            <div className="w-full max-w-xl bg-[#1A0305]/90 border border-[#FF4B4B]/30 rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-[0_8px_24px_rgba(0,0,0,0.45)]">
-              <div className="flex items-center gap-2.5 min-w-0 text-right">
-                <span className="w-9 h-9 rounded-xl bg-[#F4F0F0] text-[#8A0A0A] flex items-center justify-center font-black text-base shrink-0">
-                  👋
+            <div className="inline-flex flex-wrap items-center justify-center gap-2 sm:gap-2.5 bg-[#160305]/90 border border-white/[0.09] rounded-full px-3.5 py-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_8px_24px_rgba(0,0,0,0.45)]">
+              <span className="w-2 h-2 rounded-full bg-[#FF4B4B]" />
+              <span className="text-xs sm:text-sm font-black text-white">{studentName}</span>
+              {studentCommittee && (
+                <span className="text-[11px] font-bold text-[#E8D6D6]/65">
+                  · لجنة #{studentCommittee}
                 </span>
-                <div className="min-w-0">
-                  <p className="text-sm sm:text-base font-black text-white truncate">
-                    أهلاً يا {studentName}
-                  </p>
-                  {studentCommittee && (
-                    <p className="text-[11px] font-bold text-[#E8D6D6]/75">
-                      لجنة #{studentCommittee}
-                    </p>
-                  )}
-                </div>
-              </div>
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                {onEditIdentity && (
-                  <button
-                    type="button"
-                    onClick={onEditIdentity}
-                    className="touch-press px-3 py-1.5 rounded-xl bg-[#0D0102]/85 border border-[#FF4B4B]/30 text-[#F4F0F0] hover:bg-[#D90D0D] text-[11px] sm:text-xs font-black cursor-pointer transition-colors"
-                    title="تعديل الاسم أو رقم اللجنة"
-                  >
-                    ✏️ تعديل البيانات
-                  </button>
-                )}
-                {onOpenProfile && (
-                  <button
-                    type="button"
-                    onClick={onOpenProfile}
-                    className="touch-press px-3 py-1.5 rounded-xl bg-[#F4F0F0] text-[#8A0A0A] hover:bg-white text-[11px] sm:text-xs font-black cursor-pointer shrink-0 shadow-[0_4px_14px_rgba(255,75,75,0.3)]"
-                  >
-                    👤 بروفايلي
-                  </button>
-                )}
-              </div>
+              )}
+              {(onEditIdentity || onOpenProfile) && (
+                <span className="w-px h-3.5 bg-white/15 mx-0.5" />
+              )}
+              {onEditIdentity && (
+                <button
+                  type="button"
+                  onClick={onEditIdentity}
+                  className="text-[11px] font-bold text-[#E8D6D6]/80 hover:text-white cursor-pointer transition-colors px-1.5 py-0.5 rounded-full hover:bg-white/10"
+                >
+                  تعديل
+                </button>
+              )}
+              {onOpenProfile && (
+                <button
+                  type="button"
+                  onClick={onOpenProfile}
+                  className="text-[11px] font-black text-[#FF4B4B] hover:text-white cursor-pointer transition-colors px-2 py-0.5 rounded-full bg-[#D90D0D]/20 hover:bg-[#D90D0D]"
+                >
+                  بروفايلي
+                </button>
+              )}
             </div>
           )}
 
-          {/* Brand Logo Showcase (Preserved cleanly with fixed intrinsic aspect to avoid decode shift) */}
+          {/* Brand Logo (Clean, crisp, stationary — no decorative bounce) */}
           <img
             src="/logo.jpg"
             alt="EXAM COMMUNITY"
-            width={208}
-            height={100}
-            className="h-16 sm:h-24 w-auto min-w-[132px] sm:min-w-[196px] rounded-2xl border border-[#FF4B4B]/30 shadow-[0_12px_32px_rgba(217,13,13,0.4)] animate-float-slow object-contain bg-[#0D0102]"
+            width={220}
+            height={106}
+            className="h-16 sm:h-24 w-auto min-w-[132px] sm:min-w-[196px] rounded-2xl border border-white/15 shadow-[0_18px_45px_rgba(0,0,0,0.65),0_0_32px_rgba(217,13,13,0.28)] object-contain bg-[#0D0102]"
           />
 
-          {/* Atlas-Inspired Horizontal Swipeable Navigation Strip */}
+          {/* Horizontal Swipeable App Launcher */}
           <div className="w-full min-w-0 space-y-3 pt-1">
             <div className="flex items-center justify-between px-1">
               <div className="flex items-center gap-2 text-right">
-                <span className="w-1.5 h-4 rounded-full bg-[#FF4B4B]" />
-                <span className="text-xs sm:text-sm font-black text-white">الوصول السريع</span>
-                <span className="text-[11px] font-bold text-[#E8D6D6]/60 hidden sm:inline">
-                  • اسحب يمين أو شمال
+                <span className="text-xs sm:text-sm font-black text-white tracking-tight">
+                  اختر وجهتك
+                </span>
+                <span className="text-[11px] font-bold text-[#E8D6D6]/55">
+                  · اسحب بالعرض
                 </span>
               </div>
               <div className="flex items-center gap-1.5">
@@ -375,7 +363,7 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
                   type="button"
                   onClick={() => nudgeCarousel('prev')}
                   aria-label="التمرير لليمين"
-                  className="touch-press w-8 h-8 rounded-full bg-[#1A0305] hover:bg-[#D90D0D] border border-white/15 hover:border-[#FF4B4B] text-white text-xs font-black flex items-center justify-center cursor-pointer transition-colors"
+                  className="touch-press w-8 h-8 rounded-full bg-[#170406] hover:bg-[#2A0509] border border-white/10 hover:border-white/25 text-[#E8D6D6] hover:text-white text-xs font-black flex items-center justify-center cursor-pointer transition-colors"
                 >
                   →
                 </button>
@@ -383,7 +371,7 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
                   type="button"
                   onClick={() => nudgeCarousel('next')}
                   aria-label="التمرير لليسار"
-                  className="touch-press w-8 h-8 rounded-full bg-[#1A0305] hover:bg-[#D90D0D] border border-white/15 hover:border-[#FF4B4B] text-white text-xs font-black flex items-center justify-center cursor-pointer transition-colors"
+                  className="touch-press w-8 h-8 rounded-full bg-[#170406] hover:bg-[#2A0509] border border-white/10 hover:border-white/25 text-[#E8D6D6] hover:text-white text-xs font-black flex items-center justify-center cursor-pointer transition-colors"
                 >
                   ←
                 </button>
@@ -398,15 +386,11 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
                 onMouseMove={handleMouseMove}
                 onMouseUp={handleMouseUpOrLeave}
                 onMouseLeave={handleMouseUpOrLeave}
-                className="flex flex-row items-stretch gap-3 overflow-x-auto snap-x snap-mandatory scroll-smooth no-scrollbar overscroll-x-contain px-1 py-1.5 select-none cursor-grab active:cursor-grabbing"
+                className="flex flex-row items-stretch gap-3 sm:gap-3.5 overflow-x-auto snap-x snap-mandatory scroll-smooth no-scrollbar overscroll-x-contain px-1 py-2 select-none cursor-grab active:cursor-grabbing sm:[mask-image:linear-gradient(to_left,transparent,black_18px,black_calc(100%-18px),transparent)]"
                 dir="rtl"
               >
                 {quickActions.map((item) => {
-                  const badgeStyle =
-                    item.badgeTone === 'success'
-                      ? 'bg-emerald-950/90 border-emerald-400/45 text-emerald-200'
-                      : 'bg-[#D90D0D]/25 border-[#FF4B4B]/45 text-[#FFD6D6]';
-
+                  const isFeatured = Boolean(item.featured);
                   return (
                     <button
                       key={item.id}
@@ -418,19 +402,19 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
                         }
                         item.onClick();
                       }}
-                      className={`group touch-press snap-start shrink-0 w-[144px] sm:w-[158px] rounded-2xl p-4 flex flex-col justify-between gap-3.5 text-right border transition-all duration-200 cursor-pointer ${
-                        item.featured
-                          ? 'bg-gradient-to-br from-[#3A0509] via-[#220306] to-[#130203] border-[#FF4B4B]/60 shadow-[0_10px_28px_rgba(217,13,13,0.32)] hover:border-white hover:-translate-y-0.5'
-                          : 'bg-[#170305]/95 border-white/12 hover:bg-[#260408] hover:border-[#FF4B4B]/55 hover:-translate-y-0.5 shadow-[0_6px_18px_rgba(0,0,0,0.45)]'
+                      className={`group touch-press snap-start shrink-0 w-[148px] sm:w-[162px] min-h-[126px] sm:min-h-[136px] rounded-[20px] p-4 flex flex-col justify-between gap-4 text-right border transition-all duration-200 cursor-pointer ${
+                        isFeatured
+                          ? 'bg-[#F4F0F0] text-[#8A0A0A] border-white shadow-[0_14px_34px_rgba(217,13,13,0.38)] hover:bg-white hover:-translate-y-0.5'
+                          : 'bg-[#170406]/95 text-white border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_10px_26px_rgba(0,0,0,0.48)] hover:bg-[#220508] hover:border-[#FF4B4B]/40 hover:-translate-y-0.5'
                       }`}
                     >
-                      {/* Top row: Icon container + optional semantic pill badge */}
+                      {/* Top row: Unified crisp SVG icon + restrained badge */}
                       <div className="flex items-start justify-between gap-2 w-full">
                         <span
-                          className={`w-11 h-11 rounded-xl flex items-center justify-center transition-colors shrink-0 ${
-                            item.featured
-                              ? 'bg-[#F4F0F0] text-[#8A0A0A] shadow-[0_4px_14px_rgba(255,75,75,0.45)]'
-                              : 'bg-[#2A0306] border border-[#FF4B4B]/30 text-[#FF4B4B] group-hover:bg-[#F4F0F0] group-hover:text-[#8A0A0A] group-hover:border-transparent'
+                          className={`w-11 h-11 rounded-2xl flex items-center justify-center transition-colors shrink-0 ${
+                            isFeatured
+                              ? 'bg-[#8A0A0A] text-white shadow-[0_6px_16px_rgba(138,10,10,0.3)]'
+                              : 'bg-[#260609] text-[#FF4B4B] border border-[#FF4B4B]/20 group-hover:bg-[#D90D0D] group-hover:text-white group-hover:border-transparent'
                           }`}
                         >
                           {item.icon}
@@ -438,24 +422,40 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
 
                         {item.badge !== undefined && item.badge !== null && (
                           <span
-                            className={`px-2 py-0.5 rounded-full border text-[10px] font-black leading-tight ${badgeStyle}`}
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-black leading-tight ${
+                              isFeatured
+                                ? 'bg-[#8A0A0A]/12 text-[#8A0A0A]'
+                                : 'bg-white/[0.07] text-[#E8D6D6]/85 border border-white/[0.08]'
+                            }`}
                           >
                             {item.badge}
                           </span>
                         )}
                       </div>
 
-                      {/* Bottom row: Clean 8pt typography rhythm + action chevron */}
+                      {/* Bottom row: Clear typographic hierarchy */}
                       <div className="space-y-0.5 w-full">
                         <div className="flex items-center justify-between gap-1">
-                          <span className="text-sm sm:text-[15px] font-black text-white truncate">
+                          <span
+                            className={`text-sm sm:text-[15px] font-black truncate ${
+                              isFeatured ? 'text-[#8A0A0A]' : 'text-white'
+                            }`}
+                          >
                             {item.label}
                           </span>
-                          <span className="text-xs font-black text-[#E8D6D6]/50 group-hover:text-white group-hover:-translate-x-0.5 transition-all">
+                          <span
+                            className={`text-xs font-black transition-transform group-hover:-translate-x-0.5 ${
+                              isFeatured ? 'text-[#8A0A0A]/70' : 'text-[#E8D6D6]/40 group-hover:text-white'
+                            }`}
+                          >
                             ←
                           </span>
                         </div>
-                        <p className="text-[11px] font-bold text-[#E8D6D6]/70 truncate">
+                        <p
+                          className={`text-[11px] font-bold truncate ${
+                            isFeatured ? 'text-[#8A0A0A]/75' : 'text-[#E8D6D6]/60'
+                          }`}
+                        >
                           {item.sublabel}
                         </p>
                       </div>
@@ -465,7 +465,7 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
               </div>
             </div>
 
-            {/* Clean Pagination Dots Indicator */}
+            {/* Restrained Pagination Indicator */}
             <div className="flex items-center justify-center gap-1.5 pt-0.5" aria-hidden="true">
               {[0, 1, 2].map((dotIdx) => {
                 const activeIdx = scrollProgress < 0.33 ? 0 : scrollProgress < 0.72 ? 1 : 2;
@@ -473,8 +473,8 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
                 return (
                   <span
                     key={dotIdx}
-                    className={`h-1.5 rounded-full transition-all duration-200 ${
-                      isActive ? 'w-6 bg-[#FF4B4B] shadow-[0_0_8px_#FF4B4B]' : 'w-1.5 bg-[#E8D6D6]/25'
+                    className={`h-1 rounded-full transition-all duration-200 ${
+                      isActive ? 'w-6 bg-[#FF4B4B]' : 'w-1.5 bg-white/20'
                     }`}
                   />
                 );

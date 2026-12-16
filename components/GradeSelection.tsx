@@ -25,10 +25,81 @@ interface QuickIconAction {
   id: string;
   label: string;
   sublabel: string;
-  icon: string;
-  highlight?: boolean;
+  badge?: string | number | null;
+  badgeTone?: 'brand' | 'success' | 'neutral';
+  icon: React.ReactNode;
+  featured?: boolean;
   onClick: () => void;
 }
+
+const QuickSvgIcon: React.FC<{ name: 'exam' | 'quiz' | 'calendar' | 'challenge' | 'profile' | 'info' }> = ({
+  name,
+}) => {
+  const props = {
+    xmlns: 'http://www.w3.org/2000/svg',
+    width: 22,
+    height: 22,
+    viewBox: '0 0 24 24',
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: 2,
+    strokeLinecap: 'round' as const,
+    strokeLinejoin: 'round' as const,
+  };
+  switch (name) {
+    case 'exam':
+      return (
+        <svg {...props}>
+          <circle cx="12" cy="12" r="9" />
+          <path d="m9 12 2 2 4-4" />
+        </svg>
+      );
+    case 'quiz':
+      return (
+        <svg {...props}>
+          <rect width="8" height="4" x="8" y="2" rx="1" ry="1" />
+          <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+          <path d="m9 14 2 2 4-4" />
+        </svg>
+      );
+    case 'calendar':
+      return (
+        <svg {...props}>
+          <rect width="18" height="18" x="3" y="4" rx="2" ry="2" />
+          <line x1="16" x2="16" y1="2" y2="6" />
+          <line x1="8" x2="8" y1="2" y2="6" />
+          <line x1="3" x2="21" y1="10" y2="10" />
+          <path d="M8 14h.01M12 14h.01M16 14h.01" />
+        </svg>
+      );
+    case 'challenge':
+      return (
+        <svg {...props}>
+          <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+          <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+          <path d="M4 22h16" />
+          <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
+          <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
+          <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+        </svg>
+      );
+    case 'profile':
+      return (
+        <svg {...props}>
+          <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+          <circle cx="12" cy="7" r="4" />
+        </svg>
+      );
+    case 'info':
+      return (
+        <svg {...props}>
+          <circle cx="12" cy="12" r="10" />
+          <path d="M12 16v-4" />
+          <path d="M12 8h.01" />
+        </svg>
+      );
+  }
+};
 
 const SparkleBullet: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <li className="flex items-start gap-3 text-right">
@@ -95,9 +166,11 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
     {
       id: 'exam',
       label: 'الامتحان',
-      sublabel: `+${totalBankCount || 700} سؤال`,
-      icon: '🎯',
-      highlight: true,
+      sublabel: 'ابدأ الاختبار الآن',
+      badge: `+${totalBankCount || 700}`,
+      badgeTone: 'brand',
+      icon: <QuickSvgIcon name="exam" />,
+      featured: true,
       onClick: handleUniversalStart,
     },
     ...(onOpenQuizAnswers
@@ -105,8 +178,10 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
           {
             id: 'quizzes',
             label: 'الكويزات',
-            sublabel: quizzesCount > 0 ? `${quizzesCount} كويز` : 'إجابات فورية',
-            icon: '📝',
+            sublabel: 'إجابات سريعة',
+            badge: quizzesCount > 0 ? quizzesCount : null,
+            badgeTone: 'success' as const,
+            icon: <QuickSvgIcon name="quiz" />,
             onClick: onOpenQuizAnswers,
           },
         ]
@@ -116,8 +191,10 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
           {
             id: 'calendar',
             label: 'الكالندر',
-            sublabel: upcomingEventsCount > 0 ? `${upcomingEventsCount} حدث قادم` : 'جدول المواعيد',
-            icon: '📅',
+            sublabel: 'جدول المواعيد',
+            badge: upcomingEventsCount > 0 ? upcomingEventsCount : null,
+            badgeTone: 'brand' as const,
+            icon: <QuickSvgIcon name="calendar" />,
             onClick: onOpenCalendar,
           },
         ]
@@ -127,8 +204,10 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
           {
             id: 'challenge',
             label: 'التحدي',
-            sublabel: 'نافس أصحابك',
-            icon: '⚔️',
+            sublabel: 'مواجهة مباشرة',
+            badge: 'مباشر',
+            badgeTone: 'success' as const,
+            icon: <QuickSvgIcon name="challenge" />,
             onClick: onOpenChallenge,
           },
         ]
@@ -138,8 +217,8 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
           {
             id: 'profile',
             label: 'بروفايلي',
-            sublabel: 'إحصائياتك',
-            icon: '👤',
+            sublabel: 'الدرجات والأداء',
+            icon: <QuickSvgIcon name="profile" />,
             onClick: onOpenProfile,
           },
         ]
@@ -149,8 +228,8 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
           {
             id: 'info',
             label: 'عن المنصة',
-            sublabel: 'دليل سريع',
-            icon: 'ℹ️',
+            sublabel: 'دليل الاستخدام',
+            icon: <QuickSvgIcon name="info" />,
             onClick: onOpenInfo,
           },
         ]
@@ -173,7 +252,7 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
     const el = carouselRef.current;
     if (!el) return;
     // In RTL containers, scrolling left moves forward (negative in Chromium/Safari)
-    const step = 180;
+    const step = Math.max(220, Math.round(el.clientWidth * 0.65));
     el.scrollBy({
       left: direction === 'next' ? -step : step,
       behavior: 'smooth',
@@ -217,25 +296,22 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
       {/* ====================================================================
           SECTION 1: HERO (Radial Glow Top-Right + Glossy 3D Crown)
          ==================================================================== */}
-      <section className="relative rounded-2xl red-glass-panel holo-border px-5 py-10 sm:px-10 sm:py-14 text-center overflow-hidden animate-pop-spring">
+      <section className="relative rounded-2xl red-glass-panel px-4 py-6 sm:px-8 sm:py-10 text-center overflow-hidden">
         {/* Top-Right Radial Red Glow */}
         <div
-          className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 sm:w-96 sm:h-96 rounded-full blur-[80px] opacity-60"
+          className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 sm:w-96 sm:h-96 rounded-full blur-[80px] opacity-55"
           style={{ background: 'radial-gradient(circle, #D90D0D 0%, #6E0508 45%, transparent 72%)' }}
         />
 
-        {/* Glossy 3D Object (1 main object + depth blurred accent) */}
-        <div className="pointer-events-none absolute -top-7 -left-7 sm:-top-8 sm:-left-6 w-24 h-24 sm:w-36 sm:h-36 animate-float-slow">
+        {/* Glossy 3D Object (subtle ambient depth) */}
+        <div className="pointer-events-none absolute -top-7 -left-7 sm:-top-8 sm:-left-6 w-20 h-20 sm:w-32 sm:h-32 animate-float-slow opacity-75">
           <Glossy3DObject type="crown" className="w-full h-full -rotate-12" />
         </div>
-        <div className="pointer-events-none hidden sm:block absolute -bottom-10 -right-10 w-32 h-32 animate-float-reverse">
-          <Glossy3DObject type="star" blurred className="w-full h-full rotate-12" />
-        </div>
 
-        <div className="relative z-10 flex flex-col items-center max-w-3xl mx-auto space-y-5 sm:space-y-6">
+        <div className="relative z-10 w-full min-w-0 flex flex-col items-center max-w-3xl mx-auto space-y-4 sm:space-y-6">
           {/* Personalized Student Welcome Banner */}
           {studentName && (
-            <div className="w-full max-w-xl bg-[#2A0306]/85 border border-[#FF4B4B]/40 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2.5 shadow-[0_0_24px_rgba(217,13,13,0.3)]">
+            <div className="w-full max-w-xl bg-[#1A0305]/90 border border-[#FF4B4B]/30 rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-[0_8px_24px_rgba(0,0,0,0.45)]">
               <div className="flex items-center gap-2.5 min-w-0 text-right">
                 <span className="w-9 h-9 rounded-xl bg-[#F4F0F0] text-[#8A0A0A] flex items-center justify-center font-black text-base shrink-0">
                   👋
@@ -245,8 +321,8 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
                     أهلاً يا {studentName}
                   </p>
                   {studentCommittee && (
-                    <p className="text-[11px] font-bold text-[#E8D6D6]/80">
-                      لجنة #{studentCommittee} • جاهز للتحدي؟
+                    <p className="text-[11px] font-bold text-[#E8D6D6]/75">
+                      لجنة #{studentCommittee}
                     </p>
                   )}
                 </div>
@@ -256,7 +332,7 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
                   <button
                     type="button"
                     onClick={onEditIdentity}
-                    className="touch-press px-3 py-2 rounded-xl bg-[#0D0102]/80 border border-[#FF4B4B]/35 text-[#F4F0F0] hover:bg-[#D90D0D] text-xs font-black cursor-pointer transition-colors"
+                    className="touch-press px-3 py-1.5 rounded-xl bg-[#0D0102]/85 border border-[#FF4B4B]/30 text-[#F4F0F0] hover:bg-[#D90D0D] text-[11px] sm:text-xs font-black cursor-pointer transition-colors"
                     title="تعديل الاسم أو رقم اللجنة"
                   >
                     ✏️ تعديل البيانات
@@ -266,35 +342,40 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
                   <button
                     type="button"
                     onClick={onOpenProfile}
-                    className="touch-press px-3.5 py-2 rounded-xl bg-[#F4F0F0] text-[#8A0A0A] hover:bg-white text-xs font-black cursor-pointer shrink-0 shadow-[0_0_14px_rgba(255,75,75,0.4)]"
+                    className="touch-press px-3 py-1.5 rounded-xl bg-[#F4F0F0] text-[#8A0A0A] hover:bg-white text-[11px] sm:text-xs font-black cursor-pointer shrink-0 shadow-[0_4px_14px_rgba(255,75,75,0.3)]"
                   >
-                    👤 بروفايلي وإحصائياتي
+                    👤 بروفايلي
                   </button>
                 )}
               </div>
             </div>
           )}
 
-          {/* Brand Logo Showcase */}
+          {/* Brand Logo Showcase (Preserved cleanly with fixed intrinsic aspect to avoid decode shift) */}
           <img
             src="/logo.jpg"
             alt="EXAM COMMUNITY"
-            className="h-16 sm:h-24 w-auto rounded-2xl border border-[#FF4B4B]/30 shadow-[0_0_28px_rgba(217,13,13,0.45)] animate-float-slow"
+            width={208}
+            height={100}
+            className="h-16 sm:h-24 w-auto min-w-[132px] sm:min-w-[196px] rounded-2xl border border-[#FF4B4B]/30 shadow-[0_12px_32px_rgba(217,13,13,0.4)] animate-float-slow object-contain bg-[#0D0102]"
           />
 
-          {/* Horizontal Swipeable Quick-Access Icon Carousel */}
-          <div className="w-full space-y-2.5 pt-1">
-            <div className="flex items-center justify-between px-2">
-              <span className="text-[11px] sm:text-xs font-black text-[#E8D6D6]/80 flex items-center gap-1.5">
-                <span className="text-[#FF4B4B]">⇄</span>
-                <span>اسحب بالعرض للوصول السريع</span>
-              </span>
+          {/* Atlas-Inspired Horizontal Swipeable Navigation Strip */}
+          <div className="w-full min-w-0 space-y-3 pt-1">
+            <div className="flex items-center justify-between px-1">
+              <div className="flex items-center gap-2 text-right">
+                <span className="w-1.5 h-4 rounded-full bg-[#FF4B4B]" />
+                <span className="text-xs sm:text-sm font-black text-white">الوصول السريع</span>
+                <span className="text-[11px] font-bold text-[#E8D6D6]/60 hidden sm:inline">
+                  • اسحب يمين أو شمال
+                </span>
+              </div>
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => nudgeCarousel('prev')}
                   aria-label="التمرير لليمين"
-                  className="w-7 h-7 rounded-xl bg-[#2A0306]/90 hover:bg-[#D90D0D] border border-[#FF4B4B]/35 text-white text-xs font-black flex items-center justify-center cursor-pointer transition-colors"
+                  className="touch-press w-8 h-8 rounded-full bg-[#1A0305] hover:bg-[#D90D0D] border border-white/15 hover:border-[#FF4B4B] text-white text-xs font-black flex items-center justify-center cursor-pointer transition-colors"
                 >
                   →
                 </button>
@@ -302,70 +383,102 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
                   type="button"
                   onClick={() => nudgeCarousel('next')}
                   aria-label="التمرير لليسار"
-                  className="w-7 h-7 rounded-xl bg-[#2A0306]/90 hover:bg-[#D90D0D] border border-[#FF4B4B]/35 text-white text-xs font-black flex items-center justify-center cursor-pointer transition-colors"
+                  className="touch-press w-8 h-8 rounded-full bg-[#1A0305] hover:bg-[#D90D0D] border border-white/15 hover:border-[#FF4B4B] text-white text-xs font-black flex items-center justify-center cursor-pointer transition-colors"
                 >
                   ←
                 </button>
               </div>
             </div>
 
-            <div
-              ref={carouselRef}
-              onScroll={updateScrollProgress}
-              onMouseDown={handleMouseDown}
-              onMouseMove={handleMouseMove}
-              onMouseUp={handleMouseUpOrLeave}
-              onMouseLeave={handleMouseUpOrLeave}
-              className="flex flex-row items-stretch gap-3 sm:gap-3.5 overflow-x-auto snap-x snap-mandatory scroll-smooth no-scrollbar overscroll-x-contain px-2 py-2 select-none cursor-grab active:cursor-grabbing"
-              dir="rtl"
-            >
-              {quickActions.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    if (dragStateRef.current.moved) {
-                      dragStateRef.current.moved = false;
-                      return;
-                    }
-                    item.onClick();
-                  }}
-                  className={`touch-press snap-center shrink-0 w-[124px] sm:w-[144px] rounded-2xl p-3.5 sm:p-4 flex flex-col items-center justify-center gap-2.5 text-center border transition-all cursor-pointer ${
-                    item.highlight
-                      ? 'bg-[#2A0306]/95 border-[#FF4B4B]/70 shadow-[0_0_24px_rgba(217,13,13,0.4)] hover:border-white'
-                      : 'bg-[#170305]/90 border-[#FF4B4B]/25 hover:border-[#FF4B4B]/65 hover:bg-[#2A0306]/85'
-                  }`}
-                >
-                  <span
-                    className={`w-14 h-14 sm:w-16 sm:h-16 rounded-2xl flex items-center justify-center text-2xl sm:text-3xl transition-transform ${
-                      item.highlight
-                        ? 'bg-[#F4F0F0] text-[#8A0A0A] shadow-[0_0_20px_rgba(255,75,75,0.55)]'
-                        : 'bg-[#F4F0F0]/95 text-[#8A0A0A] shadow-[0_6px_16px_rgba(217,13,13,0.3)]'
-                    }`}
-                  >
-                    {item.icon}
-                  </span>
-                  <div className="space-y-0.5 w-full">
-                    <div className="text-sm sm:text-base font-black text-white truncate">
-                      {item.label}
-                    </div>
-                    <div className="text-[10px] sm:text-[11px] font-bold text-[#E8D6D6]/75 truncate">
-                      {item.sublabel}
-                    </div>
-                  </div>
-                </button>
-              ))}
+            <div className="relative w-full min-w-0">
+              <div
+                ref={carouselRef}
+                onScroll={updateScrollProgress}
+                onMouseDown={handleMouseDown}
+                onMouseMove={handleMouseMove}
+                onMouseUp={handleMouseUpOrLeave}
+                onMouseLeave={handleMouseUpOrLeave}
+                className="flex flex-row items-stretch gap-3 overflow-x-auto snap-x snap-mandatory scroll-smooth no-scrollbar overscroll-x-contain px-1 py-1.5 select-none cursor-grab active:cursor-grabbing"
+                dir="rtl"
+              >
+                {quickActions.map((item) => {
+                  const badgeStyle =
+                    item.badgeTone === 'success'
+                      ? 'bg-emerald-950/90 border-emerald-400/45 text-emerald-200'
+                      : 'bg-[#D90D0D]/25 border-[#FF4B4B]/45 text-[#FFD6D6]';
+
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        if (dragStateRef.current.moved) {
+                          dragStateRef.current.moved = false;
+                          return;
+                        }
+                        item.onClick();
+                      }}
+                      className={`group touch-press snap-start shrink-0 w-[144px] sm:w-[158px] rounded-2xl p-4 flex flex-col justify-between gap-3.5 text-right border transition-all duration-200 cursor-pointer ${
+                        item.featured
+                          ? 'bg-gradient-to-br from-[#3A0509] via-[#220306] to-[#130203] border-[#FF4B4B]/60 shadow-[0_10px_28px_rgba(217,13,13,0.32)] hover:border-white hover:-translate-y-0.5'
+                          : 'bg-[#170305]/95 border-white/12 hover:bg-[#260408] hover:border-[#FF4B4B]/55 hover:-translate-y-0.5 shadow-[0_6px_18px_rgba(0,0,0,0.45)]'
+                      }`}
+                    >
+                      {/* Top row: Icon container + optional semantic pill badge */}
+                      <div className="flex items-start justify-between gap-2 w-full">
+                        <span
+                          className={`w-11 h-11 rounded-xl flex items-center justify-center transition-colors shrink-0 ${
+                            item.featured
+                              ? 'bg-[#F4F0F0] text-[#8A0A0A] shadow-[0_4px_14px_rgba(255,75,75,0.45)]'
+                              : 'bg-[#2A0306] border border-[#FF4B4B]/30 text-[#FF4B4B] group-hover:bg-[#F4F0F0] group-hover:text-[#8A0A0A] group-hover:border-transparent'
+                          }`}
+                        >
+                          {item.icon}
+                        </span>
+
+                        {item.badge !== undefined && item.badge !== null && (
+                          <span
+                            className={`px-2 py-0.5 rounded-full border text-[10px] font-black leading-tight ${badgeStyle}`}
+                          >
+                            {item.badge}
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Bottom row: Clean 8pt typography rhythm + action chevron */}
+                      <div className="space-y-0.5 w-full">
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-sm sm:text-[15px] font-black text-white truncate">
+                            {item.label}
+                          </span>
+                          <span className="text-xs font-black text-[#E8D6D6]/50 group-hover:text-white group-hover:-translate-x-0.5 transition-all">
+                            ←
+                          </span>
+                        </div>
+                        <p className="text-[11px] font-bold text-[#E8D6D6]/70 truncate">
+                          {item.sublabel}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
-            {/* Horizontal Swipe Progress Bar */}
-            <div className="relative w-28 sm:w-36 h-1.5 mx-auto rounded-full bg-[#2A0306] overflow-hidden border border-[#FF4B4B]/20">
-              <div
-                className="absolute top-0 bottom-0 rounded-full bg-gradient-to-l from-[#FF4B4B] to-[#D90D0D] transition-all duration-150"
-                style={{
-                  width: '42%',
-                  right: `${Math.round(scrollProgress * 58)}%`,
-                }}
-              />
+            {/* Clean Pagination Dots Indicator */}
+            <div className="flex items-center justify-center gap-1.5 pt-0.5" aria-hidden="true">
+              {[0, 1, 2].map((dotIdx) => {
+                const activeIdx = scrollProgress < 0.33 ? 0 : scrollProgress < 0.72 ? 1 : 2;
+                const isActive = dotIdx === activeIdx;
+                return (
+                  <span
+                    key={dotIdx}
+                    className={`h-1.5 rounded-full transition-all duration-200 ${
+                      isActive ? 'w-6 bg-[#FF4B4B] shadow-[0_0_8px_#FF4B4B]' : 'w-1.5 bg-[#E8D6D6]/25'
+                    }`}
+                  />
+                );
+              })}
             </div>
           </div>
         </div>

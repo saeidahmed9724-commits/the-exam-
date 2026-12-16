@@ -56,7 +56,7 @@ function page(isIOS: boolean): string {
       <div class="step"><b>١</b> افتح الموقع في <b>Safari</b> (مش من جوه متصفح تاني).</div>
       <div class="step"><b>٢</b> اضغط زر المشاركة ${SHARE_ICON} تحت في الشريط.</div>
       <div class="step"><b>٣</b> اختار <b>«إضافة إلى الشاشة الرئيسية»</b> ثم <b>«إضافة»</b>.</div>
-      <div class="step"><b>٤</b> افتح التطبيق من الأيقونة، وهتلاقي في أول شاشة خانة كود الدخول.</div>
+      <div class="step"><b>٤</b> افتح التطبيق من الأيقونة على الشاشة الرئيسية، وهيفتح على المحتوى على طول.</div>
     </div>
     <div class="switch">على أندرويد؟ <a href="/?android=1">تحميل ملف التطبيق</a></div>`;
 
@@ -68,7 +68,7 @@ function page(isIOS: boolean): string {
 <meta name="theme-color" content="#0D0102" />
 <meta name="robots" content="noindex" />
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-<link rel="manifest" href="/manifest.webmanifest" />
+<link rel="manifest" href="/api/manifest" />
 <title>EXAM COMMUNITY — التطبيق</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -121,35 +121,8 @@ function page(isIOS: boolean): string {
   .share { vertical-align: -5px; margin: 0 2px; }
   .switch { margin-top: 16px; font-size: 12.5px; color: rgba(245, 237, 237, 0.45); }
   .switch a { color: #FF8A8A; text-decoration: none; border-bottom: 1px dotted rgba(255, 138, 138, 0.4); }
-  .code-box { margin-top: 18px; padding-top: 16px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
-  .code-title { font-size: 13.5px; font-weight: 800; color: rgba(245, 237, 237, 0.85); }
-  .code-hint { margin-top: 5px; font-size: 12px; line-height: 1.7; color: rgba(245, 237, 237, 0.5); }
-  .code-out {
-    display: none; margin: 12px 0 4px; padding: 14px; border-radius: 14px;
-    background: rgba(255, 75, 75, 0.12); border: 1px dashed rgba(255, 75, 75, 0.45);
-    font: 900 26px/1.2 "Inter", ui-monospace, monospace; letter-spacing: 4px; color: #FFD3D3;
-  }
-  .row { display: flex; gap: 8px; margin-top: 12px; }
-  input.code {
-    flex: 1; min-width: 0; padding: 12px 14px; border-radius: 13px;
-    border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(0, 0, 0, 0.35);
-    color: #fff; font: 800 16px/1 "Inter", ui-monospace, monospace; letter-spacing: 2px;
-    text-align: center; text-transform: uppercase;
-  }
-  button {
-    padding: 12px 16px; border-radius: 13px; border: 1px solid rgba(255, 75, 75, 0.5);
-    background: rgba(255, 75, 75, 0.16); color: #fff; font: 800 13.5px/1 "Cairo", system-ui, sans-serif;
-    cursor: pointer;
-  }
-  button.ghost { background: transparent; }
-  .msg { margin-top: 10px; font-size: 12.5px; min-height: 16px; color: #FF9C9C; }
   .foot { margin-top: 20px; font-size: 12px; color: rgba(245, 237, 237, 0.38); }
   .foot a { color: rgba(245, 237, 237, 0.5); text-decoration: none; border-bottom: 1px dotted rgba(245, 237, 237, 0.25); }
-  body.standalone .panel, body.standalone .switch, body.standalone .dl, body.standalone .meta, body.standalone ol { display: none; }
-  body.standalone .code-box { border-top: 0; padding-top: 0; }
-  body.standalone .code-title { font-size: 15px; }
-  body.standalone .code-hint { font-size: 13px; }
-  .ios-only { display: ${isIOS ? 'block' : 'none'}; }
 </style>
 </head>
 <body>
@@ -157,61 +130,8 @@ function page(isIOS: boolean): string {
     <img class="logo" src="/icon-192.png" alt="EXAM COMMUNITY" />
     <h1>الموقع بقى تطبيق</h1>
     ${isIOS ? iosBody : androidBody}
-
-    <div class="code-box">
-      <div class="code-title">التطبيق متثبت عندك؟</div>
-      <div class="code-hint">هات كود الدخول من هنا، وبعدين اكتبه في أول شاشة جوه التطبيق.</div>
-      <button class="ghost" id="getCode" type="button">هات كود الدخول</button>
-      <div class="code-out" id="codeOut"></div>
-      <div class="row">
-        <input class="code" id="codeIn" inputmode="text" autocomplete="off" spellcheck="false" placeholder="الكود" maxlength="12" aria-label="كود الدخول" />
-        <button id="useCode" type="button">دخول</button>
-      </div>
-      <div class="msg" id="msg"></div>
-    </div>
-
     <div class="foot">لو انت المسؤول: <a href="/?admin=1">دخول لوحة الإدارة</a></div>
   </main>
-<script>
-(function () {
-  var standalone = (window.navigator.standalone === true) || window.matchMedia('(display-mode: standalone)').matches;
-  if (standalone) document.body.classList.add('standalone');
-
-  var out = document.getElementById('codeOut');
-  var msg = document.getElementById('msg');
-  var input = document.getElementById('codeIn');
-
-  document.getElementById('getCode').addEventListener('click', function () {
-    msg.textContent = '';
-    fetch('/api/pwa-unlock?action=issue', { cache: 'no-store' })
-      .then(function (r) { return r.json(); })
-      .then(function (d) {
-        if (!d || !d.code) { msg.textContent = 'تعذر إصدار الكود، جرّب تاني.'; return; }
-        out.style.display = 'block';
-        out.textContent = d.code;
-        msg.textContent = 'الكود صالح حوالي ١٠ دقايق. افتح التطبيق واكتبه هناك.';
-      })
-      .catch(function () { msg.textContent = 'مشكلة في الاتصال، جرّب تاني.'; });
-  });
-
-  document.getElementById('useCode').addEventListener('click', function () {
-    var code = (input.value || '').replace(/[^0-9a-fA-F]/g, '');
-    if (code.length !== 8) { msg.textContent = 'الكود ٨ حروف/أرقام.'; return; }
-    msg.textContent = '';
-    fetch('/api/pwa-unlock?action=redeem&code=' + encodeURIComponent(code), { cache: 'no-store' })
-      .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
-      .then(function (res) {
-        if (res.ok && res.d && res.d.ok) { window.location.replace('/'); return; }
-        msg.textContent = 'الكود غلط أو انتهت صلاحيته. هات كود جديد.';
-      })
-      .catch(function () { msg.textContent = 'مشكلة في الاتصال، جرّب تاني.'; });
-  });
-
-  if (standalone) {
-    try { input.focus(); } catch (e) {}
-  }
-})();
-</script>
 </body>
 </html>`;
 }

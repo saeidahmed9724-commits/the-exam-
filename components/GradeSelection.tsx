@@ -101,17 +101,6 @@ const QuickSvgIcon: React.FC<{ name: 'exam' | 'quiz' | 'calendar' | 'challenge' 
   }
 };
 
-const SparkleBullet: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <li className="flex items-start gap-3 text-right">
-    <span className="text-white text-base sm:text-lg leading-none mt-1 shrink-0 drop-shadow-[0_0_8px_rgba(255,75,75,0.85)]">
-      ✦
-    </span>
-    <span className="text-sm sm:text-base text-[#E8D6D6] font-medium leading-relaxed">
-      {children}
-    </span>
-  </li>
-);
-
 const GradeSelection: React.FC<GradeSelectionProps> = ({
   onSelect,
   availableGrades,
@@ -145,7 +134,7 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
   const enabledGrades = gradeItems.filter((g) => g.enabled);
   const singleEnabledGrade = enabledGrades.length === 1 ? enabledGrades[0] : null;
   const primaryAvailableGrade = enabledGrades[0]?.grade || availableGrades[0] || '2';
-  const { about, gradesSection } = siteSettings;
+  const { gradesSection } = siteSettings;
 
   const scrollToGrades = () => {
     const el = document.getElementById('grade-cards-section');
@@ -292,7 +281,7 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
   })();
 
   return (
-    <div className="w-full max-w-4xl mx-auto flex flex-col gap-12 sm:gap-20 py-4 sm:py-8 px-2 pb-safe">
+    <div className="w-full max-w-4xl mx-auto flex flex-col gap-8 sm:gap-12 py-4 sm:py-8 px-2 pb-safe">
       {/* ====================================================================
           SECTION 1: UNBOXED HERO STAGE + SWIPEABLE QUICK LAUNCHER
          ==================================================================== */}
@@ -485,41 +474,7 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
       </section>
 
       {/* ====================================================================
-          SECTION 2: ABOUT (Alternating Glow Top-Left + Glossy 3D Shield)
-         ==================================================================== */}
-      <section className="relative rounded-2xl red-glass-panel px-5 py-9 sm:px-10 sm:py-12 overflow-hidden animate-pop-spring" style={{ animationDelay: '80ms' }}>
-        {/* Alternating Top-Left Radial Red Glow */}
-        <div
-          className="pointer-events-none absolute -top-24 -left-24 w-72 h-72 sm:w-96 sm:h-96 rounded-full blur-[85px] opacity-55"
-          style={{ background: 'radial-gradient(circle, #D90D0D 0%, #2A0306 55%, transparent 75%)' }}
-        />
-
-        {/* Glossy 3D Shield partly off-screen */}
-        <div className="pointer-events-none absolute -bottom-6 -left-6 sm:-bottom-8 sm:-left-6 w-24 h-24 sm:w-36 sm:h-36 animate-float-reverse">
-          <Glossy3DObject type="shield" blurred className="w-full h-full rotate-6" />
-        </div>
-
-        <div className="relative z-10 max-w-2xl mx-auto text-center space-y-6">
-          <div className="space-y-2">
-            <p className="text-sm sm:text-base font-medium text-[#E8D6D6]">
-              {about.eyebrow}
-            </p>
-            <h2 className="text-2xl sm:text-4xl font-black text-white tracking-tight">
-              {about.titleStart}{' '}
-              <span className="red-glow-underline">{about.titleHighlight}</span>
-            </h2>
-          </div>
-
-          <ul className="space-y-4 text-right max-w-xl mx-auto pt-2">
-            {about.bullets.map((bullet, idx) => (
-              <SparkleBullet key={idx}>{bullet}</SparkleBullet>
-            ))}
-          </ul>
-        </div>
-      </section>
-
-      {/* ====================================================================
-          SECTION 3: GRADE SELECTION / CALL TO ACTION
+          SECTION 2: GRADE SELECTION / CALL TO ACTION
          ==================================================================== */}
       <section id="grade-cards-section" className="relative rounded-2xl red-glass-panel holo-border px-5 py-9 sm:px-10 sm:py-12 overflow-hidden animate-pop-spring" style={{ animationDelay: '140ms' }}>
         {/* Alternating Top-Left Radial Red Glow */}

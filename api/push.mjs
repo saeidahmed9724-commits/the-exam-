@@ -1,5 +1,5 @@
 import { createSign, createHmac, timingSafeEqual } from 'node:crypto';
-import webpush from 'web-push';
+import { setVapidDetails, sendNotification } from 'web-push';
 
 // FCM HTTP v1 sender.
 // Auth: either the server secret (PUSH_ADMIN_SECRET) or a live admin session token
@@ -106,7 +106,7 @@ async function sendWebPush(title, body, link, id) {
   const privateKey = process.env.VAPID_PRIVATE_KEY;
   if (!publicKey || !privateKey) return { skipped: 'vapid-not-configured' };
   try {
-    webpush.setVapidDetails(
+    setVapidDetails(
       process.env.VAPID_SUBJECT || 'mailto:admin@the-exam-six.vercel.app',
       publicKey,
       privateKey
@@ -129,7 +129,7 @@ async function sendWebPush(title, body, link, id) {
   await Promise.all(
     targets.map(async (t) => {
       try {
-        await webpush.sendNotification(
+        await sendNotification(
           { endpoint: t.endpoint, keys: { p256dh: t.p256dh, auth: t.auth } },
           payload,
           { TTL: 86400, urgency: 'high' }

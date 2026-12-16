@@ -1,4 +1,5 @@
 import { createSign, createHmac, timingSafeEqual } from 'node:crypto';
+import webpush from 'web-push';
 
 // FCM HTTP v1 sender.
 // Auth: either the server secret (PUSH_ADMIN_SECRET) or a live admin session token
@@ -74,6 +75,74 @@ async function getAccessToken(sa) {
   return json.access_token;
 }
 
+// ---- Web Push (installed web app / iPhone) -------------------------------------
+// The Android APK is served by FCM above. A phone that installed the site to its home
+// screen gets the same notification through Web Push. Subscriptions sit in the public
+// key/value table the app already uses (app_state, keys starting with "webpush:").
+
+function supabaseEnv() {
+  const url = (process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || '').replace(/\/+$/, '');
+  const key = process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY || '';
+  return { url, key };
+}
+
+async function listWebPushTargets() {
+  const { url, key } = supabaseEnv();
+  if (!url || !key) throw new Error('supabase_not_configured');
+  const res = await fetch(url + '/rest/v1/app_state?select=key,value&key=like.webpush:*&limit=5000', {
+    headers: { apikey: key, Authorization: 'Bearer ' + key },
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!res.ok) throw new Error('storage ' + res.status);
+  const rows = await res.json();
+  if (!Array.isArray(rows)) return [];
+  return rows
+    .map((row) => row && row.value)
+    .filter((v) => v && typeof v.endpoint === 'string' && v.endpoint.startsWith('https://') && v.p256dh && v.auth);
+}
+
+async function sendWebPush(title, body, link, id) {
+  const publicKey = process.env.VAPID_PUBLIC_KEY;
+  const privateKey = process.env.VAPID_PRIVATE_KEY;
+  if (!publicKey || !privateKey) return { skipped: 'vapid-not-configured' };
+  try {
+    webpush.setVapidDetails(
+      process.env.VAPID_SUBJECT || 'mailto:admin@the-exam-six.vercel.app',
+      publicKey,
+      privateKey
+    );
+  } catch (e) {
+    return { skipped: 'vapid-invalid', detail: String(e && e.message).slice(0, 120) };
+  }
+
+  let targets;
+  try {
+    targets = await listWebPushTargets();
+  } catch (e) {
+    return { error: String((e && e.message) || e).slice(0, 200) };
+  }
+  if (targets.length === 0) return { sent: 0, failed: 0, targets: 0 };
+
+  const payload = JSON.stringify({ title, body, link, id });
+  let sent = 0;
+  let failed = 0;
+  await Promise.all(
+    targets.map(async (t) => {
+      try {
+        await webpush.sendNotification(
+          { endpoint: t.endpoint, keys: { p256dh: t.p256dh, auth: t.auth } },
+          payload,
+          { TTL: 86400, urgency: 'high' }
+        );
+        sent += 1;
+      } catch (e) {
+        failed += 1;
+      }
+    })
+  );
+  return { sent, failed, targets: targets.length };
+}
+
 export default async function handler(req, res) {
   const sa = readServiceAccount();
 
@@ -139,7 +208,18 @@ export default async function handler(req, res) {
     } catch {
       /* ignore */
     }
-    return res.status(200).json({ accepted: true, target: deviceToken ? 'token' : 'topic:all', message: name });
+    let webPush;
+    try {
+      webPush = await sendWebPush(title, body, link, id);
+    } catch (e) {
+      webPush = { error: String((e && e.message) || e).slice(0, 200) };
+    }
+    return res.status(200).json({
+      accepted: true,
+      target: deviceToken ? 'token' : 'topic:all',
+      message: name,
+      webPush,
+    });
   } catch (e) {
     console.error('Push failed', e && e.message);
     return res.status(502).json({ error: 'FCM send failed', detail: String((e && e.message) || e).slice(0, 300) });

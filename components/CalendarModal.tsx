@@ -20,6 +20,8 @@ function toYYYYMMDD(year: number, monthZeroBased: number, day: number): string {
   return `${year}-${String(monthZeroBased + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
+type CalendarBranchFilter = 'ALL' | 'BANKS' | 'PROJECTS' | 'EXAMS';
+
 const CalendarModal: React.FC<CalendarModalProps> = ({ events, onClose }) => {
   const todayStr = getTodayYYYYMMDD();
   const nowDate = new Date();
@@ -27,18 +29,30 @@ const CalendarModal: React.FC<CalendarModalProps> = ({ events, onClose }) => {
   const [viewMonth, setViewMonth] = useState(nowDate.getMonth()); // 0..11
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [showAllSchedule, setShowAllSchedule] = useState(false);
+  const [branchFilter, setBranchFilter] = useState<CalendarBranchFilter>('ALL');
 
-  const upcomingEvents = useMemo(() => getUpcomingCalendarEvents(events), [events]);
+  const filteredEvents = useMemo(() => {
+    if (branchFilter === 'ALL') return events;
+    if (branchFilter === 'BANKS') {
+      return events.filter((e) => (e.subjectTitle || '').includes('البنوك'));
+    }
+    if (branchFilter === 'PROJECTS') {
+      return events.filter((e) => (e.subjectTitle || '').includes('المشروعات'));
+    }
+    return events.filter((e) => e.category === 'exam');
+  }, [events, branchFilter]);
+
+  const upcomingEvents = useMemo(() => getUpcomingCalendarEvents(filteredEvents), [filteredEvents]);
 
   const eventsByDate = useMemo(() => {
     const map = new Map<string, CalendarEventItem[]>();
-    events.forEach((ev) => {
+    filteredEvents.forEach((ev) => {
       const list = map.get(ev.date) || [];
       list.push(ev);
       map.set(ev.date, list);
     });
     return map;
-  }, [events]);
+  }, [filteredEvents]);
 
   const monthTitle = useMemo(() => {
     return new Date(viewYear, viewMonth, 1).toLocaleDateString('ar-EG', {
@@ -80,8 +94,18 @@ const CalendarModal: React.FC<CalendarModalProps> = ({ events, onClose }) => {
   const displayedEvents = selectedDay
     ? eventsByDate.get(selectedDay) || []
     : showAllSchedule
-      ? events
+      ? filteredEvents
       : upcomingEvents;
+
+  const hasBranches = useMemo(
+    () =>
+      events.some(
+        (e) =>
+          (e.subjectTitle || '').includes('البنوك') ||
+          (e.subjectTitle || '').includes('المشروعات')
+      ),
+    [events]
+  );
 
   return (
     <div className="fixed inset-0 bg-[#0D0102]/92 backdrop-blur-md flex items-end sm:items-center justify-center z-[115] p-0 sm:p-4 animate-fade-in">
@@ -115,6 +139,33 @@ const CalendarModal: React.FC<CalendarModalProps> = ({ events, onClose }) => {
             ✕
           </button>
         </div>
+
+        {/* Branch / Type Filter Bar */}
+        {hasBranches && (
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            {(
+              [
+                { id: 'ALL', label: `الكل (${events.length})` },
+                { id: 'BANKS', label: '🏦 البنوك وأسواق المال' },
+                { id: 'PROJECTS', label: '🏭 المشروعات الصناعية' },
+                { id: 'EXAMS', label: '📝 الكويزات والامتحانات' },
+              ] as { id: CalendarBranchFilter; label: string }[]
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setBranchFilter(tab.id)}
+                className={`touch-press px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-black transition-all cursor-pointer border ${
+                  branchFilter === tab.id
+                    ? 'bg-[#F4F0F0] text-[#8A0A0A] border-white shadow-[0_0_14px_rgba(255,75,75,0.45)]'
+                    : 'bg-[#2A0306]/70 text-[#E8D6D6] border-[#FF4B4B]/25 hover:text-white hover:border-[#FF4B4B]/50'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* Two-column layout on Desktop / Stacked on Mobile */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
@@ -194,10 +245,14 @@ const CalendarModal: React.FC<CalendarModalProps> = ({ events, onClose }) => {
                     <span>{day}</span>
                     {hasEvents && (
                       <span
-                        className={`w-1.5 h-1.5 rounded-full mt-0.5 ${
-                          isSelected ? 'bg-[#8A0A0A]' : 'bg-[#FF4B4B] shadow-[0_0_6px_#FF4B4B]'
+                        className={`px-1 min-w-[14px] h-[14px] rounded-full text-[9px] leading-[14px] font-black mt-0.5 ${
+                          isSelected
+                            ? 'bg-[#8A0A0A] text-white'
+                            : 'bg-[#FF4B4B] text-white shadow-[0_0_6px_#FF4B4B]'
                         }`}
-                      />
+                      >
+                        {dayEvents.length}
+                      </span>
                     )}
                   </button>
                 );
@@ -212,17 +267,17 @@ const CalendarModal: React.FC<CalendarModalProps> = ({ events, onClose }) => {
                 {selectedDay
                   ? `أحداث يوم ${formatEventDateAr(selectedDay)}`
                   : showAllSchedule
-                    ? `كل الجدول (${events.length})`
+                    ? `كل الجدول (${filteredEvents.length})`
                     : `الأحداث القادمة (${upcomingEvents.length})`}
               </h3>
               <div className="flex items-center gap-1.5">
-                {!selectedDay && events.length > upcomingEvents.length && (
+                {!selectedDay && filteredEvents.length > upcomingEvents.length && (
                   <button
                     type="button"
                     onClick={() => setShowAllSchedule((v) => !v)}
                     className="px-3 py-1 rounded-xl bg-[#2A0306] border border-[#FF4B4B]/35 text-xs font-black text-white cursor-pointer"
                   >
-                    {showAllSchedule ? `القادمة فقط (${upcomingEvents.length})` : `كل الجدول (${events.length})`}
+                    {showAllSchedule ? `القادمة فقط (${upcomingEvents.length})` : `كل الجدول (${filteredEvents.length})`}
                   </button>
                 )}
                 {selectedDay && (

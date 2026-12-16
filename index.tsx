@@ -11,6 +11,7 @@ import '@fontsource/inter/900.css';
 import './index.css';
 import App from './App';
 import ErrorBoundary from './components/ErrorBoundary';
+import { offerWebPushIfNeeded } from './services/webPush';
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {
@@ -25,3 +26,24 @@ root.render(
     </ErrorBoundary>
   </React.StrictMode>
 );
+
+// Installable web app: register the service worker (it only handles push, never caching)
+// and, when the site is running from the home screen, offer to turn notifications on.
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker
+      .register('/sw.js')
+      .then(() => {
+        setTimeout(() => {
+          try {
+            offerWebPushIfNeeded();
+          } catch {
+            /* ignore */
+          }
+        }, 1500);
+      })
+      .catch(() => {
+        /* ignore */
+      });
+  });
+}

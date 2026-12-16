@@ -24,10 +24,15 @@ import android.widget.FrameLayout;
 
 import com.google.firebase.messaging.FirebaseMessaging;
 
+import java.util.HashMap;
+import java.util.Map;
+
 public class MainActivity extends Activity {
 
     private static final String START_URL = "https://the-exam-six.vercel.app/";
     private static final String TOPIC = "all";
+    private static final String GATE_HEADER = "X-App-Key";
+    private static final String APP_VERSION = "1.5";
 
     private WebView web;
     private ValueCallback<Uri[]> fileCallback;
@@ -58,7 +63,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String getAppVersion() {
-            return "1.3";
+            return APP_VERSION;
         }
     }
 
@@ -89,7 +94,7 @@ public class MainActivity extends Activity {
         s.setSupportZoom(false);
         s.setBuiltInZoomControls(false);
         s.setMediaPlaybackRequiresUserGesture(false);
-        s.setUserAgentString(s.getUserAgentString() + " ExamCommunityApp/1.3");
+        s.setUserAgentString(s.getUserAgentString() + " ExamCommunityApp/" + APP_VERSION);
         if (Build.VERSION.SDK_INT >= 21) {
             s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         }
@@ -156,7 +161,16 @@ public class MainActivity extends Activity {
 
         if (state != null && web.restoreState(state) != null) {
         } else {
-            web.loadUrl(START_URL);
+            Map<String, String> headers = new HashMap<>();
+            String gateKey = "";
+            try {
+                gateKey = BuildConfig.APP_GATE_KEY;
+            } catch (Throwable ignored) {
+            }
+            if (gateKey != null && !gateKey.isEmpty()) {
+                headers.put(GATE_HEADER, gateKey);
+            }
+            web.loadUrl(START_URL, headers);
         }
 
         handleNotificationIntent(getIntent());

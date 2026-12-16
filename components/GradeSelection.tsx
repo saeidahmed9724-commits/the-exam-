@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import { Grade, SiteSettings } from '../types';
 import { DEFAULT_SITE_SETTINGS } from '../services/siteSettings';
 import TiltCard from './TiltCard';
@@ -12,10 +12,22 @@ interface GradeSelectionProps {
   onEditIdentity?: () => void;
   onOpenChallenge?: () => void;
   onOpenQuizAnswers?: () => void;
+  onOpenCalendar?: () => void;
+  upcomingEventsCount?: number;
+  quizzesCount?: number;
   studentName?: string;
   studentCommittee?: string;
   totalBankCount?: number;
   siteSettings?: SiteSettings;
+}
+
+interface QuickIconAction {
+  id: string;
+  label: string;
+  sublabel: string;
+  icon: string;
+  highlight?: boolean;
+  onClick: () => void;
 }
 
 const SparkleBullet: React.FC<{ children: React.ReactNode }> = ({ children }) => (
@@ -37,11 +49,23 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
   onEditIdentity,
   onOpenChallenge,
   onOpenQuizAnswers,
+  onOpenCalendar,
+  upcomingEventsCount = 0,
+  quizzesCount = 0,
   studentName,
   studentCommittee,
   totalBankCount = 0,
   siteSettings = DEFAULT_SITE_SETTINGS,
 }) => {
+  const carouselRef = useRef<HTMLDivElement | null>(null);
+  const dragStateRef = useRef<{ isDown: boolean; startX: number; scrollLeft: number; moved: boolean }>({
+    isDown: false,
+    startX: 0,
+    scrollLeft: 0,
+    moved: false,
+  });
+  const [scrollProgress, setScrollProgress] = useState(0);
+
   const gradeItems = siteSettings.gradesSection.items;
   const isAvailable = (grade: Grade) => {
     const found = gradeItems.find((g) => g.grade === grade);
@@ -50,7 +74,7 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
   const enabledGrades = gradeItems.filter((g) => g.enabled);
   const singleEnabledGrade = enabledGrades.length === 1 ? enabledGrades[0] : null;
   const primaryAvailableGrade = enabledGrades[0]?.grade || availableGrades[0] || '2';
-  const { hero, about, gradesSection } = siteSettings;
+  const { about, gradesSection } = siteSettings;
 
   const scrollToGrades = () => {
     const el = document.getElementById('grade-cards-section');
@@ -65,6 +89,118 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
     } else {
       onSelect(primaryAvailableGrade);
     }
+  };
+
+  const quickActions: QuickIconAction[] = [
+    {
+      id: 'exam',
+      label: 'الامتحان',
+      sublabel: `+${totalBankCount || 700} سؤال`,
+      icon: '🎯',
+      highlight: true,
+      onClick: handleUniversalStart,
+    },
+    ...(onOpenQuizAnswers
+      ? [
+          {
+            id: 'quizzes',
+            label: 'الكويزات',
+            sublabel: quizzesCount > 0 ? `${quizzesCount} كويز` : 'إجابات فورية',
+            icon: '📝',
+            onClick: onOpenQuizAnswers,
+          },
+        ]
+      : []),
+    ...(onOpenCalendar
+      ? [
+          {
+            id: 'calendar',
+            label: 'الكالندر',
+            sublabel: upcomingEventsCount > 0 ? `${upcomingEventsCount} حدث قادم` : 'جدول المواعيد',
+            icon: '📅',
+            onClick: onOpenCalendar,
+          },
+        ]
+      : []),
+    ...(onOpenChallenge
+      ? [
+          {
+            id: 'challenge',
+            label: 'التحدي',
+            sublabel: 'نافس أصحابك',
+            icon: '⚔️',
+            onClick: onOpenChallenge,
+          },
+        ]
+      : []),
+    ...(onOpenProfile
+      ? [
+          {
+            id: 'profile',
+            label: 'بروفايلي',
+            sublabel: 'إحصائياتك',
+            icon: '👤',
+            onClick: onOpenProfile,
+          },
+        ]
+      : []),
+    ...(onOpenInfo
+      ? [
+          {
+            id: 'info',
+            label: 'عن المنصة',
+            sublabel: 'دليل سريع',
+            icon: 'ℹ️',
+            onClick: onOpenInfo,
+          },
+        ]
+      : []),
+  ];
+
+  const updateScrollProgress = () => {
+    const el = carouselRef.current;
+    if (!el) return;
+    const maxScroll = el.scrollWidth - el.clientWidth;
+    if (maxScroll <= 0) {
+      setScrollProgress(0);
+      return;
+    }
+    const ratio = Math.min(1, Math.max(0, Math.abs(el.scrollLeft) / maxScroll));
+    setScrollProgress(ratio);
+  };
+
+  const nudgeCarousel = (direction: 'prev' | 'next') => {
+    const el = carouselRef.current;
+    if (!el) return;
+    // In RTL containers, scrolling left moves forward (negative in Chromium/Safari)
+    const step = 180;
+    el.scrollBy({
+      left: direction === 'next' ? -step : step,
+      behavior: 'smooth',
+    });
+  };
+
+  const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    const el = carouselRef.current;
+    if (!el) return;
+    dragStateRef.current = {
+      isDown: true,
+      startX: e.pageX,
+      scrollLeft: el.scrollLeft,
+      moved: false,
+    };
+  };
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const el = carouselRef.current;
+    if (!el || !dragStateRef.current.isDown) return;
+    const dx = e.pageX - dragStateRef.current.startX;
+    if (Math.abs(dx) > 6) dragStateRef.current.moved = true;
+    el.scrollLeft = dragStateRef.current.scrollLeft - dx;
+  };
+
+  const handleMouseUpOrLeave = () => {
+    dragStateRef.current.isDown = false;
   };
 
   const resolvedBottomCta = (() => {
@@ -96,7 +232,7 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
           <Glossy3DObject type="star" blurred className="w-full h-full rotate-12" />
         </div>
 
-        <div className="relative z-10 flex flex-col items-center max-w-2xl mx-auto space-y-5 sm:space-y-6">
+        <div className="relative z-10 flex flex-col items-center max-w-3xl mx-auto space-y-5 sm:space-y-6">
           {/* Personalized Student Welcome Banner */}
           {studentName && (
             <div className="w-full max-w-xl bg-[#2A0306]/85 border border-[#FF4B4B]/40 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2.5 shadow-[0_0_24px_rgba(217,13,13,0.3)]">
@@ -143,69 +279,94 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
           <img
             src="/logo.jpg"
             alt="EXAM COMMUNITY"
-            className="h-14 sm:h-20 w-auto rounded-2xl border border-[#FF4B4B]/30 shadow-[0_0_28px_rgba(217,13,13,0.45)] animate-float-slow"
+            className="h-16 sm:h-24 w-auto rounded-2xl border border-[#FF4B4B]/30 shadow-[0_0_28px_rgba(217,13,13,0.45)] animate-float-slow"
           />
 
-          {/* Creator Community Badge */}
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-2xl bg-[#2A0306]/90 border border-[#FF4B4B]/35 text-xs font-bold text-[#E8D6D6] shadow-[0_0_20px_rgba(217,13,13,0.3)]">
-            <span className="w-2 h-2 rounded-full bg-[#FF4B4B] shadow-[0_0_8px_#FF4B4B] animate-pulse" />
-            <span>{hero.badgePrefix} • +{totalBankCount || 700} سؤال تفاعلي</span>
-          </div>
+          {/* Horizontal Swipeable Quick-Access Icon Carousel */}
+          <div className="w-full space-y-2.5 pt-1">
+            <div className="flex items-center justify-between px-2">
+              <span className="text-[11px] sm:text-xs font-black text-[#E8D6D6]/80 flex items-center gap-1.5">
+                <span className="text-[#FF4B4B]">⇄</span>
+                <span>اسحب بالعرض للوصول السريع</span>
+              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => nudgeCarousel('prev')}
+                  aria-label="التمرير لليمين"
+                  className="w-7 h-7 rounded-xl bg-[#2A0306]/90 hover:bg-[#D90D0D] border border-[#FF4B4B]/35 text-white text-xs font-black flex items-center justify-center cursor-pointer transition-colors"
+                >
+                  →
+                </button>
+                <button
+                  type="button"
+                  onClick={() => nudgeCarousel('next')}
+                  aria-label="التمرير لليسار"
+                  className="w-7 h-7 rounded-xl bg-[#2A0306]/90 hover:bg-[#D90D0D] border border-[#FF4B4B]/35 text-white text-xs font-black flex items-center justify-center cursor-pointer transition-colors"
+                >
+                  ←
+                </button>
+              </div>
+            </div>
 
-          {/* Two-level Headline */}
-          <div className="space-y-2 sm:space-y-3">
-            <p className="text-sm sm:text-lg font-medium text-[#E8D6D6] tracking-tight">
-              {hero.eyebrow}
-            </p>
-            <h1 className="text-3xl sm:text-5xl md:text-6xl font-black text-white leading-tight tracking-tight">
-              {hero.titleStart}{' '}
-              <span className="red-glow-underline">{hero.titleHighlight}</span>
-            </h1>
-          </div>
-
-          <p className="text-sm sm:text-base text-[#E8D6D6] leading-relaxed max-w-lg font-medium">
-            {hero.description}
-          </p>
-
-          {/* Off-white Main CTA Button + Secondary Feature Buttons */}
-          <div className="flex flex-col sm:flex-row flex-wrap items-center justify-center gap-3 w-full sm:w-auto pt-1">
-            <button
-              type="button"
-              onClick={handleUniversalStart}
-              className="touch-press main-cta-btn shine-sweep shine-auto w-full sm:w-auto px-8 py-4 text-base sm:text-lg flex items-center justify-center gap-2.5 cursor-pointer"
+            <div
+              ref={carouselRef}
+              onScroll={updateScrollProgress}
+              onMouseDown={handleMouseDown}
+              onMouseMove={handleMouseMove}
+              onMouseUp={handleMouseUpOrLeave}
+              onMouseLeave={handleMouseUpOrLeave}
+              className="flex flex-row items-stretch gap-3 sm:gap-3.5 overflow-x-auto snap-x snap-mandatory scroll-smooth no-scrollbar overscroll-x-contain px-2 py-2 select-none cursor-grab active:cursor-grabbing"
+              dir="rtl"
             >
-              <span>{hero.primaryBtn}</span>
-              <span>←</span>
-            </button>
-            {onOpenQuizAnswers && (
-              <button
-                type="button"
-                onClick={onOpenQuizAnswers}
-                className="touch-press w-full sm:w-auto px-6 py-4 rounded-2xl bg-[#2A0306]/90 hover:bg-[#D90D0D]/45 border border-[#FF4B4B]/50 text-sm sm:text-base font-black text-white shadow-[0_0_20px_rgba(217,13,13,0.25)] transition-all cursor-pointer flex items-center justify-center gap-2"
-              >
-                <span>📝</span>
-                <span>إجابات الكويزات</span>
-              </button>
-            )}
-            {onOpenChallenge && (
-              <button
-                type="button"
-                onClick={onOpenChallenge}
-                className="touch-press w-full sm:w-auto px-6 py-4 rounded-2xl bg-[#D90D0D]/30 hover:bg-[#D90D0D]/55 border border-[#FF4B4B]/55 text-sm sm:text-base font-black text-white shadow-[0_0_20px_rgba(217,13,13,0.3)] transition-all cursor-pointer flex items-center justify-center gap-2"
-              >
-                <span>⚔️</span>
-                <span>تحدي الأصدقاء</span>
-              </button>
-            )}
-            {onOpenInfo && (
-              <button
-                type="button"
-                onClick={onOpenInfo}
-                className="touch-press w-full sm:w-auto px-6 py-4 rounded-2xl bg-[#2A0306]/80 hover:bg-[#6E0508]/60 border border-[#FF4B4B]/30 text-sm sm:text-base font-bold text-white transition-all cursor-pointer"
-              >
-                {hero.secondaryBtn}
-              </button>
-            )}
+              {quickActions.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    if (dragStateRef.current.moved) {
+                      dragStateRef.current.moved = false;
+                      return;
+                    }
+                    item.onClick();
+                  }}
+                  className={`touch-press snap-center shrink-0 w-[124px] sm:w-[144px] rounded-2xl p-3.5 sm:p-4 flex flex-col items-center justify-center gap-2.5 text-center border transition-all cursor-pointer ${
+                    item.highlight
+                      ? 'bg-[#2A0306]/95 border-[#FF4B4B]/70 shadow-[0_0_24px_rgba(217,13,13,0.4)] hover:border-white'
+                      : 'bg-[#170305]/90 border-[#FF4B4B]/25 hover:border-[#FF4B4B]/65 hover:bg-[#2A0306]/85'
+                  }`}
+                >
+                  <span
+                    className={`w-14 h-14 sm:w-16 sm:h-16 rounded-2xl flex items-center justify-center text-2xl sm:text-3xl transition-transform ${
+                      item.highlight
+                        ? 'bg-[#F4F0F0] text-[#8A0A0A] shadow-[0_0_20px_rgba(255,75,75,0.55)]'
+                        : 'bg-[#F4F0F0]/95 text-[#8A0A0A] shadow-[0_6px_16px_rgba(217,13,13,0.3)]'
+                    }`}
+                  >
+                    {item.icon}
+                  </span>
+                  <div className="space-y-0.5 w-full">
+                    <div className="text-sm sm:text-base font-black text-white truncate">
+                      {item.label}
+                    </div>
+                    <div className="text-[10px] sm:text-[11px] font-bold text-[#E8D6D6]/75 truncate">
+                      {item.sublabel}
+                    </div>
+                  </div>
+                </button>
+              ))}
+            </div>
+
+            {/* Horizontal Swipe Progress Bar */}
+            <div className="relative w-28 sm:w-36 h-1.5 mx-auto rounded-full bg-[#2A0306] overflow-hidden border border-[#FF4B4B]/20">
+              <div
+                className="absolute top-0 bottom-0 rounded-full bg-gradient-to-l from-[#FF4B4B] to-[#D90D0D] transition-all duration-150"
+                style={{
+                  width: '42%',
+                  right: `${Math.round(scrollProgress * 58)}%`,
+                }}
+              />
+            </div>
           </div>
         </div>
       </section>

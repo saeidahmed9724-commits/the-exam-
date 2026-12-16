@@ -1621,6 +1621,9 @@ const App: React.FC = () => {
             onOpenProfile={studentIdentity ? () => setStep(AppStep.STUDENT_PROFILE) : undefined}
             onEditIdentity={studentIdentity ? () => setShowEditIdentity(true) : undefined}
             onOpenQuizAnswers={() => setStep(AppStep.QUIZ_ANSWERS)}
+            onOpenCalendar={() => setShowCalendarModal(true)}
+            upcomingEventsCount={upcomingCalendarEvents.length}
+            quizzesCount={quizzes.length}
             onOpenChallenge={
               studentIdentity
                 ? () => {

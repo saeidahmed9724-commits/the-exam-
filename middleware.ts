@@ -38,28 +38,7 @@ function readCookie(header: string | null): string {
 
 const SHARE_ICON = `<svg class="share" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 3.2l4.2 4.2-1.5 1.5-1.7-1.7v8.3h-2V7.2L9.3 8.9 7.8 7.4 12 3.2z" fill="#FF6B6B"/><path d="M5 11.5h2v7h10v-7h2v9H5v-9z" fill="#FF6B6B"/></svg>`;
 
-function page(isIOS: boolean): string {
-  const androidBody = `
-    <p class="lead">كل حاجة بقت جوه تطبيق الامتحان على الأندرويد. نزّل التطبيق وافتح منه المذاكرة والامتحانات والإشعارات.</p>
-    <a class="dl" href="${APK_URL}">تحميل التطبيق (APK)</a>
-    <div class="meta">أندرويد ٦ وأحدث · آخر نسخة</div>
-    <ol>
-      <li>اضغط على زر التحميل ونزّل الملف.</li>
-      <li>لو ظهرت رسالة، اسمح بتثبيت التطبيقات من خارج المتجر.</li>
-      <li>افتح التطبيق وسجّل دخولك من جواه.</li>
-    </ol>
-    <div class="switch">على الآيفون؟ <a href="/?ios=1">خطوات التثبيت من Safari</a></div>`;
-
-  const iosBody = `
-    <p class="lead">التطبيق على الآيفون بيتثبت من Safari من غير أي ملف تحميل: بيتحفظ على الشاشة الرئيسية ويفتح زي أي تطبيق.</p>
-    <div class="panel">
-      <div class="step"><b>١</b> افتح الموقع في <b>Safari</b> (مش من جوه متصفح تاني).</div>
-      <div class="step"><b>٢</b> اضغط زر المشاركة ${SHARE_ICON} تحت في الشريط.</div>
-      <div class="step"><b>٣</b> اختار <b>«إضافة إلى الشاشة الرئيسية»</b> ثم <b>«إضافة»</b>.</div>
-      <div class="step"><b>٤</b> افتح التطبيق من الأيقونة على الشاشة الرئيسية، وهيفتح على المحتوى على طول.</div>
-    </div>
-    <div class="switch">على أندرويد؟ <a href="/?android=1">تحميل ملف التطبيق</a></div>`;
-
+function page(): string {
   return `<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
@@ -67,8 +46,7 @@ function page(isIOS: boolean): string {
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#0D0102" />
 <meta name="robots" content="noindex" />
-<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-<link rel="manifest" href="/api/manifest" />
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
 <title>EXAM COMMUNITY — التطبيق</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -105,22 +83,12 @@ function page(isIOS: boolean): string {
     box-shadow: 0 12px 30px rgba(224, 43, 43, 0.42);
   }
   .meta { margin-top: 9px; font-size: 12px; color: rgba(245, 237, 237, 0.45); }
-  ol, .panel {
-    margin: 20px 0 0; padding: 16px 18px; border-radius: 18px;
+  ol {
+    margin: 20px 0 0; padding: 16px 34px 16px 18px; border-radius: 18px;
     background: rgba(255, 255, 255, 0.04); text-align: right;
     font-size: 13.5px; line-height: 2; color: rgba(245, 237, 237, 0.80);
   }
-  ol { padding-right: 34px; }
   ol li { list-style: decimal; }
-  .step { display: flex; gap: 9px; align-items: flex-start; line-height: 1.9; }
-  .step b:first-child {
-    flex: 0 0 22px; height: 22px; border-radius: 50%; background: rgba(255, 75, 75, 0.18);
-    color: #FF8A8A; font-size: 12px; display: inline-flex; align-items: center; justify-content: center;
-    margin-top: 5px;
-  }
-  .share { vertical-align: -5px; margin: 0 2px; }
-  .switch { margin-top: 16px; font-size: 12.5px; color: rgba(245, 237, 237, 0.45); }
-  .switch a { color: #FF8A8A; text-decoration: none; border-bottom: 1px dotted rgba(255, 138, 138, 0.4); }
   .foot { margin-top: 20px; font-size: 12px; color: rgba(245, 237, 237, 0.38); }
   .foot a { color: rgba(245, 237, 237, 0.5); text-decoration: none; border-bottom: 1px dotted rgba(245, 237, 237, 0.25); }
 </style>
@@ -129,7 +97,14 @@ function page(isIOS: boolean): string {
   <main class="card">
     <img class="logo" src="/icon-192.png" alt="EXAM COMMUNITY" />
     <h1>الموقع بقى تطبيق</h1>
-    ${isIOS ? iosBody : androidBody}
+    <p class="lead">كل حاجة بقت جوه تطبيق الامتحان على الأندرويد. نزّل التطبيق وافتح منه المذاكرة والامتحانات والإشعارات.</p>
+    <a class="dl" href="${APK_URL}">تحميل التطبيق (APK)</a>
+    <div class="meta">أندرويد ٦ وأحدث · آخر نسخة</div>
+    <ol>
+      <li>اضغط على زر التحميل ونزّل الملف.</li>
+      <li>لو ظهرت رسالة، اسمح بتثبيت التطبيقات من خارج المتجر.</li>
+      <li>افتح التطبيق وسجّل دخولك من جواه.</li>
+    </ol>
     <div class="foot">لو انت المسؤول: <a href="/?admin=1">دخول لوحة الإدارة</a></div>
   </main>
 </body>
@@ -173,16 +148,20 @@ export default function middleware(request: Request) {
   }
 
   const ua = request.headers.get('user-agent') || '';
-  const looksIOS = /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && /Mobile/.test(ua));
-  const forced = url.searchParams.get('ios') === '1' ? true : url.searchParams.get('android') === '1' ? false : null;
-  const isIOS = forced === null ? looksIOS : forced;
 
-  return new Response(page(isIOS), {
-    status: 200,
-    headers: {
-      'content-type': 'text/html; charset=utf-8',
-      'cache-control': 'no-store, must-revalidate',
-      'x-robots-tag': 'noindex',
-    },
-  });
+  // Android phones and tablets in a browser get the download page, never the site.
+  // The Android app itself sends the key header above, so it is already through.
+  if (/Android/i.test(ua)) {
+    return new Response(page(), {
+      status: 200,
+      headers: {
+        'content-type': 'text/html; charset=utf-8',
+        'cache-control': 'no-store, must-revalidate',
+        'x-robots-tag': 'noindex',
+      },
+    });
+  }
+
+  // iPhone, iPad and desktop get the site as normal.
+  return next();
 }

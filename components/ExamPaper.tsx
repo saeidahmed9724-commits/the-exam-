@@ -276,7 +276,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
              </div>
              <div className="w-full h-2.5 sm:h-3 bg-[#0D0102] rounded-full overflow-hidden border border-[#FF4B4B]/30 p-[2px]">
                 <div 
-                  className="h-full bg-gradient-to-r from-[#8A0A0A] via-[#D90D0D] to-[#FF4B4B] transition-all duration-700 ease-out rounded-full shadow-[0_0_12px_#FF4B4B] relative"
+                  className="progress-fill h-full bg-gradient-to-r from-[#8A0A0A] via-[#D90D0D] to-[#FF4B4B] transition-all duration-700 ease-out rounded-full shadow-[0_0_12px_#FF4B4B] relative overflow-hidden"
                   style={{ width: `${Math.max(4, progressPercent)}%` }}
                 >
                   <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-[#F4F0F0] shadow-[0_0_8px_#FFFFFF]" />
@@ -330,7 +330,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
                   <span className="text-xl sm:text-2xl font-black leading-none">∞</span>
                 ) : (
                   <>
-                    <span className="text-sm sm:text-base font-black leading-none">{timeLeft}</span>
+                    <span key={timerTheme.urgent ? timeLeft : 't'} className={`text-sm sm:text-base font-black leading-none ${timerTheme.urgent ? 'timer-tick' : ''}`}>{timeLeft}</span>
                     <span className="text-[7px] sm:text-[8px] font-bold opacity-80">ث</span>
                   </>
                 )}

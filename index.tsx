@@ -12,11 +12,14 @@ import './index.css';
 import App from './App';
 import ErrorBoundary from './components/ErrorBoundary';
 import { offerWebPushIfNeeded } from './services/webPush';
+import { initMotion } from './utils/motion';
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {
   throw new Error("Could not find root element to mount to");
 }
+
+initMotion();
 
 const root = ReactDOM.createRoot(rootElement);
 root.render(

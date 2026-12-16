@@ -439,6 +439,103 @@ input[type="range"].cyber-range::-webkit-slider-thumb:hover {
   scrollbar-width: none;
 }
 
+/* ==========================================================================
+   MOTION LAYER
+   ========================================================================== */
+
+/* Screen-to-screen entrance (App.tsx keys this wrapper by step) */
+@keyframes stageIn {
+  0%   { opacity: 0; transform: translateY(14px) scale(0.985); filter: blur(6px); }
+  100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+}
+.step-stage {
+  animation: stageIn 0.46s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Cursor spotlight inside glass cards (element injected by utils/motion.ts) */
+.fx-spot {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  background: radial-gradient(
+    240px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(255, 75, 75, 0.22),
+    rgba(217, 13, 13, 0.08) 45%,
+    transparent 70%
+  );
+}
+.glass-card:hover > .fx-spot,
+.light-feature-tile:hover > .fx-spot {
+  opacity: 1;
+}
+.light-feature-tile > .fx-spot {
+  background: radial-gradient(
+    240px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(217, 13, 13, 0.14),
+    transparent 70%
+  );
+}
+
+/* Press ripple on primary buttons */
+.main-cta-btn,
+.neon-glow-btn-primary {
+  position: relative;
+  overflow: hidden;
+}
+@keyframes rippleOut {
+  0%   { transform: scale(0); opacity: 0.55; }
+  100% { transform: scale(1); opacity: 0; }
+}
+.fx-ripple {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.55) 0%, rgba(255, 75, 75, 0.35) 45%, transparent 70%);
+  animation: rippleOut 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.neon-glow-btn-primary .fx-ripple {
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.4) 0%, rgba(255, 255, 255, 0.12) 50%, transparent 70%);
+}
+
+/* Exam: progress bar keeps a slow highlight moving, last 25% of the timer ticks */
+@keyframes progressSheen {
+  0%   { transform: translateX(-120%) skewX(-20deg); }
+  100% { transform: translateX(320%) skewX(-20deg); }
+}
+.progress-fill::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 35%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+  animation: progressSheen 2.6s ease-in-out infinite;
+}
+@keyframes timerTick {
+  0%   { transform: scale(1.35); }
+  100% { transform: scale(1); }
+}
+.timer-tick {
+  display: inline-block;
+  animation: timerTick 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Keyboard focus is always visible */
+button:focus-visible,
+a:focus-visible,
+[role="button"]:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid #FF4B4B;
+  outline-offset: 3px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

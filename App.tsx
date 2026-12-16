@@ -1595,6 +1595,10 @@ const App: React.FC = () => {
 
       <main className="flex-1 flex flex-col items-center justify-center p-2.5 sm:p-5 relative z-10 min-h-[82dvh]">
         <Suspense fallback={<LoadingSpinner />}>
+        <div
+          key={step === AppStep.EXAM_MCQ || step === AppStep.EXAM_TF || step === AppStep.EXAM_ESSAY ? 'exam' : step}
+          className="step-stage w-full flex flex-col items-center"
+        >
 
         {step === AppStep.GRADE_SELECTION && (
           <GradeSelection
@@ -2213,6 +2217,7 @@ const App: React.FC = () => {
           />
         )}
 
+        </div>
         </Suspense>
       </main>
 

@@ -310,7 +310,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
     setResDesc('');
     setResUrl('');
     flashToast(`تمت إضافة ${resKind === 'pdf' ? 'ملف PDF' : 'فيديو الشرح'} بنجاح ✅`);
-    announceNewContent('resource', { title: item.title, detail: subjectTitleFor(grade, subjectId) });
+    announceNewContent('resource', { title: item.title, detail: subjectTitleFor(siteSettings, grade, subjectId) });
   };
 
   const handleUploadStudyFileForSubject = async (
@@ -335,7 +335,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
         createdAt: new Date().toISOString(),
       };
       onUpdateStudyResources([item, ...studyResources]);
-      announceNewContent('resource', { title: item.title, detail: subjectTitleFor(grade, subjectId) });
+      announceNewContent('resource', { title: item.title, detail: subjectTitleFor(siteSettings, grade, subjectId) });
       setResTitle('');
       setResDesc('');
       if (uploaded.note) {

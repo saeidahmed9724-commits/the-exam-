@@ -19,7 +19,16 @@ const ChallengeHub = React.lazy(() => import('./components/ChallengeHub'));
 const CalendarModal = React.lazy(() => import('./components/CalendarModal'));
 const QuizAnswersView = React.lazy(() => import('./components/QuizAnswersView'));
 import { loadIdentity, saveIdentity, recordSignin, StudentBranchChoice, StudentIdentity } from './services/registrationService';
-import { buildProfileKey, loadLocalStudentProfile, recordExamAttemptToProfile, syncStudentProfileOnEntry, updateProfileIdentity } from './services/profileService';
+import {
+  buildProfileKey,
+  hasPriorAndroidBrowserHistory,
+  isAndroidMobileBrowser,
+  isAndroidNativeApp,
+  loadLocalStudentProfile,
+  recordExamAttemptToProfile,
+  syncStudentProfileOnEntry,
+  updateProfileIdentity,
+} from './services/profileService';
 import { dismissChallengeInvitation, fetchMyChallengeInvitations, loadActiveChallengeSession } from './services/challengeService';
 import {
   fetchCalendarEvents,
@@ -227,6 +236,13 @@ const App: React.FC = () => {
   });
   const [studentModeration, setStudentModeration] = useState<StudentModerationRecord | null>(null);
   const [showEditIdentity, setShowEditIdentity] = useState(false);
+  const runningInAndroidBrowser = isAndroidMobileBrowser();
+  const [priorAndroidBrowser, setPriorAndroidBrowser] = useState<boolean>(() =>
+    hasPriorAndroidBrowserHistory()
+  );
+  const isAndroidBrowserBlocked =
+    !isAndroidNativeApp() && (runningInAndroidBrowser || priorAndroidBrowser);
+  const hideAdminEntryOnAndroid = runningInAndroidBrowser || isAndroidBrowserBlocked;
   const examStartAtRef = useRef<number>(Date.now());
 
   // Hidden private registrations view (no link anywhere in the site)
@@ -252,6 +268,12 @@ const App: React.FC = () => {
     visitRecorded.current = true;
     void syncStudentProfileOnEntry(studentIdentity, true).then((prof) => {
       setStudentProfile(prof);
+      if (
+        !isAndroidNativeApp() &&
+        (prof.usedAndroidBrowser || prof.deviceLabel === '📱 موبايل أندرويد')
+      ) {
+        setPriorAndroidBrowser(true);
+      }
     });
     void recordSignin(studentIdentity).then((id) => {
       if (!id || id === studentIdentity.id) return;
@@ -1182,8 +1204,57 @@ const App: React.FC = () => {
         </div>
       )}
 
+      {/* Android Mobile Browser Lockout (Blocks Android browser & prior Android-browser visitors from entering via any browser) */}
+      {isAndroidBrowserBlocked && (
+        <div
+          id="android-browser-lockout"
+          className="fixed inset-0 z-[260] bg-[#0D0102] flex items-center justify-center p-4 animate-fade-in text-right"
+          dir="rtl"
+        >
+          <div className="w-full max-w-md red-glass-panel holo-border rounded-2xl p-6 sm:p-8 text-center space-y-5 shadow-[0_0_60px_rgba(217,13,13,0.55)] border border-[#D90D0D]/80">
+            <div className="w-16 h-16 mx-auto rounded-2xl bg-[#D90D0D]/25 border border-[#FF4B4B]/60 flex items-center justify-center text-4xl shadow-[0_0_25px_rgba(217,13,13,0.6)]">
+              📱🔒
+            </div>
+
+            <div className="space-y-1.5">
+              <span className="inline-block px-3 py-1 rounded-full bg-[#D90D0D] text-white text-[11px] font-black">
+                الدخول متاح من التطبيق فقط
+              </span>
+              <h2 className="text-xl sm:text-2xl font-black text-white">
+                غير مسموح بالدخول من المتصفح
+              </h2>
+              {studentIdentity?.name && (
+                <p className="text-xs font-bold text-[#E8D6D6]/75">
+                  {studentIdentity.name} {studentIdentity.committee ? `• لجنة #${studentIdentity.committee}` : ''}
+                </p>
+              )}
+            </div>
+
+            <div className="p-4 rounded-2xl bg-[#2A0306]/85 border border-[#FF4B4B]/45 text-right space-y-1.5">
+              <p className="text-xs sm:text-sm font-bold text-white leading-relaxed">
+                {!runningInAndroidBrowser && priorAndroidBrowser
+                  ? 'تم تسجيل دخولك سابقاً من متصفح أندرويد، لذلك تم إيقاف الدخول من أي متصفح لحماية المنصة. برجاء استخدام تطبيق الأندرويد الرسمي EXAM COMMUNITY فقط.'
+                  : 'الدخول عبر متصفح الأندرويد غير متاح. برجاء تحميل وفتح تطبيق الأندرويد الرسمي EXAM COMMUNITY للدخول للامتحانات والكويزات.'}
+              </p>
+            </div>
+
+            {(siteSettings.whatsappPopup.link || siteSettings.header.whatsappUrl) && (
+              <a
+                href={siteSettings.whatsappPopup.link || siteSettings.header.whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="touch-press main-cta-btn shine-sweep w-full py-3.5 text-xs sm:text-sm font-black inline-flex items-center justify-center gap-2"
+              >
+                <span>الحصول على التطبيق / قناة التحديثات</span>
+                <span>←</span>
+              </a>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Ban Lockout Gate (Blocks student access when banned by Admin) */}
-      {studentModeration?.isBanned && step !== AppStep.ADMIN && (
+      {!isAndroidBrowserBlocked && studentModeration?.isBanned && step !== AppStep.ADMIN && (
         <div
           id="student-ban-lockout"
           className="fixed inset-0 z-[200] bg-[#0D0102] flex items-center justify-center p-4 animate-fade-in text-right"
@@ -1236,22 +1307,24 @@ const App: React.FC = () => {
               </a>
             )}
 
-            <div className="pt-2 flex justify-center">
-              <button
-                type="button"
-                onClick={() => setShowAdminLogin(true)}
-                className="text-[11px] text-[#E8D6D6]/40 hover:text-white font-bold cursor-pointer"
-                title="دخول الإدارة"
-              >
-                ⚙️ دخول الإدارة
-              </button>
-            </div>
+            {!hideAdminEntryOnAndroid && (
+              <div className="pt-2 flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => setShowAdminLogin(true)}
+                  className="text-[11px] text-[#E8D6D6]/40 hover:text-white font-bold cursor-pointer"
+                  title="دخول الإدارة"
+                >
+                  ⚙️ دخول الإدارة
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}
 
       {/* Official Ban Warning Modal (Must read reason & acknowledge) */}
-      {!studentModeration?.isBanned && unackedWarning && step !== AppStep.ADMIN && (
+      {!isAndroidBrowserBlocked && !studentModeration?.isBanned && unackedWarning && step !== AppStep.ADMIN && (
         <div
           id="student-warning-modal"
           className="fixed inset-0 z-[190] bg-[#0D0102]/96 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in text-right"
@@ -1302,7 +1375,7 @@ const App: React.FC = () => {
         </div>
       )}
 
-      {!studentIdentity && (
+      {!isAndroidBrowserBlocked && !studentIdentity && (
         <StudentIdentityGate
           onSave={(identity) => {
             saveIdentity(identity);
@@ -1314,7 +1387,7 @@ const App: React.FC = () => {
         />
       )}
 
-      {studentIdentity && showEditIdentity && !studentModeration?.isBanned && !unackedWarning && (
+      {!isAndroidBrowserBlocked && studentIdentity && showEditIdentity && !studentModeration?.isBanned && !unackedWarning && (
         <StudentIdentityGate
           initialIdentity={studentIdentity}
           onSave={handleEditStudentIdentity}
@@ -1472,7 +1545,7 @@ const App: React.FC = () => {
               </button>
             )}
 
-            {step !== AppStep.ADMIN && (
+            {step !== AppStep.ADMIN && !hideAdminEntryOnAndroid && (
               <button
                 type="button"
                 onClick={() => setShowAdminLogin(true)}
@@ -2173,7 +2246,7 @@ const App: React.FC = () => {
       )}
 
       {/* WhatsApp Interactive Popup Modal (Mobile Bottom Sheet / Desktop Centered) */}
-      {showWhatsAppPopup && !studentModeration?.isBanned && !unackedWarning && (
+      {!isAndroidBrowserBlocked && showWhatsAppPopup && !studentModeration?.isBanned && !unackedWarning && (
         <div id="whatsapp-popup-overlay" className="fixed inset-0 bg-[#0D0102]/90 backdrop-blur-md flex items-end sm:items-center justify-center z-[100] p-0 sm:p-4 animate-fade-in">
           <div
             id="whatsapp-popup-card"
@@ -2242,7 +2315,7 @@ const App: React.FC = () => {
       )}
 
       {/* Admin Password Login Modal */}
-      {showAdminLogin && (
+      {showAdminLogin && !hideAdminEntryOnAndroid && (
         <div className="fixed inset-0 bg-[#0D0102]/90 backdrop-blur-md flex items-end sm:items-center justify-center z-[250] p-0 sm:p-4 animate-fade-in">
           <div className="w-full max-w-sm red-glass-panel holo-border rounded-t-2xl sm:rounded-2xl p-6 pb-safe sm:pb-6 space-y-4 animate-sheet-up sm:animate-card-3d-in text-right">
             <div className="sm:hidden w-12 h-1.5 rounded-full bg-[#FF4B4B]/45 mx-auto" />

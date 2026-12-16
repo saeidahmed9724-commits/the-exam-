@@ -104,6 +104,7 @@ export interface StudentProfileData {
   firstSeen: string;
   lastSeen: string;
   deviceLabel?: string;
+  usedAndroidBrowser?: boolean;
   attempts: ExamAttemptRecord[];
 }
 

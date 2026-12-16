@@ -4,6 +4,53 @@ import { StudentIdentity } from './registrationService';
 
 const LOCAL_PROFILE_KEY = 'exam_student_profile_v1';
 const PROFILE_PREFIX = 'student_profile::';
+const ANDROID_BROWSER_SEEN_KEY = 'exam_android_browser_seen_v1';
+
+export function isAndroidNativeApp(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  return (
+    typeof (window as unknown as { AndroidBridge?: unknown }).AndroidBridge !== 'undefined' ||
+    /; wv\)/i.test(ua)
+  );
+}
+
+export function isAndroidMobileBrowser(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  if (isAndroidNativeApp()) return false;
+  const ua = navigator.userAgent || '';
+  return /android/i.test(ua);
+}
+
+export function markAndroidBrowserSeen(): void {
+  try {
+    localStorage.setItem(ANDROID_BROWSER_SEEN_KEY, '1');
+  } catch {
+    /* ignore */
+  }
+}
+
+export function hasPriorAndroidBrowserHistory(): boolean {
+  if (isAndroidNativeApp()) return false;
+  if (isAndroidMobileBrowser()) {
+    markAndroidBrowserSeen();
+    return true;
+  }
+  try {
+    if (localStorage.getItem(ANDROID_BROWSER_SEEN_KEY) === '1') return true;
+    const raw = localStorage.getItem(LOCAL_PROFILE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<StudentProfileData>;
+      if (parsed?.usedAndroidBrowser || parsed?.deviceLabel === '📱 موبايل أندرويد') {
+        markAndroidBrowserSeen();
+        return true;
+      }
+    }
+  } catch {
+    /* ignore */
+  }
+  return false;
+}
 
 export function formatDurationAr(totalSeconds: number): string {
   const s = Math.max(0, Math.round(totalSeconds || 0));
@@ -31,8 +78,7 @@ export function buildProfileKey(name: string, committee: string): string {
 function detectDeviceLabel(): string {
   if (typeof navigator === 'undefined') return 'غير معروف';
   const ua = navigator.userAgent || '';
-  const isWebView = /; wv\)/i.test(ua) || typeof (window as any).AndroidBridge !== 'undefined';
-  if (/android/i.test(ua)) return isWebView ? '📱 تطبيق الأندرويد' : '📱 موبايل أندرويد';
+  if (/android/i.test(ua)) return isAndroidNativeApp() ? '📱 تطبيق الأندرويد' : '📱 موبايل أندرويد';
   if (/iphone|ipad|ipod/i.test(ua)) return '📱 آيفون / آيباد';
   if (/windows/i.test(ua)) return '💻 كمبيوتر (Windows)';
   if (/macintosh|mac os/i.test(ua)) return '💻 ماك (Mac)';
@@ -41,6 +87,8 @@ function detectDeviceLabel(): string {
 
 function createEmptyProfile(identity: StudentIdentity): StudentProfileData {
   const now = new Date().toISOString();
+  const fromAndroidBrowser = isAndroidMobileBrowser();
+  if (fromAndroidBrowser) markAndroidBrowserSeen();
   return {
     key: buildProfileKey(identity.name, identity.committee),
     name: identity.name.trim(),
@@ -50,6 +98,7 @@ function createEmptyProfile(identity: StudentIdentity): StudentProfileData {
     firstSeen: now,
     lastSeen: now,
     deviceLabel: detectDeviceLabel(),
+    usedAndroidBrowser: fromAndroidBrowser,
     attempts: [],
   };
 }
@@ -100,9 +149,13 @@ export async function syncStudentProfileOnEntry(
   let profile = loadLocalStudentProfile(identity);
   const now = new Date().toISOString();
 
+  let remoteSawAndroidBrowser = false;
   if (supabaseEnabled) {
     const remote = await loadAppState<StudentProfileData>(`${PROFILE_PREFIX}${profile.key}`);
     if (remote && Array.isArray(remote.attempts)) {
+      remoteSawAndroidBrowser = Boolean(
+        remote.usedAndroidBrowser || remote.deviceLabel === '📱 موبايل أندرويد'
+      );
       profile = {
         ...profile,
         visits: Math.max(profile.visits, remote.visits || 0),
@@ -110,9 +163,21 @@ export async function syncStudentProfileOnEntry(
           remote.firstSeen && remote.firstSeen < profile.firstSeen
             ? remote.firstSeen
             : profile.firstSeen,
+        usedAndroidBrowser: Boolean(profile.usedAndroidBrowser || remoteSawAndroidBrowser),
         attempts: mergeAttempts(profile.attempts, remote.attempts),
       };
     }
+  }
+
+  const currentIsAndroidBrowser = isAndroidMobileBrowser();
+  const stickyAndroidBrowser = Boolean(
+    currentIsAndroidBrowser ||
+      remoteSawAndroidBrowser ||
+      profile.usedAndroidBrowser ||
+      profile.deviceLabel === '📱 موبايل أندرويد'
+  );
+  if (stickyAndroidBrowser && !isAndroidNativeApp()) {
+    markAndroidBrowserSeen();
   }
 
   const currentDevice = detectDeviceLabel();
@@ -122,9 +187,15 @@ export async function syncStudentProfileOnEntry(
       visits: Math.max(1, profile.visits + 1),
       lastSeen: now,
       deviceLabel: currentDevice,
+      usedAndroidBrowser: stickyAndroidBrowser,
     };
   } else {
-    profile = { ...profile, lastSeen: now, deviceLabel: currentDevice };
+    profile = {
+      ...profile,
+      lastSeen: now,
+      deviceLabel: currentDevice,
+      usedAndroidBrowser: stickyAndroidBrowser,
+    };
   }
 
   saveLocalStudentProfile(profile);

@@ -1,10 +1,9 @@
-// The web app manifest, served from a function so the installed app's start_url can
-// carry the gate key without the key ever sitting in the public repository.
-// Trade-off, stated plainly to the owner: anyone who requests this URL can read the key.
+// The web app manifest, served from a function so it always matches the current icons
+// and never carries a secret.
 
 export default function handler(req: any, res: any) {
-  const key = process.env.APP_GATE_KEY || '';
-  const startUrl = key ? '/?k=' + encodeURIComponent(key) : '/';
+  // The gate now only stops Android browsers, so the installed app needs no key here.
+  const startUrl = '/';
 
   const manifest = {
     id: '/',

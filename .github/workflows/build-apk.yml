@@ -53,6 +53,7 @@ jobs:
         working-directory: android-app
         env:
           KS_PASS: ${{ secrets.KS_PASS }}
+          APP_GATE_KEY: ${{ secrets.APP_GATE_KEY }}
         run: gradle assembleRelease --no-daemon
 
       - name: Upload APK artifact
@@ -71,4 +72,6 @@ jobs:
           cp android-app/app/build/outputs/apk/release/app-release.apk "$OUT"
           gh release view apk-latest > /dev/null 2>&1 || gh release create apk-latest --title "EXAM COMMUNITY APK (latest)" --notes "Automated build from main."
           gh release upload apk-latest "$OUT" --clobber
-          echo "Published $OUT"
+          cp android-app/app/build/outputs/apk/release/app-release.apk EXAM-COMMUNITY-latest.apk
+          gh release upload apk-latest EXAM-COMMUNITY-latest.apk --clobber
+          echo "Published $OUT and EXAM-COMMUNITY-latest.apk"

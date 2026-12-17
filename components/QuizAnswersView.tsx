@@ -3,7 +3,6 @@ import { Grade, Grade3Branch, QuizItem } from '../types';
 import { GRADE3_BRANCHES } from '../services/siteSettings';
 import { matchesArabicQuery, normalizeArabicSearch } from '../services/quizAnswersService';
 import { StudentBranchChoice } from '../services/registrationService';
-import Glossy3DObject from './Glossy3DObject';
 
 interface QuizAnswersViewProps {
   quizzes: QuizItem[];
@@ -19,6 +18,47 @@ const GRADE_BADGE: Record<Grade, string> = {
   '1': 'الصف الأول',
   '2': 'الصف الثاني 25/26',
   '3': 'الصف الثالث',
+};
+
+const BranchSvgIcon: React.FC<{ kind: 'BANKS' | 'PROJECTS' | 'OTHER' }> = ({ kind }) => {
+  const props = {
+    xmlns: 'http://www.w3.org/2000/svg',
+    width: 20,
+    height: 20,
+    viewBox: '0 0 24 24',
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: 2,
+    strokeLinecap: 'round' as const,
+    strokeLinejoin: 'round' as const,
+  };
+  if (kind === 'BANKS') {
+    return (
+      <svg {...props}>
+        <line x1="3" x2="21" y1="22" y2="22" />
+        <line x1="6" x2="6" y1="18" y2="11" />
+        <line x1="10" x2="10" y1="18" y2="11" />
+        <line x1="14" x2="14" y1="18" y2="11" />
+        <line x1="18" x2="18" y1="18" y2="11" />
+        <polygon points="12 2 20 7 4 7" />
+      </svg>
+    );
+  }
+  if (kind === 'PROJECTS') {
+    return (
+      <svg {...props}>
+        <path d="M2 20a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8l-7 5V8l-7 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" />
+        <path d="M17 18h1" />
+        <path d="M12 18h1" />
+        <path d="M7 18h1" />
+      </svg>
+    );
+  }
+  return (
+    <svg {...props}>
+      <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
+    </svg>
+  );
 };
 
 const QuizAnswersView: React.FC<QuizAnswersViewProps> = ({
@@ -50,7 +90,6 @@ const QuizAnswersView: React.FC<QuizAnswersViewProps> = ({
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   const [showAllGradesBar, setShowAllGradesBar] = useState<boolean>(false);
 
-  // Sync if studentBranch changes externally (e.g. from StudentIdentity edit)
   useEffect(() => {
     if (studentBranch === 'BANKS' || studentBranch === 'PROJECTS') {
       setGradeFilter('3');
@@ -77,7 +116,6 @@ const QuizAnswersView: React.FC<QuizAnswersViewProps> = ({
     setShowBranchPrompt(false);
   };
 
-  // Quizzes matching active grade & branch (used to build clean Subject Tabs)
   const branchScopedQuizzes = useMemo(() => {
     return quizzes.filter((quiz) => {
       if (gradeFilter !== 'ALL' && quiz.grade !== gradeFilter) return false;
@@ -105,7 +143,6 @@ const QuizAnswersView: React.FC<QuizAnswersViewProps> = ({
       .sort((a, b) => a.title.localeCompare(b.title, 'ar'));
   }, [branchScopedQuizzes]);
 
-  // Reset invalid subjectFilter if switching branch drops that subject
   useEffect(() => {
     if (subjectFilter !== 'ALL' && !subjectTabs.some((s) => s.title === subjectFilter)) {
       setSubjectFilter('ALL');
@@ -170,75 +207,66 @@ const QuizAnswersView: React.FC<QuizAnswersViewProps> = ({
     }
   };
 
-  const activeBranchChip =
+  const activeBranchLabel =
     branchFilter !== 'ALL' && gradeFilter === '3'
-      ? `${GRADE3_BRANCHES[branchFilter].icon} شعبتك: ${GRADE3_BRANCHES[branchFilter].title}`
+      ? `شعبتك: ${GRADE3_BRANCHES[branchFilter].title}`
       : gradeFilter !== 'ALL'
         ? GRADE_BADGE[gradeFilter]
-        : '📚 كل الصفوف والشعب';
+        : 'كل الصفوف والشعب';
 
   return (
     <div
-      className="w-full max-w-4xl mx-auto flex flex-col gap-4 sm:gap-5 py-2 sm:py-4 px-1 sm:px-2 pb-safe text-right"
+      className="w-full max-w-3xl mx-auto flex flex-col gap-5 py-2 sm:py-4 px-1 sm:px-2 pb-safe text-right"
       dir="rtl"
     >
-      {/* Clean Hero Header */}
-      <section className="relative red-glass-panel holo-border rounded-2xl p-4 sm:p-6 overflow-hidden animate-pop-spring">
-        <div
-          className="pointer-events-none absolute -top-20 -right-20 w-56 h-56 rounded-full blur-[80px] opacity-50"
-          style={{ background: 'radial-gradient(circle, #D90D0D 0%, transparent 72%)' }}
-        />
-        <div className="pointer-events-none hidden sm:block absolute -bottom-7 -left-5 w-24 h-24 animate-float-slow opacity-80">
-          <Glossy3DObject type="target" blurred className="w-full h-full rotate-6" />
-        </div>
-
-        <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
+      {/* Minimal Editorial Page Header (Unboxed, zero nested glass clutter) */}
+      <header className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/[0.08]">
+        <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
             onClick={onBack}
-            className="touch-press px-3.5 sm:px-4 py-2 rounded-2xl bg-[#2A0306]/90 hover:bg-[#D90D0D] border border-[#FF4B4B]/35 text-white text-xs sm:text-sm font-black flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+            className="touch-press h-9 px-3.5 rounded-full bg-[#170406] hover:bg-[#2A0509] border border-white/[0.1] hover:border-white/25 text-xs font-bold text-[#E8D6D6] hover:text-white flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
           >
-            <span>←</span>
+            <span>→</span>
             <span>رجوع</span>
           </button>
 
-          <div className="text-center flex-1 min-w-[190px] space-y-1">
-            <h1 className="text-xl sm:text-3xl font-black text-white tracking-tight">
-              إجابات <span className="red-glow-underline">الكويزات</span>
+          <div className="min-w-0">
+            <h1 className="text-lg sm:text-2xl font-black text-white tracking-tight truncate">
+              إجابات الكويزات
             </h1>
-            <p className="text-[11px] sm:text-xs text-[#E8D6D6]/80 font-bold">
-              {filteredQuizzes.length} كويز متاح • {totalEntriesCount} سؤال بإجابته
+            <p className="text-[11px] sm:text-xs font-bold text-[#E8D6D6]/60">
+              {filteredQuizzes.length} كويز متاح · {totalEntriesCount} سؤال بإجابته
             </p>
           </div>
-
-          {!showBranchPrompt ? (
-            <button
-              type="button"
-              onClick={() => setShowBranchPrompt(true)}
-              className="touch-press px-3 py-1.5 rounded-xl bg-[#2A0306]/90 hover:bg-[#6E0508] border border-[#FF4B4B]/40 text-[11px] sm:text-xs font-black text-white flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
-              title="تغيير الشعبة"
-            >
-              <span>{activeBranchChip}</span>
-              <span className="text-[#FF4B4B]">✎</span>
-            </button>
-          ) : (
-            <div className="hidden sm:block w-20" />
-          )}
         </div>
-      </section>
 
-      {/* Ask Student About Their Branch (Dedicated Clean Step) */}
+        {!showBranchPrompt && (
+          <button
+            type="button"
+            onClick={() => setShowBranchPrompt(true)}
+            className="touch-press h-9 px-3.5 rounded-full bg-[#170406] hover:bg-[#240609] border border-white/[0.1] hover:border-[#FF4B4B]/45 text-xs font-bold text-white flex items-center gap-2 cursor-pointer shrink-0 transition-colors"
+            title="تغيير الشعبة"
+          >
+            <span className="w-2 h-2 rounded-full bg-[#FF4B4B]" />
+            <span>{activeBranchLabel}</span>
+            <span className="text-[#E8D6D6]/55 text-[11px]">تغيير</span>
+          </button>
+        )}
+      </header>
+
+      {/* Ask Student About Their Branch (Focused SelectionCard Step) */}
       {showBranchPrompt && (
-        <section className="red-glass-panel holo-border rounded-2xl p-5 sm:p-7 text-center space-y-5 animate-card-3d-in">
-          <div className="space-y-1.5 max-w-lg mx-auto">
-            <span className="inline-block px-3 py-1 rounded-full bg-[#D90D0D]/30 border border-[#FF4B4B]/50 text-[11px] font-black text-white">
-              👋 خطوة سريعة لترتيب المواد
+        <section className="py-4 sm:py-6 space-y-6 text-center animate-card-3d-in">
+          <div className="space-y-1.5 max-w-md mx-auto">
+            <span className="inline-block px-3 py-1 rounded-full bg-white/[0.06] border border-white/[0.09] text-[11px] font-bold text-[#E8D6D6]">
+              تخصيص الكويزات
             </span>
-            <h2 className="text-xl sm:text-2xl font-black text-white">
-              أنت في أي <span className="red-glow-underline">شعبة</span>؟
+            <h2 className="text-xl sm:text-3xl font-black text-white tracking-tight">
+              أنت في أي شعبة؟
             </h2>
-            <p className="text-xs sm:text-sm text-[#E8D6D6]/80 font-medium leading-relaxed">
-              اختر شعبتك علشان نرتبلك التابات والمواد الخاصة بيك بس بدون زحمة أو تشتيت
+            <p className="text-xs sm:text-sm text-[#E8D6D6]/70 font-medium leading-relaxed">
+              اختر شعبتك مرة واحدة علشان نعرضلك موادك وكويزاتك بس بدون تشتيت
             </p>
           </div>
 
@@ -251,48 +279,57 @@ const QuizAnswersView: React.FC<QuizAnswersViewProps> = ({
                   key={bKey}
                   type="button"
                   onClick={() => handleChooseBranch(bKey)}
-                  className={`touch-press p-4 sm:p-5 rounded-2xl border text-right flex items-center gap-3.5 cursor-pointer transition-all ${
+                  className={`group touch-press p-4 sm:p-5 rounded-[20px] border text-right flex items-center gap-3.5 cursor-pointer transition-all duration-200 ${
                     isSelected
-                      ? 'bg-[#F4F0F0] text-[#8A0A0A] border-white shadow-[0_0_24px_rgba(255,75,75,0.45)]'
-                      : 'bg-[#2A0306]/75 hover:bg-[#6E0508]/80 text-white border-[#FF4B4B]/35 hover:border-[#FF4B4B]'
+                      ? 'bg-[#F4F0F0] text-[#8A0A0A] border-white shadow-[0_14px_32px_rgba(217,13,13,0.35)]'
+                      : 'bg-[#170406]/95 hover:bg-[#220508] text-white border-white/[0.09] hover:border-[#FF4B4B]/45 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_10px_24px_rgba(0,0,0,0.45)]'
                   }`}
                 >
                   <span
-                    className={`w-12 h-12 rounded-2xl flex items-center justify-center text-2xl shrink-0 ${
-                      isSelected ? 'bg-[#8A0A0A]/10' : 'bg-[#0D0102]/70 border border-[#FF4B4B]/25'
+                    className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 transition-colors ${
+                      isSelected
+                        ? 'bg-[#8A0A0A] text-white'
+                        : 'bg-[#260609] text-[#FF4B4B] border border-[#FF4B4B]/25 group-hover:bg-[#D90D0D] group-hover:text-white group-hover:border-transparent'
                     }`}
                   >
-                    {b.icon}
+                    <BranchSvgIcon kind={bKey} />
                   </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="text-base sm:text-lg font-black">{b.title}</div>
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="text-sm sm:text-base font-black">{b.title}</div>
                     <div
                       className={`text-[11px] font-bold leading-snug ${
-                        isSelected ? 'text-[#8A0A0A]/80' : 'text-[#E8D6D6]/75'
+                        isSelected ? 'text-[#8A0A0A]/80' : 'text-[#E8D6D6]/65'
                       }`}
                     >
                       {b.subtitle}
                     </div>
                   </div>
-                  <span className="text-sm font-black shrink-0">←</span>
+                  <span
+                    className={`text-sm font-black shrink-0 transition-transform group-hover:-translate-x-0.5 ${
+                      isSelected ? 'text-[#8A0A0A]' : 'text-[#E8D6D6]/45 group-hover:text-white'
+                    }`}
+                  >
+                    ←
+                  </span>
                 </button>
               );
             })}
           </div>
 
-          <div className="pt-1 flex flex-wrap items-center justify-center gap-3">
+          <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
             <button
               type="button"
               onClick={() => handleChooseBranch('OTHER')}
-              className="px-4 py-2 rounded-xl bg-[#0D0102]/75 hover:bg-[#2A0306] border border-[#FF4B4B]/25 text-xs font-black text-[#E8D6D6] hover:text-white cursor-pointer transition-colors"
+              className="touch-press px-4 py-2 rounded-full bg-[#170406] hover:bg-[#240609] border border-white/[0.09] text-xs font-bold text-[#E8D6D6] hover:text-white flex items-center gap-2 cursor-pointer transition-colors"
             >
-              📚 صف آخر أو عرض كل الشعب
+              <BranchSvgIcon kind="OTHER" />
+              <span>صف آخر أو عرض كل الشعب</span>
             </button>
             {effectiveInitialBranch && (
               <button
                 type="button"
                 onClick={() => setShowBranchPrompt(false)}
-                className="px-3 py-2 text-xs font-bold text-[#E8D6D6]/70 hover:text-white cursor-pointer"
+                className="px-3.5 py-2 rounded-full text-xs font-bold text-[#E8D6D6]/65 hover:text-white cursor-pointer transition-colors"
               >
                 إلغاء
               </button>
@@ -301,25 +338,53 @@ const QuizAnswersView: React.FC<QuizAnswersViewProps> = ({
         </section>
       )}
 
-      {/* Clean Subject Tabs & Search (when not picking branch) */}
+      {/* Search, Grade Filter & Subject Pills */}
       {!showBranchPrompt && (
         <>
-          <section className="red-glass-panel rounded-2xl p-3.5 sm:p-4 space-y-3">
-            {/* Search + Advanced Grade toggle */}
+          <div className="space-y-3">
+            {/* Search + Action Controls */}
             <div className="flex flex-col sm:flex-row gap-2">
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="ابحث بكلمة من السؤال أو الإجابة..."
-                className="flex-1 px-4 py-2.5 rounded-xl bg-[#0D0102] border border-[#FF4B4B]/30 text-white placeholder:text-[#E8D6D6]/45 text-xs sm:text-sm focus:outline-none focus:border-[#FF4B4B]"
-              />
+              <div className="relative flex-1">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-[#E8D6D6]/45"
+                >
+                  <circle cx="11" cy="11" r="8" />
+                  <path d="m21 21-4.3-4.3" />
+                </svg>
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="ابحث بكلمة من السؤال أو الإجابة..."
+                  className="w-full pr-10 pl-9 py-2.5 rounded-2xl bg-[#160305] border border-white/[0.09] text-white placeholder:text-[#E8D6D6]/40 text-xs sm:text-sm focus:outline-none focus:border-[#FF4B4B]/60 transition-colors"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    aria-label="مسح البحث"
+                    className="absolute left-3 top-1/2 -translate-y-1/2 text-[#E8D6D6]/55 hover:text-white text-xs font-black cursor-pointer"
+                  >
+                    ✕
+                  </button>
+                )}
+              </div>
+
               <div className="flex items-center gap-2 shrink-0">
                 {filteredQuizzes.length > 1 && !normQuery && (
                   <button
                     type="button"
                     onClick={expandOrCollapseAll}
-                    className="px-3 py-2.5 rounded-xl bg-[#2A0306]/85 border border-[#FF4B4B]/30 text-[11px] font-black text-[#E8D6D6] hover:text-white cursor-pointer"
+                    className="touch-press h-10 px-3.5 rounded-2xl bg-[#160305] hover:bg-[#220508] border border-white/[0.09] text-[11px] font-bold text-[#E8D6D6] hover:text-white cursor-pointer transition-colors"
                   >
                     {filteredQuizzes.every((q, i) => isQuizExpanded(q.id, i)) ? 'طي الكل' : 'فتح الكل'}
                   </button>
@@ -327,10 +392,10 @@ const QuizAnswersView: React.FC<QuizAnswersViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowAllGradesBar((v) => !v)}
-                  className={`px-3 py-2.5 rounded-xl border text-[11px] font-black cursor-pointer transition-colors ${
+                  className={`touch-press h-10 px-3.5 rounded-2xl border text-[11px] font-bold cursor-pointer transition-colors ${
                     showAllGradesBar
-                      ? 'bg-[#D90D0D] border-[#FF4B4B] text-white'
-                      : 'bg-[#0D0102]/80 border-[#FF4B4B]/30 text-[#E8D6D6] hover:text-white'
+                      ? 'bg-[#F4F0F0] border-white text-[#8A0A0A]'
+                      : 'bg-[#160305] hover:bg-[#220508] border-white/[0.09] text-[#E8D6D6] hover:text-white'
                   }`}
                 >
                   {showAllGradesBar ? 'إخفاء الصفوف' : 'تصفية الصف'}
@@ -338,9 +403,9 @@ const QuizAnswersView: React.FC<QuizAnswersViewProps> = ({
               </div>
             </div>
 
-            {/* Optional Grade & Branch Filter Row */}
+            {/* Optional Grade & Branch Filter Strip */}
             {showAllGradesBar && (
-              <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[#FF4B4B]/15">
+              <div className="flex flex-wrap items-center gap-1.5 p-2.5 rounded-2xl bg-[#140305] border border-white/[0.08]">
                 {(['ALL', '3', '2', '1'] as const).map((g) => (
                   <button
                     key={g}
@@ -350,10 +415,10 @@ const QuizAnswersView: React.FC<QuizAnswersViewProps> = ({
                       if (g !== '3') setBranchFilter('ALL');
                       setSubjectFilter('ALL');
                     }}
-                    className={`touch-press px-3 py-1 rounded-lg text-[11px] font-black cursor-pointer transition-all ${
+                    className={`touch-press px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer transition-colors ${
                       gradeFilter === g
                         ? 'bg-[#F4F0F0] text-[#8A0A0A]'
-                        : 'bg-[#0D0102]/70 border border-[#FF4B4B]/20 text-[#E8D6D6]'
+                        : 'bg-white/[0.04] hover:bg-white/[0.08] text-[#E8D6D6]/80 hover:text-white'
                     }`}
                   >
                     {g === 'ALL' ? 'كل الصفوف' : GRADE_BADGE[g]}
@@ -361,7 +426,7 @@ const QuizAnswersView: React.FC<QuizAnswersViewProps> = ({
                 ))}
                 {gradeFilter === '3' && (
                   <>
-                    <span className="text-[#FF4B4B]/60 mx-1">|</span>
+                    <span className="text-white/15 mx-1">|</span>
                     {(['ALL', 'BANKS', 'PROJECTS'] as const).map((b) => (
                       <button
                         key={b}
@@ -370,13 +435,13 @@ const QuizAnswersView: React.FC<QuizAnswersViewProps> = ({
                           setBranchFilter(b);
                           setSubjectFilter('ALL');
                         }}
-                        className={`touch-press px-3 py-1 rounded-lg text-[11px] font-black cursor-pointer transition-all ${
+                        className={`touch-press px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer transition-colors ${
                           branchFilter === b
                             ? 'bg-[#D90D0D] text-white'
-                            : 'bg-[#0D0102]/70 border border-[#FF4B4B]/20 text-[#E8D6D6]'
+                            : 'bg-white/[0.04] hover:bg-white/[0.08] text-[#E8D6D6]/80 hover:text-white'
                         }`}
                       >
-                        {b === 'ALL' ? 'كل الشعب' : `${GRADE3_BRANCHES[b].icon} ${GRADE3_BRANCHES[b].badge}`}
+                        {b === 'ALL' ? 'كل الشعب' : GRADE3_BRANCHES[b].title}
                       </button>
                     ))}
                   </>
@@ -384,16 +449,16 @@ const QuizAnswersView: React.FC<QuizAnswersViewProps> = ({
               </div>
             )}
 
-            {/* Clean Subject Tabs */}
+            {/* Horizontal Subject Filter Pills */}
             {subjectTabs.length > 0 && (
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 pt-1 border-t border-[#FF4B4B]/15">
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
                 <button
                   type="button"
                   onClick={() => setSubjectFilter('ALL')}
-                  className={`touch-press px-3 py-1.5 rounded-xl text-xs font-black whitespace-nowrap cursor-pointer transition-all shrink-0 ${
+                  className={`touch-press px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer transition-colors shrink-0 border ${
                     subjectFilter === 'ALL'
-                      ? 'bg-[#F4F0F0] text-[#8A0A0A] shadow-[0_0_12px_rgba(255,75,75,0.35)]'
-                      : 'bg-[#2A0306]/70 border border-[#FF4B4B]/20 text-[#E8D6D6] hover:text-white'
+                      ? 'bg-[#F4F0F0] text-[#8A0A0A] border-white'
+                      : 'bg-[#160305] border-white/[0.08] text-[#E8D6D6]/75 hover:text-white hover:border-white/20'
                   }`}
                 >
                   كل المواد ({branchScopedQuizzes.length})
@@ -403,18 +468,18 @@ const QuizAnswersView: React.FC<QuizAnswersViewProps> = ({
                     key={sub.title}
                     type="button"
                     onClick={() => setSubjectFilter(sub.title)}
-                    className={`touch-press px-3 py-1.5 rounded-xl text-xs font-black whitespace-nowrap cursor-pointer transition-all shrink-0 flex items-center gap-1.5 ${
+                    className={`touch-press px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer transition-colors shrink-0 flex items-center gap-1.5 border ${
                       subjectFilter === sub.title
-                        ? 'bg-[#F4F0F0] text-[#8A0A0A] shadow-[0_0_12px_rgba(255,75,75,0.35)]'
-                        : 'bg-[#2A0306]/70 border border-[#FF4B4B]/20 text-[#E8D6D6] hover:text-white'
+                        ? 'bg-[#F4F0F0] text-[#8A0A0A] border-white'
+                        : 'bg-[#160305] border-white/[0.08] text-[#E8D6D6]/75 hover:text-white hover:border-white/20'
                     }`}
                   >
                     <span>{sub.title}</span>
                     <span
-                      className={`px-1.5 py-0.5 rounded-md text-[10px] ${
+                      className={`px-1.5 py-0.5 rounded-full text-[10px] leading-none ${
                         subjectFilter === sub.title
                           ? 'bg-[#8A0A0A]/15 text-[#8A0A0A]'
-                          : 'bg-[#0D0102]/70 text-[#E8D6D6]/80'
+                          : 'bg-white/[0.07] text-[#E8D6D6]/80'
                       }`}
                     >
                       {sub.count}
@@ -423,18 +488,26 @@ const QuizAnswersView: React.FC<QuizAnswersViewProps> = ({
                 ))}
               </div>
             )}
-          </section>
+          </div>
 
-          {/* Quizzes Accordion List */}
+          {/* Quizzes Cheat-Sheet List */}
           {filteredQuizzes.length === 0 ? (
-            <div className="red-glass-panel rounded-2xl p-10 text-center space-y-2.5">
-              <span className="text-4xl block">📝</span>
-              <p className="text-base sm:text-xl font-black text-white">
-                لا توجد إجابات كويزات مضافة لهذا الاختيار حالياً
-              </p>
-              <p className="text-xs sm:text-sm text-[#E8D6D6]/75 max-w-md mx-auto">
-                يتم نشر أسئلة وإجابات الكويزات هنا فور إضافتها من الإدارة.
-              </p>
+            <div className="rounded-[22px] bg-[#160305]/85 border border-white/[0.08] p-8 sm:p-12 text-center space-y-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
+              <div className="w-12 h-12 mx-auto rounded-2xl bg-[#260609] border border-[#FF4B4B]/25 text-[#FF4B4B] flex items-center justify-center">
+                <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <rect width="8" height="4" x="8" y="2" rx="1" ry="1" />
+                  <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+                  <path d="m9 14 2 2 4-4" />
+                </svg>
+              </div>
+              <div className="space-y-1">
+                <p className="text-base sm:text-lg font-black text-white">
+                  لا توجد إجابات كويزات لهذا الاختيار حالياً
+                </p>
+                <p className="text-xs sm:text-sm text-[#E8D6D6]/65 max-w-md mx-auto leading-relaxed">
+                  يتم نشر أسئلة وإجابات الكويزات هنا فور إضافتها من الإدارة، ويمكنك البحث أو تغيير الشعبة من الأعلى.
+                </p>
+              </div>
             </div>
           ) : (
             <div className="space-y-3">
@@ -454,9 +527,9 @@ const QuizAnswersView: React.FC<QuizAnswersViewProps> = ({
                 return (
                   <article
                     key={quiz.id}
-                    className="red-glass-panel holo-border rounded-2xl overflow-hidden"
+                    className="rounded-[20px] bg-[#160305]/95 border border-white/[0.09] shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_12px_32px_rgba(0,0,0,0.45)] overflow-hidden"
                   >
-                    {/* Crisp Quiz Accordion Header */}
+                    {/* Crisp Accordion Quiz Header */}
                     <div
                       onClick={() => toggleExpanded(quiz.id, qIndex)}
                       role="button"
@@ -467,17 +540,17 @@ const QuizAnswersView: React.FC<QuizAnswersViewProps> = ({
                           toggleExpanded(quiz.id, qIndex);
                         }
                       }}
-                      className="p-3.5 sm:p-4 bg-[#2A0306]/65 hover:bg-[#2A0306]/90 flex flex-wrap items-center justify-between gap-2.5 cursor-pointer transition-colors"
+                      className="p-4 sm:p-5 bg-[#1B0407] hover:bg-[#230509] flex flex-wrap items-center justify-between gap-3 cursor-pointer transition-colors"
                     >
-                      <div className="flex-1 min-w-[180px] space-y-1 text-right">
+                      <div className="flex-1 min-w-[180px] space-y-1.5 text-right">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="px-2.5 py-0.5 rounded-lg bg-[#F4F0F0] text-[#8A0A0A] text-[10px] font-black">
+                          <span className="px-2.5 py-0.5 rounded-full bg-[#F4F0F0] text-[#8A0A0A] text-[10px] font-black">
                             {quiz.subjectTitle}
                           </span>
                           {showContextMeta && (
-                            <span className="px-2 py-0.5 rounded-lg bg-[#0D0102]/70 border border-white/10 text-[10px] font-bold text-[#E8D6D6]/80">
+                            <span className="px-2.5 py-0.5 rounded-full bg-white/[0.06] border border-white/[0.08] text-[10px] font-bold text-[#E8D6D6]/80">
                               {GRADE_BADGE[quiz.grade]}
-                              {branchMeta ? ` • ${branchMeta.badge}` : ''}
+                              {branchMeta ? ` · ${branchMeta.title}` : ''}
                             </span>
                           )}
                         </div>
@@ -485,7 +558,9 @@ const QuizAnswersView: React.FC<QuizAnswersViewProps> = ({
                           {quiz.title}
                         </h2>
                         {quiz.description && isExpanded && (
-                          <p className="text-[11px] sm:text-xs text-[#E8D6D6]/75">{quiz.description}</p>
+                          <p className="text-xs text-[#E8D6D6]/65 leading-relaxed">
+                            {quiz.description}
+                          </p>
                         )}
                       </div>
 
@@ -496,23 +571,25 @@ const QuizAnswersView: React.FC<QuizAnswersViewProps> = ({
                             target="_blank"
                             rel="noopener noreferrer"
                             onClick={(e) => e.stopPropagation()}
-                            className="px-2.5 py-1.5 rounded-xl bg-[#F4F0F0] text-[#8A0A0A] text-[11px] font-black"
+                            className="h-8 px-3 rounded-full bg-[#F4F0F0] hover:bg-white text-[#8A0A0A] text-[11px] font-black inline-flex items-center gap-1 transition-colors"
                           >
-                            🔗 الرابط
+                            <span>فتح الرابط</span>
+                            <span>←</span>
                           </a>
                         )}
-                        <span className="px-3 py-1.5 rounded-xl bg-[#0D0102]/75 border border-[#FF4B4B]/25 text-xs font-black text-white">
-                          {visibleEntries.length} سؤال {isExpanded ? '▲' : '▼'}
+                        <span className="h-8 px-3 rounded-full bg-[#0D0102]/80 border border-white/[0.09] text-xs font-bold text-[#E8D6D6] inline-flex items-center gap-1.5">
+                          <span>{visibleEntries.length} سؤال</span>
+                          <span className="text-[10px] text-[#E8D6D6]/60">{isExpanded ? '▲' : '▼'}</span>
                         </span>
                       </div>
                     </div>
 
-                    {/* Clean Distraction-Free Q&A List */}
+                    {/* Rapid-Scan Q&A Rows */}
                     {isExpanded && (
-                      <div className="p-3 sm:p-4 space-y-2.5 bg-[#0D0102]/55 border-t border-[#FF4B4B]/15">
+                      <div className="p-3 sm:p-4 space-y-2.5 bg-[#0D0102]/45 border-t border-white/[0.07]">
                         {visibleEntries.length === 0 ? (
-                          <p className="text-xs text-[#E8D6D6]/60 text-center py-4">
-                            لا توجد أسئلة داخل هذا الكويز بعد.
+                          <p className="text-xs text-[#E8D6D6]/55 text-center py-4">
+                            لا توجد أسئلة مطابقة داخل هذا الكويز.
                           </p>
                         ) : (
                           visibleEntries.map((entry, idx) => {
@@ -525,11 +602,11 @@ const QuizAnswersView: React.FC<QuizAnswersViewProps> = ({
                             return (
                               <div
                                 key={entry.id}
-                                className="rounded-xl bg-[#160406]/90 border border-white/10 p-3.5 sm:p-4 space-y-2.5"
+                                className="rounded-2xl bg-[#130305] border border-white/[0.07] p-3.5 sm:p-4 space-y-3"
                               >
                                 <div className="flex items-start justify-between gap-2.5">
                                   <div className="flex items-start gap-2.5 min-w-0 flex-1">
-                                    <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-[#F4F0F0] text-[#8A0A0A] font-black text-xs flex items-center justify-center shrink-0 mt-0.5">
+                                    <span className="w-6 h-6 rounded-lg bg-white/[0.07] border border-white/[0.08] text-[#E8D6D6] font-black text-[11px] flex items-center justify-center shrink-0 mt-0.5">
                                       {idx + 1}
                                     </span>
                                     <h3 className="text-xs sm:text-sm font-black text-white leading-relaxed whitespace-pre-wrap">
@@ -540,27 +617,33 @@ const QuizAnswersView: React.FC<QuizAnswersViewProps> = ({
                                   <button
                                     type="button"
                                     onClick={() => void handleCopy(entry.id, entry.answer)}
-                                    className="px-2.5 py-1 rounded-lg bg-[#2A0306] border border-white/15 text-[10px] font-black text-[#E8D6D6] hover:text-white cursor-pointer shrink-0"
+                                    className={`touch-press h-7 px-2.5 rounded-full border text-[10px] font-bold flex items-center gap-1 cursor-pointer shrink-0 transition-colors ${
+                                      copiedId === entry.id
+                                        ? 'bg-emerald-950/80 border-emerald-400/60 text-emerald-200'
+                                        : 'bg-white/[0.04] hover:bg-white/[0.09] border-white/[0.09] text-[#E8D6D6] hover:text-white'
+                                    }`}
                                   >
-                                    {copiedId === entry.id ? 'تم النسخ ✓' : '📋 نسخ'}
+                                    {copiedId === entry.id ? 'تم النسخ ✓' : 'نسخ'}
                                   </button>
                                 </div>
 
                                 {hasOptions && (
-                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pr-0 sm:pr-9">
+                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:pr-8">
                                     {entry.options!.map((opt, optIdx) => {
                                       const isCorrectOpt = normalizeArabicSearch(opt) === normAns;
                                       return (
                                         <div
                                           key={optIdx}
-                                          className={`px-3 py-2 rounded-lg text-xs font-bold border ${
+                                          className={`px-3 py-2 rounded-xl text-xs font-bold border flex items-center gap-2 ${
                                             isCorrectOpt
-                                              ? 'bg-emerald-950/75 border-emerald-400/65 text-emerald-100'
-                                              : 'bg-[#0D0102]/50 border-white/10 text-[#E8D6D6]/55'
+                                              ? 'bg-emerald-950/65 border-emerald-400/60 text-emerald-100'
+                                              : 'bg-[#0D0102]/50 border-white/[0.05] text-[#E8D6D6]/45'
                                           }`}
                                         >
-                                          {isCorrectOpt ? '✓ ' : ''}
-                                          {opt}
+                                          {isCorrectOpt && (
+                                            <span className="text-emerald-300 font-black shrink-0">✓</span>
+                                          )}
+                                          <span>{opt}</span>
                                         </div>
                                       );
                                     })}
@@ -568,18 +651,18 @@ const QuizAnswersView: React.FC<QuizAnswersViewProps> = ({
                                 )}
 
                                 {(!hasOptions || !matchedOption) && (
-                                  <div className="pr-0 sm:pr-9">
-                                    <div className="px-3 py-2 rounded-lg bg-emerald-950/50 border border-emerald-500/45 text-xs sm:text-sm font-black text-emerald-100 leading-relaxed whitespace-pre-wrap">
-                                      <span className="text-emerald-300 ml-1.5">✅ الإجابة:</span>
+                                  <div className="sm:pr-8">
+                                    <div className="px-3.5 py-2.5 rounded-xl bg-emerald-950/45 border border-emerald-400/40 text-xs sm:text-sm font-black text-emerald-100 leading-relaxed whitespace-pre-wrap flex items-start gap-2">
+                                      <span className="text-emerald-300 shrink-0">✓</span>
                                       <span className="text-white">{entry.answer}</span>
                                     </div>
                                   </div>
                                 )}
 
                                 {entry.explanation && (
-                                  <div className="pr-0 sm:pr-9">
-                                    <div className="px-3 py-2 rounded-lg bg-[#0D0102]/65 border border-white/10 text-[11px] sm:text-xs text-[#E8D6D6]/85 leading-relaxed whitespace-pre-wrap">
-                                      <span className="font-black text-[#FF4B4B] ml-1">💡</span>
+                                  <div className="sm:pr-8">
+                                    <div className="px-3.5 py-2 rounded-xl bg-white/[0.03] border border-white/[0.06] text-[11px] sm:text-xs text-[#E8D6D6]/75 leading-relaxed whitespace-pre-wrap">
+                                      <span className="font-black text-[#FF4B4B] ml-1.5">توضيح:</span>
                                       {entry.explanation}
                                     </div>
                                   </div>

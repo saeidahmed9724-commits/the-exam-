@@ -205,155 +205,177 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
   const getTimerTheme = () => {
     if (timerSeconds === 0) {
       return {
-        stroke: '#FF4B4B',
-        text: 'text-[#F4F0F0]',
-        glow: 'shadow-[0_0_24px_rgba(255,75,75,0.4)]',
-        urgent: false,
+        stroke: '#E8D6D6',
+        text: 'text-[#E8D6D6]',
+        ringBg: 'border-white/10 bg-[#160305]',
       };
     }
-    const quarterTime = timerSeconds / 4;
+    const quarterTime = Math.max(5, Math.floor(timerSeconds / 4));
     if (timeLeft > quarterTime) {
       return {
         stroke: '#FF4B4B',
         text: 'text-white',
-        glow: 'shadow-[0_0_24px_rgba(217,13,13,0.45)]',
-        urgent: false,
+        ringBg: 'border-white/10 bg-[#160305]',
       };
     }
     return {
-      stroke: '#F4F0F0',
+      stroke: '#FF4B4B',
       text: 'text-[#FF4B4B]',
-      glow: 'shadow-[0_0_30px_rgba(255,75,75,0.75)] animate-pulse',
-      urgent: true,
+      ringBg: 'border-[#FF4B4B]/60 bg-[#2A0306]',
     };
   };
 
   const timerTheme = getTimerTheme();
-  const timerRadius = 26;
+  const timerRadius = 15;
   const timerCircumference = 2 * Math.PI * timerRadius;
   const timerFraction = timerSeconds > 0 ? Math.max(0, timeLeft / timerSeconds) : 1;
   const timerDashOffset = timerCircumference * (1 - timerFraction);
 
   return (
-    <div className="w-full max-w-3xl mx-auto flex flex-col min-h-[72vh] sm:min-h-[76vh] relative text-right px-1 sm:px-2 pb-safe">
-      
-      {/* Top HUD Progress Bar */}
-      <div className="red-glass-panel holo-border px-3.5 sm:px-6 py-2.5 sm:py-3.5 flex justify-between items-center gap-3 sticky top-1.5 z-30 rounded-2xl mb-6 sm:mb-7 transition-all">
-        <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
-           <button 
-             onClick={onExit}
-             className="touch-press p-2 sm:p-2.5 bg-[#2A0306] hover:bg-[#D90D0D] border border-[#FF4B4B]/35 rounded-2xl text-white transition-all cursor-pointer group shrink-0"
-             title="خروج"
-           >
-             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="group-hover:-translate-x-0.5 transition-transform">
-               <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
-               <polyline points="16 17 21 12 16 7"></polyline>
-               <line x1="21" y1="12" x2="9" y2="12"></line>
-             </svg>
-           </button>
-           <div className="min-w-0">
-             <div className="flex items-center gap-2">
-               <span className="text-[9px] sm:text-[10px] font-medium text-[#E8D6D6]">القسم الحالي</span>
-               {streak >= 2 && (
-                 <span className="px-2 py-0.5 rounded-2xl bg-[#F4F0F0] text-[#8A0A0A] text-[9px] font-black animate-pulse-scale">
-                   ✦ {streak} صح ورا بعض
-                 </span>
-               )}
-             </div>
-             <h2 className="text-sm sm:text-lg md:text-xl font-black text-white truncate">
-               {currentSectionTitle}
-             </h2>
-           </div>
+    <div className="w-full max-w-2xl mx-auto flex flex-col min-h-[74vh] relative text-right px-1 sm:px-2 pb-safe">
+      {/* Minimal Focused Exam HUD (No floating corner overlap or nested glass boxes) */}
+      <div className="pt-1 pb-4 sm:pb-5 space-y-2.5">
+        <div className="flex items-center justify-between gap-2.5">
+          {/* Exit & Section Info */}
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={onExit}
+              className="touch-press h-9 px-3 rounded-full bg-[#170406] hover:bg-[#2A0509] border border-white/[0.1] hover:border-white/25 text-xs font-bold text-[#E8D6D6] hover:text-white flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+              title="إنهاء الامتحان"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                <polyline points="16 17 21 12 16 7" />
+                <line x1="21" y1="12" x2="9" y2="12" />
+              </svg>
+              <span>خروج</span>
+            </button>
+
+            <div className="min-w-0">
+              <h2 className="text-xs sm:text-sm font-black text-white truncate">
+                {currentSectionTitle}
+              </h2>
+              <div className="flex items-center gap-2 text-[11px] font-bold text-[#E8D6D6]/65">
+                <span>
+                  سؤال <strong className="text-white">{localIndex + 1}</strong> من {questions.length}
+                </span>
+                <span>·</span>
+                <span>{progressPercent}% مكتمل</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Streak Pill + Clean Inline Countdown Ring */}
+          <div className="flex items-center gap-2 shrink-0">
+            {streak >= 2 && (
+              <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#F4F0F0] text-[#8A0A0A] text-[11px] font-black">
+                <span>🔥</span>
+                <span>{streak} متتالية</span>
+              </span>
+            )}
+
+            {currentQ.type !== 'ESSAY' && (
+              <div
+                className={`h-9 px-2.5 rounded-full border flex items-center gap-2 transition-colors ${timerTheme.ringBg}`}
+                title="الوقت المتبقي للسؤال"
+              >
+                <svg className="w-6 h-6 -rotate-90 shrink-0" viewBox="0 0 36 36">
+                  <circle
+                    cx="18"
+                    cy="18"
+                    r={timerRadius}
+                    stroke="rgba(255, 255, 255, 0.1)"
+                    strokeWidth="3"
+                    fill="transparent"
+                  />
+                  <circle
+                    cx="18"
+                    cy="18"
+                    r={timerRadius}
+                    stroke={timerTheme.stroke}
+                    strokeWidth="3"
+                    strokeLinecap="round"
+                    fill="transparent"
+                    strokeDasharray={timerCircumference}
+                    strokeDashoffset={timerDashOffset}
+                    style={{ transition: 'stroke-dashoffset 0.9s linear, stroke 0.3s ease' }}
+                  />
+                </svg>
+                <span className={`text-xs sm:text-sm font-black tabular-nums ${timerTheme.text}`}>
+                  {timerSeconds === 0 ? '∞' : `${timeLeft}ث`}
+                </span>
+              </div>
+            )}
+          </div>
         </div>
 
-        <div className="flex items-center gap-3 flex-1 max-w-[130px] sm:max-w-xs justify-end shrink-0">
-          <div className="flex-1 flex flex-col items-end">
-             <div className="flex items-center justify-between w-full text-[10px] sm:text-[11px] font-black mb-1">
-               <span className="text-[#FF4B4B]">{progressPercent}%</span>
-               <span className="text-[#E8D6D6]">
-                 <strong className="text-white">{Math.min(answeredCount, totalQuestionsCount)}</strong>/{totalQuestionsCount}
-               </span>
-             </div>
-             <div className="w-full h-2.5 sm:h-3 bg-[#0D0102] rounded-full overflow-hidden border border-[#FF4B4B]/30 p-[2px]">
-                <div 
-                  className="progress-fill h-full bg-gradient-to-r from-[#8A0A0A] via-[#D90D0D] to-[#FF4B4B] transition-all duration-700 ease-out rounded-full shadow-[0_0_12px_#FF4B4B] relative overflow-hidden"
-                  style={{ width: `${Math.max(4, progressPercent)}%` }}
-                >
-                  <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-[#F4F0F0] shadow-[0_0_8px_#FFFFFF]" />
-                </div>
-             </div>
-          </div>
+        {/* Clean 4px Hairline Progress Track */}
+        <div className="w-full h-1 bg-white/[0.08] rounded-full overflow-hidden">
+          <div
+            className="h-full bg-gradient-to-l from-[#FF4B4B] to-[#D90D0D] transition-all duration-500 ease-out rounded-full"
+            style={{ width: `${Math.max(3, progressPercent)}%` }}
+          />
         </div>
       </div>
 
       {/* Main Content */}
       <div className={`flex-1 pb-6 sm:pb-8 flex flex-col justify-center ${animClass}`}>
-        
-        {/* Question Card */}
-        <div className="red-glass-panel holo-border rounded-2xl p-4 pt-8 sm:p-7 md:p-8 mb-4 sm:mb-5 relative overflow-visible">
-          
-          {/* Question Number Badge */}
-          <div className="absolute -top-4 right-3 sm:-top-5 sm:-right-4 flex items-center gap-2 z-20">
-            <div className="w-11 h-11 sm:w-14 sm:h-14 rounded-2xl bg-[#F4F0F0] text-[#8A0A0A] font-black flex flex-col items-center justify-center shadow-[0_0_24px_rgba(255,75,75,0.55)] border-2 border-[#0D0102]">
-               <span className="text-[8px] sm:text-[9px] font-bold leading-none">سؤال</span>
-               <span className="text-base sm:text-xl leading-tight">{localIndex + 1}</span>
+        {/* Clean Editorial Question Card */}
+        <div className="bg-[#160305]/95 border border-white/[0.09] rounded-[22px] p-5 sm:p-7 mb-4 sm:mb-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_20px_50px_rgba(0,0,0,0.55)] space-y-4">
+          {/* Top Metadata Bar inside Card (No overlapping floating corners) */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/[0.07]">
+            <div className="flex items-center gap-2">
+              <span className="px-2.5 py-1 rounded-full bg-[#F4F0F0] text-[#8A0A0A] text-[11px] font-black">
+                سؤال {localIndex + 1}
+              </span>
+              <span className="text-[11px] font-bold text-[#E8D6D6]/55">
+                ({Math.min(answeredCount, totalQuestionsCount)} / {totalQuestionsCount} إجمالي)
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              {streak >= 2 && (
+                <span className="sm:hidden px-2 py-0.5 rounded-full bg-[#F4F0F0] text-[#8A0A0A] text-[10px] font-black">
+                  🔥 {streak}
+                </span>
+              )}
+              {currentQ.isImportant && (
+                <span className="px-2.5 py-0.5 rounded-full bg-[#D90D0D]/25 border border-[#FF4B4B]/45 text-[#FFD6D6] text-[10px] font-black">
+                  ★ سؤال مهم
+                </span>
+              )}
+              {currentSectionTitle === 'الترجمة إلى العربية' && (
+                <span className="px-2.5 py-0.5 rounded-full bg-white/[0.07] border border-white/10 text-[#E8D6D6] text-[10px] font-bold">
+                  ترجم للعربية
+                </span>
+              )}
             </div>
           </div>
 
-          {/* SVG Circular Countdown Ring Timer */}
-          {currentQ.type !== 'ESSAY' && (
-            <div className={`absolute -top-5 left-2 sm:-top-6 sm:-left-3 w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-[#0D0102]/95 border border-[#FF4B4B]/40 flex items-center justify-center z-20 transition-all duration-300 ${timerTheme.glow}`}>
-              <svg className="w-14 h-14 sm:w-16 sm:h-16 -rotate-90" viewBox="0 0 64 64">
-                <circle
-                  cx="32"
-                  cy="32"
-                  r={timerRadius}
-                  stroke="rgba(255, 75, 75, 0.18)"
-                  strokeWidth="4.5"
-                  fill="transparent"
-                />
-                <circle
-                  cx="32"
-                  cy="32"
-                  r={timerRadius}
-                  stroke={timerTheme.stroke}
-                  strokeWidth="4.5"
-                  strokeLinecap="round"
-                  fill="transparent"
-                  strokeDasharray={timerCircumference}
-                  strokeDashoffset={timerDashOffset}
-                  style={{ transition: 'stroke-dashoffset 0.9s linear, stroke 0.3s ease' }}
-                />
-              </svg>
-              <div className={`absolute inset-0 flex flex-col items-center justify-center ${timerTheme.text}`}>
-                {timerSeconds === 0 ? (
-                  <span className="text-xl sm:text-2xl font-black leading-none">∞</span>
-                ) : (
-                  <>
-                    <span key={timerTheme.urgent ? timeLeft : 't'} className={`text-sm sm:text-base font-black leading-none ${timerTheme.urgent ? 'timer-tick' : ''}`}>{timeLeft}</span>
-                    <span className="text-[7px] sm:text-[8px] font-bold opacity-80">ث</span>
-                  </>
-                )}
-              </div>
-            </div>
-          )}
-
           {/* --- MEDIA DISPLAY AREA --- */}
           {currentQ.media && (
-            <div className="mb-4 sm:mb-6 mt-2 flex justify-center w-full relative z-10">
+            <div className="flex justify-center w-full">
               {currentQ.media.type === 'image' && (
-                <img src={currentQ.media.url} alt="Question Attachment" className="max-h-52 sm:max-h-64 rounded-2xl shadow-xl border border-[#FF4B4B]/30 object-contain bg-[#0D0102]/70" />
+                <img
+                  src={currentQ.media.url}
+                  alt="Question Attachment"
+                  className="max-h-52 sm:max-h-64 rounded-2xl border border-white/10 object-contain bg-[#0D0102]"
+                />
               )}
               {currentQ.media.type === 'video' && (
-                <video src={currentQ.media.url} controls className="max-h-52 sm:max-h-64 w-full max-w-lg rounded-2xl shadow-xl border border-[#FF4B4B]/30 bg-[#0D0102]/70" />
+                <video
+                  src={currentQ.media.url}
+                  controls
+                  className="max-h-52 sm:max-h-64 w-full max-w-lg rounded-2xl border border-white/10 bg-[#0D0102]"
+                />
               )}
               {currentQ.media.type === 'audio' && (
-                <div className="w-full max-w-md bg-[#2A0306]/80 p-3.5 sm:p-4 rounded-2xl border border-[#FF4B4B]/30">
-                   <div className="text-xs text-[#E8D6D6] font-bold mb-2 flex items-center gap-2">
-                     <span className="text-white">✦</span>
-                     <span>استمع للمقطع التالي:</span>
-                   </div>
-                   <audio src={currentQ.media.url} controls className="w-full" />
+                <div className="w-full bg-[#0D0102]/80 p-3.5 rounded-2xl border border-white/[0.08]">
+                  <div className="text-xs text-[#E8D6D6]/80 font-bold mb-2">
+                    استمع للمقطع الصوتي:
+                  </div>
+                  <audio src={currentQ.media.url} controls className="w-full" />
                 </div>
               )}
             </div>
@@ -361,36 +383,16 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
 
           {/* --- CONTEXT AREA --- */}
           {currentQ.context && (
-            <div className="mb-4 sm:mb-6 mt-2 p-3.5 sm:p-5 bg-[#6E0508]/35 border-r-4 border-[#FF4B4B] rounded-2xl text-[#E8D6D6] flex flex-col gap-1.5 sm:gap-2 relative overflow-y-auto max-h-40 sm:max-h-none custom-scrollbar group">
-               <div className="flex items-center gap-2">
-                 <span className="text-white text-xs sm:text-sm">✦</span>
-                 <span className="font-black text-xs sm:text-sm uppercase tracking-wider text-white">معطيات السؤال</span>
-               </div>
-               <div className="text-sm sm:text-base md:text-lg font-medium leading-relaxed whitespace-pre-wrap text-[#E8D6D6]">
-                 {currentQ.context}
-               </div>
-            </div>
-          )}
-
-          {/* --- IMPORTANT BADGE --- */}
-          {currentQ.isImportant && (
-            <div className="mb-3 flex justify-center">
-              <div className="flex items-center gap-1.5 bg-[#D90D0D]/30 text-white px-3.5 py-1 rounded-2xl text-[11px] sm:text-xs font-black shadow-[0_0_20px_rgba(255,75,75,0.4)] border border-[#FF4B4B]/60 animate-pulse">
-                <span className="text-white">✦</span>
-                <span className="tracking-wider">سؤال مهم جداً</span>
+            <div className="p-3.5 sm:p-4 bg-[#0D0102]/75 border border-white/[0.08] rounded-2xl text-[#E8D6D6] space-y-1.5 overflow-y-auto max-h-40 sm:max-h-none custom-scrollbar">
+              <div className="text-[11px] font-black text-[#FF4B4B]">معطيات المسألة</div>
+              <div className="text-xs sm:text-sm md:text-base font-medium leading-relaxed whitespace-pre-wrap text-[#E8D6D6]/90">
+                {currentQ.context}
               </div>
             </div>
           )}
 
-          {currentSectionTitle === 'الترجمة إلى العربية' && (
-            <div className="mb-3 flex justify-center">
-              <div className="flex items-center gap-2 bg-[#6E0508]/50 text-[#E8D6D6] px-3.5 py-1 rounded-2xl text-[11px] sm:text-xs font-black border border-[#FF4B4B]/40">
-                <span>✦ ترجم العبارة التالية إلى اللغة العربية</span>
-              </div>
-            </div>
-          )}
-
-          <h3 className="text-lg sm:text-2xl md:text-3xl font-black text-white leading-relaxed mt-2 relative z-10 text-center">
+          {/* Question Text (Natural RTL reading alignment, readable measure) */}
+          <h3 className="text-base sm:text-xl md:text-2xl font-black text-white leading-[1.65] text-right whitespace-pre-wrap">
             {currentQ.text}
           </h3>
 
@@ -699,131 +701,165 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
           )}
         </div>
 
-        {/* --- OPTIONS --- */}
-        <div className="flex flex-col gap-3 relative">
-            
-            {/* MCQ Options */}
-            {currentQ.type === 'MCQ' && currentQ.options?.map((optText, optIdx) => {
-                const valStr = optIdx.toString();
+        {/* --- OPTIONS (SelectionCard Pattern: equal neutral idle, crisp semantic feedback) --- */}
+        <div className="flex flex-col gap-2.5 sm:gap-3 relative">
+          {/* MCQ Options */}
+          {currentQ.type === 'MCQ' &&
+            currentQ.options?.map((optText, optIdx) => {
+              const valStr = optIdx.toString();
+              const isSelected = currentAnswer === valStr;
+              const isCorrect = valStr === currentQ.correctAnswer;
+              const letters = ['أ', 'ب', 'ج', 'د', 'هـ', 'و'];
+              const letter = letters[optIdx] || String(optIdx + 1);
+
+              let cardClass =
+                'touch-press group relative w-full p-3.5 sm:p-4 rounded-2xl border flex items-center justify-between gap-3 transition-all duration-200 select-none min-h-[56px] text-right ';
+              let badgeClass =
+                'w-9 h-9 rounded-xl flex items-center justify-center font-black text-sm shrink-0 transition-colors border ';
+              let statusBadge: React.ReactNode = null;
+
+              if (viewState === 'idle' || viewState === 'enter') {
+                cardClass +=
+                  'bg-[#170406]/95 border-white/[0.09] hover:bg-[#240609] hover:border-[#FF4B4B]/50 cursor-pointer text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_6px_18px_rgba(0,0,0,0.4)]';
+                badgeClass +=
+                  'bg-white/[0.06] border-white/[0.1] text-[#E8D6D6] group-hover:bg-[#F4F0F0] group-hover:text-[#8A0A0A] group-hover:border-white';
+              } else if (isFeedbackPhase) {
+                if (isSelected && isCorrect) {
+                  cardClass +=
+                    'bg-emerald-950/85 border-emerald-400 text-emerald-50 z-10 shadow-[0_8px_24px_rgba(16,185,129,0.28)]';
+                  badgeClass += 'bg-emerald-500 border-emerald-300 text-[#042419]';
+                  statusBadge = (
+                    <span className="px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-200 text-xs font-black shrink-0">
+                      ✓ صح
+                    </span>
+                  );
+                } else if (isSelected && !isCorrect) {
+                  cardClass +=
+                    'bg-[#3A0509] border-[#FF4B4B] text-white animate-shake z-10 shadow-[0_8px_24px_rgba(255,75,75,0.3)]';
+                  badgeClass += 'bg-[#FF4B4B] border-[#FF4B4B] text-white';
+                  statusBadge = (
+                    <span className="px-2.5 py-1 rounded-full bg-[#FF4B4B]/20 border border-[#FF4B4B]/60 text-[#FFD6D6] text-xs font-black shrink-0">
+                      ✕ خطأ
+                    </span>
+                  );
+                } else if (isCorrect) {
+                  cardClass += 'bg-emerald-950/50 border-emerald-400/75 text-emerald-100';
+                  badgeClass += 'bg-emerald-500/80 border-emerald-300 text-[#042419]';
+                  statusBadge = (
+                    <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-emerald-200 text-xs font-black shrink-0">
+                      ✓ الصح
+                    </span>
+                  );
+                } else {
+                  cardClass += 'opacity-35 border-white/[0.05] bg-[#120204]/60 text-[#E8D6D6]/60';
+                  badgeClass += 'bg-white/[0.03] border-white/[0.06] text-[#E8D6D6]/50';
+                }
+              }
+
+              return (
+                <button
+                  key={valStr}
+                  type="button"
+                  className={cardClass}
+                  onClick={() => handleOptionClick(currentQ, valStr)}
+                >
+                  <div className="flex items-center gap-3 flex-1 min-w-0">
+                    <span className={badgeClass}>{letter}</span>
+                    <span className="text-sm sm:text-base font-bold leading-snug">{optText}</span>
+                  </div>
+                  {statusBadge}
+                </button>
+              );
+            })}
+
+          {/* TF Options (Unbiased equal neutral cards in idle state) */}
+          {currentQ.type === 'TF' && (
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 items-stretch w-full pt-1">
+              {(['true', 'false'] as const).map((valStr) => {
+                const label = valStr === 'true' ? 'صح' : 'خطأ';
                 const isSelected = currentAnswer === valStr;
                 const isCorrect = valStr === currentQ.correctAnswer;
-                const letters = ['أ', 'ب', 'ج', 'د', 'هـ', 'و'];
-                const letter = letters[optIdx] || String(optIdx + 1);
-                
-                let cardClass = `
-                  touch-press group relative w-full p-3.5 sm:p-4 rounded-2xl border-2 flex items-center justify-between gap-3 sm:gap-4
-                  transition-all duration-300 ease-out select-none overflow-hidden min-h-[54px]
-                `;
-                let badgeClass = 'w-8 h-8 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center font-black text-sm sm:text-base shrink-0 transition-all duration-300 border ';
-                let icon = null;
+
+                let btnClass =
+                  'touch-press group relative py-6 sm:py-7 px-4 rounded-[20px] border font-black text-lg sm:text-2xl flex flex-col items-center justify-center gap-2.5 transition-all duration-200 select-none cursor-pointer ';
+                let iconWell =
+                  'w-12 h-12 rounded-2xl flex items-center justify-center border transition-colors ';
 
                 if (viewState === 'idle' || viewState === 'enter') {
-                  cardClass += " glass-card shine-sweep border-[#FF4B4B]/25 hover:border-[#FF4B4B] hover:bg-[#6E0508]/45 cursor-pointer text-white hover:-translate-x-1";
-                  badgeClass += " bg-[#F4F0F0] border-[#F4F0F0] text-[#8A0A0A] group-hover:scale-110";
+                  btnClass +=
+                    'bg-[#170406]/95 border-white/[0.09] text-white hover:bg-[#240609] hover:border-[#FF4B4B]/50 hover:-translate-y-0.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_10px_26px_rgba(0,0,0,0.45)]';
+                  iconWell +=
+                    valStr === 'true'
+                      ? 'bg-white/[0.06] border-white/[0.1] text-emerald-400 group-hover:bg-emerald-500/20 group-hover:border-emerald-400/50'
+                      : 'bg-white/[0.06] border-white/[0.1] text-[#FF4B4B] group-hover:bg-[#D90D0D]/25 group-hover:border-[#FF4B4B]/50';
                 } else if (isFeedbackPhase) {
-                  if (isSelected) {
-                    if (isCorrect) {
-                       cardClass += " bg-[#F4F0F0] border-white text-[#8A0A0A] animate-pulse-scale z-10 shadow-[0_0_32px_rgba(255,75,75,0.6)]";
-                       badgeClass += " bg-[#8A0A0A] border-[#8A0A0A] text-white scale-110";
-                       icon = <span className="text-lg sm:text-xl font-black text-[#8A0A0A] animate-enter-card shrink-0">✓ صح</span>;
-                    } else {
-                       cardClass += " bg-[#2A0306] border-[#FF4B4B] text-[#FF4B4B] animate-shake z-10 shadow-[0_0_32px_rgba(255,75,75,0.55)]";
-                       badgeClass += " bg-[#FF4B4B] border-[#FF4B4B] text-white";
-                       icon = <span className="text-lg sm:text-xl font-black text-[#FF4B4B] animate-enter-card shrink-0">✕ غلط</span>;
-                    }
+                  if (isSelected && isCorrect) {
+                    btnClass +=
+                      'bg-emerald-950/85 border-emerald-400 text-emerald-100 shadow-[0_10px_30px_rgba(16,185,129,0.3)]';
+                    iconWell += 'bg-emerald-500 border-emerald-300 text-[#042419]';
+                  } else if (isSelected && !isCorrect) {
+                    btnClass +=
+                      'bg-[#3A0509] border-[#FF4B4B] text-white animate-shake shadow-[0_10px_30px_rgba(255,75,75,0.32)]';
+                    iconWell += 'bg-[#FF4B4B] border-[#FF4B4B] text-white';
                   } else if (isCorrect) {
-                     cardClass += " bg-[#F4F0F0]/90 border-[#FF4B4B] text-[#8A0A0A] shadow-[0_0_24px_rgba(255,75,75,0.4)]";
-                     badgeClass += " bg-[#8A0A0A] border-[#8A0A0A] text-white";
-                     icon = <span className="text-base sm:text-lg font-black text-[#8A0A0A] shrink-0">✓ الصح</span>;
+                    btnClass += 'bg-emerald-950/50 border-emerald-400/75 text-emerald-200';
+                    iconWell += 'bg-emerald-500/80 border-emerald-300 text-[#042419]';
                   } else {
-                     cardClass += " opacity-30 border-[#FF4B4B]/10 bg-transparent text-[#E8D6D6]/50 scale-[0.98]";
-                     badgeClass += " bg-[#2A0306]/50 border-[#FF4B4B]/15 text-[#E8D6D6]/50";
+                    btnClass += 'opacity-30 border-white/[0.05] bg-[#120204]/60 text-[#E8D6D6]/50';
+                    iconWell += 'bg-white/[0.04] border-white/[0.06] text-[#E8D6D6]/40';
                   }
                 }
 
                 return (
-                  <div 
+                  <button
                     key={valStr}
-                    className={cardClass}
-                    style={{ animationDelay: `${optIdx * 55}ms` }}
+                    type="button"
+                    className={btnClass}
                     onClick={() => handleOptionClick(currentQ, valStr)}
                   >
-                    {isFeedbackPhase && isSelected && isCorrect && (
-                      <span
-                        className="pointer-events-none absolute inset-0 rounded-2xl bg-[#FF4B4B]/20"
-                        style={{ animation: 'shockwaveBurst 0.65s ease-out forwards' }}
-                      />
-                    )}
-                    <div className="flex items-center gap-3 sm:gap-3.5 relative z-10 flex-1">
-                      <span className={badgeClass}>{letter}</span>
-                      <span className="text-sm sm:text-lg font-bold leading-snug">{optText}</span>
-                    </div>
-                    <div className="relative z-10">{icon}</div>
-                  </div>
+                    <span className={iconWell}>
+                      {valStr === 'true' ? (
+                        <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+                          <polyline points="20 6 9 17 4 12" />
+                        </svg>
+                      ) : (
+                        <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+                          <line x1="18" y1="6" x2="6" y2="18" />
+                          <line x1="6" y1="6" x2="18" y2="18" />
+                        </svg>
+                      )}
+                    </span>
+                    <span>{label}</span>
+                  </button>
                 );
-            })}
+              })}
+            </div>
+          )}
 
-            {/* TF Options */}
-            {currentQ.type === 'TF' && (
-              <div className="grid grid-cols-2 gap-3.5 sm:gap-5 items-stretch justify-center mt-1 sm:mt-2 w-full">
-                {['false', 'true'].map((valStr) => {
-                  const label = valStr === 'true' ? 'صح' : 'خطأ';
-                  const symbolChar = valStr === 'true' ? '✓' : '✕';
-                  const isSelected = currentAnswer === valStr;
-                  const isCorrect = valStr === currentQ.correctAnswer;
-                  
-                  let btnClass = `
-                     touch-press group relative py-6 sm:py-8 px-4 sm:px-5 rounded-2xl border-2 font-black text-xl sm:text-2xl md:text-3xl flex flex-col items-center justify-center gap-2 sm:gap-3
-                     transition-all duration-300 transform select-none cursor-pointer overflow-hidden shine-sweep
-                  `;
-
-                  const colorClass = valStr === 'true' 
-                    ? "bg-[#F4F0F0] border-white text-[#8A0A0A] shadow-[0_12px_30px_rgba(217,13,13,0.3)]" 
-                    : "glass-card border-[#FF4B4B]/40 text-white hover:border-[#FF4B4B]";
-
-                  if (viewState === 'idle' || viewState === 'enter') {
-                     btnClass += ` ${colorClass} hover:-translate-y-1.5 shadow-xl`;
-                  } else if (isFeedbackPhase) {
-                     if (isSelected) {
-                        if (isCorrect) {
-                           btnClass += " bg-[#F4F0F0] border-white text-[#8A0A0A] animate-pulse-scale shadow-[0_0_38px_rgba(255,75,75,0.7)] scale-[1.03]";
-                        } else {
-                           btnClass += " bg-[#2A0306] border-[#FF4B4B] text-[#FF4B4B] animate-shake shadow-[0_0_35px_rgba(255,75,75,0.65)]";
-                        }
-                     } else if (isCorrect) {
-                        btnClass += " bg-[#F4F0F0]/90 border-[#FF4B4B] text-[#8A0A0A] scale-95 shadow-[0_0_24px_rgba(255,75,75,0.4)]";
-                     } else {
-                        btnClass += " opacity-25 scale-90 border-transparent bg-[#2A0306]/40 text-[#E8D6D6]/50";
-                     }
+          {/* Essay Input */}
+          {currentQ.type === 'ESSAY' && (
+            <div className="flex flex-col gap-3.5 animate-card-3d-in w-full">
+              <div className="bg-[#160305]/95 rounded-2xl p-1.5 border border-white/[0.1] focus-within:border-[#FF4B4B]/60 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] transition-colors">
+                <textarea
+                  className="w-full bg-transparent p-4 sm:p-5 text-sm sm:text-base md:text-lg min-h-[160px] sm:min-h-[200px] focus:outline-none text-white placeholder:text-[#E8D6D6]/40 leading-relaxed text-right"
+                  placeholder={
+                    currentSectionTitle === 'الترجمة إلى العربية'
+                      ? 'اكتب الترجمة العربية للعبارة هنا...'
+                      : 'اكتب إجابتك هنا...'
                   }
-
-                  return (
-                    <button key={valStr} className={btnClass} onClick={() => handleOptionClick(currentQ, valStr)}>
-                       <span className="text-4xl sm:text-5xl font-black group-hover:scale-125 transition-transform duration-300">{symbolChar}</span>
-                       <span>{label}</span>
-                    </button>
-                  );
-                })}
+                  onChange={(e) => handleEssayAnswer(currentQ.id, e.target.value)}
+                  value={answers.find((a) => a.questionId === currentQ.id)?.answer || ''}
+                />
               </div>
-            )}
-
-            {/* Essay Input */}
-            {currentQ.type === 'ESSAY' && (
-               <div className="flex flex-col gap-3.5 sm:gap-4 animate-card-3d-in w-full">
-                 <div className="red-glass-panel rounded-2xl p-1.5 sm:p-2 border border-[#FF4B4B]/35 focus-within:border-[#FF4B4B] focus-within:shadow-[0_0_25px_rgba(255,75,75,0.3)] transition-all">
-                    <textarea 
-                      className="w-full bg-transparent p-4 sm:p-6 text-base sm:text-lg md:text-xl min-h-[160px] sm:min-h-[210px] focus:outline-none text-white placeholder:text-[#E8D6D6]/45 leading-relaxed text-right"
-                      placeholder={currentSectionTitle === 'الترجمة إلى العربية' ? "اكتب الترجمة العربية للعبارة هنا..." : "اكتب إجابتك هنا..."}
-                      onChange={(e) => handleEssayAnswer(currentQ.id, e.target.value)}
-                      value={answers.find(a => a.questionId === currentQ.id)?.answer || ''}
-                    />
-                 </div>
-                 <button onClick={handleNextEssay} className="touch-press main-cta-btn shine-sweep w-full sm:w-auto sm:self-end px-10 py-3.5 sm:py-4 text-base sm:text-lg cursor-pointer">
-                   التالي ←
-                 </button>
-               </div>
-            )}
-
+              <button
+                type="button"
+                onClick={handleNextEssay}
+                className="touch-press main-cta-btn w-full sm:w-auto sm:self-end px-8 py-3.5 text-sm sm:text-base cursor-pointer"
+              >
+                {localIndex + 1 >= questions.length && isLastSection ? 'إنهاء الامتحان ←' : 'السؤال التالي ←'}
+              </button>
+            </div>
+          )}
         </div>
       </div>
 

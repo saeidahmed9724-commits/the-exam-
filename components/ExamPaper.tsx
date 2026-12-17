@@ -231,20 +231,48 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
   const timerFraction = timerSeconds > 0 ? Math.max(0, timeLeft / timerSeconds) : 1;
   const timerDashOffset = timerCircumference * (1 - timerFraction);
 
+  const solutionModalOpeners: Record<string, () => void> = {
+    fa_mcq_16: () => setShowSolutionModal16(true),
+    fa_mcq_18: () => setShowSolutionModal18(true),
+    fa_mcq_19: () => setShowSolutionModal19(true),
+    fa_mcq_20: () => setShowSolutionModal20(true),
+    fa_mcq_21: () => setShowSolutionModal21(true),
+    fa_mcq_22: () => setShowSolutionModal22(true),
+    fa_mcq_23: () => setShowSolutionModal23(true),
+    fa_mcq_24: () => setShowSolutionModal24(true),
+    fa_mcq_25: () => setShowSolutionModal25(true),
+    fa_mcq_26: () => setShowSolutionModal26(true),
+    fa_mcq_27: () => setShowSolutionModal27(true),
+    fa_mcq_31: () => setShowSolutionModal31(true),
+    fa_mcq_32: () => setShowSolutionModal(true),
+    fa_mcq_33: () => setShowSolutionModal33(true),
+    fa_mcq_34: () => setShowSolutionModal34(true),
+    fa_mcq_42: () => setShowSolutionModal42(true),
+    fa_mcq_43: () => setShowSolutionModal43(true),
+    fa_mcq_44: () => setShowSolutionModal44(true),
+    fa_mcq_57: () => setShowSolutionModal57(true),
+  };
+  const openCurrentSolutionModal = solutionModalOpeners[currentQ.id];
+  const essayValue = answers.find((a) => a.questionId === currentQ.id)?.answer || '';
+
   return (
-    <div className="w-full max-w-2xl mx-auto flex flex-col min-h-[74vh] relative text-right px-1 sm:px-2 pb-safe">
-      {/* Minimal Focused Exam HUD (No floating corner overlap or nested glass boxes) */}
-      <div className="pt-1 pb-4 sm:pb-5 space-y-2.5">
-        <div className="flex items-center justify-between gap-2.5">
+    <div
+      className="w-full max-w-2xl mx-auto flex flex-col min-h-[74vh] relative text-right px-1 sm:px-2 pb-safe"
+      dir="rtl"
+    >
+      {/* Focused Exam HUD (Clean hierarchy, >=44px touch targets, SVG-only status) */}
+      <header className="pt-1 pb-4 sm:pb-5 space-y-3">
+        <div className="flex items-center justify-between gap-3">
           {/* Exit & Section Info */}
-          <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={onExit}
-              className="touch-press h-9 px-3 rounded-full bg-[#170406] hover:bg-[#2A0509] border border-white/[0.1] hover:border-white/25 text-xs font-bold text-[#E8D6D6] hover:text-white flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+              className="touch-press min-h-[44px] px-3.5 rounded-full bg-[#190507] hover:bg-[#2A070B] border border-white/[0.12] hover:border-white/30 text-xs font-black text-[#F4E6E6] hover:text-white inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4B4B]"
               title="إنهاء الامتحان"
+              aria-label="خروج من الامتحان"
             >
-              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
                 <polyline points="16 17 21 12 16 7" />
                 <line x1="21" y1="12" x2="9" y2="12" />
@@ -256,36 +284,39 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
               <h2 className="text-xs sm:text-sm font-black text-white truncate">
                 {currentSectionTitle}
               </h2>
-              <div className="flex items-center gap-2 text-[11px] font-bold text-[#E8D6D6]/65">
+              <div className="flex items-center gap-2 text-xs font-bold text-[#D9C2C2] tabular-nums">
                 <span>
-                  سؤال <strong className="text-white">{localIndex + 1}</strong> من {questions.length}
+                  سؤال <strong className="text-white">{localIndex + 1}</strong> / {questions.length}
                 </span>
-                <span>·</span>
-                <span>{progressPercent}% مكتمل</span>
+                <span aria-hidden="true">·</span>
+                <span>{progressPercent}%</span>
               </div>
             </div>
           </div>
 
-          {/* Streak Pill + Clean Inline Countdown Ring */}
+          {/* Streak Pill + Countdown Ring */}
           <div className="flex items-center gap-2 shrink-0">
             {streak >= 2 && (
-              <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#F4F0F0] text-[#8A0A0A] text-[11px] font-black">
-                <span>🔥</span>
+              <span className="hidden sm:inline-flex min-h-[38px] items-center gap-1.5 px-3 rounded-full bg-[#F4F0F0] text-[#8A0A0A] text-xs font-black tabular-nums shadow-sm">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M12.7 2.3a1 1 0 0 0-1.5.7c-.2 2.2-1.2 3.8-2.8 5.2C6.8 9.6 5.5 11.4 5.5 14a6.5 6.5 0 0 0 13 0c0-3.2-1.8-5.9-3.7-8.2-.7-.8-1.4-2.1-2.1-3.5Zm-.7 15.7a2.5 2.5 0 0 1-2.5-2.5c0-1.1.6-2 1.5-2.8.6-.5 1.1-1.1 1.4-1.8.8 1.1 2.1 2.6 2.1 4.6a2.5 2.5 0 0 1-2.5 2.5Z" />
+                </svg>
                 <span>{streak} متتالية</span>
               </span>
             )}
 
             {currentQ.type !== 'ESSAY' && (
               <div
-                className={`h-9 px-2.5 rounded-full border flex items-center gap-2 transition-colors ${timerTheme.ringBg}`}
+                className={`min-h-[42px] px-3 rounded-full border inline-flex items-center gap-2 transition-colors ${timerTheme.ringBg}`}
                 title="الوقت المتبقي للسؤال"
+                aria-label={timerSeconds === 0 ? 'وقت مفتوح' : `الوقت المتبقي ${timeLeft} ثانية`}
               >
-                <svg className="w-6 h-6 -rotate-90 shrink-0" viewBox="0 0 36 36">
+                <svg className="w-6 h-6 -rotate-90 shrink-0" viewBox="0 0 36 36" aria-hidden="true">
                   <circle
                     cx="18"
                     cy="18"
                     r={timerRadius}
-                    stroke="rgba(255, 255, 255, 0.1)"
+                    stroke="rgba(255, 255, 255, 0.14)"
                     strokeWidth="3"
                     fill="transparent"
                   />
@@ -303,76 +334,102 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
                   />
                 </svg>
                 <span className={`text-xs sm:text-sm font-black tabular-nums ${timerTheme.text}`}>
-                  {timerSeconds === 0 ? '∞' : `${timeLeft}ث`}
+                  {timerSeconds === 0 ? 'مفتوح' : `${timeLeft}ث`}
                 </span>
               </div>
             )}
           </div>
         </div>
 
-        {/* Clean 4px Hairline Progress Track */}
-        <div className="w-full h-1 bg-white/[0.08] rounded-full overflow-hidden">
+        {/* Precision Linear Progress Track */}
+        <div
+          className="w-full h-1.5 bg-white/[0.09] rounded-full overflow-hidden"
+          role="progressbar"
+          aria-valuenow={progressPercent}
+          aria-valuemin={0}
+          aria-valuemax={100}
+        >
           <div
-            className="h-full bg-gradient-to-l from-[#FF4B4B] to-[#D90D0D] transition-all duration-500 ease-out rounded-full"
-            style={{ width: `${Math.max(3, progressPercent)}%` }}
+            className="h-full bg-gradient-to-l from-[#FF4B4B] to-[#D90D0D] transition-[width] duration-300 ease-out motion-reduce:transition-none rounded-full"
+            style={{ width: `${Math.max(4, progressPercent)}%` }}
           />
         </div>
-      </div>
+      </header>
 
-      {/* Main Content */}
-      <div className={`flex-1 pb-6 sm:pb-8 flex flex-col justify-center ${animClass}`}>
-        {/* Clean Editorial Question Card */}
-        <div className="bg-[#160305]/95 border border-white/[0.09] rounded-[22px] p-5 sm:p-7 mb-4 sm:mb-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_20px_50px_rgba(0,0,0,0.55)] space-y-4">
-          {/* Top Metadata Bar inside Card (No overlapping floating corners) */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/[0.07]">
+      {/* Main Question Stage */}
+      <main className={`flex-1 pb-6 sm:pb-8 flex flex-col justify-center ${animClass} motion-reduce:animate-none`}>
+        {/* Architectural Editorial Question Surface */}
+        <section className="relative overflow-hidden bg-[#150305] border border-white/[0.11] rounded-[24px] p-5 sm:p-7 mb-4 sm:mb-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.07),0_22px_52px_rgba(0,0,0,0.58)] space-y-4">
+          {/* Hairline Top Accent Beam */}
+          <div
+            aria-hidden="true"
+            className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-l from-transparent via-[#FF4B4B]/70 to-transparent"
+          />
+
+          {/* Card Metadata Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/[0.08]">
             <div className="flex items-center gap-2">
-              <span className="px-2.5 py-1 rounded-full bg-[#F4F0F0] text-[#8A0A0A] text-[11px] font-black">
-                سؤال {localIndex + 1}
+              <span className="px-3 py-1 rounded-full bg-[#F4F0F0] text-[#8A0A0A] text-xs font-black tabular-nums">
+                سؤال {String(localIndex + 1).padStart(2, '0')}
               </span>
-              <span className="text-[11px] font-bold text-[#E8D6D6]/55">
+              <span className="text-xs font-bold text-[#D9C2C2] tabular-nums">
                 ({Math.min(answeredCount, totalQuestionsCount)} / {totalQuestionsCount} إجمالي)
               </span>
             </div>
 
             <div className="flex items-center gap-1.5">
               {streak >= 2 && (
-                <span className="sm:hidden px-2 py-0.5 rounded-full bg-[#F4F0F0] text-[#8A0A0A] text-[10px] font-black">
-                  🔥 {streak}
+                <span className="sm:hidden inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#F4F0F0] text-[#8A0A0A] text-[11px] font-black tabular-nums">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M12.7 2.3a1 1 0 0 0-1.5.7c-.2 2.2-1.2 3.8-2.8 5.2C6.8 9.6 5.5 11.4 5.5 14a6.5 6.5 0 0 0 13 0c0-3.2-1.8-5.9-3.7-8.2-.7-.8-1.4-2.1-2.1-3.5Zm-.7 15.7a2.5 2.5 0 0 1-2.5-2.5c0-1.1.6-2 1.5-2.8.6-.5 1.1-1.1 1.4-1.8.8 1.1 2.1 2.6 2.1 4.6a2.5 2.5 0 0 1-2.5 2.5Z" />
+                  </svg>
+                  <span>{streak}</span>
                 </span>
               )}
               {currentQ.isImportant && (
-                <span className="px-2.5 py-0.5 rounded-full bg-[#D90D0D]/25 border border-[#FF4B4B]/45 text-[#FFD6D6] text-[10px] font-black">
-                  ★ سؤال مهم
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#D90D0D]/30 border border-[#FF4B4B]/55 text-[#FFE0E0] text-[11px] font-black">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                  </svg>
+                  <span>سؤال مهم</span>
                 </span>
               )}
               {currentSectionTitle === 'الترجمة إلى العربية' && (
-                <span className="px-2.5 py-0.5 rounded-full bg-white/[0.07] border border-white/10 text-[#E8D6D6] text-[10px] font-bold">
-                  ترجم للعربية
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/[0.08] border border-white/[0.12] text-[#F4E6E6] text-[11px] font-bold">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="m5 8 6 6" />
+                    <path d="m4 14 6-6 2-3" />
+                    <path d="M2 5h12" />
+                    <path d="M7 2h1" />
+                    <path d="m22 22-5-10-5 10" />
+                    <path d="M14 18h6" />
+                  </svg>
+                  <span>ترجم للعربية</span>
                 </span>
               )}
             </div>
           </div>
 
-          {/* --- MEDIA DISPLAY AREA --- */}
+          {/* Media Display Frame */}
           {currentQ.media && (
             <div className="flex justify-center w-full">
               {currentQ.media.type === 'image' && (
                 <img
                   src={currentQ.media.url}
-                  alt="Question Attachment"
-                  className="max-h-52 sm:max-h-64 rounded-2xl border border-white/10 object-contain bg-[#0D0102]"
+                  alt="مرفق السؤال"
+                  className="max-h-56 sm:max-h-64 rounded-2xl border border-white/[0.12] object-contain bg-[#0D0102]"
                 />
               )}
               {currentQ.media.type === 'video' && (
                 <video
                   src={currentQ.media.url}
                   controls
-                  className="max-h-52 sm:max-h-64 w-full max-w-lg rounded-2xl border border-white/10 bg-[#0D0102]"
+                  className="max-h-56 sm:max-h-64 w-full max-w-lg rounded-2xl border border-white/[0.12] bg-[#0D0102]"
                 />
               )}
               {currentQ.media.type === 'audio' && (
-                <div className="w-full bg-[#0D0102]/80 p-3.5 rounded-2xl border border-white/[0.08]">
-                  <div className="text-xs text-[#E8D6D6]/80 font-bold mb-2">
+                <div className="w-full bg-[#0D0102]/90 p-3.5 rounded-2xl border border-white/[0.1]">
+                  <div className="text-xs text-[#F4E6E6] font-bold mb-2">
                     استمع للمقطع الصوتي:
                   </div>
                   <audio src={currentQ.media.url} controls className="w-full" />
@@ -381,327 +438,52 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
             </div>
           )}
 
-          {/* --- CONTEXT AREA --- */}
+          {/* Context / Given Data Inset */}
           {currentQ.context && (
-            <div className="p-3.5 sm:p-4 bg-[#0D0102]/75 border border-white/[0.08] rounded-2xl text-[#E8D6D6] space-y-1.5 overflow-y-auto max-h-40 sm:max-h-none custom-scrollbar">
-              <div className="text-[11px] font-black text-[#FF4B4B]">معطيات المسألة</div>
-              <div className="text-xs sm:text-sm md:text-base font-medium leading-relaxed whitespace-pre-wrap text-[#E8D6D6]/90">
+            <div className="p-3.5 sm:p-4 bg-[#0D0102]/85 border border-white/[0.1] border-r-2 border-r-[#FF4B4B] rounded-2xl text-[#F4E6E6] space-y-1.5 overflow-y-auto max-h-44 sm:max-h-none custom-scrollbar">
+              <div className="flex items-center gap-1.5 text-xs font-black text-[#FF6B6B]">
+                <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                  <polyline points="14 2 14 8 20 8" />
+                  <line x1="16" x2="8" y1="13" y2="13" />
+                  <line x1="16" x2="8" y1="17" y2="17" />
+                </svg>
+                <span>معطيات المسألة</span>
+              </div>
+              <div className="text-xs sm:text-sm md:text-base font-medium leading-relaxed whitespace-pre-wrap text-[#F4E6E6]">
                 {currentQ.context}
               </div>
             </div>
           )}
 
-          {/* Question Text (Natural RTL reading alignment, readable measure) */}
-          <h3 className="text-base sm:text-xl md:text-2xl font-black text-white leading-[1.65] text-right whitespace-pre-wrap">
+          {/* Main Question Prompt */}
+          <h3 className="text-base sm:text-xl md:text-[22px] font-black text-white leading-[1.7] text-right whitespace-pre-wrap">
             {currentQ.text}
           </h3>
 
-          {currentQ.id === 'fa_mcq_16' && (
-            <div className="mt-6 flex justify-center relative z-10">
+          {/* Unified Step-by-Step Solution Modal Trigger */}
+          {openCurrentSolutionModal && (
+            <div className="pt-2 flex justify-center relative z-10">
               <button
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
-                  setShowSolutionModal16(true);
+                  openCurrentSolutionModal();
                 }}
-                className="touch-press flex items-center gap-2 main-cta-btn shine-sweep text-xs md:text-sm px-5 py-2.5 cursor-pointer"
+                className="touch-press min-h-[44px] inline-flex items-center gap-2 main-cta-btn shine-sweep text-xs sm:text-sm px-5 py-2.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4B4B]"
               >
-                <span className="text-base">💡</span>
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" />
+                  <path d="M9 18h6" />
+                  <path d="M10 22h4" />
+                </svg>
                 <span>شرح الحل بالخطوات (اضغط هنا)</span>
               </button>
             </div>
           )}
+        </section>
 
-          {currentQ.id === 'fa_mcq_18' && (
-            <div className="mt-6 flex justify-center relative z-10">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setShowSolutionModal18(true);
-                }}
-                className="touch-press flex items-center gap-2 main-cta-btn shine-sweep text-xs md:text-sm px-5 py-2.5 cursor-pointer"
-              >
-                <span className="text-base">💡</span>
-                <span>شرح الحل بالخطوات (اضغط هنا)</span>
-              </button>
-            </div>
-          )}
-
-          {currentQ.id === 'fa_mcq_19' && (
-            <div className="mt-6 flex justify-center relative z-10">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setShowSolutionModal19(true);
-                }}
-                className="touch-press flex items-center gap-2 main-cta-btn shine-sweep text-xs md:text-sm px-5 py-2.5 cursor-pointer"
-              >
-                <span className="text-base">💡</span>
-                <span>شرح الحل بالخطوات (اضغط هنا)</span>
-              </button>
-            </div>
-          )}
-
-          {currentQ.id === 'fa_mcq_20' && (
-            <div className="mt-6 flex justify-center relative z-10">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setShowSolutionModal20(true);
-                }}
-                className="touch-press flex items-center gap-2 main-cta-btn shine-sweep text-xs md:text-sm px-5 py-2.5 cursor-pointer"
-              >
-                <span className="text-base">💡</span>
-                <span>شرح الحل بالخطوات (اضغط هنا)</span>
-              </button>
-            </div>
-          )}
-
-          {currentQ.id === 'fa_mcq_21' && (
-            <div className="mt-6 flex justify-center relative z-10">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setShowSolutionModal21(true);
-                }}
-                className="touch-press flex items-center gap-2 main-cta-btn shine-sweep text-xs md:text-sm px-5 py-2.5 cursor-pointer"
-              >
-                <span className="text-base">💡</span>
-                <span>شرح الحل بالخطوات (اضغط هنا)</span>
-              </button>
-            </div>
-          )}
-
-          {currentQ.id === 'fa_mcq_22' && (
-            <div className="mt-6 flex justify-center relative z-10">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setShowSolutionModal22(true);
-                }}
-                className="touch-press flex items-center gap-2 main-cta-btn shine-sweep text-xs md:text-sm px-5 py-2.5 cursor-pointer"
-              >
-                <span className="text-base">💡</span>
-                <span>شرح الحل بالخطوات (اضغط هنا)</span>
-              </button>
-            </div>
-          )}
-
-          {currentQ.id === 'fa_mcq_23' && (
-            <div className="mt-6 flex justify-center relative z-10">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setShowSolutionModal23(true);
-                }}
-                className="touch-press flex items-center gap-2 main-cta-btn shine-sweep text-xs md:text-sm px-5 py-2.5 cursor-pointer"
-              >
-                <span className="text-base">💡</span>
-                <span>شرح الحل بالخطوات (اضغط هنا)</span>
-              </button>
-            </div>
-          )}
-
-          {currentQ.id === 'fa_mcq_24' && (
-            <div className="mt-6 flex justify-center relative z-10">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setShowSolutionModal24(true);
-                }}
-                className="touch-press flex items-center gap-2 main-cta-btn shine-sweep text-xs md:text-sm px-5 py-2.5 cursor-pointer"
-              >
-                <span className="text-base">💡</span>
-                <span>شرح الحل بالخطوات (اضغط هنا)</span>
-              </button>
-            </div>
-          )}
-
-          {currentQ.id === 'fa_mcq_25' && (
-            <div className="mt-6 flex justify-center relative z-10">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setShowSolutionModal25(true);
-                }}
-                className="touch-press flex items-center gap-2 main-cta-btn shine-sweep text-xs md:text-sm px-5 py-2.5 cursor-pointer"
-              >
-                <span className="text-base">💡</span>
-                <span>شرح الحل بالخطوات (اضغط هنا)</span>
-              </button>
-            </div>
-          )}
-
-          {currentQ.id === 'fa_mcq_26' && (
-            <div className="mt-6 flex justify-center relative z-10">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setShowSolutionModal26(true);
-                }}
-                className="touch-press flex items-center gap-2 main-cta-btn shine-sweep text-xs md:text-sm px-5 py-2.5 cursor-pointer"
-              >
-                <span className="text-base">💡</span>
-                <span>شرح الحل بالخطوات (اضغط هنا)</span>
-              </button>
-            </div>
-          )}
-
-          {currentQ.id === 'fa_mcq_27' && (
-            <div className="mt-6 flex justify-center relative z-10">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setShowSolutionModal27(true);
-                }}
-                className="touch-press flex items-center gap-2 main-cta-btn shine-sweep text-xs md:text-sm px-5 py-2.5 cursor-pointer"
-              >
-                <span className="text-base">💡</span>
-                <span>شرح الحل بالخطوات (اضغط هنا)</span>
-              </button>
-            </div>
-          )}
-
-          {currentQ.id === 'fa_mcq_31' && (
-            <div className="mt-6 flex justify-center relative z-10">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setShowSolutionModal31(true);
-                }}
-                className="touch-press flex items-center gap-2 main-cta-btn shine-sweep text-xs md:text-sm px-5 py-2.5 cursor-pointer"
-              >
-                <span className="text-base">💡</span>
-                <span>شرح الحل بالخطوات (اضغط هنا)</span>
-              </button>
-            </div>
-          )}
-
-          {currentQ.id === 'fa_mcq_32' && (
-            <div className="mt-6 flex justify-center relative z-10">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setShowSolutionModal(true);
-                }}
-                className="touch-press flex items-center gap-2 main-cta-btn shine-sweep text-xs md:text-sm px-5 py-2.5 cursor-pointer"
-              >
-                <span className="text-base">💡</span>
-                <span>شرح الحل بالخطوات (اضغط هنا)</span>
-              </button>
-            </div>
-          )}
-
-          {currentQ.id === 'fa_mcq_33' && (
-            <div className="mt-6 flex justify-center relative z-10">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setShowSolutionModal33(true);
-                }}
-                className="touch-press flex items-center gap-2 main-cta-btn shine-sweep text-xs md:text-sm px-5 py-2.5 cursor-pointer"
-              >
-                <span className="text-base">💡</span>
-                <span>شرح الحل بالخطوات (اضغط هنا)</span>
-              </button>
-            </div>
-          )}
-
-          {currentQ.id === 'fa_mcq_34' && (
-            <div className="mt-6 flex justify-center relative z-10">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setShowSolutionModal34(true);
-                }}
-                className="touch-press flex items-center gap-2 main-cta-btn shine-sweep text-xs md:text-sm px-5 py-2.5 cursor-pointer"
-              >
-                <span className="text-base">💡</span>
-                <span>شرح الحل بالخطوات (اضغط هنا)</span>
-              </button>
-            </div>
-          )}
-
-          {currentQ.id === 'fa_mcq_42' && (
-            <div className="mt-6 flex justify-center relative z-10">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setShowSolutionModal42(true);
-                }}
-                className="touch-press flex items-center gap-2 main-cta-btn shine-sweep text-xs md:text-sm px-5 py-2.5 cursor-pointer"
-              >
-                <span className="text-base">💡</span>
-                <span>شرح الحل بالخطوات (اضغط هنا)</span>
-              </button>
-            </div>
-          )}
-
-          {currentQ.id === 'fa_mcq_43' && (
-            <div className="mt-6 flex justify-center relative z-10">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setShowSolutionModal43(true);
-                }}
-                className="touch-press flex items-center gap-2 main-cta-btn shine-sweep text-xs md:text-sm px-5 py-2.5 cursor-pointer"
-              >
-                <span className="text-base">💡</span>
-                <span>شرح الحل بالخطوات (اضغط هنا)</span>
-              </button>
-            </div>
-          )}
-
-          {currentQ.id === 'fa_mcq_44' && (
-            <div className="mt-6 flex justify-center relative z-10">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setShowSolutionModal44(true);
-                }}
-                className="touch-press flex items-center gap-2 main-cta-btn shine-sweep text-xs md:text-sm px-5 py-2.5 cursor-pointer"
-              >
-                <span className="text-base">💡</span>
-                <span>شرح الحل بالخطوات (اضغط هنا)</span>
-              </button>
-            </div>
-          )}
-
-          {currentQ.id === 'fa_mcq_57' && (
-            <div className="mt-6 flex justify-center relative z-10">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setShowSolutionModal57(true);
-                }}
-                className="touch-press flex items-center gap-2 main-cta-btn shine-sweep text-xs md:text-sm px-5 py-2.5 cursor-pointer"
-              >
-                <span className="text-base">💡</span>
-                <span>شرح الحل بالخطوات (اضغط هنا)</span>
-              </button>
-            </div>
-          )}
-        </div>
-
-        {/* --- OPTIONS (SelectionCard Pattern: equal neutral idle, crisp semantic feedback) --- */}
+        {/* --- OPTIONS (Accessible SelectionCards with Crisp Semantic States) --- */}
         <div className="flex flex-col gap-2.5 sm:gap-3 relative">
           {/* MCQ Options */}
           {currentQ.type === 'MCQ' &&
@@ -713,46 +495,56 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
               const letter = letters[optIdx] || String(optIdx + 1);
 
               let cardClass =
-                'touch-press group relative w-full p-3.5 sm:p-4 rounded-2xl border flex items-center justify-between gap-3 transition-all duration-200 select-none min-h-[56px] text-right ';
+                'touch-press group relative w-full p-3.5 sm:p-4 rounded-2xl border flex items-center justify-between gap-3 transition-colors duration-200 select-none min-h-[60px] text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4B4B] ';
               let badgeClass =
-                'w-9 h-9 rounded-xl flex items-center justify-center font-black text-sm shrink-0 transition-colors border ';
+                'w-10 h-10 rounded-xl flex items-center justify-center font-black text-sm shrink-0 transition-colors border ';
               let statusBadge: React.ReactNode = null;
 
               if (viewState === 'idle' || viewState === 'enter') {
                 cardClass +=
-                  'bg-[#170406]/95 border-white/[0.09] hover:bg-[#240609] hover:border-[#FF4B4B]/50 cursor-pointer text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_6px_18px_rgba(0,0,0,0.4)]';
+                  'bg-[#180406] border-white/[0.12] hover:bg-[#24060A] hover:border-[#FF4B4B]/60 cursor-pointer text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_6px_18px_rgba(0,0,0,0.4)]';
                 badgeClass +=
-                  'bg-white/[0.06] border-white/[0.1] text-[#E8D6D6] group-hover:bg-[#F4F0F0] group-hover:text-[#8A0A0A] group-hover:border-white';
+                  'bg-white/[0.08] border-white/[0.14] text-[#F4E6E6] group-hover:bg-[#F4F0F0] group-hover:text-[#8A0A0A] group-hover:border-white';
               } else if (isFeedbackPhase) {
                 if (isSelected && isCorrect) {
                   cardClass +=
-                    'bg-emerald-950/85 border-emerald-400 text-emerald-50 z-10 shadow-[0_8px_24px_rgba(16,185,129,0.28)]';
-                  badgeClass += 'bg-emerald-500 border-emerald-300 text-[#042419]';
+                    'bg-emerald-950/90 border-emerald-400 text-white z-10 shadow-[0_8px_24px_rgba(16,185,129,0.28)]';
+                  badgeClass += 'bg-emerald-400 border-emerald-200 text-[#031F15]';
                   statusBadge = (
-                    <span className="px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-200 text-xs font-black shrink-0">
-                      ✓ صح
+                    <span className="px-2.5 py-1 rounded-full bg-emerald-500/25 border border-emerald-300/60 text-emerald-100 text-xs font-black inline-flex items-center gap-1 shrink-0">
+                      <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <polyline points="20 6 9 17 4 12" />
+                      </svg>
+                      <span>صح</span>
                     </span>
                   );
                 } else if (isSelected && !isCorrect) {
                   cardClass +=
-                    'bg-[#3A0509] border-[#FF4B4B] text-white animate-shake z-10 shadow-[0_8px_24px_rgba(255,75,75,0.3)]';
-                  badgeClass += 'bg-[#FF4B4B] border-[#FF4B4B] text-white';
+                    'bg-[#3D060B] border-[#FF4B4B] text-white animate-shake motion-reduce:animate-none z-10 shadow-[0_8px_24px_rgba(255,75,75,0.3)]';
+                  badgeClass += 'bg-[#FF4B4B] border-[#FF7070] text-white';
                   statusBadge = (
-                    <span className="px-2.5 py-1 rounded-full bg-[#FF4B4B]/20 border border-[#FF4B4B]/60 text-[#FFD6D6] text-xs font-black shrink-0">
-                      ✕ خطأ
+                    <span className="px-2.5 py-1 rounded-full bg-[#FF4B4B]/25 border border-[#FF4B4B]/70 text-[#FFE0E0] text-xs font-black inline-flex items-center gap-1 shrink-0">
+                      <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <line x1="18" y1="6" x2="6" y2="18" />
+                        <line x1="6" y1="6" x2="18" y2="18" />
+                      </svg>
+                      <span>خطأ</span>
                     </span>
                   );
                 } else if (isCorrect) {
-                  cardClass += 'bg-emerald-950/50 border-emerald-400/75 text-emerald-100';
-                  badgeClass += 'bg-emerald-500/80 border-emerald-300 text-[#042419]';
+                  cardClass += 'bg-emerald-950/55 border-emerald-400/80 text-emerald-50';
+                  badgeClass += 'bg-emerald-400/85 border-emerald-200 text-[#031F15]';
                   statusBadge = (
-                    <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-emerald-200 text-xs font-black shrink-0">
-                      ✓ الصح
+                    <span className="px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-300/50 text-emerald-100 text-xs font-black inline-flex items-center gap-1 shrink-0">
+                      <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <polyline points="20 6 9 17 4 12" />
+                      </svg>
+                      <span>الصح</span>
                     </span>
                   );
                 } else {
-                  cardClass += 'opacity-35 border-white/[0.05] bg-[#120204]/60 text-[#E8D6D6]/60';
-                  badgeClass += 'bg-white/[0.03] border-white/[0.06] text-[#E8D6D6]/50';
+                  cardClass += 'opacity-40 border-white/[0.06] bg-[#120204]/70 text-[#D9C2C2]';
+                  badgeClass += 'bg-white/[0.04] border-white/[0.08] text-[#D9C2C2]';
                 }
               }
 
@@ -760,6 +552,8 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
                 <button
                   key={valStr}
                   type="button"
+                  disabled={isFeedbackPhase}
+                  aria-pressed={isSelected}
                   className={cardClass}
                   onClick={() => handleOptionClick(currentQ, valStr)}
                 >
@@ -772,41 +566,41 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
               );
             })}
 
-          {/* TF Options (Unbiased equal neutral cards in idle state) */}
+          {/* TF Options (Unbiased symmetric SelectionCards) */}
           {currentQ.type === 'TF' && (
-            <div className="grid grid-cols-2 gap-3 sm:gap-4 items-stretch w-full pt-1">
+            <div className="grid grid-cols-2 gap-3.5 items-stretch w-full pt-1">
               {(['true', 'false'] as const).map((valStr) => {
                 const label = valStr === 'true' ? 'صح' : 'خطأ';
                 const isSelected = currentAnswer === valStr;
                 const isCorrect = valStr === currentQ.correctAnswer;
 
                 let btnClass =
-                  'touch-press group relative py-6 sm:py-7 px-4 rounded-[20px] border font-black text-lg sm:text-2xl flex flex-col items-center justify-center gap-2.5 transition-all duration-200 select-none cursor-pointer ';
+                  'touch-press group relative min-h-[124px] py-6 sm:py-7 px-4 rounded-[22px] border font-black text-lg sm:text-2xl flex flex-col items-center justify-center gap-3 transition-colors duration-200 select-none cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4B4B] ';
                 let iconWell =
                   'w-12 h-12 rounded-2xl flex items-center justify-center border transition-colors ';
 
                 if (viewState === 'idle' || viewState === 'enter') {
                   btnClass +=
-                    'bg-[#170406]/95 border-white/[0.09] text-white hover:bg-[#240609] hover:border-[#FF4B4B]/50 hover:-translate-y-0.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_10px_26px_rgba(0,0,0,0.45)]';
+                    'bg-[#180406] border-white/[0.12] text-white hover:bg-[#24060A] hover:border-[#FF4B4B]/60 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_10px_26px_rgba(0,0,0,0.45)]';
                   iconWell +=
                     valStr === 'true'
-                      ? 'bg-white/[0.06] border-white/[0.1] text-emerald-400 group-hover:bg-emerald-500/20 group-hover:border-emerald-400/50'
-                      : 'bg-white/[0.06] border-white/[0.1] text-[#FF4B4B] group-hover:bg-[#D90D0D]/25 group-hover:border-[#FF4B4B]/50';
+                      ? 'bg-white/[0.08] border-white/[0.14] text-emerald-400 group-hover:bg-emerald-500/20 group-hover:border-emerald-400/60'
+                      : 'bg-white/[0.08] border-white/[0.14] text-[#FF4B4B] group-hover:bg-[#D90D0D]/25 group-hover:border-[#FF4B4B]/60';
                 } else if (isFeedbackPhase) {
                   if (isSelected && isCorrect) {
                     btnClass +=
-                      'bg-emerald-950/85 border-emerald-400 text-emerald-100 shadow-[0_10px_30px_rgba(16,185,129,0.3)]';
-                    iconWell += 'bg-emerald-500 border-emerald-300 text-[#042419]';
+                      'bg-emerald-950/90 border-emerald-400 text-emerald-50 shadow-[0_10px_30px_rgba(16,185,129,0.3)]';
+                    iconWell += 'bg-emerald-400 border-emerald-200 text-[#031F15]';
                   } else if (isSelected && !isCorrect) {
                     btnClass +=
-                      'bg-[#3A0509] border-[#FF4B4B] text-white animate-shake shadow-[0_10px_30px_rgba(255,75,75,0.32)]';
-                    iconWell += 'bg-[#FF4B4B] border-[#FF4B4B] text-white';
+                      'bg-[#3D060B] border-[#FF4B4B] text-white animate-shake motion-reduce:animate-none shadow-[0_10px_30px_rgba(255,75,75,0.32)]';
+                    iconWell += 'bg-[#FF4B4B] border-[#FF7070] text-white';
                   } else if (isCorrect) {
-                    btnClass += 'bg-emerald-950/50 border-emerald-400/75 text-emerald-200';
-                    iconWell += 'bg-emerald-500/80 border-emerald-300 text-[#042419]';
+                    btnClass += 'bg-emerald-950/55 border-emerald-400/80 text-emerald-100';
+                    iconWell += 'bg-emerald-400/85 border-emerald-200 text-[#031F15]';
                   } else {
-                    btnClass += 'opacity-30 border-white/[0.05] bg-[#120204]/60 text-[#E8D6D6]/50';
-                    iconWell += 'bg-white/[0.04] border-white/[0.06] text-[#E8D6D6]/40';
+                    btnClass += 'opacity-35 border-white/[0.06] bg-[#120204]/70 text-[#D9C2C2]';
+                    iconWell += 'bg-white/[0.04] border-white/[0.08] text-[#D9C2C2]';
                   }
                 }
 
@@ -814,16 +608,18 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
                   <button
                     key={valStr}
                     type="button"
+                    disabled={isFeedbackPhase}
+                    aria-pressed={isSelected}
                     className={btnClass}
                     onClick={() => handleOptionClick(currentQ, valStr)}
                   >
                     <span className={iconWell}>
                       {valStr === 'true' ? (
-                        <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                           <polyline points="20 6 9 17 4 12" />
                         </svg>
                       ) : (
-                        <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                           <line x1="18" y1="6" x2="6" y2="18" />
                           <line x1="6" y1="6" x2="18" y2="18" />
                         </svg>
@@ -838,30 +634,44 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
 
           {/* Essay Input */}
           {currentQ.type === 'ESSAY' && (
-            <div className="flex flex-col gap-3.5 animate-card-3d-in w-full">
-              <div className="bg-[#160305]/95 rounded-2xl p-1.5 border border-white/[0.1] focus-within:border-[#FF4B4B]/60 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] transition-colors">
+            <div className="flex flex-col gap-3.5 animate-card-3d-in motion-reduce:animate-none w-full">
+              <div className="bg-[#150305] rounded-2xl border border-white/[0.12] focus-within:border-[#FF4B4B] focus-within:ring-2 focus-within:ring-[#FF4B4B]/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-colors overflow-hidden">
+                <div className="flex items-center justify-between px-4 pt-3 pb-1 border-b border-white/[0.06] text-[11px] font-bold text-[#D9C2C2]">
+                  <label htmlFor={`essay-input-${currentQ.id}`}>
+                    {currentSectionTitle === 'الترجمة إلى العربية'
+                      ? 'الترجمة المطلوبة'
+                      : 'إجابتك المقالية'}
+                  </label>
+                  <span className="tabular-nums">{essayValue.length} حرف</span>
+                </div>
                 <textarea
-                  className="w-full bg-transparent p-4 sm:p-5 text-sm sm:text-base md:text-lg min-h-[160px] sm:min-h-[200px] focus:outline-none text-white placeholder:text-[#E8D6D6]/40 leading-relaxed text-right"
+                  id={`essay-input-${currentQ.id}`}
+                  className="w-full bg-transparent p-4 sm:p-5 text-sm sm:text-base md:text-lg min-h-[165px] sm:min-h-[200px] focus:outline-none text-white placeholder:text-[#B89B9B] leading-relaxed text-right"
                   placeholder={
                     currentSectionTitle === 'الترجمة إلى العربية'
                       ? 'اكتب الترجمة العربية للعبارة هنا...'
                       : 'اكتب إجابتك هنا...'
                   }
                   onChange={(e) => handleEssayAnswer(currentQ.id, e.target.value)}
-                  value={answers.find((a) => a.questionId === currentQ.id)?.answer || ''}
+                  value={essayValue}
                 />
               </div>
               <button
                 type="button"
                 onClick={handleNextEssay}
-                className="touch-press main-cta-btn w-full sm:w-auto sm:self-end px-8 py-3.5 text-sm sm:text-base cursor-pointer"
+                className="touch-press min-h-[48px] main-cta-btn w-full sm:w-auto sm:self-end px-8 py-3.5 text-sm sm:text-base inline-flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4B4B]"
               >
-                {localIndex + 1 >= questions.length && isLastSection ? 'إنهاء الامتحان ←' : 'السؤال التالي ←'}
+                <span>
+                  {localIndex + 1 >= questions.length && isLastSection ? 'إنهاء الامتحان' : 'السؤال التالي'}
+                </span>
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="m15 18-6-6 6-6" />
+                </svg>
               </button>
             </div>
           )}
         </div>
-      </div>
+      </main>
 
       {/* Solution Steps Modal for Question 32 */}
       {showSolutionModal && (

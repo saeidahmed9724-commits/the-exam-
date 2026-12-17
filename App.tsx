@@ -290,6 +290,24 @@ const App: React.FC = () => {
     });
   }, [studentIdentity, isRegistrationsRoute]);
 
+  // Backfill telemetry automatically on tab resume/focus if an older session didn't record IP yet
+  const telemetryBackfilled = useRef(false);
+  useEffect(() => {
+    if (!studentIdentity || isRegistrationsRoute || studentProfile?.telemetry?.ip) return;
+    const backfill = () => {
+      if (telemetryBackfilled.current || document.hidden) return;
+      telemetryBackfilled.current = true;
+      void recordGeneralVisitorEntry(studentIdentity, false);
+      void syncStudentProfileOnEntry(studentIdentity, false).then(setStudentProfile);
+    };
+    window.addEventListener('focus', backfill);
+    document.addEventListener('visibilitychange', backfill);
+    return () => {
+      window.removeEventListener('focus', backfill);
+      document.removeEventListener('visibilitychange', backfill);
+    };
+  }, [studentIdentity, studentProfile?.telemetry?.ip, isRegistrationsRoute]);
+
   // Check Student Moderation Status (Bans & Warnings) in real-time + on entry/focus
   useEffect(() => {
     if (!studentIdentity || isRegistrationsRoute) {

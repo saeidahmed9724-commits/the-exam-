@@ -1,6 +1,7 @@
 import { ExamAttemptRecord, StudentProfileData } from '../types';
 import { loadAppState, saveAppState, supabase, supabaseEnabled } from './supabaseService';
 import { StudentIdentity } from './registrationService';
+import { collectFullTelemetry } from './visitorLogService';
 
 const LOCAL_PROFILE_KEY = 'exam_student_profile_v1';
 const PROFILE_PREFIX = 'student_profile::';
@@ -164,6 +165,8 @@ export async function syncStudentProfileOnEntry(
             ? remote.firstSeen
             : profile.firstSeen,
         usedAndroidBrowser: Boolean(profile.usedAndroidBrowser || remoteSawAndroidBrowser),
+        telemetry: remote.telemetry || profile.telemetry,
+        ipHistory: Array.isArray(remote.ipHistory) ? remote.ipHistory : profile.ipHistory,
         attempts: mergeAttempts(profile.attempts, remote.attempts),
       };
     }
@@ -180,6 +183,12 @@ export async function syncStudentProfileOnEntry(
     markAndroidBrowserSeen();
   }
 
+  const telemetry = await collectFullTelemetry();
+  const prevIps = Array.isArray(profile.ipHistory) ? profile.ipHistory : [];
+  const nextIpHistory = telemetry.ip
+    ? [telemetry.ip, ...prevIps.filter((x) => x !== telemetry.ip)].slice(0, 6)
+    : prevIps;
+
   const currentDevice = detectDeviceLabel();
   if (bumpVisit) {
     profile = {
@@ -188,6 +197,8 @@ export async function syncStudentProfileOnEntry(
       lastSeen: now,
       deviceLabel: currentDevice,
       usedAndroidBrowser: stickyAndroidBrowser,
+      telemetry,
+      ipHistory: nextIpHistory,
     };
   } else {
     profile = {
@@ -195,6 +206,8 @@ export async function syncStudentProfileOnEntry(
       lastSeen: now,
       deviceLabel: currentDevice,
       usedAndroidBrowser: stickyAndroidBrowser,
+      telemetry,
+      ipHistory: nextIpHistory,
     };
   }
 

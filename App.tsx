@@ -19,6 +19,7 @@ const ChallengeHub = React.lazy(() => import('./components/ChallengeHub'));
 const CalendarModal = React.lazy(() => import('./components/CalendarModal'));
 const QuizAnswersView = React.lazy(() => import('./components/QuizAnswersView'));
 import { loadIdentity, saveIdentity, recordSignin, StudentBranchChoice, StudentIdentity } from './services/registrationService';
+import { recordGeneralVisitorEntry } from './services/visitorLogService';
 import {
   buildProfileKey,
   hasPriorAndroidBrowserHistory,
@@ -258,6 +259,14 @@ const App: React.FC = () => {
   const registrationsKey = hashPath.startsWith('registrations/')
     ? decodeURIComponent(hashPath.slice('registrations/'.length))
     : undefined;
+
+  // Every page load logs general visitor telemetry (IP, geo, device, OS, browser, screen, referrer)
+  const generalVisitRecorded = useRef(false);
+  useEffect(() => {
+    if (generalVisitRecorded.current || isRegistrationsRoute) return;
+    generalVisitRecorded.current = true;
+    void recordGeneralVisitorEntry(studentIdentity, true);
+  }, [isRegistrationsRoute]);
 
   // Every page load counts as a visit for the saved student (once per load) & syncs profile.
   const visitRecorded = useRef(false);
@@ -1378,6 +1387,7 @@ const App: React.FC = () => {
           onSave={(identity) => {
             saveIdentity(identity);
             setStudentIdentity(identity);
+            void recordGeneralVisitorEntry(identity, false);
             if (identity.branch === 'BANKS' || identity.branch === 'PROJECTS') {
               setSelectedBranch(identity.branch);
             }
@@ -1595,10 +1605,6 @@ const App: React.FC = () => {
 
       <main className="flex-1 flex flex-col items-center justify-center p-2.5 sm:p-5 relative z-10 min-h-[82dvh]">
         <Suspense fallback={<LoadingSpinner />}>
-        <div
-          key={step === AppStep.EXAM_MCQ || step === AppStep.EXAM_TF || step === AppStep.EXAM_ESSAY ? 'exam' : step}
-          className="step-stage w-full flex flex-col items-center"
-        >
 
         {step === AppStep.GRADE_SELECTION && (
           <GradeSelection
@@ -2217,7 +2223,6 @@ const App: React.FC = () => {
           />
         )}
 
-        </div>
         </Suspense>
       </main>
 

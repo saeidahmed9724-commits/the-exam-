@@ -10,6 +10,25 @@ function localDevApiPlugin(env: Record<string, string>): Plugin {
   return {
     name: 'local-dev-api-middleware',
     configureServer(server) {
+      server.middlewares.use('/api/visit', (req, res, next) => {
+        if (req.method !== 'GET' && req.method !== 'POST') return next();
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-store');
+        const rawFwd = req.headers?.['x-forwarded-for'];
+        const fwdIp = typeof rawFwd === 'string' ? rawFwd.split(',')[0]?.trim() : '';
+        const ip = fwdIp || String(req.socket?.remoteAddress || '127.0.0.1');
+        res.statusCode = 200;
+        res.end(
+          JSON.stringify({
+            ok: true,
+            ip,
+            country: 'EG',
+            city: 'Localhost',
+            receivedAt: new Date().toISOString(),
+          })
+        );
+      });
+
       server.middlewares.use('/api/admin', (req, res, next) => {
         if (req.method !== 'POST') return next();
         let raw = '';

@@ -20,10 +20,12 @@ import {
   sendStudentBanWarning,
   unbanStudent,
 } from '../services/moderationService';
+import { fetchAllGeneralVisitors } from '../services/visitorLogService';
 import { supabaseEnabled } from '../services/supabaseService';
 import {
   ChallengeLeaderboardRow,
   ExamMode,
+  GeneralVisitorRecord,
   StudentModerationRecord,
   StudentProfileData,
 } from '../types';
@@ -109,6 +111,8 @@ const RegistrationsView: React.FC<{ accessKey?: string }> = ({ accessKey }) => {
   const [profilesByKey, setProfilesByKey] = useState<Record<string, StudentProfileData>>({});
   const [challengesByKey, setChallengesByKey] = useState<Record<string, ChallengeLeaderboardRow>>({});
   const [moderationByKey, setModerationByKey] = useState<Record<string, StudentModerationRecord>>({});
+  const [generalVisitors, setGeneralVisitors] = useState<GeneralVisitorRecord[]>([]);
+  const [activeTab, setActiveTab] = useState<'students' | 'visitors'>('students');
   const [updatedAt, setUpdatedAt] = useState<string>('');
   const [deletingKey, setDeletingKey] = useState<string>('');
   const [modModal, setModModal] = useState<{
@@ -147,10 +151,11 @@ const RegistrationsView: React.FC<{ accessKey?: string }> = ({ accessKey }) => {
         payload = res.data ?? null;
       }
 
-      const [profilesList, leaderboard, modMap] = await Promise.all([
+      const [profilesList, leaderboard, modMap, visitorsList] = await Promise.all([
         fetchAllStudentProfilesForAdmin().catch(() => [] as StudentProfileData[]),
         fetchChallengeLeaderboard().catch(() => [] as ChallengeLeaderboardRow[]),
         fetchAllModerationRecords().catch(() => ({} as Record<string, StudentModerationRecord>)),
+        fetchAllGeneralVisitors().catch(() => [] as GeneralVisitorRecord[]),
       ]);
 
       if (!mounted.current) return;
@@ -179,6 +184,7 @@ const RegistrationsView: React.FC<{ accessKey?: string }> = ({ accessKey }) => {
       setProfilesByKey(pMap);
       setChallengesByKey(cMap);
       setModerationByKey(modMap);
+      setGeneralVisitors(visitorsList);
       setBusy(false);
       setUpdatedAt(
         new Date().toLocaleTimeString('ar-EG', {
@@ -487,6 +493,13 @@ const RegistrationsView: React.FC<{ accessKey?: string }> = ({ accessKey }) => {
       'الاسم',
       'رقم اللجنة',
       'الجهاز',
+      'عنوان IP',
+      'المدينة / الدولة',
+      'النظام',
+      'المتصفح',
+      'دقة الشاشة',
+      'الشبكة',
+      'المصدر',
       'مرات الدخول',
       'عدد الامتحانات',
       'متوسط النسبة %',
@@ -501,10 +514,19 @@ const RegistrationsView: React.FC<{ accessKey?: string }> = ({ accessKey }) => {
     const rows = filteredStudents.map(({ row, stats, profile, challenge }) => {
       const effExams = Math.max(row.exams || 0, stats?.totalExams || 0);
       const effAvg = row.avg_pct ?? (stats && stats.totalExams > 0 ? stats.avgScorePct : '');
+      const t = profile?.telemetry;
+      const geo = [t?.city, t?.country].filter(Boolean).join(', ') || '—';
       return [
         `"${(row.name || '').replace(/"/g, '""')}"`,
         `"${(row.committee || '').replace(/"/g, '""')}"`,
         `"${(profile?.deviceLabel || '—').replace(/"/g, '""')}"`,
+        `"${(t?.ip || '—').replace(/"/g, '""')}"`,
+        `"${geo.replace(/"/g, '""')}"`,
+        `"${(t?.os || '—').replace(/"/g, '""')}"`,
+        `"${(t?.browser || '—').replace(/"/g, '""')}"`,
+        `"${(t?.screen || '—').replace(/"/g, '""')}"`,
+        `"${(t?.networkType || '—').replace(/"/g, '""')}"`,
+        `"${(t?.referrer || '—').replace(/"/g, '""')}"`,
         row.visits ?? 0,
         effExams,
         effAvg ?? '',
@@ -727,6 +749,105 @@ const RegistrationsView: React.FC<{ accessKey?: string }> = ({ accessKey }) => {
               </section>
             )}
 
+            {/* View Switcher: Registered Students vs General Visitors Telemetry Log */}
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setActiveTab('students')}
+                className={`touch-press px-4 py-2 rounded-2xl text-xs sm:text-sm font-black cursor-pointer border transition-all ${
+                  activeTab === 'students'
+                    ? 'bg-[#F4F0F0] text-[#8A0A0A] border-white shadow-[0_0_16px_rgba(255,75,75,0.45)]'
+                    : 'bg-[#2A0306]/75 text-[#E8D6D6] border-[#FF4B4B]/30 hover:text-white'
+                }`}
+              >
+                👥 الطلاب المسجلون ({enrichedStudents.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('visitors')}
+                className={`touch-press px-4 py-2 rounded-2xl text-xs sm:text-sm font-black cursor-pointer border transition-all ${
+                  activeTab === 'visitors'
+                    ? 'bg-[#F4F0F0] text-[#8A0A0A] border-white shadow-[0_0_16px_rgba(255,75,75,0.45)]'
+                    : 'bg-[#2A0306]/75 text-[#E8D6D6] border-[#FF4B4B]/30 hover:text-white'
+                }`}
+              >
+                🌐 سجل زوار الموقع العام ({generalVisitors.length})
+              </button>
+            </div>
+
+            {activeTab === 'visitors' ? (
+              <section className="space-y-3">
+                {generalVisitors.length === 0 ? (
+                  <div className="red-glass-panel rounded-2xl p-8 text-center text-sm text-[#E8D6D6]/75">
+                    لا توجد زيارات مسجلة في السجل العام بعد. يتم تسجيل كل زائر تلقائياً عند فتح الموقع.
+                  </div>
+                ) : (
+                  <div className="red-glass-panel holo-border rounded-2xl overflow-hidden">
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-xs sm:text-sm">
+                        <thead className="bg-[#2A0306]/90 text-[#F4F0F0] border-b border-[#FF4B4B]/25">
+                          <tr>
+                            <th className="p-3 text-right font-black">الزائر / الطالب</th>
+                            <th className="p-3 text-right font-black">عنوان IP والموقع</th>
+                            <th className="p-3 text-right font-black">الجهاز والنظام</th>
+                            <th className="p-3 text-right font-black">المتصفح والشاشة</th>
+                            <th className="p-3 text-right font-black">المصدر والشبكة</th>
+                            <th className="p-3 text-center font-black">زيارات</th>
+                            <th className="p-3 text-right font-black">آخر دخول</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {generalVisitors.map((v) => {
+                            const t = v.telemetry;
+                            const geo = [t.city, t.region, t.country].filter(Boolean).join('، ') || 'غير متاح';
+                            return (
+                              <tr key={v.visitorId} className="border-t border-[#FF4B4B]/12 hover:bg-[#2A0306]/45">
+                                <td className="p-3">
+                                  <div className="font-black text-white">
+                                    {v.studentName || 'زائر بدون تسجيل اسم'}
+                                  </div>
+                                  <div className="text-[11px] text-[#E8D6D6]/70">
+                                    {v.studentCommittee ? `لجنة #${v.studentCommittee}` : `معرف: ${v.visitorId.slice(0, 8)}`}
+                                  </div>
+                                </td>
+                                <td className="p-3">
+                                  <div className="font-mono font-bold text-[#FF4B4B]" dir="ltr">
+                                    {t.ip || '—'}
+                                  </div>
+                                  <div className="text-[11px] text-[#E8D6D6]/75">{geo}</div>
+                                </td>
+                                <td className="p-3">
+                                  <div className="font-bold text-white">{t.deviceLabel || '—'}</div>
+                                  <div className="text-[11px] text-[#E8D6D6]/75">{t.os || '—'}</div>
+                                </td>
+                                <td className="p-3">
+                                  <div className="font-bold text-white">{t.browser || '—'}</div>
+                                  <div className="text-[11px] text-[#E8D6D6]/75">
+                                    {t.screen || '—'} {t.language ? `· ${t.language}` : ''}
+                                  </div>
+                                </td>
+                                <td className="p-3">
+                                  <div className="text-white font-bold truncate max-w-[160px]">{t.referrer || 'دخول مباشر'}</div>
+                                  <div className="text-[11px] text-[#E8D6D6]/75">
+                                    {t.networkType || '—'} {t.timezone ? `· ${t.timezone}` : ''}
+                                  </div>
+                                </td>
+                                <td className="p-3 text-center font-black text-white">{v.visits}</td>
+                                <td className="p-3 text-xs text-[#E8D6D6]/85">
+                                  {formatRelativeAr(v.lastSeen)}
+                                  <span className="block text-[10px] text-[#E8D6D6]/55">{fmtDate(v.lastSeen)}</span>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+              </section>
+            ) : (
+              <>
             {/* Search + Filter Pills + Sort Controls */}
             <section className="red-glass-panel rounded-2xl p-3.5 sm:p-4 space-y-3">
               <div className="flex flex-col sm:flex-row gap-2.5">
@@ -824,6 +945,11 @@ const RegistrationsView: React.FC<{ accessKey?: string }> = ({ accessKey }) => {
                               </span>
                               {profile?.deviceLabel && (
                                 <span className="text-[#E8D6D6]/75">{profile.deviceLabel}</span>
+                              )}
+                              {profile?.telemetry?.ip && (
+                                <span className="px-1.5 py-0.5 rounded bg-[#0D0102] border border-[#FF4B4B]/20 text-[10px] font-mono text-[#FF4B4B]" dir="ltr">
+                                  {profile.telemetry.ip}
+                                </span>
                               )}
                             </div>
                           </div>
@@ -966,6 +1092,14 @@ const RegistrationsView: React.FC<{ accessKey?: string }> = ({ accessKey }) => {
                                 </div>
                                 <div className="flex flex-wrap items-center gap-1.5 mt-0.5 text-[11px] text-[#E8D6D6]/70">
                                   {profile?.deviceLabel && <span>{profile.deviceLabel}</span>}
+                                  {profile?.telemetry?.ip && (
+                                    <span className="font-mono text-[#FF4B4B]" dir="ltr">
+                                      · {profile.telemetry.ip}
+                                    </span>
+                                  )}
+                                  {profile?.telemetry?.city && (
+                                    <span>· {profile.telemetry.city}</span>
+                                  )}
                                   {challenge && challenge.matches > 0 && (
                                     <span className="text-amber-300 font-bold">
                                       · ⚔️ {challenge.wins}/{challenge.matches}
@@ -1097,6 +1231,8 @@ const RegistrationsView: React.FC<{ accessKey?: string }> = ({ accessKey }) => {
                 )}
               </>
             )}
+              </>
+            )}
           </>
         )}
       </div>
@@ -1175,6 +1311,65 @@ const RegistrationsView: React.FC<{ accessKey?: string }> = ({ accessKey }) => {
                 <div className="text-[11px] text-[#E8D6D6]/75">إجمالي وقت الحل</div>
               </div>
             </div>
+
+            {/* Detailed Network & Device Telemetry */}
+            {inspectingStudent.profile?.telemetry && (
+              <div className="p-3.5 rounded-2xl bg-[#2A0306]/65 border border-[#FF4B4B]/25 space-y-2.5 text-xs">
+                <div className="font-black text-white flex items-center justify-between">
+                  <span>🌐 بيانات الاتصال والجهاز</span>
+                  {inspectingStudent.profile.telemetry.ip && (
+                    <span className="px-2 py-0.5 rounded-lg bg-[#0D0102] border border-[#FF4B4B]/35 font-mono text-[#FF4B4B]" dir="ltr">
+                      {inspectingStudent.profile.telemetry.ip}
+                    </span>
+                  )}
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px]">
+                  <div className="p-2 rounded-xl bg-[#0D0102]/60">
+                    <span className="text-[#E8D6D6]/60 block">الموقع التقريبي</span>
+                    <span className="font-bold text-white">
+                      {[inspectingStudent.profile.telemetry.city, inspectingStudent.profile.telemetry.region, inspectingStudent.profile.telemetry.country]
+                        .filter(Boolean)
+                        .join('، ') || 'غير متاح'}
+                    </span>
+                  </div>
+                  <div className="p-2 rounded-xl bg-[#0D0102]/60">
+                    <span className="text-[#E8D6D6]/60 block">النظام والمتصفح</span>
+                    <span className="font-bold text-white">
+                      {inspectingStudent.profile.telemetry.os || '—'} · {inspectingStudent.profile.telemetry.browser || '—'}
+                    </span>
+                  </div>
+                  <div className="p-2 rounded-xl bg-[#0D0102]/60">
+                    <span className="text-[#E8D6D6]/60 block">الشاشة والشبكة</span>
+                    <span className="font-bold text-white">
+                      {inspectingStudent.profile.telemetry.screen || '—'}
+                      {inspectingStudent.profile.telemetry.networkType ? ` · ${inspectingStudent.profile.telemetry.networkType}` : ''}
+                    </span>
+                  </div>
+                  <div className="p-2 rounded-xl bg-[#0D0102]/60">
+                    <span className="text-[#E8D6D6]/60 block">اللغة والتوقيت</span>
+                    <span className="font-bold text-white">
+                      {inspectingStudent.profile.telemetry.language || '—'} · {inspectingStudent.profile.telemetry.timezone || '—'}
+                    </span>
+                  </div>
+                  <div className="p-2 rounded-xl bg-[#0D0102]/60 col-span-2">
+                    <span className="text-[#E8D6D6]/60 block">مصدر الدخول</span>
+                    <span className="font-bold text-white">
+                      {inspectingStudent.profile.telemetry.referrer || 'دخول مباشر'}
+                    </span>
+                  </div>
+                </div>
+                {inspectingStudent.profile.ipHistory && inspectingStudent.profile.ipHistory.length > 1 && (
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[10px] text-[#E8D6D6]/75">
+                    <span>عناوين IP سابقة:</span>
+                    {inspectingStudent.profile.ipHistory.map((ip) => (
+                      <span key={ip} className="px-2 py-0.5 rounded bg-[#0D0102] border border-white/10 font-mono" dir="ltr">
+                        {ip}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Challenge Summary if any */}
             {inspectingStudent.challenge && inspectingStudent.challenge.matches > 0 && (

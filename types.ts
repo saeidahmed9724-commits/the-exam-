@@ -95,6 +95,33 @@ export interface ExamAttemptRecord {
   createdAt: string;
 }
 
+export interface ClientTelemetryInfo {
+  ip?: string;
+  country?: string;
+  region?: string;
+  city?: string;
+  deviceLabel?: string;
+  os?: string;
+  browser?: string;
+  screen?: string;
+  language?: string;
+  timezone?: string;
+  networkType?: string;
+  referrer?: string;
+  isApk?: boolean;
+  collectedAt: string;
+}
+
+export interface GeneralVisitorRecord {
+  visitorId: string;
+  studentName?: string;
+  studentCommittee?: string;
+  visits: number;
+  firstSeen: string;
+  lastSeen: string;
+  telemetry: ClientTelemetryInfo;
+}
+
 export interface StudentProfileData {
   key: string;
   name: string;
@@ -105,6 +132,8 @@ export interface StudentProfileData {
   lastSeen: string;
   deviceLabel?: string;
   usedAndroidBrowser?: boolean;
+  telemetry?: ClientTelemetryInfo;
+  ipHistory?: string[];
   attempts: ExamAttemptRecord[];
 }
 

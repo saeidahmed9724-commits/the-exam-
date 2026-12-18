@@ -463,6 +463,7 @@ html[data-theme="light"] {
   --text-secondary: #155248;
   --tile-light: #FFFFFF;
   --ink-red: #0D6E5F;
+  --tilt-glow: rgba(20, 150, 130, 0.22);
 }
 
 html[data-theme="light"] body {
@@ -863,5 +864,21 @@ html[data-theme="light"] .arc-dot-idle {
 }
 html[data-theme="light"] .arc-dot-idle:hover {
   background-color: rgba(7, 43, 37, 0.48) !important;
+}
+html[data-theme="light"] .shine-sweep::after {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.16) 45%,
+    rgba(166, 240, 228, 0.42) 50%,
+    rgba(255, 255, 255, 0.16) 55%,
+    transparent 100%
+  );
+}
+html[data-theme="light"] .scan-beam {
+  background: linear-gradient(180deg, transparent, rgba(20, 150, 130, 0.16), transparent);
+}
+html[data-theme="light"] .theme-ambient-glow {
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.55) 0%, rgba(44, 212, 184, 0.28) 48%, transparent 75%) !important;
 }
 

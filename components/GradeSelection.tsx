@@ -222,7 +222,7 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
       <section className="relative px-1 sm:px-2 lg:px-0 pt-2 pb-4 sm:py-6 lg:py-4 text-center">
         {/* Subtle Single Ambient Glow Behind Brand Hero */}
         <div
-          className="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 w-72 h-44 sm:w-[460px] lg:w-[760px] lg:h-64 rounded-full blur-[95px] lg:blur-[130px] opacity-45"
+          className="theme-ambient-glow pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 w-72 h-44 sm:w-[460px] lg:w-[760px] lg:h-64 rounded-full blur-[95px] lg:blur-[130px] opacity-45"
           style={{ background: 'radial-gradient(circle, #D90D0D 0%, #6E0508 55%, transparent 75%)' }}
         />
 
@@ -323,9 +323,9 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
           SECTION 2: GRADE SELECTION / CALL TO ACTION
          ==================================================================== */}
       <section id="grade-cards-section" className="relative rounded-2xl lg:rounded-3xl red-glass-panel holo-border px-5 py-9 sm:px-10 sm:py-12 lg:px-14 lg:py-14 overflow-hidden animate-pop-spring" style={{ animationDelay: '140ms' }}>
-        {/* Alternating Top-Left Radial Red Glow */}
+        {/* Alternating Top-Left Radial Ambient Glow */}
         <div
-          className="pointer-events-none absolute -top-24 -left-24 w-72 h-72 sm:w-96 sm:h-96 lg:w-[460px] lg:h-[460px] rounded-full blur-[90px] lg:blur-[120px] opacity-60"
+          className="theme-ambient-glow pointer-events-none absolute -top-24 -left-24 w-72 h-72 sm:w-96 sm:h-96 lg:w-[460px] lg:h-[460px] rounded-full blur-[90px] lg:blur-[120px] opacity-60"
           style={{ background: 'radial-gradient(circle, #D90D0D 0%, #6E0508 45%, transparent 75%)' }}
         />
 

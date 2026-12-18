@@ -249,7 +249,7 @@ const SubjectSelection: React.FC<SubjectSelectionProps> = ({
       {/* Header Section with Glossy 3D Folder */}
       <div className="relative red-glass-panel holo-border rounded-2xl p-4 sm:p-7 overflow-hidden animate-pop-spring">
         <div
-          className="pointer-events-none absolute -top-20 -right-20 w-60 h-60 rounded-full blur-[80px] opacity-50"
+          className="theme-ambient-glow pointer-events-none absolute -top-20 -right-20 w-60 h-60 rounded-full blur-[80px] opacity-50"
           style={{ background: 'radial-gradient(circle, #D90D0D 0%, transparent 72%)' }}
         />
         <div className="pointer-events-none absolute -top-6 -left-6 sm:-bottom-5 sm:-left-5 sm:top-auto w-20 h-20 sm:w-28 sm:h-28 animate-float-slow opacity-70 sm:opacity-90">

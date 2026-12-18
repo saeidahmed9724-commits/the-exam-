@@ -18,7 +18,7 @@ const TiltCard: React.FC<TiltCardProps> = ({
   disabled = false,
   style,
   maxTilt = 8,
-  glowColor = 'rgba(255, 75, 75, 0.24)',
+  glowColor = 'var(--tilt-glow, rgba(255, 75, 75, 0.24))',
   as = 'button',
 }) => {
   const cardRef = useRef<HTMLElement | null>(null);

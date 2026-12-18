@@ -1444,7 +1444,7 @@ const App: React.FC = () => {
 
       {/* Minimal Translucent Sticky Navigation Bar */}
       <header className="sticky top-0 z-50 w-full backdrop-blur-xl bg-[#0D0102]/82 border-b border-white/[0.08]">
-        <div className="max-w-5xl mx-auto px-3 sm:px-5 h-14 flex items-center justify-between gap-2 sm:gap-4">
+        <div className="max-w-5xl lg:max-w-7xl mx-auto px-3 sm:px-5 lg:px-8 h-14 lg:h-16 flex items-center justify-between gap-2 sm:gap-4">
           {/* Right (RTL Start): Clean Brand Mark */}
           <button
             type="button"
@@ -1457,17 +1457,17 @@ const App: React.FC = () => {
               alt="EXAM COMMUNITY"
               width={72}
               height={34}
-              className="h-8 sm:h-9 w-auto rounded-lg object-contain border border-white/10 group-hover:border-[#FF4B4B]/50 transition-colors"
+              className="h-8 sm:h-9 lg:h-10 w-auto rounded-lg object-contain border border-white/10 group-hover:border-[#FF4B4B]/50 transition-colors"
             />
           </button>
 
           {/* Center: Clean Ghost Nav Links (Desktop) */}
           {step !== AppStep.ADMIN && (
-            <nav className="hidden md:flex items-center gap-1" aria-label="التنقل السريع">
+            <nav className="hidden md:flex items-center gap-1 lg:gap-2" aria-label="التنقل السريع">
               <button
                 type="button"
                 onClick={() => setStep(AppStep.GRADE_SELECTION)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                className={`px-3 lg:px-4 py-1.5 lg:py-2 rounded-lg text-xs lg:text-sm font-bold transition-colors cursor-pointer ${
                   step === AppStep.GRADE_SELECTION
                     ? 'bg-white/[0.08] text-white'
                     : 'text-[#E8D6D6]/70 hover:text-white hover:bg-white/[0.05]'
@@ -1478,7 +1478,7 @@ const App: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setStep(AppStep.QUIZ_ANSWERS)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${
+                className={`px-3 lg:px-4 py-1.5 lg:py-2 rounded-lg text-xs lg:text-sm font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${
                   step === AppStep.QUIZ_ANSWERS
                     ? 'bg-white/[0.08] text-white'
                     : 'text-[#E8D6D6]/70 hover:text-white hover:bg-white/[0.05]'
@@ -1486,7 +1486,7 @@ const App: React.FC = () => {
               >
                 <span>الكويزات</span>
                 {quizzes.length > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-full bg-white/10 text-[10px] font-black text-[#E8D6D6] leading-none">
+                  <span className="px-1.5 py-0.5 rounded-full bg-white/10 text-[10px] lg:text-[11px] font-black text-[#E8D6D6] leading-none">
                     {quizzes.length}
                   </span>
                 )}
@@ -1494,11 +1494,11 @@ const App: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowCalendarModal(true)}
-                className="px-3 py-1.5 rounded-lg text-xs font-bold text-[#E8D6D6]/70 hover:text-white hover:bg-white/[0.05] transition-colors cursor-pointer flex items-center gap-1.5"
+                className="px-3 lg:px-4 py-1.5 lg:py-2 rounded-lg text-xs lg:text-sm font-bold text-[#E8D6D6]/70 hover:text-white hover:bg-white/[0.05] transition-colors cursor-pointer flex items-center gap-1.5"
               >
                 <span>الكالندر</span>
                 {upcomingCalendarEvents.length > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-full bg-[#D90D0D]/30 text-[#FFD6D6] text-[10px] font-black leading-none">
+                  <span className="px-1.5 py-0.5 rounded-full bg-[#D90D0D]/30 text-[#FFD6D6] text-[10px] lg:text-[11px] font-black leading-none">
                     {upcomingCalendarEvents.length}
                   </span>
                 )}
@@ -1510,7 +1510,7 @@ const App: React.FC = () => {
                     setChallengeJoinCode(null);
                     setStep(AppStep.CHALLENGE);
                   }}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                  className={`px-3 lg:px-4 py-1.5 lg:py-2 rounded-lg text-xs lg:text-sm font-bold transition-colors cursor-pointer ${
                     step === AppStep.CHALLENGE
                       ? 'bg-white/[0.08] text-white'
                       : 'text-[#E8D6D6]/70 hover:text-white hover:bg-white/[0.05]'
@@ -1636,7 +1636,7 @@ const App: React.FC = () => {
           </div>
         )}
 
-      <main className="flex-1 flex flex-col items-center justify-center p-2.5 sm:p-5 relative z-10 min-h-[82dvh]">
+      <main className="flex-1 flex flex-col items-center justify-center p-2.5 sm:p-5 lg:px-8 lg:py-6 relative z-10 min-h-[82dvh]">
         <Suspense fallback={<LoadingSpinner />}>
 
         {step === AppStep.GRADE_SELECTION && (

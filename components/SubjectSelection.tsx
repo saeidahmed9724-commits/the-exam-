@@ -245,7 +245,7 @@ const SubjectSelection: React.FC<SubjectSelectionProps> = ({
   });
 
   return (
-    <div className="w-full max-w-4xl mx-auto flex flex-col gap-6 sm:gap-8 py-2 sm:py-4 px-1 sm:px-2 pb-safe">
+    <div className="w-full max-w-4xl lg:max-w-6xl xl:max-w-7xl mx-auto flex flex-col gap-6 sm:gap-8 lg:gap-10 py-2 sm:py-4 lg:py-6 px-1 sm:px-2 lg:px-6 pb-safe">
       {/* Header Section with Glossy 3D Folder */}
       <div className="relative red-glass-panel holo-border rounded-2xl p-4 sm:p-7 overflow-hidden animate-pop-spring">
         <div

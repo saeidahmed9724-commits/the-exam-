@@ -16,40 +16,53 @@ interface ArcViewportPreset {
   maxVisibleSide: number;
   stageHeight: number;
   cardWidth: number;
+  topOffset: number;
 }
 
 /**
  * Easy-to-tune arc geometry presets per viewport tier.
  * Inverted semi-circle arc: center sits `radius` px below the top apex.
  */
-const ARC_PRESETS: Record<'mobile' | 'tablet' | 'desktop', ArcViewportPreset> = {
+const ARC_PRESETS: Record<'mobile' | 'tablet' | 'desktop' | 'widescreen', ArcViewportPreset> = {
   mobile: {
     radius: 205,
     stepDeg: 26,
     maxVisibleSide: 1, // 3 visible cards: active + 1 per side
-    stageHeight: 236,
+    stageHeight: 238,
     cardWidth: 140,
+    topOffset: 18,
   },
   tablet: {
-    radius: 390,
-    stepDeg: 22,
-    maxVisibleSide: 2, // 5 visible cards: active + 2 per side
-    stageHeight: 318,
-    cardWidth: 152,
-  },
-  desktop: {
-    radius: 470,
+    radius: 420,
     stepDeg: 22,
     maxVisibleSide: 2, // 5 visible cards: active + 2 per side
     stageHeight: 332,
-    cardWidth: 162,
+    cardWidth: 164,
+    topOffset: 22,
+  },
+  desktop: {
+    radius: 600,
+    stepDeg: 20,
+    maxVisibleSide: 2, // 5 visible cards across lg (~1024px) displays
+    stageHeight: 382,
+    cardWidth: 196,
+    topOffset: 26,
+  },
+  widescreen: {
+    radius: 780,
+    stepDeg: 18,
+    maxVisibleSide: 2, // 5 spacious cards spread across xl+ (1280px–1920px+) monitors
+    stageHeight: 412,
+    cardWidth: 228,
+    topOffset: 28,
   },
 };
 
 function getViewportPreset(width: number): ArcViewportPreset {
   if (width < 640) return ARC_PRESETS.mobile;
-  if (width < 920) return ARC_PRESETS.tablet;
-  return ARC_PRESETS.desktop;
+  if (width < 960) return ARC_PRESETS.tablet;
+  if (width < 1280) return ARC_PRESETS.desktop;
+  return ARC_PRESETS.widescreen;
 }
 
 function getCyclicOffset(index: number, continuousCenter: number, total: number): number {
@@ -326,22 +339,22 @@ const ArcQuickLauncher: React.FC<ArcQuickLauncherProps> = ({
       onKeyDown={handleKeyDown}
     >
       {/* Header Controls Row */}
-      <div className="flex items-center justify-between px-1">
-        <div className="flex items-center gap-2 text-right">
-          <span className="text-xs sm:text-sm font-black text-white tracking-tight">
+      <div className="flex items-center justify-between px-1 sm:px-2 lg:px-4">
+        <div className="flex items-center gap-2 lg:gap-3 text-right">
+          <span className="text-xs sm:text-sm lg:text-lg font-black text-white tracking-tight">
             اختر وجهتك
           </span>
-          <span className="text-[11px] font-bold text-[#D9C2C2]">
+          <span className="text-[11px] lg:text-sm font-bold text-[#D9C2C2]">
             · {items[activeIndex]?.label || ''} ({activeIndex + 1}/{count})
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 lg:gap-2.5">
           <button
             type="button"
             onClick={() => stepBy(navPrevStep)}
             aria-label={dir === 'rtl' ? 'الكارت السابق (يمين)' : 'Previous card'}
-            className="touch-press w-10 h-10 rounded-full bg-[#170406] hover:bg-[#2A0509] border border-white/15 hover:border-white/30 text-[#F4E6E6] hover:text-white flex items-center justify-center cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4B4B]"
+            className="touch-press w-10 h-10 lg:w-11 lg:h-11 rounded-full bg-[#170406] hover:bg-[#2A0509] border border-white/15 hover:border-white/30 text-[#F4E6E6] hover:text-white flex items-center justify-center cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4B4B]"
           >
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="m9 18 6-6-6-6" />
@@ -351,7 +364,7 @@ const ArcQuickLauncher: React.FC<ArcQuickLauncherProps> = ({
             type="button"
             onClick={() => stepBy(navNextStep)}
             aria-label={dir === 'rtl' ? 'الكارت التالي (يسار)' : 'Next card'}
-            className="touch-press w-10 h-10 rounded-full bg-[#170406] hover:bg-[#2A0509] border border-white/15 hover:border-white/30 text-[#F4E6E6] hover:text-white flex items-center justify-center cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4B4B]"
+            className="touch-press w-10 h-10 lg:w-11 lg:h-11 rounded-full bg-[#170406] hover:bg-[#2A0509] border border-white/15 hover:border-white/30 text-[#F4E6E6] hover:text-white flex items-center justify-center cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4B4B]"
           >
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="m15 18-6-6 6-6" />
@@ -374,16 +387,16 @@ const ArcQuickLauncher: React.FC<ArcQuickLauncherProps> = ({
         {/* Subtle Horizon Arc Guide Line Behind Cards */}
         <svg
           aria-hidden="true"
-          viewBox="0 0 600 140"
+          viewBox="0 0 1000 180"
           preserveAspectRatio="none"
-          className="pointer-events-none absolute inset-x-0 top-10 w-full h-36 opacity-25"
+          className="pointer-events-none absolute inset-x-0 top-10 lg:top-12 w-full h-36 lg:h-48 opacity-25"
         >
           <path
-            d="M 20 130 Q 300 -10 580 130"
+            d="M 20 170 Q 500 -10 980 170"
             fill="none"
             stroke="url(#arcGuideGrad)"
             strokeWidth="1.5"
-            strokeDasharray="4 6"
+            strokeDasharray="5 7"
           />
           <defs>
             <linearGradient id="arcGuideGrad" x1="0%" y1="0%" x2="100%" y2="0%">
@@ -460,7 +473,7 @@ const ArcQuickLauncher: React.FC<ArcQuickLauncherProps> = ({
               style={{
                 width: `${preset.cardWidth}px`,
                 left: '50%',
-                top: '18px',
+                top: `${preset.topOffset}px`,
                 marginLeft: `${-preset.cardWidth / 2}px`,
                 transform: `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0) rotate(${rotateDeg.toFixed(2)}deg) scale(${scale.toFixed(3)})`,
                 opacity,
@@ -469,7 +482,7 @@ const ArcQuickLauncher: React.FC<ArcQuickLauncherProps> = ({
                 willChange: 'transform, opacity',
                 pointerEvents: isWithinHardCull && isVisuallyDisplayed ? 'auto' : 'none',
               }}
-              className={`group touch-press absolute min-h-[126px] sm:min-h-[136px] rounded-[20px] p-4 flex flex-col justify-between gap-4 text-right border cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4B4B] ${
+              className={`group touch-press absolute min-h-[126px] sm:min-h-[140px] lg:min-h-[164px] xl:min-h-[180px] rounded-[20px] lg:rounded-[24px] p-4 lg:p-5 xl:p-6 flex flex-col justify-between gap-4 lg:gap-5 text-right border cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4B4B] ${
                 cardVisualActive
                   ? 'bg-[#F4F0F0] text-[#8A0A0A] border-white shadow-[0_16px_38px_rgba(217,13,13,0.42)] hover:bg-white'
                   : 'bg-[#170406]/95 text-white border-white/[0.1] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_10px_26px_rgba(0,0,0,0.48)] hover:bg-[#220508] hover:border-[#FF4B4B]/45'
@@ -478,7 +491,7 @@ const ArcQuickLauncher: React.FC<ArcQuickLauncherProps> = ({
               {/* Top row: Unified crisp SVG icon + restrained badge (preserved card design) */}
               <div className="flex items-start justify-between gap-2 w-full">
                 <span
-                  className={`w-11 h-11 rounded-2xl flex items-center justify-center transition-colors shrink-0 ${
+                  className={`w-11 h-11 lg:w-12 lg:h-12 xl:w-14 xl:h-14 rounded-2xl flex items-center justify-center transition-colors shrink-0 ${
                     cardVisualActive
                       ? 'bg-[#8A0A0A] text-white shadow-[0_6px_16px_rgba(138,10,10,0.3)]'
                       : 'bg-[#260609] text-[#FF4B4B] border border-[#FF4B4B]/25 group-hover:bg-[#D90D0D] group-hover:text-white group-hover:border-transparent'
@@ -489,7 +502,7 @@ const ArcQuickLauncher: React.FC<ArcQuickLauncherProps> = ({
 
                 {item.badge !== undefined && item.badge !== null && (
                   <span
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-black leading-tight tabular-nums ${
+                    className={`px-2 lg:px-2.5 py-0.5 lg:py-1 rounded-full text-[10px] lg:text-xs font-black leading-tight tabular-nums ${
                       cardVisualActive
                         ? 'bg-[#8A0A0A]/12 text-[#8A0A0A]'
                         : 'bg-white/[0.08] text-[#F4E6E6] border border-white/[0.1]'
@@ -501,10 +514,10 @@ const ArcQuickLauncher: React.FC<ArcQuickLauncherProps> = ({
               </div>
 
               {/* Bottom row: Clear typographic hierarchy (preserved card design, full contrast) */}
-              <div className="space-y-0.5 w-full">
+              <div className="space-y-0.5 lg:space-y-1 w-full">
                 <div className="flex items-center justify-between gap-1">
                   <span
-                    className={`text-sm sm:text-[15px] font-black truncate ${
+                    className={`text-sm sm:text-[15px] lg:text-base xl:text-lg font-black truncate ${
                       cardVisualActive ? 'text-[#8A0A0A]' : 'text-white'
                     }`}
                   >
@@ -512,7 +525,7 @@ const ArcQuickLauncher: React.FC<ArcQuickLauncherProps> = ({
                   </span>
                   <span
                     aria-hidden="true"
-                    className={`text-xs font-black transition-transform group-hover:-translate-x-0.5 motion-reduce:transform-none ${
+                    className={`text-xs lg:text-sm font-black transition-transform group-hover:-translate-x-0.5 motion-reduce:transform-none ${
                       cardVisualActive ? 'text-[#8A0A0A]/80' : 'text-[#D9C2C2] group-hover:text-white'
                     }`}
                   >
@@ -520,7 +533,7 @@ const ArcQuickLauncher: React.FC<ArcQuickLauncherProps> = ({
                   </span>
                 </div>
                 <p
-                  className={`text-[11px] font-bold truncate ${
+                  className={`text-[11px] lg:text-xs xl:text-[13px] font-bold truncate ${
                     cardVisualActive ? 'text-[#6E0508]' : 'text-[#D9C2C2]'
                   }`}
                 >

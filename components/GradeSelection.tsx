@@ -215,60 +215,104 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
   })();
 
   return (
-    <div className="w-full max-w-4xl mx-auto flex flex-col gap-8 sm:gap-12 py-4 sm:py-8 px-2 pb-safe">
+    <div className="w-full max-w-4xl lg:max-w-6xl xl:max-w-7xl mx-auto flex flex-col gap-8 sm:gap-12 lg:gap-14 py-4 sm:py-8 lg:py-9 px-2 sm:px-4 lg:px-6 pb-safe">
       {/* ====================================================================
           SECTION 1: UNBOXED HERO STAGE + SWIPEABLE QUICK LAUNCHER
          ==================================================================== */}
-      <section className="relative px-1 sm:px-2 pt-2 pb-4 sm:py-6 text-center">
-        {/* Subtle Single Ambient Glow Behind Brand Logo */}
+      <section className="relative px-1 sm:px-2 lg:px-0 pt-2 pb-4 sm:py-6 lg:py-4 text-center">
+        {/* Subtle Single Ambient Glow Behind Brand Hero */}
         <div
-          className="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 w-72 h-44 sm:w-[460px] sm:h-56 rounded-full blur-[95px] opacity-45"
+          className="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 w-72 h-44 sm:w-[460px] lg:w-[760px] lg:h-64 rounded-full blur-[95px] lg:blur-[130px] opacity-45"
           style={{ background: 'radial-gradient(circle, #D90D0D 0%, #6E0508 55%, transparent 75%)' }}
         />
 
-        <div className="relative z-10 w-full min-w-0 flex flex-col items-center max-w-4xl mx-auto space-y-5 sm:space-y-7">
-          {/* Quiet Hairline Student Status Pill */}
-          {studentName && (
-            <div className="inline-flex flex-wrap items-center justify-center gap-2 sm:gap-2.5 bg-[#160305]/90 border border-white/[0.09] rounded-full px-3.5 py-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_8px_24px_rgba(0,0,0,0.45)]">
-              <span className="w-2 h-2 rounded-full bg-[#FF4B4B]" />
-              <span className="text-xs sm:text-sm font-black text-white">{studentName}</span>
-              {studentCommittee && (
-                <span className="text-[11px] font-bold text-[#E8D6D6]/65">
-                  · لجنة #{studentCommittee}
-                </span>
+        <div className="relative z-10 w-full min-w-0 flex flex-col items-center max-w-7xl mx-auto space-y-5 sm:space-y-7 lg:space-y-8">
+          {/* Symmetrical Desktop Hero Command Strip (stacked cleanly on mobile/tablet) */}
+          <div className="w-full flex flex-col lg:grid lg:grid-cols-3 lg:items-center gap-4 sm:gap-6 lg:gap-8 lg:px-2">
+            {/* Desktop Right (RTL Start): Student Identity & Profile Pill */}
+            <div className="flex justify-center lg:justify-start order-1">
+              {studentName ? (
+                <div className="inline-flex flex-wrap items-center justify-center gap-2 sm:gap-2.5 bg-[#160305]/90 border border-white/[0.09] rounded-full px-3.5 lg:px-4 py-1.5 lg:py-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_8px_24px_rgba(0,0,0,0.45)]">
+                  <span className="w-2 h-2 rounded-full bg-[#FF4B4B]" />
+                  <span className="text-xs sm:text-sm font-black text-white">{studentName}</span>
+                  {studentCommittee && (
+                    <span className="text-[11px] lg:text-xs font-bold text-[#E8D6D6]/65">
+                      · لجنة #{studentCommittee}
+                    </span>
+                  )}
+                  {(onEditIdentity || onOpenProfile) && (
+                    <span className="w-px h-3.5 bg-white/15 mx-0.5" />
+                  )}
+                  {onEditIdentity && (
+                    <button
+                      type="button"
+                      onClick={onEditIdentity}
+                      className="text-[11px] lg:text-xs font-bold text-[#E8D6D6]/80 hover:text-white cursor-pointer transition-colors px-1.5 py-0.5 rounded-full hover:bg-white/10"
+                    >
+                      تعديل
+                    </button>
+                  )}
+                  {onOpenProfile && (
+                    <button
+                      type="button"
+                      onClick={onOpenProfile}
+                      className="text-[11px] lg:text-xs font-black text-[#FF4B4B] hover:text-white cursor-pointer transition-colors px-2.5 py-0.5 rounded-full bg-[#D90D0D]/20 hover:bg-[#D90D0D]"
+                    >
+                      بروفايلي
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="hidden lg:flex items-center gap-2 text-xs font-bold text-[#E8D6D6]/75 bg-[#160305]/70 border border-white/[0.07] rounded-full px-4 py-2">
+                  <span className="w-2 h-2 rounded-full bg-[#FF4B4B]" />
+                  <span>منصة الامتحانات والتحديات التفاعلية</span>
+                </div>
               )}
-              {(onEditIdentity || onOpenProfile) && (
-                <span className="w-px h-3.5 bg-white/15 mx-0.5" />
-              )}
-              {onEditIdentity && (
+            </div>
+
+            {/* Center: Brand Logo */}
+            <div className="flex justify-center order-2">
+              <img
+                src="/logo.jpg"
+                alt="EXAM COMMUNITY"
+                width={260}
+                height={124}
+                className="h-16 sm:h-24 lg:h-24 xl:h-28 w-auto min-w-[132px] sm:min-w-[196px] lg:min-w-[230px] rounded-2xl border border-white/15 shadow-[0_18px_45px_rgba(0,0,0,0.65),0_0_32px_rgba(217,13,13,0.28)] object-contain bg-[#0D0102]"
+              />
+            </div>
+
+            {/* Desktop Left (RTL End): Live Platform Metrics Strip */}
+            <div className="hidden lg:flex items-center justify-end gap-2.5 order-3">
+              <button
+                type="button"
+                onClick={handleUniversalStart}
+                className="touch-press px-3.5 py-2 rounded-2xl bg-[#160305]/85 hover:bg-[#220508] border border-white/[0.09] hover:border-[#FF4B4B]/40 text-right transition-colors cursor-pointer"
+              >
+                <div className="text-[10px] font-bold text-[#D9C2C2]">بنك الأسئلة</div>
+                <div className="text-sm font-black text-white tabular-nums">+{totalBankCount || 700} سؤال</div>
+              </button>
+              {onOpenQuizAnswers && (
                 <button
                   type="button"
-                  onClick={onEditIdentity}
-                  className="text-[11px] font-bold text-[#E8D6D6]/80 hover:text-white cursor-pointer transition-colors px-1.5 py-0.5 rounded-full hover:bg-white/10"
+                  onClick={onOpenQuizAnswers}
+                  className="touch-press px-3.5 py-2 rounded-2xl bg-[#160305]/85 hover:bg-[#220508] border border-white/[0.09] hover:border-[#FF4B4B]/40 text-right transition-colors cursor-pointer"
                 >
-                  تعديل
+                  <div className="text-[10px] font-bold text-[#D9C2C2]">الكويزات</div>
+                  <div className="text-sm font-black text-white tabular-nums">{quizzesCount} متاح</div>
                 </button>
               )}
-              {onOpenProfile && (
+              {onOpenCalendar && (
                 <button
                   type="button"
-                  onClick={onOpenProfile}
-                  className="text-[11px] font-black text-[#FF4B4B] hover:text-white cursor-pointer transition-colors px-2 py-0.5 rounded-full bg-[#D90D0D]/20 hover:bg-[#D90D0D]"
+                  onClick={onOpenCalendar}
+                  className="touch-press px-3.5 py-2 rounded-2xl bg-[#160305]/85 hover:bg-[#220508] border border-white/[0.09] hover:border-[#FF4B4B]/40 text-right transition-colors cursor-pointer"
                 >
-                  بروفايلي
+                  <div className="text-[10px] font-bold text-[#D9C2C2]">المواعيد</div>
+                  <div className="text-sm font-black text-[#FF4B4B] tabular-nums">{upcomingEventsCount} قادم</div>
                 </button>
               )}
             </div>
-          )}
-
-          {/* Brand Logo (Clean, crisp, stationary — no decorative bounce) */}
-          <img
-            src="/logo.jpg"
-            alt="EXAM COMMUNITY"
-            width={220}
-            height={106}
-            className="h-16 sm:h-24 w-auto min-w-[132px] sm:min-w-[196px] rounded-2xl border border-white/15 shadow-[0_18px_45px_rgba(0,0,0,0.65),0_0_32px_rgba(217,13,13,0.28)] object-contain bg-[#0D0102]"
-          />
+          </div>
 
           {/* Inverted Semi-Circle Arc Quick Launcher */}
           <ArcQuickLauncher items={quickActions} dir="rtl" />
@@ -278,30 +322,30 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
       {/* ====================================================================
           SECTION 2: GRADE SELECTION / CALL TO ACTION
          ==================================================================== */}
-      <section id="grade-cards-section" className="relative rounded-2xl red-glass-panel holo-border px-5 py-9 sm:px-10 sm:py-12 overflow-hidden animate-pop-spring" style={{ animationDelay: '140ms' }}>
+      <section id="grade-cards-section" className="relative rounded-2xl lg:rounded-3xl red-glass-panel holo-border px-5 py-9 sm:px-10 sm:py-12 lg:px-14 lg:py-14 overflow-hidden animate-pop-spring" style={{ animationDelay: '140ms' }}>
         {/* Alternating Top-Left Radial Red Glow */}
         <div
-          className="pointer-events-none absolute -top-24 -left-24 w-72 h-72 sm:w-96 sm:h-96 rounded-full blur-[90px] opacity-60"
+          className="pointer-events-none absolute -top-24 -left-24 w-72 h-72 sm:w-96 sm:h-96 lg:w-[460px] lg:h-[460px] rounded-full blur-[90px] lg:blur-[120px] opacity-60"
           style={{ background: 'radial-gradient(circle, #D90D0D 0%, #6E0508 45%, transparent 75%)' }}
         />
 
         {/* Glossy 3D Trophy */}
-        <div className="pointer-events-none absolute -top-7 -right-5 sm:top-auto sm:-bottom-8 sm:-right-4 w-24 h-24 sm:w-36 sm:h-36 animate-float-slow opacity-90">
+        <div className="pointer-events-none absolute -top-7 -right-5 sm:top-auto sm:-bottom-8 sm:-right-4 lg:-bottom-6 lg:-right-2 w-24 h-24 sm:w-36 sm:h-36 lg:w-44 lg:h-44 animate-float-slow opacity-90">
           <Glossy3DObject type="trophy" className="w-full h-full -rotate-6" />
         </div>
 
-        <div className="relative z-10 max-w-2xl mx-auto text-center space-y-7">
-          <div className="space-y-2">
-            <p className="text-sm sm:text-base font-medium text-[#E8D6D6]">
+        <div className="relative z-10 max-w-2xl lg:max-w-5xl xl:max-w-6xl mx-auto text-center space-y-7 lg:space-y-10">
+          <div className="space-y-2 lg:space-y-3">
+            <p className="text-sm sm:text-base lg:text-lg font-medium text-[#E8D6D6]">
               {gradesSection.eyebrow}
             </p>
-            <h2 className="text-2xl sm:text-4xl font-black text-white tracking-tight">
+            <h2 className="text-2xl sm:text-4xl lg:text-5xl font-black text-white tracking-tight">
               {gradesSection.titleStart}{' '}
               <span className="red-glow-underline">{gradesSection.titleHighlight}</span>
             </h2>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-4 text-right">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-5 lg:gap-6 xl:gap-8 text-right">
             {gradeItems.map((item) => {
               const unlocked = isAvailable(item.grade);
               return (
@@ -310,41 +354,54 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
                   disabled={!unlocked}
                   onClick={() => unlocked && onSelect(item.grade)}
                   maxTilt={unlocked ? 8 : 0}
-                  className={`touch-press rounded-2xl p-5 flex sm:flex-col items-center sm:items-center justify-between sm:justify-center gap-3 text-right sm:text-center transition-all ${
+                  className={`touch-press rounded-2xl lg:rounded-3xl p-5 sm:p-6 lg:p-7 xl:p-8 flex sm:flex-col items-center sm:items-center justify-between sm:justify-between gap-3 lg:gap-5 sm:min-h-[190px] lg:min-h-[230px] text-right sm:text-center transition-all ${
                     unlocked
                       ? 'glass-card holo-border glass-card-hover shine-sweep shine-auto cursor-pointer'
                       : 'bg-[#2A0306]/35 border border-[#FF4B4B]/15 opacity-55 cursor-not-allowed'
                   }`}
                 >
-                  <div className="flex flex-col sm:items-center gap-1">
+                  <div className="flex flex-col sm:items-center gap-1 lg:gap-2">
                     <span
-                      className={`inline-block self-start sm:self-center px-2.5 py-0.5 rounded-2xl text-[10px] font-black border mb-1 ${
+                      className={`inline-flex items-center gap-1.5 self-start sm:self-center px-2.5 lg:px-3.5 py-0.5 lg:py-1 rounded-full text-[10px] lg:text-xs font-black border mb-1 ${
                         unlocked
                           ? 'bg-[#D90D0D]/30 border-[#FF4B4B]/60 text-white'
                           : 'bg-[#2A0306] border-[#FF4B4B]/20 text-[#E8D6D6]/70'
                       }`}
                     >
-                      {unlocked ? '✦ متاح الآن' : 'مغلق حالياً'}
+                      {unlocked ? (
+                        <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <polyline points="20 6 9 17 4 12" />
+                        </svg>
+                      ) : (
+                        <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+                          <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                        </svg>
+                      )}
+                      <span>{unlocked ? 'متاح الآن' : 'مغلق حالياً'}</span>
                     </span>
-                    <h3 className="text-lg sm:text-xl font-black text-white">{item.title}</h3>
-                    <p className="text-xs text-[#E8D6D6]/85 font-medium">{item.subtitle}</p>
+                    <h3 className="text-lg sm:text-xl lg:text-2xl xl:text-[26px] font-black text-white leading-tight">{item.title}</h3>
+                    <p className="text-xs lg:text-sm text-[#E8D6D6]/85 font-medium leading-relaxed">{item.subtitle}</p>
                   </div>
 
                   {unlocked && (
-                    <span className="w-9 h-9 rounded-2xl bg-[#F4F0F0] text-[#8A0A0A] font-black flex items-center justify-center shrink-0 shadow-[0_0_16px_rgba(255,75,75,0.45)]">
-                      ←
-                    </span>
+                    <div className="flex items-center justify-center gap-2 shrink-0">
+                      <span className="hidden lg:inline text-xs font-black text-[#F4F0F0]/85">دخول الآن</span>
+                      <span className="w-9 h-9 lg:w-11 lg:h-11 rounded-2xl bg-[#F4F0F0] text-[#8A0A0A] font-black flex items-center justify-center shrink-0 shadow-[0_0_16px_rgba(255,75,75,0.45)]">
+                        ←
+                      </span>
+                    </div>
                   )}
                 </TiltCard>
               );
             })}
           </div>
 
-          <div className="pt-1">
+          <div className="pt-1 lg:pt-2">
             <button
               type="button"
               onClick={handleUniversalStart}
-              className="touch-press main-cta-btn shine-sweep w-full sm:w-auto px-10 py-4 text-base sm:text-lg inline-flex items-center justify-center gap-2 cursor-pointer"
+              className="touch-press main-cta-btn shine-sweep w-full sm:w-auto px-10 lg:px-14 py-4 lg:py-4 text-base sm:text-lg lg:text-xl inline-flex items-center justify-center gap-2.5 cursor-pointer"
             >
               <span>{resolvedBottomCta}</span>
               <span>{enabledGrades.length > 1 ? '↑' : '←'}</span>

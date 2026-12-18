@@ -489,6 +489,7 @@ html[data-theme="light"] .custom-scrollbar::-webkit-scrollbar-thumb:hover {
 html[data-theme="light"] .text-white {
   color: #072B25;
 }
+/* Dark vs Mint-Light surface contrast helpers */
 html[data-theme="light"] [class*="text-[#E8D6D6]"],
 html[data-theme="light"] [class*="text-[#F4E6E6]"],
 html[data-theme="light"] [class*="text-[#D9C2C2]"],
@@ -548,27 +549,64 @@ html[data-theme="light"] #sticky-whatsapp-bar {
   border-bottom-color: rgba(7, 43, 37, 0.12) !important;
 }
 
-/* Modal Backdrop Overlay vs Non-Fixed Inner Dark Inputs/Cards */
-html[data-theme="light"] div.fixed[class*="bg-[#0D0102"] {
+/* Modal Backdrop Overlay vs Non-Fixed Inner Dark Inputs/Cards (all maroon shades -> crisp White) */
+html[data-theme="light"] div.fixed:is([class^="bg-[#0D0102"], [class*=" bg-[#0D0102"]):not([class*="via-[#0D0102"]) {
   background-color: rgba(7, 43, 37, 0.52) !important;
   backdrop-filter: blur(10px);
 }
-html[data-theme="light"] [class*="bg-[#0D0102]"]:not(.fixed),
-html[data-theme="light"] [class*="bg-[#140305]"]:not(#sticky-whatsapp-bar),
-html[data-theme="light"] [class*="bg-[#150305]"],
-html[data-theme="light"] [class*="bg-[#160305]"],
-html[data-theme="light"] [class*="bg-[#170406]"],
-html[data-theme="light"] [class*="bg-[#190507]"],
-html[data-theme="light"] [class*="bg-[#220508]"],
-html[data-theme="light"] [class*="bg-[#260609]"],
-html[data-theme="light"] [class*="bg-[#270609]"],
-html[data-theme="light"] [class*="bg-[#2A0306]"],
-html[data-theme="light"] [class*="bg-[#2A060A]"],
-html[data-theme="light"] [class*="bg-[#2A070B]"] {
-  background: rgba(255, 255, 255, 0.9) !important;
+html[data-theme="light"] div.fixed[class*="bg-[#0D0102"][class*="inset-0"] {
+  background-color: rgba(7, 43, 37, 0.52) !important;
+  backdrop-filter: blur(10px);
+}
+html[data-theme="light"] :is(
+  [class^="bg-[#0D0102]"], [class*=" bg-[#0D0102]"],
+  [class^="bg-[#120204]"], [class*=" bg-[#120204]"],
+  [class^="bg-[#140305]"], [class*=" bg-[#140305]"],
+  [class^="bg-[#150305]"], [class*=" bg-[#150305]"],
+  [class^="bg-[#160305]"], [class*=" bg-[#160305]"],
+  [class^="bg-[#170406]"], [class*=" bg-[#170406]"],
+  [class^="bg-[#180406]"], [class*=" bg-[#180406]"],
+  [class^="bg-[#190507]"], [class*=" bg-[#190507]"],
+  [class^="bg-[#1D0407]"], [class*=" bg-[#1D0407]"],
+  [class^="bg-[#220508]"], [class*=" bg-[#220508]"],
+  [class^="bg-[#24060A]"], [class*=" bg-[#24060A]"],
+  [class^="bg-[#260609]"], [class*=" bg-[#260609]"],
+  [class^="bg-[#26070A]"], [class*=" bg-[#26070A]"],
+  [class^="bg-[#270609]"], [class*=" bg-[#270609]"],
+  [class^="bg-[#2A0306]"], [class*=" bg-[#2A0306]"],
+  [class^="bg-[#2A0509]"], [class*=" bg-[#2A0509]"],
+  [class^="bg-[#2A060A]"], [class*=" bg-[#2A060A]"],
+  [class^="bg-[#2A070B]"], [class*=" bg-[#2A070B]"],
+  [class^="bg-[#2B070B]"], [class*=" bg-[#2B070B]"],
+  [class^="bg-[#3D060B]"], [class*=" bg-[#3D060B]"],
+  [class^="bg-[#6E0508]"], [class*=" bg-[#6E0508]"],
+  [class*="from-[#2A0306]"]
+):not(.fixed):not(#sticky-whatsapp-bar):not(.calendar-planner-header):not(.glass-card):not(.red-glass-panel):not(.glass-panel) {
+  background: rgba(255, 255, 255, 0.94) !important;
   color: #072B25 !important;
   border-color: rgba(15, 118, 102, 0.22) !important;
-  box-shadow: 0 10px 28px rgba(10, 92, 78, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.85) !important;
+  box-shadow: 0 10px 28px rgba(10, 92, 78, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+}
+/* Placeholder text inside inputs on light cards */
+html[data-theme="light"] input::placeholder,
+html[data-theme="light"] textarea::placeholder {
+  color: rgba(22, 86, 75, 0.55) !important;
+}
+/* Dark tinted status badges (e.g. bg-emerald-950/50, bg-amber-950/80, bg-red-950) */
+html[data-theme="light"] :is([class^="bg-emerald-950"], [class*=" bg-emerald-950"]) {
+  background: #E0FAF5 !important;
+  border-color: rgba(20, 150, 130, 0.35) !important;
+  color: #047857 !important;
+}
+html[data-theme="light"] :is([class^="bg-amber-950"], [class*=" bg-amber-950"]) {
+  background: #FEF3C7 !important;
+  border-color: rgba(217, 119, 6, 0.4) !important;
+  color: #B45309 !important;
+}
+html[data-theme="light"] :is([class^="bg-red-950"], [class*=" bg-red-950"]) {
+  background: #FEE2E2 !important;
+  border-color: rgba(220, 38, 38, 0.35) !important;
+  color: #B91C1C !important;
 }
 
 /* Subtle Ghost Pills on Light Mint Background */
@@ -601,8 +639,17 @@ html[data-theme="light"] .red-glass-panel .text-white {
 }
 html[data-theme="light"] .red-glass-panel [class*="text-[#E8D6D6]"],
 html[data-theme="light"] .red-glass-panel [class*="text-[#F4E6E6]"],
-html[data-theme="light"] .red-glass-panel [class*="text-[#D9C2C2]"] {
+html[data-theme="light"] .red-glass-panel [class*="text-[#D9C2C2]"],
+html[data-theme="light"] .red-glass-panel [class*="text-[#C9B0B0]"] {
   color: #DCFFF8 !important;
+}
+html[data-theme="light"] .red-glass-panel .text-emerald-300,
+html[data-theme="light"] .red-glass-panel .text-emerald-400 {
+  color: #D1FAE5 !important;
+}
+html[data-theme="light"] .red-glass-panel [class*="text-[#FF4B4B]"],
+html[data-theme="light"] .red-glass-panel [class*="text-[#FFD6D6]"] {
+  color: #FFFFFF !important;
 }
 html[data-theme="light"] .red-glass-panel [class*="border-white/"] {
   border-color: rgba(255, 255, 255, 0.3) !important;
@@ -614,27 +661,69 @@ html[data-theme="light"] .red-glass-panel .bg-white\/10 {
   border-color: rgba(255, 255, 255, 0.35) !important;
   color: #FFFFFF !important;
 }
-/* Cards, Sections, Buttons & Pills nested inside .red-glass-panel that convert to White get High-Contrast Dark Ink */
-html[data-theme="light"] .red-glass-panel [class*="bg-[#2A0306]"]:not(.grade-card-tile),
-html[data-theme="light"] .red-glass-panel [class*="bg-[#160305]"]:not(.grade-card-tile),
-html[data-theme="light"] .red-glass-panel [class*="bg-[#0D0102]"]:not(.fixed) {
-  background: rgba(255, 255, 255, 0.92) !important;
-  color: #072B25 !important;
-  border-color: rgba(255, 255, 255, 0.95) !important;
-}
-html[data-theme="light"] .red-glass-panel [class*="bg-[#2A0306]"]:not(.grade-card-tile) .text-white,
-html[data-theme="light"] .red-glass-panel [class*="bg-[#160305]"]:not(.grade-card-tile) .text-white,
-html[data-theme="light"] .red-glass-panel [class*="bg-[#0D0102]"]:not(.fixed) .text-white,
-html[data-theme="light"] .red-glass-panel button[class*="bg-[#2A0306]"] span,
-html[data-theme="light"] .red-glass-panel [class*="bg-[#2A0306]"]:not(.grade-card-tile) h3,
-html[data-theme="light"] .red-glass-panel [class*="bg-[#2A0306]"]:not(.grade-card-tile) h4 {
+/* Nested white/light surfaces inside .red-glass-panel (InfoModal cards/header/footer, Profile cards, ResultCard, inputs): High-Contrast Dark Ink! */
+html[data-theme="light"] .red-glass-panel :is(
+  [class^="bg-[#2A0306]"], [class*=" bg-[#2A0306]"],
+  [class^="bg-[#160305]"], [class*=" bg-[#160305]"],
+  [class^="bg-[#0D0102]"], [class*=" bg-[#0D0102]"],
+  [class^="bg-[#6E0508]"], [class*=" bg-[#6E0508]"],
+  [class^="bg-[#24060A]"], [class*=" bg-[#24060A]"],
+  [class*="from-[#2A0306]"]
+):not(.grade-card-tile) :is(h1, h2, h3, h4, h5, p, span, div, label, input, textarea, select, .text-white) {
   color: #072B25 !important;
 }
-html[data-theme="light"] .red-glass-panel [class*="bg-[#2A0306]"]:not(.grade-card-tile) [class*="text-[#E8D6D6]"],
-html[data-theme="light"] .red-glass-panel [class*="bg-[#2A0306]"]:not(.grade-card-tile) [class*="text-[#D9C2C2]"] {
+html[data-theme="light"] .red-glass-panel :is(
+  [class^="bg-[#2A0306]"], [class*=" bg-[#2A0306]"],
+  [class^="bg-[#160305]"], [class*=" bg-[#160305]"],
+  [class^="bg-[#0D0102]"], [class*=" bg-[#0D0102]"],
+  [class^="bg-[#6E0508]"], [class*=" bg-[#6E0508]"],
+  [class^="bg-[#24060A]"], [class*=" bg-[#24060A]"],
+  [class*="from-[#2A0306]"]
+):not(.grade-card-tile) :is([class*="text-[#E8D6D6]"], [class*="text-[#D9C2C2]"], [class*="text-[#C9B0B0]"]) {
   color: #16564B !important;
 }
-html[data-theme="light"] .red-glass-panel [class*="bg-[#2A0306]"]:not(.grade-card-tile) [class*="text-[#FF4B4B]"] {
+html[data-theme="light"] .red-glass-panel :is(
+  [class^="bg-[#2A0306]"], [class*=" bg-[#2A0306]"],
+  [class^="bg-[#160305]"], [class*=" bg-[#160305]"],
+  [class^="bg-[#0D0102]"], [class*=" bg-[#0D0102]"],
+  [class^="bg-[#6E0508]"], [class*=" bg-[#6E0508]"],
+  [class*="from-[#2A0306]"]
+):not(.grade-card-tile) [class*="text-[#FF4B4B]"] {
+  color: #0D7A69 !important;
+}
+html[data-theme="light"] .red-glass-panel :is(
+  [class^="bg-[#2A0306]"], [class*=" bg-[#2A0306]"],
+  [class^="bg-[#160305]"], [class*=" bg-[#160305]"]
+):not(.grade-card-tile) :is(.text-emerald-300, .text-emerald-400) {
+  color: #047857 !important;
+}
+html[data-theme="light"] .red-glass-panel :is(
+  [class^="bg-[#2A0306]"], [class*=" bg-[#2A0306]"],
+  [class^="bg-[#160305]"], [class*=" bg-[#160305]"]
+):not(.grade-card-tile) :is(.text-red-300, .text-red-400) {
+  color: #B91C1C !important;
+}
+/* Nested solid buttons/pills inside white sections recover white text cleanly */
+html[data-theme="light"] .red-glass-panel :is([class^="bg-[#D90D0D]"], [class*=" bg-[#D90D0D]"]):not([class*="/"]) {
+  background: linear-gradient(135deg, #169C88 0%, #0E6E5F 100%) !important;
+  color: #FFFFFF !important;
+}
+html[data-theme="light"] .red-glass-panel :is([class^="bg-[#D90D0D]"], [class*=" bg-[#D90D0D]"]):not([class*="/"]) * {
+  color: #FFFFFF !important;
+}
+html[data-theme="light"] .red-glass-panel [class*="bg-emerald-950"] {
+  background: #E0FAF5 !important;
+  border-color: rgba(20, 150, 130, 0.38) !important;
+  color: #047857 !important;
+}
+html[data-theme="light"] .red-glass-panel [class*="bg-[#D90D0D]/"] {
+  background: #E0FAF5 !important;
+  border-color: rgba(20, 150, 130, 0.35) !important;
+  color: #0D7A69 !important;
+}
+/* Clear white pills inside .red-glass-panel white cards like "أعلى نتيجة" */
+html[data-theme="light"] .red-glass-panel [class*="bg-[#F4F0F0]"] {
+  background: #E0FAF5 !important;
   color: #0D7A69 !important;
 }
 
@@ -794,26 +883,36 @@ html[data-theme="light"] .main-cta-btn:hover:not(:disabled) {
     0 0 28px rgba(124, 235, 135, 0.45) !important;
 }
 
-/* Primary Solid Emerald Buttons & Crimson Accent Surfaces */
+/* Primary Solid Emerald Buttons & Crimson Accent Surfaces (match actual bg-, never hover:bg-) */
 html[data-theme="light"] .neon-glow-btn-primary,
-html[data-theme="light"] [class*="bg-[#D90D0D]"]:not([class*="/"]),
-html[data-theme="light"] [class*="bg-[#8A0A0A]"]:not([class*="/"]) {
+html[data-theme="light"] :is([class^="bg-[#D90D0D]"], [class*=" bg-[#D90D0D]"], [class^="bg-[#8A0A0A]"], [class*=" bg-[#8A0A0A]"]):not([class*="bg-[#D90D0D]/"]):not([class*="bg-[#8A0A0A]/"]) {
   background: linear-gradient(135deg, #169C88 0%, #0E6E5F 100%) !important;
   color: #FFFFFF !important;
   border-color: rgba(255, 255, 255, 0.45) !important;
   box-shadow: 0 10px 24px rgba(13, 110, 95, 0.28) !important;
 }
-html[data-theme="light"] [class*="bg-[#D90D0D]/"],
-html[data-theme="light"] [class*="bg-[#8A0A0A]/"] {
+html[data-theme="light"] :is([class*="hover:bg-[#D90D0D]"], [class*="hover:bg-[#6E0508]"]):hover {
+  background: linear-gradient(135deg, #169C88 0%, #0E6E5F 100%) !important;
+  color: #FFFFFF !important;
+  border-color: rgba(255, 255, 255, 0.5) !important;
+}
+html[data-theme="light"] :is([class*="bg-[#D90D0D]/"], [class*="bg-[#8A0A0A]/"]) {
   background-color: rgba(20, 150, 130, 0.14) !important;
   color: #0C6B5C !important;
   border-color: rgba(20, 150, 130, 0.32) !important;
 }
+/* Dark gradient progress bars & mobile sticky bottom bar in Light mode */
+html[data-theme="light"] :is([class*="from-[#D90D0D]"], [class*="from-[#8A0A0A]"], [class*="from-[#FF4B4B]"]) {
+  background: linear-gradient(90deg, #0D7A69 0%, #24BFA3 100%) !important;
+}
+html[data-theme="light"] [class*="via-[#FF4B4B]/"] {
+  background: linear-gradient(90deg, transparent, rgba(20, 150, 130, 0.7), transparent) !important;
+}
+html[data-theme="light"] [class*="from-[#0D0102]"][class*="fixed"] {
+  background: linear-gradient(to top, rgba(166, 240, 228, 0.98), rgba(166, 240, 228, 0.86), transparent) !important;
+}
 html[data-theme="light"] .neon-glow-btn-primary .text-white,
-html[data-theme="light"] [class*="bg-[#D90D0D]"]:not([class*="/"]) .text-white,
-html[data-theme="light"] [class*="bg-[#8A0A0A]"]:not([class*="/"]) .text-white,
-html[data-theme="light"] [class*="bg-[#8A0A0A]"]:not([class*="/"]) [class*="text-[#FBF7F1]"],
-html[data-theme="light"] [class*="bg-[#8A0A0A]"]:not([class*="/"]) span {
+html[data-theme="light"] :is([class^="bg-[#D90D0D]"], [class*=" bg-[#D90D0D]"], [class^="bg-[#8A0A0A]"], [class*=" bg-[#8A0A0A]"]):not([class*="bg-[#D90D0D]/"]):not([class*="bg-[#8A0A0A]/"]) :is(.text-white, [class*="text-[#FBF7F1]"], span) {
   color: #FFFFFF !important;
 }
 html[data-theme="light"] [class*="bg-emerald"] .text-white,

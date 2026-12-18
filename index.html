@@ -18,10 +18,128 @@
         background-color: #0D0102;
         color: #FFFFFF;
       }
+      #boot-fallback {
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        text-align: center;
+        color: #f4f0f0;
+      }
+      .boot-card {
+        width: 100%;
+        max-width: 420px;
+        background: rgba(26, 4, 6, 0.92);
+        border: 1px solid rgba(255, 75, 75, 0.45);
+        border-radius: 20px;
+        padding: 24px 20px;
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
+      }
+      .boot-btn {
+        margin-top: 14px;
+        background: #f4f0f0;
+        color: #8a0a0a;
+        border: 0;
+        border-radius: 14px;
+        padding: 12px 22px;
+        font-weight: 900;
+        font-size: 14px;
+        cursor: pointer;
+      }
     </style>
   </head>
   <body>
     <div id="root"></div>
-  <script type="module" src="/index.tsx"></script>
-</body>
+    <script>
+      (function () {
+        var root = document.getElementById('root');
+        var bootErr = '';
+        var resolved = false;
+
+        function hasMounted() {
+          return Boolean(root && root.childElementCount > 0 && !document.getElementById('boot-fallback'));
+        }
+
+        function markHealthy() {
+          if (hasMounted()) {
+            resolved = true;
+            try { sessionStorage.removeItem('exam_boot_retry'); } catch (e) {}
+            return true;
+          }
+          return false;
+        }
+
+        window.addEventListener(
+          'error',
+          function (ev) {
+            if (resolved || markHealthy()) return;
+            var target = ev && ev.target;
+            if (target && (target.tagName === 'SCRIPT' || target.tagName === 'LINK')) {
+              bootErr = 'فشل تحميل ملف من الموقع (' + (target.src || target.href || target.tagName) + ')';
+            } else if (ev && ev.message) {
+              bootErr = String(ev.message);
+            }
+            attemptRecover();
+          },
+          true
+        );
+
+        window.addEventListener('unhandledrejection', function (ev) {
+          if (resolved || markHealthy()) return;
+          if (!bootErr && ev && ev.reason) {
+            bootErr = String(ev.reason.message || ev.reason);
+          }
+        });
+
+        function showFallback(reason) {
+          if (!root || markHealthy()) return;
+          root.innerHTML =
+            '<div id="boot-fallback" dir="rtl"><div class="boot-card">' +
+            '<h2 style="margin:0 0 8px;font-size:18px;font-weight:900;color:#fff;">تعذر فتح الموقع على هذا المتصفح</h2>' +
+            '<p style="margin:0;font-size:13px;line-height:1.7;color:#e8d6d6;">غالباً المتصفح محتفظ بنسخة قديمة في الكاش أو فيه إضافة (Extension) بتمنع تحميل ملفات الجافاسكربت.</p>' +
+            (reason
+              ? '<p style="margin:10px 0 0;font-size:11px;color:#ff8a8a;direction:ltr;word-break:break-word;">' +
+                String(reason).replace(/[<>&]/g, '') +
+                '</p>'
+              : '') +
+            '<button id="boot-reload-btn" type="button" class="boot-btn">إعادة التحميل ومسح الكاش</button>' +
+            '<p style="margin:12px 0 0;font-size:11px;color:#c9b0b0;">لو فضلت المشكلة اضغط Ctrl + Shift + R</p>' +
+            '</div></div>';
+          var btn = document.getElementById('boot-reload-btn');
+          if (btn) {
+            btn.addEventListener('click', function () {
+              var u = new URL(window.location.href);
+              u.searchParams.set('_r', String(Date.now()));
+              window.location.replace(u.toString());
+            });
+          }
+        }
+
+        function attemptRecover() {
+          if (resolved || markHealthy()) return;
+          try {
+            if (!sessionStorage.getItem('exam_boot_retry')) {
+              sessionStorage.setItem('exam_boot_retry', '1');
+              var u = new URL(window.location.href);
+              u.searchParams.set('_r', String(Date.now()));
+              window.location.replace(u.toString());
+              return;
+            }
+          } catch (e) {}
+          showFallback(bootErr || 'لم يبدأ تشغيل الواجهة (Module script failed to execute)');
+        }
+
+        setTimeout(function () {
+          if (!markHealthy()) {
+            attemptRecover();
+          }
+        }, 4500);
+
+        setTimeout(markHealthy, 600);
+        setTimeout(markHealthy, 1500);
+      })();
+    </script>
+    <script type="module" src="/index.tsx"></script>
+  </body>
 </html>

@@ -1,8 +1,9 @@
-import React, { useRef, useState } from 'react';
+import React from 'react';
 import { Grade, SiteSettings } from '../types';
 import { DEFAULT_SITE_SETTINGS } from '../services/siteSettings';
 import TiltCard from './TiltCard';
 import Glossy3DObject from './Glossy3DObject';
+import ArcQuickLauncher, { ArcLauncherItem } from './ArcQuickLauncher';
 
 interface GradeSelectionProps {
   onSelect: (grade: Grade) => void;
@@ -19,17 +20,6 @@ interface GradeSelectionProps {
   studentCommittee?: string;
   totalBankCount?: number;
   siteSettings?: SiteSettings;
-}
-
-interface QuickIconAction {
-  id: string;
-  label: string;
-  sublabel: string;
-  badge?: string | number | null;
-  badgeTone?: 'brand' | 'success' | 'neutral';
-  icon: React.ReactNode;
-  featured?: boolean;
-  onClick: () => void;
 }
 
 const QuickSvgIcon: React.FC<{ name: 'exam' | 'quiz' | 'calendar' | 'challenge' | 'profile' | 'info' }> = ({
@@ -117,15 +107,6 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
   totalBankCount = 0,
   siteSettings = DEFAULT_SITE_SETTINGS,
 }) => {
-  const carouselRef = useRef<HTMLDivElement | null>(null);
-  const dragStateRef = useRef<{ isDown: boolean; startX: number; scrollLeft: number; moved: boolean }>({
-    isDown: false,
-    startX: 0,
-    scrollLeft: 0,
-    moved: false,
-  });
-  const [scrollProgress, setScrollProgress] = useState(0);
-
   const gradeItems = siteSettings.gradesSection.items;
   const isAvailable = (grade: Grade) => {
     const found = gradeItems.find((g) => g.grade === grade);
@@ -151,7 +132,7 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
     }
   };
 
-  const quickActions: QuickIconAction[] = [
+  const quickActions: ArcLauncherItem[] = [
     {
       id: 'exam',
       label: 'الامتحان',
@@ -159,7 +140,6 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
       badge: `+${totalBankCount || 700}`,
       badgeTone: 'brand',
       icon: <QuickSvgIcon name="exam" />,
-      featured: true,
       onClick: handleUniversalStart,
     },
     ...(onOpenQuizAnswers
@@ -224,52 +204,6 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
         ]
       : []),
   ];
-
-  const updateScrollProgress = () => {
-    const el = carouselRef.current;
-    if (!el) return;
-    const maxScroll = el.scrollWidth - el.clientWidth;
-    if (maxScroll <= 0) {
-      setScrollProgress(0);
-      return;
-    }
-    const ratio = Math.min(1, Math.max(0, Math.abs(el.scrollLeft) / maxScroll));
-    setScrollProgress(ratio);
-  };
-
-  const nudgeCarousel = (direction: 'prev' | 'next') => {
-    const el = carouselRef.current;
-    if (!el) return;
-    // In RTL containers, scrolling left moves forward (negative in Chromium/Safari)
-    const step = Math.max(220, Math.round(el.clientWidth * 0.65));
-    el.scrollBy({
-      left: direction === 'next' ? -step : step,
-      behavior: 'smooth',
-    });
-  };
-
-  const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
-    const el = carouselRef.current;
-    if (!el) return;
-    dragStateRef.current = {
-      isDown: true,
-      startX: e.pageX,
-      scrollLeft: el.scrollLeft,
-      moved: false,
-    };
-  };
-
-  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    const el = carouselRef.current;
-    if (!el || !dragStateRef.current.isDown) return;
-    const dx = e.pageX - dragStateRef.current.startX;
-    if (Math.abs(dx) > 6) dragStateRef.current.moved = true;
-    el.scrollLeft = dragStateRef.current.scrollLeft - dx;
-  };
-
-  const handleMouseUpOrLeave = () => {
-    dragStateRef.current.isDown = false;
-  };
 
   const resolvedBottomCta = (() => {
     const raw = (gradesSection.ctaButtonText || '').trim();
@@ -336,140 +270,8 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
             className="h-16 sm:h-24 w-auto min-w-[132px] sm:min-w-[196px] rounded-2xl border border-white/15 shadow-[0_18px_45px_rgba(0,0,0,0.65),0_0_32px_rgba(217,13,13,0.28)] object-contain bg-[#0D0102]"
           />
 
-          {/* Horizontal Swipeable App Launcher */}
-          <div className="w-full min-w-0 space-y-3 pt-1">
-            <div className="flex items-center justify-between px-1">
-              <div className="flex items-center gap-2 text-right">
-                <span className="text-xs sm:text-sm font-black text-white tracking-tight">
-                  اختر وجهتك
-                </span>
-                <span className="text-[11px] font-bold text-[#E8D6D6]/55">
-                  · اسحب بالعرض
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => nudgeCarousel('prev')}
-                  aria-label="التمرير لليمين"
-                  className="touch-press w-8 h-8 rounded-full bg-[#170406] hover:bg-[#2A0509] border border-white/10 hover:border-white/25 text-[#E8D6D6] hover:text-white text-xs font-black flex items-center justify-center cursor-pointer transition-colors"
-                >
-                  →
-                </button>
-                <button
-                  type="button"
-                  onClick={() => nudgeCarousel('next')}
-                  aria-label="التمرير لليسار"
-                  className="touch-press w-8 h-8 rounded-full bg-[#170406] hover:bg-[#2A0509] border border-white/10 hover:border-white/25 text-[#E8D6D6] hover:text-white text-xs font-black flex items-center justify-center cursor-pointer transition-colors"
-                >
-                  ←
-                </button>
-              </div>
-            </div>
-
-            <div className="relative w-full min-w-0">
-              <div
-                ref={carouselRef}
-                onScroll={updateScrollProgress}
-                onMouseDown={handleMouseDown}
-                onMouseMove={handleMouseMove}
-                onMouseUp={handleMouseUpOrLeave}
-                onMouseLeave={handleMouseUpOrLeave}
-                className="flex flex-row items-stretch gap-3 sm:gap-3.5 overflow-x-auto snap-x snap-mandatory scroll-smooth no-scrollbar overscroll-x-contain px-1 py-2 select-none cursor-grab active:cursor-grabbing sm:[mask-image:linear-gradient(to_left,transparent,black_18px,black_calc(100%-18px),transparent)]"
-                dir="rtl"
-              >
-                {quickActions.map((item) => {
-                  const isFeatured = Boolean(item.featured);
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => {
-                        if (dragStateRef.current.moved) {
-                          dragStateRef.current.moved = false;
-                          return;
-                        }
-                        item.onClick();
-                      }}
-                      className={`group touch-press snap-start shrink-0 w-[148px] sm:w-[162px] min-h-[126px] sm:min-h-[136px] rounded-[20px] p-4 flex flex-col justify-between gap-4 text-right border transition-all duration-200 cursor-pointer ${
-                        isFeatured
-                          ? 'bg-[#F4F0F0] text-[#8A0A0A] border-white shadow-[0_14px_34px_rgba(217,13,13,0.38)] hover:bg-white hover:-translate-y-0.5'
-                          : 'bg-[#170406]/95 text-white border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_10px_26px_rgba(0,0,0,0.48)] hover:bg-[#220508] hover:border-[#FF4B4B]/40 hover:-translate-y-0.5'
-                      }`}
-                    >
-                      {/* Top row: Unified crisp SVG icon + restrained badge */}
-                      <div className="flex items-start justify-between gap-2 w-full">
-                        <span
-                          className={`w-11 h-11 rounded-2xl flex items-center justify-center transition-colors shrink-0 ${
-                            isFeatured
-                              ? 'bg-[#8A0A0A] text-white shadow-[0_6px_16px_rgba(138,10,10,0.3)]'
-                              : 'bg-[#260609] text-[#FF4B4B] border border-[#FF4B4B]/20 group-hover:bg-[#D90D0D] group-hover:text-white group-hover:border-transparent'
-                          }`}
-                        >
-                          {item.icon}
-                        </span>
-
-                        {item.badge !== undefined && item.badge !== null && (
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-black leading-tight ${
-                              isFeatured
-                                ? 'bg-[#8A0A0A]/12 text-[#8A0A0A]'
-                                : 'bg-white/[0.07] text-[#E8D6D6]/85 border border-white/[0.08]'
-                            }`}
-                          >
-                            {item.badge}
-                          </span>
-                        )}
-                      </div>
-
-                      {/* Bottom row: Clear typographic hierarchy */}
-                      <div className="space-y-0.5 w-full">
-                        <div className="flex items-center justify-between gap-1">
-                          <span
-                            className={`text-sm sm:text-[15px] font-black truncate ${
-                              isFeatured ? 'text-[#8A0A0A]' : 'text-white'
-                            }`}
-                          >
-                            {item.label}
-                          </span>
-                          <span
-                            className={`text-xs font-black transition-transform group-hover:-translate-x-0.5 ${
-                              isFeatured ? 'text-[#8A0A0A]/70' : 'text-[#E8D6D6]/40 group-hover:text-white'
-                            }`}
-                          >
-                            ←
-                          </span>
-                        </div>
-                        <p
-                          className={`text-[11px] font-bold truncate ${
-                            isFeatured ? 'text-[#8A0A0A]/75' : 'text-[#E8D6D6]/60'
-                          }`}
-                        >
-                          {item.sublabel}
-                        </p>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Restrained Pagination Indicator */}
-            <div className="flex items-center justify-center gap-1.5 pt-0.5" aria-hidden="true">
-              {[0, 1, 2].map((dotIdx) => {
-                const activeIdx = scrollProgress < 0.33 ? 0 : scrollProgress < 0.72 ? 1 : 2;
-                const isActive = dotIdx === activeIdx;
-                return (
-                  <span
-                    key={dotIdx}
-                    className={`h-1 rounded-full transition-all duration-200 ${
-                      isActive ? 'w-6 bg-[#FF4B4B]' : 'w-1.5 bg-white/20'
-                    }`}
-                  />
-                );
-              })}
-            </div>
-          </div>
+          {/* Inverted Semi-Circle Arc Quick Launcher */}
+          <ArcQuickLauncher items={quickActions} dir="rtl" />
         </div>
       </section>
 

@@ -77,6 +77,7 @@ const BUILTIN_SUBJECT_LABELS: Record<string, string> = {
   BUSINESS_ANALYTICS: 'تحليلات الأعمال',
   MIS: 'نظم المعلومات الإدارية',
   FINANCIAL_MANAGEMENT: 'مبادئ الإدارة المالية',
+  MICROECONOMICS: 'اقتصاد جزئي',
 };
 
 const GRADE_LABELS: Record<Grade, string> = {

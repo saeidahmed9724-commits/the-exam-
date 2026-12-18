@@ -1,4 +1,5 @@
 import { Grade, Question } from '../types';
+import { MICROECONOMICS_QUESTIONS } from './microeconomicsQuestions';
 
 export const GRADE_QUESTIONS: Record<Grade, Question[]> = {
   '1': [],
@@ -806,7 +807,8 @@ export const GRADE_QUESTIONS: Record<Grade, Question[]> = {
     { id: 'po_tf_52', type: 'TF', text: 'تعبر الكفاءة عن مدى نجاح المشروع في استخدام الموارد المتاحة وحسن استغلال تلك الموارد.', correctAnswer: 'true', subject: 'PRODUCTION_OPERATIONS' },
     { id: 'po_tf_53', type: 'TF', text: 'تتكون عناصر النظام الإنتاجي من مدخلات ومخرجات فقط.', correctAnswer: 'false', subject: 'PRODUCTION_OPERATIONS' },
     { id: 'po_tf_54', type: 'TF', text: 'تتعلق النظم المكانية بكافة عمليات اللوجستيات والنقل.', correctAnswer: 'true', subject: 'PRODUCTION_OPERATIONS' },
-    { id: 'po_tf_55', type: 'TF', text: 'الإنتاجية الكلية تقيس إنتاجية جميع عناصر المدخلات.', correctAnswer: 'true', subject: 'PRODUCTION_OPERATIONS' }
+    { id: 'po_tf_55', type: 'TF', text: 'الإنتاجية الكلية تقيس إنتاجية جميع عناصر المدخلات.', correctAnswer: 'true', subject: 'PRODUCTION_OPERATIONS' },
+    ...MICROECONOMICS_QUESTIONS
   ],
   '3': []
 };

@@ -23,7 +23,8 @@ export type BuiltInSubject =
   | 'MIS'
   | 'FINANCIAL_ACCOUNTING'
   | 'ENGLISH'
-  | 'PRODUCTION_OPERATIONS';
+  | 'PRODUCTION_OPERATIONS'
+  | 'MICROECONOMICS';
 export type Subject = BuiltInSubject | (string & {});
 export type QuestionType = 'MCQ' | 'TF' | 'ESSAY';
 export type ExamMode = 'FULL' | 'MCQ' | 'TF' | 'TRANSLATION';

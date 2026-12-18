@@ -85,7 +85,8 @@ const SUBJECT_NAMES_AR: Record<Subject, string> = {
   'MIS': 'نظم المعلومات الإدارية',
   'FINANCIAL_ACCOUNTING': 'مبادئ المحاسبة الإدارية',
   'ENGLISH': 'اللغة الانجليزية',
-  'PRODUCTION_OPERATIONS': 'إدارة الإنتاج والعمليات'
+  'PRODUCTION_OPERATIONS': 'إدارة الإنتاج والعمليات',
+  'MICROECONOMICS': 'اقتصاد جزئي'
 };
 
 const CANCELLED_ENGLISH_MCQ_IDS = new Set<string>([
@@ -118,6 +119,7 @@ function mergeWithDefaultQuestions(
         if (
           q.id.startsWith('ba_') ||
           q.id.startsWith('fa_') ||
+          q.id.startsWith('micro_') ||
           q.id.startsWith('g1') ||
           q.id.startsWith('g2') ||
           q.id.startsWith('g3')

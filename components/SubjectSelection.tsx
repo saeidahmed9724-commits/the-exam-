@@ -94,6 +94,17 @@ const SUBJECT_CARDS: {
       </svg>
     ),
   },
+  {
+    id: 'MICROECONOMICS',
+    title: 'اقتصاد جزئي',
+    desc: 'الطلب والعرض والمرونة والإنتاج والتكاليف وهياكل السوق',
+    badge: '209 سؤال',
+    icon: (
+      <svg viewBox="0 0 24 24" fill="currentColor" className="w-6 h-6 sm:w-7 sm:h-7">
+        <path d="M3.5 18.49l6-6.01 4 4L22 6.92l-1.41-1.41-7.09 7.97-4-4L2 16.99z" />
+      </svg>
+    ),
+  },
 ];
 
 const SubjectSelection: React.FC<SubjectSelectionProps> = ({

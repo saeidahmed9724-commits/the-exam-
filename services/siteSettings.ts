@@ -82,7 +82,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
     ctaButtonText: 'ابدأ الامتحان حسب صفك',
     items: [
       { grade: '1', title: 'الصف الأول', subtitle: 'بنك أسئلة الفرقة الأولى', enabled: false },
-      { grade: '2', title: 'الصف الثاني 25/26', subtitle: '6 مواد كاملة • PDF • شرح فيديو', enabled: true },
+      { grade: '2', title: 'الصف الثاني 25/26', subtitle: '7 مواد كاملة • PDF • شرح فيديو', enabled: true },
       { grade: '3', title: 'الصف الثالث', subtitle: 'شعبة بنوك • شعبة مشروعات', enabled: true },
     ],
   },
@@ -131,6 +131,13 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
         title: 'مبادئ الإدارة المالية',
         desc: 'القوائم المالية والتحليل المالي',
         badge: 'بنك أسئلة',
+        enabled: true,
+      },
+      {
+        id: 'MICROECONOMICS',
+        title: 'اقتصاد جزئي',
+        desc: 'الطلب والعرض والمرونة والإنتاج والتكاليف وهياكل السوق',
+        badge: '209 سؤال',
         enabled: true,
       },
     ],
@@ -186,6 +193,14 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
         badge: 'بنك أسئلة',
         enabled: true,
       },
+      {
+        id: 'MICROECONOMICS',
+        grade: '2',
+        title: 'اقتصاد جزئي',
+        desc: 'الطلب والعرض والمرونة والإنتاج والتكاليف وهياكل السوق',
+        badge: '209 سؤال',
+        enabled: true,
+      },
     ],
     '3': [],
   },
@@ -210,6 +225,23 @@ export function getSubjectsForGrade(
 
 export function mergeSiteSettings(partial?: Partial<SiteSettings> | null): SiteSettings {
   if (!partial || typeof partial !== 'object') return DEFAULT_SITE_SETTINGS;
+  const ensureMicroSubject = (list: SubjectSettingItem[], withGrade2: boolean): SubjectSettingItem[] => {
+    if (list.some((s) => s.id === 'MICROECONOMICS')) return list;
+    const micro = DEFAULT_SITE_SETTINGS.subjectsSection.items.find((s) => s.id === 'MICROECONOMICS');
+    if (!micro) return list;
+    return [...list, withGrade2 ? { ...micro, grade: '2' as Grade } : micro];
+  };
+  const baseSubjects =
+    Array.isArray(partial.subjectsSection?.items) && partial.subjectsSection!.items.length > 0
+      ? partial.subjectsSection!.items
+      : DEFAULT_SITE_SETTINGS.subjectsSection.items;
+  const baseGrade2 =
+    Array.isArray(partial.gradeSubjects?.['2']) && partial.gradeSubjects!['2'].length > 0
+      ? partial.gradeSubjects!['2']
+      : Array.isArray(partial.subjectsSection?.items) && partial.subjectsSection!.items.length > 0
+        ? partial.subjectsSection!.items.map((s) => ({ ...s, grade: '2' as Grade }))
+        : DEFAULT_SITE_SETTINGS.gradeSubjects!['2'];
+
   return {
     topBar: { ...DEFAULT_SITE_SETTINGS.topBar, ...(partial.topBar || {}) },
     header: { ...DEFAULT_SITE_SETTINGS.header, ...(partial.header || {}) },
@@ -248,19 +280,11 @@ export function mergeSiteSettings(partial?: Partial<SiteSettings> | null): SiteS
     subjectsSection: {
       ...DEFAULT_SITE_SETTINGS.subjectsSection,
       ...(partial.subjectsSection || {}),
-      items:
-        Array.isArray(partial.subjectsSection?.items) && partial.subjectsSection!.items.length > 0
-          ? partial.subjectsSection!.items
-          : DEFAULT_SITE_SETTINGS.subjectsSection.items,
+      items: ensureMicroSubject(baseSubjects, false),
     },
     gradeSubjects: {
       '1': Array.isArray(partial.gradeSubjects?.['1']) ? partial.gradeSubjects!['1'] : [],
-      '2':
-        Array.isArray(partial.gradeSubjects?.['2']) && partial.gradeSubjects!['2'].length > 0
-          ? partial.gradeSubjects!['2']
-          : Array.isArray(partial.subjectsSection?.items) && partial.subjectsSection!.items.length > 0
-            ? partial.subjectsSection!.items.map((s) => ({ ...s, grade: '2' as Grade }))
-            : DEFAULT_SITE_SETTINGS.gradeSubjects!['2'],
+      '2': ensureMicroSubject(baseGrade2, true),
       '3': Array.isArray(partial.gradeSubjects?.['3']) ? partial.gradeSubjects!['3'] : [],
     },
   };

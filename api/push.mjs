@@ -13,17 +13,20 @@ function sameString(a, b) {
 }
 
 function adminSessionSecret() {
-  return process.env.ADMIN_SESSION_SECRET || process.env.ADMIN_PASSCODE || 'exam-community-secret-v1';
+  // No built-in fallback: without a proper secret no admin session is accepted.
+  const s = process.env.ADMIN_SESSION_SECRET || '';
+  return s.length >= 32 ? s : null;
 }
 
 function verifyAdminSession(token) {
-  if (typeof token !== 'string') return false;
+  const secret = adminSessionSecret();
+  if (!secret || typeof token !== 'string') return false;
   const parts = token.split('.');
   if (parts.length !== 3) return false;
   const [expStr, nonce, sig] = parts;
   const exp = Number(expStr);
   if (!Number.isFinite(exp) || Date.now() > exp || !nonce || !sig) return false;
-  const expected = createHmac('sha256', adminSessionSecret()).update(`${expStr}.${nonce}`).digest('hex');
+  const expected = createHmac('sha256', secret).update(`${expStr}.${nonce}`).digest('hex');
   try {
     return timingSafeEqual(Buffer.from(sig), Buffer.from(expected));
   } catch {
@@ -77,12 +80,13 @@ async function getAccessToken(sa) {
 
 // ---- Web Push (installed web app / iPhone) -------------------------------------
 // The Android APK is served by FCM above. A phone that installed the site to its home
-// screen gets the same notification through Web Push. Subscriptions sit in the public
-// key/value table the app already uses (app_state, keys starting with "webpush:").
+// screen gets the same notification through Web Push. Subscriptions sit in the
+// app_state table (keys starting with "webpush:"), readable/writable by the server only.
 
 function supabaseEnv() {
   const url = (process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || '').replace(/\/+$/, '');
-  const key = process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY || '';
+  // Push subscriptions are no longer readable with the public key, so use the service role.
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
   return { url, key };
 }
 

@@ -1,5 +1,5 @@
 import { ExamAttemptRecord, StudentProfileData } from '../types';
-import { loadAppState, saveAppState, supabase, supabaseEnabled } from './supabaseService';
+import { deleteAppState, loadAppState, saveAppState, supabase, supabaseEnabled } from './supabaseService';
 import { StudentIdentity } from './registrationService';
 import { collectFullTelemetry } from './visitorLogService';
 
@@ -452,7 +452,7 @@ export async function deleteStudentProfileForAdmin(profileKey: string): Promise<
 
   if (supabaseEnabled && supabase) {
     try {
-      await supabase.from('app_state').delete().eq('key', `${PROFILE_PREFIX}${profileKey}`);
+      await deleteAppState(`${PROFILE_PREFIX}${profileKey}`);
     } catch (e) {
       console.warn('Delete profile failed', e);
     }

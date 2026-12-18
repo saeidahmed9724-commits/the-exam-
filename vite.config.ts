@@ -5,7 +5,7 @@ import react from '@vitejs/plugin-react';
 
 function localDevApiPlugin(env: Record<string, string>): Plugin {
   const loginAttempts = new Map<string, { count: number; resetAt: number }>();
-  const devSecret = env.ADMIN_SESSION_SECRET || env.ADMIN_PASSCODE || '9933';
+  const devSecret = env.ADMIN_SESSION_SECRET || env.ADMIN_PASSCODE || 'dev-only-passcode-change-me';
 
   return {
     name: 'local-dev-api-middleware',
@@ -40,7 +40,7 @@ function localDevApiPlugin(env: Record<string, string>): Plugin {
           try {
             const body = JSON.parse(raw || '{}');
             const ip = String(req.socket?.remoteAddress || 'local');
-            const expectedPass = env.ADMIN_PASSCODE || '9933';
+            const expectedPass = env.ADMIN_PASSCODE || 'dev-only-passcode-change-me';
 
             if (body.action === 'login') {
               const now = Date.now();

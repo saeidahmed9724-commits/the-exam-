@@ -4,15 +4,14 @@ import crypto from 'node:crypto';
 // Rows live in the same public key/value table the app already uses (app_state), under
 // keys starting with "webpush:".
 //
-// Known limitation, on purpose and reported to the owner: that table is writable by the
-// site's public key, so the subscription list is readable by anyone who has the site's
-// own public key. It is the only storage available without a schema change.
+// Rows are written with the service role key (server only). After running
+// supabase/001_lockdown_app_state.sql the public key can no longer read or write them.
 
 const KEY_PREFIX = 'webpush:';
 
 function supabaseEnv() {
   const url = (process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || '').replace(/\/+$/, '');
-  const key = process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY || '';
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
   return { url, key };
 }
 

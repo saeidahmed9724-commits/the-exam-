@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { readAuthConfig, verifyAdminToken, serviceEnv, restRequest } from './_lib/adminAuth';
+import { readAuthConfig, verifyAdminToken, serviceEnv, restRequest } from './_lib/adminAuth.js';
 
 // Admin-only writes to public.app_state.
 // The browser's public (anon) key can no longer write these keys (see

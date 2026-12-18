@@ -7,7 +7,7 @@ import {
   isLoginBlocked,
   recordLoginFailure,
   clearLoginFailures,
-} from './_lib/adminAuth';
+} from './_lib/adminAuth.js';
 
 const LoginSchema = z.object({
   action: z.literal('login'),

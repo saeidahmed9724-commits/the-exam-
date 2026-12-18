@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import ThemeLogo from './ThemeLogo';
 import { StudentBranchChoice, StudentIdentity } from '../services/registrationService';
 import { normalizeDigits, validateCommittee, validateName } from '../services/studentValidation';
 
@@ -63,10 +64,10 @@ const StudentIdentityGate: React.FC<StudentIdentityGateProps> = ({
               ✕
             </button>
           )}
-          <img
-            src="/logo-icon.png"
+          <ThemeLogo
+            variant="icon"
             alt="EXAM COMMUNITY"
-            className="w-16 h-16 mx-auto mb-2.5 rounded-2xl border border-[#FF4B4B]/50 shadow-[0_0_24px_rgba(217,13,13,0.5)]"
+            className="w-16 h-16 mx-auto mb-2.5 rounded-2xl border border-[#FF4B4B]/50 shadow-[0_0_24px_rgba(217,13,13,0.5)] object-contain"
           />
           <p className="text-xs font-medium text-[#E8D6D6]">
             {isEditMode ? 'تحديث الاسم ورقم اللجنة فقط' : 'تسجيل الدخول السريع'}

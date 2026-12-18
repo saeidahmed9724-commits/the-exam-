@@ -614,17 +614,28 @@ html[data-theme="light"] .red-glass-panel .bg-white\/10 {
   border-color: rgba(255, 255, 255, 0.35) !important;
   color: #FFFFFF !important;
 }
-/* Buttons & pills inside .red-glass-panel that had dark maroon fill turn crisp White + Dark Ink */
-html[data-theme="light"] .red-glass-panel button[class*="bg-[#2A0306]"],
-html[data-theme="light"] .red-glass-panel a[class*="bg-[#2A0306]"],
-html[data-theme="light"] .red-glass-panel span[class*="bg-[#2A0306]"] {
-  background: #FFFFFF !important;
+/* Cards, Sections, Buttons & Pills nested inside .red-glass-panel that convert to White get High-Contrast Dark Ink */
+html[data-theme="light"] .red-glass-panel [class*="bg-[#2A0306]"]:not(.grade-card-tile),
+html[data-theme="light"] .red-glass-panel [class*="bg-[#160305]"]:not(.grade-card-tile),
+html[data-theme="light"] .red-glass-panel [class*="bg-[#0D0102]"]:not(.fixed) {
+  background: rgba(255, 255, 255, 0.92) !important;
   color: #072B25 !important;
-  border-color: rgba(255, 255, 255, 0.9) !important;
+  border-color: rgba(255, 255, 255, 0.95) !important;
 }
-html[data-theme="light"] .red-glass-panel button[class*="bg-[#2A0306]"] .text-white,
-html[data-theme="light"] .red-glass-panel button[class*="bg-[#2A0306]"] span {
+html[data-theme="light"] .red-glass-panel [class*="bg-[#2A0306]"]:not(.grade-card-tile) .text-white,
+html[data-theme="light"] .red-glass-panel [class*="bg-[#160305]"]:not(.grade-card-tile) .text-white,
+html[data-theme="light"] .red-glass-panel [class*="bg-[#0D0102]"]:not(.fixed) .text-white,
+html[data-theme="light"] .red-glass-panel button[class*="bg-[#2A0306]"] span,
+html[data-theme="light"] .red-glass-panel [class*="bg-[#2A0306]"]:not(.grade-card-tile) h3,
+html[data-theme="light"] .red-glass-panel [class*="bg-[#2A0306]"]:not(.grade-card-tile) h4 {
   color: #072B25 !important;
+}
+html[data-theme="light"] .red-glass-panel [class*="bg-[#2A0306]"]:not(.grade-card-tile) [class*="text-[#E8D6D6]"],
+html[data-theme="light"] .red-glass-panel [class*="bg-[#2A0306]"]:not(.grade-card-tile) [class*="text-[#D9C2C2]"] {
+  color: #16564B !important;
+}
+html[data-theme="light"] .red-glass-panel [class*="bg-[#2A0306]"]:not(.grade-card-tile) [class*="text-[#FF4B4B]"] {
+  color: #0D7A69 !important;
 }
 
 /* Modal / Inner Sheets (.glass-panel): Crisp Elevated White for clean reading */
@@ -880,5 +891,11 @@ html[data-theme="light"] .scan-beam {
 }
 html[data-theme="light"] .theme-ambient-glow {
   background: radial-gradient(circle, rgba(255, 255, 255, 0.55) 0%, rgba(44, 212, 184, 0.28) 48%, transparent 75%) !important;
+}
+html[data-theme="light"] .theme-logo-dark {
+  display: none !important;
+}
+html:not([data-theme="light"]) .theme-logo-light {
+  display: none !important;
 }
 

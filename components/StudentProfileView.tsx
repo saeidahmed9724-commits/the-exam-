@@ -2,6 +2,7 @@ import React from 'react';
 import { ExamMode, StudentProfileData } from '../types';
 import { computeProfileStats, formatDurationAr } from '../services/profileService';
 import Glossy3DObject from './Glossy3DObject';
+import ThemeLogo from './ThemeLogo';
 
 interface StudentProfileViewProps {
   profile: StudentProfileData;
@@ -41,10 +42,10 @@ const StudentProfileView: React.FC<StudentProfileViewProps> = ({
 
         <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3.5 min-w-0">
-            <img
-              src="/logo-icon.png"
+            <ThemeLogo
+              variant="icon"
               alt="EXAM COMMUNITY"
-              className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl border border-[#FF4B4B]/45 shadow-[0_0_24px_rgba(217,13,13,0.45)] shrink-0"
+              className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl border border-[#FF4B4B]/45 shadow-[0_0_24px_rgba(217,13,13,0.45)] shrink-0 object-contain"
             />
             <div className="min-w-0 space-y-1">
               <div className="flex flex-wrap items-center gap-2">

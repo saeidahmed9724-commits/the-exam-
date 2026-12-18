@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import ThemeLogo from './ThemeLogo';
 import {
   deleteStudent,
   fetchRegistrations,
@@ -605,16 +606,16 @@ const RegistrationsView: React.FC<{ accessKey?: string }> = ({ accessKey }) => {
 
   return (
     <div className="min-h-screen bg-[#0D0102] text-[#E8D6D6] relative font-sans" dir="rtl">
-      <AnimatedBackdrop />
+      <AnimatedBackdrop theme={typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark'} />
 
       <div className="relative z-10 max-w-6xl mx-auto p-3 sm:p-6 md:p-8 space-y-5 sm:space-y-6">
         {/* Cinematic Top Header */}
         <header className="red-glass-panel holo-border rounded-2xl p-4 sm:p-6 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
-            <img
-              src="/logo-icon.png"
+            <ThemeLogo
+              variant="icon"
               alt="EXAM COMMUNITY"
-              className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl border border-[#FF4B4B]/45 shadow-[0_0_20px_rgba(217,13,13,0.45)] shrink-0"
+              className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl border border-[#FF4B4B]/45 shadow-[0_0_20px_rgba(217,13,13,0.45)] shrink-0 object-contain"
             />
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">

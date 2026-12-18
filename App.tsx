@@ -7,6 +7,7 @@ import StudentIdentityGate from './components/StudentIdentity';
 import AnimatedBackdrop from './components/AnimatedBackdrop';
 import TiltCard from './components/TiltCard';
 import Glossy3DObject from './components/Glossy3DObject';
+import ThemeLogo from './components/ThemeLogo';
 
 const ExamPaper = React.lazy(() => import('./components/ExamPaper'));
 const ResultCard = React.lazy(() => import('./components/ResultCard'));
@@ -156,6 +157,14 @@ const App: React.FC = () => {
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
       metaTheme.setAttribute('content', theme === 'light' ? '#A6F0E4' : '#0D0102');
+    }
+    const favicon = document.getElementById('favicon-icon') as HTMLLinkElement | null;
+    if (favicon) {
+      favicon.href = theme === 'light' ? '/logo-icon-light.png' : '/logo-icon.png';
+    }
+    const appleIcon = document.getElementById('apple-touch-icon-link') as HTMLLinkElement | null;
+    if (appleIcon) {
+      appleIcon.href = theme === 'light' ? '/logo-icon-light.png' : '/logo-icon.png';
     }
   }, [theme]);
 
@@ -1483,12 +1492,13 @@ const App: React.FC = () => {
             className="touch-press flex items-center gap-2.5 select-none cursor-pointer group shrink-0"
             title="العودة للرئيسية"
           >
-            <img
-              src="/logo.jpg"
+            <ThemeLogo
+              variant="full"
               alt="EXAM COMMUNITY"
               width={72}
               height={34}
-              className="h-8 sm:h-9 lg:h-10 w-auto rounded-lg object-contain border border-white/10 group-hover:border-[#FF4B4B]/50 transition-colors"
+              darkClassName="h-8 sm:h-9 lg:h-10 w-auto rounded-lg object-contain border border-white/10 group-hover:border-[#FF4B4B]/50 transition-colors"
+              lightClassName="h-8 sm:h-9 lg:h-11 w-auto object-contain bg-transparent"
             />
           </button>
 
@@ -2363,8 +2373,8 @@ const App: React.FC = () => {
 
             <div className="relative mb-4 sm:mb-5 flex items-center justify-center">
               <div className="absolute inset-0 bg-[#D90D0D]/45 rounded-full blur-xl w-20 h-20 sm:w-24 sm:h-24 animate-pulse" />
-              <img
-                src="/logo-icon.png"
+              <ThemeLogo
+                variant="icon"
                 alt="EXAM COMMUNITY"
                 className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl object-contain z-10 border border-[#FF4B4B]/55 shadow-[0_0_25px_rgba(217,13,13,0.55)]"
               />
@@ -2502,10 +2512,10 @@ const App: React.FC = () => {
       {activeToastNotif && (
         <div className="fixed bottom-4 left-3 right-3 sm:left-auto sm:right-5 sm:max-w-sm z-[95] animate-sheet-up">
           <div className="red-glass-panel holo-border rounded-2xl p-4 shadow-[0_12px_40px_rgba(217,13,13,0.55)] flex items-start gap-3">
-            <img
-              src="/logo-icon.png"
+            <ThemeLogo
+              variant="icon"
               alt="EXAM COMMUNITY"
-              className="w-10 h-10 rounded-xl border border-[#FF4B4B]/40 shrink-0"
+              className="w-10 h-10 rounded-xl border border-[#FF4B4B]/40 shrink-0 object-contain"
             />
             <div className="flex-1 min-w-0 text-right space-y-1">
               <div className="flex items-center justify-between gap-2">
@@ -2544,7 +2554,7 @@ const App: React.FC = () => {
             <div className="sm:hidden w-12 h-1.5 rounded-full bg-[#FF4B4B]/45 mx-auto" />
             <div className="flex items-center justify-between border-b border-[#FF4B4B]/20 pb-3">
               <div className="flex items-center gap-2">
-                <img src="/logo-icon.png" alt="EXAM COMMUNITY" className="w-8 h-8 rounded-lg" />
+                <ThemeLogo variant="icon" alt="EXAM COMMUNITY" className="w-8 h-8 rounded-lg object-contain" />
                 <h3 className="text-base sm:text-lg font-black text-white">الإشعارات والتنبيهات</h3>
               </div>
               <button

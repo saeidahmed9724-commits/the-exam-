@@ -1,4 +1,5 @@
 import React from 'react';
+import ThemeLogo from './ThemeLogo';
 
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -22,10 +23,10 @@ class ErrorBoundary extends React.Component<{ children: React.ReactNode }, Error
       return (
         <div className="min-h-screen bg-[#0D0102] text-white flex items-center justify-center p-4 text-center">
           <div className="red-glass-panel holo-border rounded-2xl p-6 max-w-md space-y-4">
-            <img
-              src="/logo-icon.png"
+            <ThemeLogo
+              variant="icon"
               alt="EXAM COMMUNITY"
-              className="w-16 h-16 mx-auto rounded-2xl border border-[#FF4B4B]/45"
+              className="w-16 h-16 mx-auto rounded-2xl border border-[#FF4B4B]/45 object-contain"
             />
             <h2 className="text-xl font-black text-white">حدث خطأ غير متوقع في الصفحة</h2>
             <p className="text-xs sm:text-sm text-[#E8D6D6]">

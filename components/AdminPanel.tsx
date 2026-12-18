@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import ThemeLogo from './ThemeLogo';
 import {
   AcademicTerm,
   AppNotification,
@@ -32,7 +33,6 @@ import {
   deleteNotificationFromHistory,
   triggerDeviceNotification,
 } from '../services/notificationService';
-import { announceNewContent } from '../services/pushService';
 import { AuditLogEntry, fetchAuditLogs, recordAdminAuditLog } from '../services/auditService';
 import {
   banStudent,
@@ -87,23 +87,6 @@ const GRADE_LABELS: Record<Grade, string> = {
   '3': 'الصف الثالث',
 };
 
-function subjectTitleFor(settings: SiteSettings, grade: Grade, subjectId: string): string {
-  const found = getSubjectsForGrade(settings, grade).find((s) => s.id === subjectId);
-  return found ? found.title : '';
-}
-
-function resKindLabel(kind: 'pdf' | 'video' | 'image'): string {
-  if (kind === 'video') return 'فيديو الشرح';
-  if (kind === 'image') return 'صورة/مذكرة';
-  return 'ملف PDF';
-}
-
-function resKindBadge(kind: 'pdf' | 'video' | 'image'): string {
-  if (kind === 'video') return '🎬 فيديو';
-  if (kind === 'image') return '🖼️ صورة';
-  return '📄 PDF';
-}
-
 const AdminPanel: React.FC<AdminPanelProps> = ({
   allQuestions,
   onUpdateAllQuestions,
@@ -143,7 +126,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
     }
     setSendingNotif(true);
     try {
-      const { notification, pushSent, pushError } = await broadcastNotification({
+      const { notification, oneSignalSent, oneSignalError } = await broadcastNotification({
         title: notifTitle,
         body: notifBody,
         level: notifLevel,
@@ -155,10 +138,12 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
       setNotifTitle('');
       setNotifBody('');
       setNotifLink('');
-      if (pushSent) {
-        flashToast('تم إرسال الإشعار في الموقع ووصل Push لكل الأجهزة ✅');
+      if (oneSignalError) {
+        flashToast(`تم الحفظ والإرسال في الموقع/الأبليكيشن (تنبيه Push: ${oneSignalError})`);
+      } else if (oneSignalSent) {
+        flashToast('تم إرسال الإشعار للموقع والأبليكيشن + OneSignal بنجاح ✅');
       } else {
-        flashToast(`تم نشر الإشعار في الموقع (Push: ${pushError || 'لم يتم الإرسال'})`);
+        flashToast('تم إرسال الإشعار لجميع المستخدمين والأبليكيشن بنجاح ✅');
       }
     } finally {
       setSendingNotif(false);
@@ -208,7 +193,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
   const [editSubjTerm, setEditSubjTerm] = useState<AcademicTerm>('1');
 
   const [expandedSubjId, setExpandedSubjId] = useState<string | null>(null);
-  const [resKind, setResKind] = useState<'pdf' | 'video' | 'image'>('pdf');
+  const [resKind, setResKind] = useState<'pdf' | 'video'>('pdf');
   const [resSourceType, setResSourceType] = useState<'drive' | 'upload'>('drive');
   const [resTitle, setResTitle] = useState('');
   const [resDesc, setResDesc] = useState('');
@@ -386,8 +371,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
     setResTitle('');
     setResDesc('');
     setResUrl('');
-    flashToast(`تمت إضافة ${resKindLabel(resKind)} بنجاح ✅`);
-    announceNewContent('resource', { title: item.title, detail: subjectTitleFor(siteSettings, grade, subjectId) });
+    flashToast(`تمت إضافة ${resKind === 'pdf' ? 'ملف PDF' : 'فيديو الشرح'} بنجاح ✅`);
   };
 
   const handleUploadStudyFileForSubject = async (
@@ -412,7 +396,6 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
         createdAt: new Date().toISOString(),
       };
       onUpdateStudyResources([item, ...studyResources]);
-      announceNewContent('resource', { title: item.title, detail: subjectTitleFor(siteSettings, grade, subjectId) });
       setResTitle('');
       setResDesc('');
       if (uploaded.note) {
@@ -498,7 +481,6 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
       };
       nextList = [created, ...quizzes];
       setSelectedQuizId(created.id);
-      announceNewContent('quiz', { title: created.title, detail: created.subjectTitle });
     }
 
     onUpdateQuizzes(nextList);
@@ -620,10 +602,6 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
         ? 'تم تحديث الحدث في الكالندر للجميع ✅'
         : 'تمت إضافة الحدث إلى الكالندر وسيظهر لجميع الطلاب ✅'
     );
-    if (!evEditingId) {
-      const when = [formatEventDateAr(item.date), item.time].filter(Boolean).join(' · ');
-      announceNewContent('calendar', { title: item.title, detail: when });
-    }
     resetEventForm();
   };
 
@@ -923,10 +901,10 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
       {/* Header */}
       <div className="flex flex-wrap justify-between items-center gap-3 mb-5 border-b border-[#FF4B4B]/20 pb-4">
         <div className="flex items-center gap-2.5">
-          <img
-            src="/logo-icon.png"
+          <ThemeLogo
+            variant="icon"
             alt="EXAM COMMUNITY"
-            className="w-10 h-10 rounded-xl border border-[#FF4B4B]/40 shadow-[0_0_16px_rgba(217,13,13,0.45)]"
+            className="w-10 h-10 rounded-xl border border-[#FF4B4B]/40 shadow-[0_0_16px_rgba(217,13,13,0.45)] object-contain"
           />
           <div>
             <h2 className="text-lg sm:text-2xl font-black text-white">لوحة التحكم الشاملة</h2>
@@ -1066,14 +1044,14 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
             </button>
           </div>
 
-          {/* Server-side FCM Push Notice */}
+          {/* Server-side OneSignal Push Notice */}
           <div className="bg-[#0D0102]/70 border border-emerald-500/25 rounded-2xl p-4 space-y-1.5">
             <div className="flex items-center justify-between text-xs sm:text-sm font-black text-emerald-300">
               <span>🛡️ إرسال الإشعارات الفورية محمي عبر السيرفر</span>
-              <span className="text-[10px] px-2 py-0.5 rounded-lg bg-emerald-950/60 border border-emerald-500/35">Firebase FCM</span>
+              <span className="text-[10px] px-2 py-0.5 rounded-lg bg-emerald-950/60 border border-emerald-500/35">Server API</span>
             </div>
             <p className="text-[11px] text-[#E8D6D6]/75 leading-relaxed">
-              الإشعارات بتوصل لكل الأجهزة اللي عليها تطبيق EXAM COMMUNITY تلقائياً عبر Firebase، ومفتاح الخدمة محفوظ على السيرفر فقط. وكمان أول ما تضيف موعد جديد في الكالندر، أو ترفع ملف/فيديو لمادة، أو تعمل كويز جديد، بيتبعت تنبيه للموبايلات لوحدك من غير ما تفتح Firebase.
+              تصل الإشعارات لجميع الطلاب داخل الموقع وتطبيق الأندرويد تلقائياً، ولـ OneSignal Web Push يتم استخدام مفاتيح البيئة الآمنة على السيرفر (<span dir="ltr" className="font-mono text-white">ONESIGNAL_APP_ID</span> و <span dir="ltr" className="font-mono text-white">ONESIGNAL_REST_API_KEY</span>) دون تخزين أي مفاتيح سرية في المتصفح.
             </p>
           </div>
 
@@ -1875,7 +1853,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
                   const subjRes = studyResources.filter(
                     (r) => r.grade === resGrade && r.subjectId === subj.id
                   );
-                  const pdfCount = subjRes.filter((r) => r.kind === 'pdf' || r.kind === 'image').length;
+                  const pdfCount = subjRes.filter((r) => r.kind === 'pdf').length;
                   const vidCount = subjRes.filter((r) => r.kind === 'video').length;
                   const isExpanded = expandedSubjId === subj.id;
 
@@ -2050,17 +2028,6 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
                               >
                                 🎬 إضافة فيديو شرح
                               </button>
-                              <button
-                                type="button"
-                                onClick={() => setResKind('image')}
-                                className={`px-3 py-1.5 rounded-xl text-xs font-black cursor-pointer ${
-                                  resKind === 'image'
-                                    ? 'bg-[#F4F0F0] text-[#8A0A0A]'
-                                    : 'bg-[#2A0306] text-[#E8D6D6]'
-                                }`}
-                              >
-                                🖼️ إضافة صورة/مذكرة
-                              </button>
                             </div>
 
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -2072,9 +2039,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
                                 placeholder={
                                   resKind === 'pdf'
                                     ? 'عنوان الـ PDF (مثال: ملخص الفصل الأول)'
-                                    : resKind === 'image'
-                                      ? 'عنوان الصورة/المذكرة (مثال: مذكرة الفصل الأول)'
-                                      : 'عنوان الفيديو (مثال: شرح الدرس الأول)'
+                                    : 'عنوان الفيديو (مثال: شرح الدرس الأول)'
                                 }
                               />
                               <input
@@ -2134,13 +2099,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
                                 <label className="block w-full p-4 rounded-xl border border-dashed border-[#FF4B4B]/50 bg-[#2A0306]/40 text-center cursor-pointer hover:bg-[#2A0306]/70 transition-colors">
                                   <input
                                     type="file"
-                                    accept={
-                                      resKind === 'pdf'
-                                        ? '.pdf,application/pdf'
-                                        : resKind === 'image'
-                                          ? 'image/*'
-                                          : 'video/*,.mp4,.webm,.mov'
-                                    }
+                                    accept={resKind === 'pdf' ? '.pdf,application/pdf' : 'video/*,.mp4,.webm,.mov'}
                                     disabled={resUploading}
                                     onChange={(e) => {
                                       const file = e.target.files?.[0];
@@ -2155,16 +2114,12 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
                                     {resUploading
                                       ? '⏳ جاري رفع الملف وحفظه...'
                                       : `📤 اضغط لاختيار ${
-                                          resKind === 'pdf'
-                                            ? 'ملف PDF'
-                                            : resKind === 'image'
-                                              ? 'صورة'
-                                              : 'ملف الفيديو'
+                                          resKind === 'pdf' ? 'ملف PDF' : 'ملف الفيديو'
                                         } من جهازك ورفعه فوراً`}
                                   </span>
                                 </label>
                                 <p className="text-[11px] text-[#E8D6D6]/70">
-                                  ✦ الملفات المرفوعة بتتخزن في Supabase Storage وبتظهر لكل الطلاب، والفيديو الكبير تقدر تحطه برابط Google Drive أو YouTube كمان.
+                                  ✦ يُنصح للـ PDF والفيديوهات الصغيرة (&le; 3.5MB) بالرفع المباشر، وللفيديوهات الكبيرة برابط Google Drive أو YouTube.
                                 </p>
                               </div>
                             )}
@@ -2174,7 +2129,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
                           <div className="space-y-2">
                             {subjRes.length === 0 ? (
                               <p className="text-xs text-[#E8D6D6]/60 text-center py-2">
-                                لا توجد ملفات أو فيديوهات أو صور مضافة لهذه المادة بعد.
+                                لا توجد ملفات PDF أو فيديوهات مضافة لهذه المادة بعد.
                               </p>
                             ) : (
                               subjRes.map((r) => (
@@ -2185,7 +2140,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
                                   <div className="min-w-0">
                                     <div className="flex items-center gap-2">
                                       <span className="px-2 py-0.5 rounded-lg bg-[#D90D0D]/30 text-[10px] font-black text-white">
-                                        {resKindBadge(r.kind)}
+                                        {r.kind === 'pdf' ? '📄 PDF' : '🎬 فيديو'}
                                       </span>
                                       <span className="text-[10px] text-[#E8D6D6]/75 font-bold">
                                         {r.sourceType === 'upload' ? 'مرفوع من الجهاز' : 'رابط خارجي'}

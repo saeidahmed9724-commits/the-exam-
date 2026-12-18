@@ -4,6 +4,7 @@ import { DEFAULT_SITE_SETTINGS } from '../services/siteSettings';
 import TiltCard from './TiltCard';
 import Glossy3DObject from './Glossy3DObject';
 import ArcQuickLauncher, { ArcLauncherItem } from './ArcQuickLauncher';
+import ThemeLogo from './ThemeLogo';
 
 interface GradeSelectionProps {
   onSelect: (grade: Grade) => void;
@@ -272,12 +273,13 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
 
             {/* Center: Brand Logo */}
             <div className="flex justify-center order-2">
-              <img
-                src="/logo.jpg"
+              <ThemeLogo
+                variant="full"
                 alt="EXAM COMMUNITY"
                 width={260}
                 height={124}
-                className="h-16 sm:h-24 lg:h-24 xl:h-28 w-auto min-w-[132px] sm:min-w-[196px] lg:min-w-[230px] rounded-2xl border border-white/15 shadow-[0_18px_45px_rgba(0,0,0,0.65),0_0_32px_rgba(217,13,13,0.28)] object-contain bg-[#0D0102]"
+                darkClassName="h-16 sm:h-24 lg:h-24 xl:h-28 w-auto min-w-[132px] sm:min-w-[196px] lg:min-w-[230px] rounded-2xl border border-white/15 shadow-[0_18px_45px_rgba(0,0,0,0.65),0_0_32px_rgba(217,13,13,0.28)] object-contain bg-[#0D0102]"
+                lightClassName="h-20 sm:h-28 lg:h-28 xl:h-32 w-auto min-w-[175px] sm:min-w-[235px] lg:min-w-[260px] object-contain bg-transparent drop-shadow-[0_12px_28px_rgba(7,56,48,0.14)]"
               />
             </div>
 

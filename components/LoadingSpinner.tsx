@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import ThemeLogo from './ThemeLogo';
 
 const LOADING_MESSAGES = [
   "جاري استلام ورقة الإجابة...",
@@ -29,7 +30,7 @@ const LoadingSpinner: React.FC = () => {
         <div className="absolute inset-5 rounded-full border-4 border-transparent border-b-[#F4F0F0] border-l-[#D90D0D] animate-orbit-reverse" />
 
         <div className="relative w-16 h-16 rounded-2xl overflow-hidden border border-[#FF4B4B]/50 shadow-[0_0_28px_rgba(255,75,75,0.6)] animate-float-slow">
-          <img src="/logo-icon.png" alt="EXAM COMMUNITY" className="w-full h-full object-contain" />
+          <ThemeLogo variant="icon" alt="EXAM COMMUNITY" className="w-full h-full object-contain" />
         </div>
       </div>
 

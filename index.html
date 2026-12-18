@@ -3,20 +3,32 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#0D0102" />
+    <meta id="meta-theme-color" name="theme-color" content="#0D0102" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <link rel="manifest" href="/api/manifest" />
-    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-    <meta name="apple-mobile-web-app-title" content="الامتحان" />
-    <meta name="mobile-web-app-capable" content="yes" />
+    <script>
+      (function () {
+        try {
+          if (localStorage.getItem('exam_theme') === 'light') {
+            document.documentElement.setAttribute('data-theme', 'light');
+            var m = document.getElementById('meta-theme-color');
+            if (m) m.setAttribute('content', '#A6F0E4');
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <link rel="icon" type="image/png" href="/logo-icon.png" />
+    <link rel="apple-touch-icon" href="/logo-icon.png" />
     <title>EXAM COMMUNITY — الامتحان</title>
     <style>
       body {
         font-family: 'Cairo', 'Inter', sans-serif;
         background-color: #0D0102;
         color: #FFFFFF;
+      }
+      html[data-theme="light"] body {
+        background-color: #A6F0E4;
+        color: #072B25;
       }
       #boot-fallback {
         min-height: 100vh;
@@ -48,6 +60,7 @@
         cursor: pointer;
       }
     </style>
+    <link rel="stylesheet" href="/index.css">
   </head>
   <body>
     <div id="root"></div>

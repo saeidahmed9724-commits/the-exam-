@@ -354,15 +354,15 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
                   disabled={!unlocked}
                   onClick={() => unlocked && onSelect(item.grade)}
                   maxTilt={unlocked ? 8 : 0}
-                  className={`touch-press rounded-2xl lg:rounded-3xl p-5 sm:p-6 lg:p-7 xl:p-8 flex sm:flex-col items-center sm:items-center justify-between sm:justify-between gap-3 lg:gap-5 sm:min-h-[190px] lg:min-h-[230px] text-right sm:text-center transition-all ${
+                  className={`grade-card-tile touch-press rounded-2xl lg:rounded-3xl p-5 sm:p-6 lg:p-7 xl:p-8 flex sm:flex-col items-center sm:items-center justify-between sm:justify-between gap-3 lg:gap-5 sm:min-h-[190px] lg:min-h-[230px] text-right sm:text-center transition-all ${
                     unlocked
-                      ? 'glass-card holo-border glass-card-hover shine-sweep shine-auto cursor-pointer'
-                      : 'bg-[#2A0306]/35 border border-[#FF4B4B]/15 opacity-55 cursor-not-allowed'
+                      ? 'grade-card-unlocked glass-card holo-border glass-card-hover shine-sweep shine-auto cursor-pointer'
+                      : 'grade-card-locked bg-[#2A0306]/35 border border-[#FF4B4B]/15 opacity-55 cursor-not-allowed'
                   }`}
                 >
                   <div className="flex flex-col sm:items-center gap-1 lg:gap-2">
                     <span
-                      className={`inline-flex items-center gap-1.5 self-start sm:self-center px-2.5 lg:px-3.5 py-0.5 lg:py-1 rounded-full text-[10px] lg:text-xs font-black border mb-1 ${
+                      className={`grade-card-status inline-flex items-center gap-1.5 self-start sm:self-center px-2.5 lg:px-3.5 py-0.5 lg:py-1 rounded-full text-[10px] lg:text-xs font-black border mb-1 ${
                         unlocked
                           ? 'bg-[#D90D0D]/30 border-[#FF4B4B]/60 text-white'
                           : 'bg-[#2A0306] border-[#FF4B4B]/20 text-[#E8D6D6]/70'
@@ -380,14 +380,14 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
                       )}
                       <span>{unlocked ? 'متاح الآن' : 'مغلق حالياً'}</span>
                     </span>
-                    <h3 className="text-lg sm:text-xl lg:text-2xl xl:text-[26px] font-black text-white leading-tight">{item.title}</h3>
-                    <p className="text-xs lg:text-sm text-[#E8D6D6]/85 font-medium leading-relaxed">{item.subtitle}</p>
+                    <h3 className="grade-card-title text-lg sm:text-xl lg:text-2xl xl:text-[26px] font-black text-white leading-tight">{item.title}</h3>
+                    <p className="grade-card-sub text-xs lg:text-sm text-[#E8D6D6]/85 font-medium leading-relaxed">{item.subtitle}</p>
                   </div>
 
                   {unlocked && (
                     <div className="flex items-center justify-center gap-2 shrink-0">
-                      <span className="hidden lg:inline text-xs font-black text-[#F4F0F0]/85">دخول الآن</span>
-                      <span className="w-9 h-9 lg:w-11 lg:h-11 rounded-2xl bg-[#F4F0F0] text-[#8A0A0A] font-black flex items-center justify-center shrink-0 shadow-[0_0_16px_rgba(255,75,75,0.45)]">
+                      <span className="grade-card-cta-label hidden lg:inline text-xs font-black text-[#F4F0F0]/85">دخول الآن</span>
+                      <span className="grade-card-arrow w-9 h-9 lg:w-11 lg:h-11 rounded-2xl bg-[#F4F0F0] text-[#8A0A0A] font-black flex items-center justify-center shrink-0 shadow-[0_0_16px_rgba(255,75,75,0.45)]">
                         ←
                       </span>
                     </div>

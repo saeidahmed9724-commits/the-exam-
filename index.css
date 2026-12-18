@@ -439,103 +439,6 @@ input[type="range"].cyber-range::-webkit-slider-thumb:hover {
   scrollbar-width: none;
 }
 
-/* ==========================================================================
-   MOTION LAYER
-   ========================================================================== */
-
-/* Screen-to-screen entrance (App.tsx keys this wrapper by step) */
-@keyframes stageIn {
-  0%   { opacity: 0; transform: translateY(14px) scale(0.985); filter: blur(6px); }
-  100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
-}
-.step-stage {
-  animation: stageIn 0.46s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-/* Cursor spotlight inside glass cards (element injected by utils/motion.ts) */
-.fx-spot {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  border-radius: inherit;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.3s ease;
-  background: radial-gradient(
-    240px circle at var(--mx, 50%) var(--my, 50%),
-    rgba(255, 75, 75, 0.22),
-    rgba(217, 13, 13, 0.08) 45%,
-    transparent 70%
-  );
-}
-.glass-card:hover > .fx-spot,
-.light-feature-tile:hover > .fx-spot {
-  opacity: 1;
-}
-.light-feature-tile > .fx-spot {
-  background: radial-gradient(
-    240px circle at var(--mx, 50%) var(--my, 50%),
-    rgba(217, 13, 13, 0.14),
-    transparent 70%
-  );
-}
-
-/* Press ripple on primary buttons */
-.main-cta-btn,
-.neon-glow-btn-primary {
-  position: relative;
-  overflow: hidden;
-}
-@keyframes rippleOut {
-  0%   { transform: scale(0); opacity: 0.55; }
-  100% { transform: scale(1); opacity: 0; }
-}
-.fx-ripple {
-  position: absolute;
-  border-radius: 50%;
-  pointer-events: none;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.55) 0%, rgba(255, 75, 75, 0.35) 45%, transparent 70%);
-  animation: rippleOut 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-.neon-glow-btn-primary .fx-ripple {
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.4) 0%, rgba(255, 255, 255, 0.12) 50%, transparent 70%);
-}
-
-/* Exam: progress bar keeps a slow highlight moving, last 25% of the timer ticks */
-@keyframes progressSheen {
-  0%   { transform: translateX(-120%) skewX(-20deg); }
-  100% { transform: translateX(320%) skewX(-20deg); }
-}
-.progress-fill::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 35%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
-  animation: progressSheen 2.6s ease-in-out infinite;
-}
-@keyframes timerTick {
-  0%   { transform: scale(1.35); }
-  100% { transform: scale(1); }
-}
-.timer-tick {
-  display: inline-block;
-  animation: timerTick 0.45s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-/* Keyboard focus is always visible */
-button:focus-visible,
-a:focus-visible,
-[role="button"]:focus-visible,
-input:focus-visible,
-select:focus-visible,
-textarea:focus-visible {
-  outline: 2px solid #FF4B4B;
-  outline-offset: 3px;
-}
-
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
@@ -543,3 +446,422 @@ textarea:focus-visible {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ==========================================================================
+   MINT & EMERALD LIGHT THEME (html[data-theme="light"])
+   Inspired by Mint Aqua (#A6F0E4) + Rich Emerald (#169C88) + Pure White Pills
+   ========================================================================== */
+
+html[data-theme="light"] {
+  color-scheme: light;
+  --bg-root: #A6F0E4;
+  --red-deep: #0E6E5F;
+  --red-mid: #169C88;
+  --red-primary: #149682;
+  --red-glow: #24BFA3;
+  --text-primary: #072B25;
+  --text-secondary: #155248;
+  --tile-light: #FFFFFF;
+  --ink-red: #0D6E5F;
+}
+
+html[data-theme="light"] body {
+  background-color: #A6F0E4;
+  color: #072B25;
+}
+
+/* Custom Mint Scrollbar */
+html[data-theme="light"] ::-webkit-scrollbar-track,
+html[data-theme="light"] .custom-scrollbar::-webkit-scrollbar-track {
+  background: #A6F0E4;
+}
+html[data-theme="light"] ::-webkit-scrollbar-thumb,
+html[data-theme="light"] .custom-scrollbar::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #169C88, #0D6E5F);
+}
+html[data-theme="light"] ::-webkit-scrollbar-thumb:hover,
+html[data-theme="light"] .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #0F7767;
+}
+
+/* Global Typography on Light Mint / White Cards */
+html[data-theme="light"] .text-white {
+  color: #072B25;
+}
+html[data-theme="light"] [class*="text-[#E8D6D6]"],
+html[data-theme="light"] [class*="text-[#F4E6E6]"],
+html[data-theme="light"] [class*="text-[#D9C2C2]"],
+html[data-theme="light"] [class*="text-[#C9B0B0]"] {
+  color: #16564B !important;
+}
+html[data-theme="light"] [class*="text-[#FF4B4B]"],
+html[data-theme="light"] [class*="text-[#FFD6D6]"],
+html[data-theme="light"] [class*="text-[#8A0A0A]"],
+html[data-theme="light"] [class*="text-[#6E0508]"] {
+  color: #0D7A69 !important;
+}
+html[data-theme="light"] *:focus-visible {
+  --tw-ring-color: rgba(20, 150, 130, 0.72) !important;
+  outline-color: #149682 !important;
+}
+html[data-theme="light"] .text-emerald-300,
+html[data-theme="light"] .text-emerald-400 {
+  color: #047857 !important;
+}
+html[data-theme="light"] .text-red-300,
+html[data-theme="light"] .text-red-400 {
+  color: #b91c1c !important;
+}
+html[data-theme="light"] .text-amber-300,
+html[data-theme="light"] .text-amber-400 {
+  color: #b45309 !important;
+}
+
+/* Top Sticky Navigation Header & Announcement Bar (exclude nested modal planner headers) */
+html[data-theme="light"] header:not(.calendar-planner-header) {
+  background-color: rgba(214, 253, 246, 0.8) !important;
+  border-bottom-color: rgba(7, 43, 37, 0.14) !important;
+  box-shadow: 0 8px 28px rgba(10, 92, 78, 0.08);
+}
+html[data-theme="light"] header.calendar-planner-header {
+  background: linear-gradient(180deg, #169C88 0%, #0E6E5F 100%) !important;
+  border-bottom-color: rgba(7, 56, 48, 0.28) !important;
+  color: #FFFFFF !important;
+}
+html[data-theme="light"] header.calendar-planner-header .text-white,
+html[data-theme="light"] header.calendar-planner-header [class*="text-[#F5E6E6]"] {
+  color: #FFFFFF !important;
+}
+html[data-theme="light"] header.calendar-planner-header [class*="bg-[#2A0306]"] {
+  background: rgba(255, 255, 255, 0.2) !important;
+  color: #FFFFFF !important;
+  border-color: rgba(255, 255, 255, 0.35) !important;
+}
+html[data-theme="light"] header.calendar-planner-header [class*="bg-[#FBF7F1]"] {
+  background: #FFFFFF !important;
+  color: #0D6E5F !important;
+}
+html[data-theme="light"] #sticky-whatsapp-bar {
+  background: rgba(232, 254, 250, 0.92) !important;
+  color: #072B25 !important;
+  border-bottom-color: rgba(7, 43, 37, 0.12) !important;
+}
+
+/* Modal Backdrop Overlay vs Non-Fixed Inner Dark Inputs/Cards */
+html[data-theme="light"] div.fixed[class*="bg-[#0D0102"] {
+  background-color: rgba(7, 43, 37, 0.52) !important;
+  backdrop-filter: blur(10px);
+}
+html[data-theme="light"] [class*="bg-[#0D0102]"]:not(.fixed),
+html[data-theme="light"] [class*="bg-[#140305]"]:not(#sticky-whatsapp-bar),
+html[data-theme="light"] [class*="bg-[#150305]"],
+html[data-theme="light"] [class*="bg-[#160305]"],
+html[data-theme="light"] [class*="bg-[#170406]"],
+html[data-theme="light"] [class*="bg-[#190507]"],
+html[data-theme="light"] [class*="bg-[#220508]"],
+html[data-theme="light"] [class*="bg-[#260609]"],
+html[data-theme="light"] [class*="bg-[#270609]"],
+html[data-theme="light"] [class*="bg-[#2A0306]"],
+html[data-theme="light"] [class*="bg-[#2A060A]"],
+html[data-theme="light"] [class*="bg-[#2A070B]"] {
+  background: rgba(255, 255, 255, 0.9) !important;
+  color: #072B25 !important;
+  border-color: rgba(15, 118, 102, 0.22) !important;
+  box-shadow: 0 10px 28px rgba(10, 92, 78, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.85) !important;
+}
+
+/* Subtle Ghost Pills on Light Mint Background */
+html[data-theme="light"] [class*="bg-white/["],
+html[data-theme="light"] .bg-white\/5,
+html[data-theme="light"] .bg-white\/10 {
+  background-color: rgba(255, 255, 255, 0.72) !important;
+  border-color: rgba(7, 43, 37, 0.16) !important;
+  color: #072B25 !important;
+}
+html[data-theme="light"] [class*="border-white/"] {
+  border-color: rgba(7, 43, 37, 0.18) !important;
+}
+html[data-theme="light"] [class*="border-[#FF4B4B]"],
+html[data-theme="light"] [class*="border-[#D90D0D]"] {
+  border-color: rgba(20, 150, 130, 0.38) !important;
+}
+
+/* Design System Showcase Panel: Vibrant Emerald Teal Card on Mint Background */
+html[data-theme="light"] .red-glass-panel {
+  background: linear-gradient(155deg, rgba(20, 154, 133, 0.96) 0%, rgba(16, 126, 109, 0.97) 58%, rgba(36, 189, 162, 0.92) 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.55) !important;
+  box-shadow:
+    0 24px 56px rgba(10, 88, 76, 0.25),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45) !important;
+  color: #FFFFFF !important;
+}
+html[data-theme="light"] .red-glass-panel .text-white {
+  color: #FFFFFF !important;
+}
+html[data-theme="light"] .red-glass-panel [class*="text-[#E8D6D6]"],
+html[data-theme="light"] .red-glass-panel [class*="text-[#F4E6E6]"],
+html[data-theme="light"] .red-glass-panel [class*="text-[#D9C2C2]"] {
+  color: #DCFFF8 !important;
+}
+html[data-theme="light"] .red-glass-panel [class*="border-white/"] {
+  border-color: rgba(255, 255, 255, 0.3) !important;
+}
+html[data-theme="light"] .red-glass-panel [class*="bg-white/["],
+html[data-theme="light"] .red-glass-panel .bg-white\/5,
+html[data-theme="light"] .red-glass-panel .bg-white\/10 {
+  background-color: rgba(255, 255, 255, 0.2) !important;
+  border-color: rgba(255, 255, 255, 0.35) !important;
+  color: #FFFFFF !important;
+}
+/* Buttons & pills inside .red-glass-panel that had dark maroon fill turn crisp White + Dark Ink */
+html[data-theme="light"] .red-glass-panel button[class*="bg-[#2A0306]"],
+html[data-theme="light"] .red-glass-panel a[class*="bg-[#2A0306]"],
+html[data-theme="light"] .red-glass-panel span[class*="bg-[#2A0306]"] {
+  background: #FFFFFF !important;
+  color: #072B25 !important;
+  border-color: rgba(255, 255, 255, 0.9) !important;
+}
+html[data-theme="light"] .red-glass-panel button[class*="bg-[#2A0306]"] .text-white,
+html[data-theme="light"] .red-glass-panel button[class*="bg-[#2A0306]"] span {
+  color: #072B25 !important;
+}
+
+/* Modal / Inner Sheets (.glass-panel): Crisp Elevated White for clean reading */
+html[data-theme="light"] .glass-panel {
+  background: rgba(255, 255, 255, 0.94) !important;
+  border: 1px solid rgba(15, 118, 102, 0.22) !important;
+  box-shadow:
+    0 22px 54px rgba(10, 88, 76, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+  color: #072B25 !important;
+}
+
+/* Standalone Glass Cards (SubjectSelection on Mint Background): Emerald Showcase Cards */
+html[data-theme="light"] .glass-card {
+  background: linear-gradient(155deg, rgba(20, 154, 133, 0.96) 0%, rgba(14, 114, 98, 0.97) 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.55) !important;
+  box-shadow:
+    0 18px 42px rgba(10, 88, 76, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45) !important;
+  color: #FFFFFF !important;
+}
+html[data-theme="light"] .glass-card:hover {
+  border-color: #FFFFFF !important;
+  box-shadow:
+    0 24px 52px rgba(10, 88, 76, 0.3),
+    0 0 24px rgba(255, 255, 255, 0.45) !important;
+}
+html[data-theme="light"] .glass-card .text-white {
+  color: #FFFFFF !important;
+}
+html[data-theme="light"] .glass-card [class*="text-[#E8D6D6]"],
+html[data-theme="light"] .glass-card [class*="text-[#D9C2C2]"] {
+  color: #D7FFF7 !important;
+}
+html[data-theme="light"] .glass-card [class*="bg-[#2A0306]"],
+html[data-theme="light"] .glass-card [class*="bg-white/["] {
+  background: rgba(255, 255, 255, 0.2) !important;
+  border-color: rgba(255, 255, 255, 0.38) !important;
+  color: #FFFFFF !important;
+}
+html[data-theme="light"] .glass-card [class*="text-[#FF4B4B]"] {
+  color: #FFFFFF !important;
+}
+html[data-theme="light"] .glass-card [class*="bg-[#F4F0F0]"] {
+  background-color: #FFFFFF !important;
+  color: #0D6E5F !important;
+  box-shadow: 0 8px 20px rgba(7, 56, 48, 0.22) !important;
+}
+
+/* Grade Cards nested inside Emerald .red-glass-panel: Pure Crisp White Tiles */
+html[data-theme="light"] .red-glass-panel .grade-card-tile.grade-card-unlocked {
+  background: rgba(255, 255, 255, 0.95) !important;
+  border: 1px solid rgba(255, 255, 255, 1) !important;
+  box-shadow: 0 18px 40px rgba(7, 56, 48, 0.22) !important;
+  color: #072B25 !important;
+}
+html[data-theme="light"] .red-glass-panel .grade-card-tile.grade-card-locked {
+  background: rgba(255, 255, 255, 0.46) !important;
+  border: 1px solid rgba(255, 255, 255, 0.42) !important;
+  color: #072B25 !important;
+}
+html[data-theme="light"] .red-glass-panel .grade-card-tile .grade-card-title {
+  color: #072B25 !important;
+}
+html[data-theme="light"] .red-glass-panel .grade-card-tile .grade-card-sub,
+html[data-theme="light"] .red-glass-panel .grade-card-tile .grade-card-cta-label {
+  color: #16564B !important;
+}
+html[data-theme="light"] .red-glass-panel .grade-card-tile.grade-card-unlocked .grade-card-status {
+  background: #E0FAF5 !important;
+  border-color: rgba(20, 150, 130, 0.35) !important;
+  color: #0D7A69 !important;
+}
+html[data-theme="light"] .red-glass-panel .grade-card-tile.grade-card-locked .grade-card-status {
+  background: rgba(255, 255, 255, 0.65) !important;
+  border-color: rgba(7, 43, 37, 0.16) !important;
+  color: #185B50 !important;
+}
+html[data-theme="light"] .red-glass-panel .grade-card-tile .grade-card-arrow {
+  background: #149682 !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 8px 20px rgba(20, 150, 130, 0.35) !important;
+}
+
+/* Inverted Semi-Circle ArcQuickLauncher Light Mode */
+html[data-theme="light"] .arc-card-idle {
+  background: rgba(255, 255, 255, 0.86) !important;
+  border-color: rgba(15, 118, 102, 0.2) !important;
+  box-shadow: 0 12px 28px rgba(10, 92, 78, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+  color: #072B25 !important;
+}
+html[data-theme="light"] .arc-card-idle:hover {
+  background: #FFFFFF !important;
+  border-color: rgba(20, 150, 130, 0.5) !important;
+}
+html[data-theme="light"] .arc-card-idle .arc-card-icon {
+  background: #D4FBF2 !important;
+  color: #0A7867 !important;
+  border-color: rgba(14, 143, 123, 0.32) !important;
+}
+html[data-theme="light"] .arc-card-idle:hover .arc-card-icon {
+  background: #149682 !important;
+  color: #FFFFFF !important;
+}
+html[data-theme="light"] .arc-card-idle .arc-card-title {
+  color: #072B25 !important;
+}
+html[data-theme="light"] .arc-card-idle .arc-card-sublabel,
+html[data-theme="light"] .arc-card-idle .arc-card-arrow {
+  color: #1A5C51 !important;
+}
+html[data-theme="light"] .arc-card-idle .arc-card-badge {
+  background: #E2FBF6 !important;
+  color: #0D6E5F !important;
+  border-color: rgba(20, 150, 130, 0.22) !important;
+}
+
+/* Active Centered Arc Card: Vibrant Emerald Showcase */
+html[data-theme="light"] .arc-card-active {
+  background: linear-gradient(155deg, #169C88 0%, #24BFA3 55%, #0F7767 100%) !important;
+  border-color: rgba(255, 255, 255, 0.85) !important;
+  box-shadow: 0 22px 46px rgba(10, 92, 78, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.5) !important;
+  color: #FFFFFF !important;
+}
+html[data-theme="light"] .arc-card-active .arc-card-icon {
+  background: #FFFFFF !important;
+  color: #0D7364 !important;
+  box-shadow: 0 8px 18px rgba(7, 56, 48, 0.2) !important;
+}
+html[data-theme="light"] .arc-card-active .arc-card-title,
+html[data-theme="light"] .arc-card-active .arc-card-arrow {
+  color: #FFFFFF !important;
+}
+html[data-theme="light"] .arc-card-active .arc-card-sublabel {
+  color: #DCFFF8 !important;
+}
+html[data-theme="light"] .arc-card-active .arc-card-badge {
+  background: rgba(255, 255, 255, 0.22) !important;
+  color: #FFFFFF !important;
+  border: 1px solid rgba(255, 255, 255, 0.45) !important;
+}
+
+/* Main Off-White CTA Button: Pure White + Deep Pine Text */
+html[data-theme="light"] .main-cta-btn {
+  background: #FFFFFF !important;
+  color: #0B352E !important;
+  border: 1px solid rgba(255, 255, 255, 0.95) !important;
+  box-shadow:
+    0 12px 32px rgba(7, 56, 48, 0.26),
+    0 0 22px rgba(124, 235, 135, 0.32) !important;
+}
+html[data-theme="light"] .main-cta-btn:hover:not(:disabled) {
+  background: #F4FFFC !important;
+  box-shadow:
+    0 16px 38px rgba(7, 56, 48, 0.32),
+    0 0 28px rgba(124, 235, 135, 0.45) !important;
+}
+
+/* Primary Solid Emerald Buttons & Crimson Accent Surfaces */
+html[data-theme="light"] .neon-glow-btn-primary,
+html[data-theme="light"] [class*="bg-[#D90D0D]"]:not([class*="/"]),
+html[data-theme="light"] [class*="bg-[#8A0A0A]"]:not([class*="/"]) {
+  background: linear-gradient(135deg, #169C88 0%, #0E6E5F 100%) !important;
+  color: #FFFFFF !important;
+  border-color: rgba(255, 255, 255, 0.45) !important;
+  box-shadow: 0 10px 24px rgba(13, 110, 95, 0.28) !important;
+}
+html[data-theme="light"] [class*="bg-[#D90D0D]/"],
+html[data-theme="light"] [class*="bg-[#8A0A0A]/"] {
+  background-color: rgba(20, 150, 130, 0.14) !important;
+  color: #0C6B5C !important;
+  border-color: rgba(20, 150, 130, 0.32) !important;
+}
+html[data-theme="light"] .neon-glow-btn-primary .text-white,
+html[data-theme="light"] [class*="bg-[#D90D0D]"]:not([class*="/"]) .text-white,
+html[data-theme="light"] [class*="bg-[#8A0A0A]"]:not([class*="/"]) .text-white,
+html[data-theme="light"] [class*="bg-[#8A0A0A]"]:not([class*="/"]) [class*="text-[#FBF7F1]"],
+html[data-theme="light"] [class*="bg-[#8A0A0A]"]:not([class*="/"]) span {
+  color: #FFFFFF !important;
+}
+html[data-theme="light"] [class*="bg-emerald"] .text-white,
+html[data-theme="light"] [class*="bg-green"] .text-white,
+html[data-theme="light"] [class*="bg-amber"] .text-white,
+html[data-theme="light"] [class*="bg-red"] .text-white {
+  color: #FFFFFF !important;
+}
+
+/* Underlines, Borders, Holo Frame, Range Sliders, & 3D Glossy Objects */
+html[data-theme="light"] .red-glow-underline::after {
+  background: linear-gradient(90deg, #0E7D6C, #7AE885, #0E7D6C);
+  box-shadow: 0 0 12px rgba(122, 232, 133, 0.75);
+}
+html[data-theme="light"] .holo-border::before {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.78), rgba(20, 150, 130, 0.25), rgba(255, 255, 255, 0.65));
+}
+html[data-theme="light"] input[type="range"].cyber-range {
+  background: #D9F7F1;
+  border-color: rgba(15, 118, 102, 0.3);
+}
+html[data-theme="light"] input[type="range"].cyber-range::-webkit-slider-thumb {
+  background: linear-gradient(135deg, #24BFA3, #0F7767);
+  border-color: #FFFFFF;
+  box-shadow: 0 4px 14px rgba(13, 110, 95, 0.45);
+}
+html[data-theme="light"] .glossy-3d-obj {
+  filter: hue-rotate(155deg) saturate(0.95) brightness(1.08) drop-shadow(0 18px 28px rgba(10, 92, 78, 0.35)) !important;
+}
+html[data-theme="light"] .glossy-3d-obj-blurred {
+  filter: blur(2px) hue-rotate(155deg) saturate(0.95) brightness(1.08) drop-shadow(0 18px 28px rgba(10, 92, 78, 0.35)) !important;
+}
+html[data-theme="light"] [class*="bg-[#FF4B4B]"],
+html[data-theme="light"] .arc-dot-active {
+  background-color: #149682 !important;
+}
+html[data-theme="light"] [class*="ring-[#FF4B4B]"] {
+  --tw-ring-color: rgba(20, 150, 130, 0.6) !important;
+}
+/* Calendar Paper Mint-Emerald Accents */
+html[data-theme="light"] .calendar-planner-agenda {
+  border-right-color: #149682 !important;
+  background-image: repeating-linear-gradient(to bottom, transparent, transparent 31px, rgba(20, 150, 130, 0.07) 32px) !important;
+}
+html[data-theme="light"] [class*="bg-[#FDF1EF]"],
+html[data-theme="light"] [class*="bg-[#FDF0EE]"] {
+  background-color: #E7FBF6 !important;
+  color: #0A6E5F !important;
+}
+html[data-theme="light"] [class*="border-[#E3ADA8]"] {
+  border-color: #8FE0D2 !important;
+}
+html[data-theme="light"] .arc-guide-svg {
+  color: #0E7D6C !important;
+  opacity: 0.35;
+}
+html[data-theme="light"] .arc-dot-idle {
+  background-color: rgba(7, 43, 37, 0.25) !important;
+}
+html[data-theme="light"] .arc-dot-idle:hover {
+  background-color: rgba(7, 43, 37, 0.48) !important;
+}
+

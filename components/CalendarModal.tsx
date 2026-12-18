@@ -266,8 +266,8 @@ const CalendarModal: React.FC<CalendarModalProps> = ({
 
         {/* Primary Archival Ivory Sheet */}
         <div className="relative w-full bg-[#FBF7F1] text-[#1C0809] rounded-t-[26px] sm:rounded-[22px] border border-[#DED2C4] shadow-[0_32px_80px_rgba(0,0,0,0.78)] max-h-[92dvh] flex flex-col overflow-hidden text-right">
-          {/* Crimson Tear-Off Planner Spine + Brushed Steel Binder Rings */}
-          <header className="relative bg-gradient-to-b from-[#960A0A] to-[#6E0508] text-[#FBF7F1] px-4 sm:px-6 pt-3 pb-4 border-b-2 border-dashed border-[#470304]/50 shrink-0">
+          {/* Crimson / Emerald Tear-Off Planner Spine + Brushed Steel Binder Rings */}
+          <header className="calendar-planner-header relative bg-gradient-to-b from-[#960A0A] to-[#6E0508] text-[#FBF7F1] px-4 sm:px-6 pt-3 pb-4 border-b-2 border-dashed border-[#470304]/50 shrink-0">
             {/* Precision Binder Rings */}
             <div
               aria-hidden="true"
@@ -493,7 +493,7 @@ const CalendarModal: React.FC<CalendarModalProps> = ({
 
               {/* Left Page: Ruled Paper Agenda Sheet */}
               <section
-                className="lg:col-span-6 rounded-2xl border border-[#E0D4C6] border-r-4 border-r-[#8A0A0A] p-3.5 sm:p-4 space-y-3 shadow-[0_4px_16px_rgba(42,3,6,0.06)]"
+                className="calendar-planner-agenda lg:col-span-6 rounded-2xl border border-[#E0D4C6] border-r-4 border-r-[#8A0A0A] p-3.5 sm:p-4 space-y-3 shadow-[0_4px_16px_rgba(42,3,6,0.06)]"
                 style={{
                   backgroundColor: '#FFFDF9',
                   backgroundImage:

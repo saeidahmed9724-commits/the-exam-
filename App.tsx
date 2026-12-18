@@ -134,6 +134,31 @@ function seedFromDefaults(
 
 const App: React.FC = () => {
   // --- STATE ---
+  const [theme, setTheme] = useState<'dark' | 'light'>(() => {
+    try {
+      return localStorage.getItem('exam_theme') === 'light' ? 'light' : 'dark';
+    } catch {
+      return 'dark';
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('exam_theme', theme);
+    } catch {
+      // ignore storage quota errors
+    }
+    if (theme === 'light') {
+      document.documentElement.setAttribute('data-theme', 'light');
+    } else {
+      document.documentElement.removeAttribute('data-theme');
+    }
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', theme === 'light' ? '#A6F0E4' : '#0D0102');
+    }
+  }, [theme]);
+
   const [step, setStep] = useState<AppStep>(AppStep.GRADE_SELECTION);
   const [selectedGrade, setSelectedGrade] = useState<Grade | null>(null);
   const [selectedBranch, setSelectedBranch] = useState<Grade3Branch | null>(() => {
@@ -1218,9 +1243,15 @@ const App: React.FC = () => {
     step === AppStep.CHALLENGE;
 
   return (
-    <div className="min-h-screen font-sans flex flex-col transition-all duration-300 bg-[#0D0102] text-[#E8D6D6] relative">
-      {/* Cinematic Red-on-Black Backdrop (pauses during exams to save CPU & battery) */}
-      <AnimatedBackdrop paused={isExamActiveStep} />
+    <div
+      className={`min-h-screen font-sans flex flex-col transition-colors duration-300 relative ${
+        theme === 'light'
+          ? 'bg-[#A6F0E4] text-[#072B25]'
+          : 'bg-[#0D0102] text-[#E8D6D6]'
+      }`}
+    >
+      {/* Cinematic Red-on-Black OR Mint-Emerald Light Backdrop (pauses during exams) */}
+      <AnimatedBackdrop paused={isExamActiveStep} theme={theme} />
 
       {/* Subtle Top Announcement Strip for Official Channel */}
       {siteSettings.topBar.enabled && (
@@ -1524,6 +1555,39 @@ const App: React.FC = () => {
 
           {/* Left (RTL End): Minimal Utilities */}
           <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
+              className="touch-press h-9 px-2.5 sm:px-3 rounded-full flex items-center justify-center gap-1.5 border border-white/[0.12] bg-white/[0.05] text-[#E8D6D6]/85 hover:text-white hover:bg-white/[0.1] transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4B4B]"
+              title={theme === 'light' ? 'التبديل للثيم الداكن' : 'التبديل للثيم الفاتح (Mint)'}
+              aria-label={theme === 'light' ? 'تبديل للثيم الداكن' : 'تبديل للثيم الفاتح'}
+              aria-pressed={theme === 'light'}
+            >
+              {theme === 'light' ? (
+                <>
+                  <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+                  </svg>
+                  <span className="hidden lg:inline text-xs font-bold">داكن</span>
+                </>
+              ) : (
+                <>
+                  <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="4" />
+                    <path d="M12 2v2" />
+                    <path d="M12 20v2" />
+                    <path d="m4.93 4.93 1.41 1.41" />
+                    <path d="m17.66 17.66 1.41 1.41" />
+                    <path d="M2 12h2" />
+                    <path d="M20 12h2" />
+                    <path d="m6.34 17.66-1.41 1.41" />
+                    <path d="m19.07 4.93-1.41 1.41" />
+                  </svg>
+                  <span className="hidden lg:inline text-xs font-bold">فاتح</span>
+                </>
+              )}
+            </button>
+
             <a
               href={siteSettings.header.whatsappUrl}
               target="_blank"

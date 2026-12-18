@@ -12,16 +12,20 @@ interface Particle {
   pulseSpeed: number;
 }
 
-const PALETTE = ['#FF4B4B', '#D90D0D', '#F4F0F0', '#8A0A0A'];
+const DARK_PALETTE = ['#FF4B4B', '#D90D0D', '#F4F0F0', '#8A0A0A'];
+const LIGHT_PALETTE = ['#FFFFFF', '#139A85', '#0D6E5F', '#7BE78B'];
 
 interface AnimatedBackdropProps {
   paused?: boolean;
+  theme?: 'dark' | 'light';
 }
 
-const AnimatedBackdrop: React.FC<AnimatedBackdropProps> = ({ paused = false }) => {
+const AnimatedBackdrop: React.FC<AnimatedBackdropProps> = ({ paused = false, theme = 'dark' }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const pausedRef = useRef(paused);
   pausedRef.current = paused;
+  const themeRef = useRef(theme);
+  themeRef.current = theme;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -44,11 +48,12 @@ const AnimatedBackdrop: React.FC<AnimatedBackdropProps> = ({ paused = false }) =
       vx: (Math.random() - 0.5) * 0.4,
       vy: (Math.random() - 0.5) * 0.4,
       size: Math.random() * 2 + 1,
-      color: PALETTE[Math.floor(Math.random() * PALETTE.length)],
+      color: DARK_PALETTE[Math.floor(Math.random() * DARK_PALETTE.length)],
       alpha: Math.random() * 0.5 + 0.2,
       pulsePhase: Math.random() * Math.PI * 2,
       pulseSpeed: Math.random() * 0.025 + 0.01,
     }));
+    const paletteIndices = particles.map((_, i) => i % DARK_PALETTE.length);
 
     const onResize = () => {
       width = canvas.width = window.innerWidth;
@@ -97,18 +102,21 @@ const AnimatedBackdrop: React.FC<AnimatedBackdropProps> = ({ paused = false }) =
       lastFrameTime = now;
 
       ctx.clearRect(0, 0, width, height);
+      const isLight = themeRef.current === 'light';
+      const activePalette = isLight ? LIGHT_PALETTE : DARK_PALETTE;
 
       if (pointer.active && !isMobileViewport) {
         const grad = ctx.createRadialGradient(pointer.x, pointer.y, 0, pointer.x, pointer.y, 200);
-        grad.addColorStop(0, 'rgba(255, 75, 75, 0.14)');
-        grad.addColorStop(0.5, 'rgba(217, 13, 13, 0.05)');
-        grad.addColorStop(1, 'rgba(13, 1, 2, 0)');
+        grad.addColorStop(0, isLight ? 'rgba(20, 155, 133, 0.16)' : 'rgba(255, 75, 75, 0.14)');
+        grad.addColorStop(0.5, isLight ? 'rgba(255, 255, 255, 0.18)' : 'rgba(217, 13, 13, 0.05)');
+        grad.addColorStop(1, isLight ? 'rgba(166, 240, 228, 0)' : 'rgba(13, 1, 2, 0)');
         ctx.fillStyle = grad;
         ctx.fillRect(pointer.x - 200, pointer.y - 200, 400, 400);
       }
 
       for (let i = 0; i < particles.length; i++) {
         const p = particles[i];
+        p.color = activePalette[paletteIndices[i]];
         if (!prefersReducedMotion) {
           p.x += p.vx;
           p.y += p.vy;
@@ -136,10 +144,10 @@ const AnimatedBackdrop: React.FC<AnimatedBackdropProps> = ({ paused = false }) =
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
         ctx.fillStyle = p.color;
-        ctx.globalAlpha = glowAlpha;
+        ctx.globalAlpha = isLight ? glowAlpha * 0.72 : glowAlpha;
         if (!isMobileViewport) {
           ctx.shadowBlur = 8;
-          ctx.shadowColor = '#FF4B4B';
+          ctx.shadowColor = isLight ? '#149B85' : '#FF4B4B';
         }
         ctx.fill();
         if (!isMobileViewport) {
@@ -155,8 +163,8 @@ const AnimatedBackdrop: React.FC<AnimatedBackdropProps> = ({ paused = false }) =
             ctx.beginPath();
             ctx.moveTo(p.x, p.y);
             ctx.lineTo(p2.x, p2.y);
-            ctx.strokeStyle = '#D90D0D';
-            ctx.globalAlpha = (1 - Math.sqrt(distSq) / 125) * 0.16;
+            ctx.strokeStyle = isLight ? '#118271' : '#D90D0D';
+            ctx.globalAlpha = (1 - Math.sqrt(distSq) / 125) * (isLight ? 0.13 : 0.16);
             ctx.lineWidth = 0.8;
             ctx.stroke();
           }
@@ -190,47 +198,79 @@ const AnimatedBackdrop: React.FC<AnimatedBackdropProps> = ({ paused = false }) =
     };
   }, []);
 
+  const isLight = theme === 'light';
+
   return (
-    <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden bg-[#0D0102]" aria-hidden="true">
-      {/* Large soft radial red glow from top-right corner */}
+    <div
+      className="fixed inset-0 pointer-events-none z-0 overflow-hidden transition-colors duration-300"
+      style={{
+        background: isLight
+          ? 'linear-gradient(155deg, #BDF8EE 0%, #A4EEE2 48%, #8CE3D5 100%)'
+          : '#0D0102',
+      }}
+      aria-hidden="true"
+    >
+      {/* Large soft radial corner glow */}
       <div
-        className="absolute -top-44 -right-36 w-[520px] h-[520px] sm:w-[700px] sm:h-[700px] rounded-full blur-[120px] opacity-40"
-        style={{ background: 'radial-gradient(circle, #D90D0D 0%, #6E0508 42%, transparent 72%)' }}
+        className="absolute -top-44 -right-36 w-[520px] h-[520px] sm:w-[700px] sm:h-[700px] rounded-full blur-[120px]"
+        style={{
+          opacity: isLight ? 0.55 : 0.4,
+          background: isLight
+            ? 'radial-gradient(circle, rgba(255,255,255,0.85) 0%, rgba(44, 212, 184, 0.28) 45%, transparent 72%)'
+            : 'radial-gradient(circle, #D90D0D 0%, #6E0508 42%, transparent 72%)',
+        }}
       />
 
-      {/* Alternating soft radial red glow bottom-left */}
+      {/* Alternating soft radial glow bottom-left */}
       <div
-        className="absolute -bottom-52 -left-40 w-[480px] h-[480px] sm:w-[680px] sm:h-[680px] rounded-full blur-[130px] opacity-30"
-        style={{ background: 'radial-gradient(circle, #FF4B4B 0%, #2A0306 50%, transparent 75%)' }}
+        className="absolute -bottom-52 -left-40 w-[480px] h-[480px] sm:w-[680px] sm:h-[680px] rounded-full blur-[130px]"
+        style={{
+          opacity: isLight ? 0.45 : 0.3,
+          background: isLight
+            ? 'radial-gradient(circle, rgba(20, 155, 133, 0.35) 0%, rgba(139, 232, 130, 0.2) 50%, transparent 75%)'
+            : 'radial-gradient(circle, #FF4B4B 0%, #2A0306 50%, transparent 75%)',
+        }}
       />
 
-      {/* Huge blurred red rings partly cut off by the screen edges */}
+      {/* Huge blurred edge rings */}
       <div
         className="absolute -top-36 -left-44 w-[380px] h-[380px] sm:w-[560px] sm:h-[560px] rounded-full blur-[18px] animate-float-slow"
-        style={{ border: '36px solid rgba(217, 13, 13, 0.22)' }}
+        style={{
+          border: isLight
+            ? '36px solid rgba(255, 255, 255, 0.45)'
+            : '36px solid rgba(217, 13, 13, 0.22)',
+        }}
       />
       <div
         className="absolute top-[38%] -right-52 w-[400px] h-[400px] sm:w-[600px] sm:h-[600px] rounded-full blur-[22px] animate-float-reverse"
-        style={{ border: '40px solid rgba(255, 75, 75, 0.16)' }}
+        style={{
+          border: isLight
+            ? '40px solid rgba(20, 155, 133, 0.14)'
+            : '40px solid rgba(255, 75, 75, 0.16)',
+        }}
       />
       <div
         className="hidden sm:block absolute -bottom-56 left-1/4 w-[500px] h-[500px] rounded-full blur-[20px]"
-        style={{ border: '32px solid rgba(110, 5, 8, 0.45)' }}
+        style={{
+          border: isLight
+            ? '32px solid rgba(255, 255, 255, 0.35)'
+            : '32px solid rgba(110, 5, 8, 0.45)',
+        }}
       />
 
-      {/* Thin looping red line near the top */}
+      {/* Thin looping line near the top */}
       <svg
-        className="absolute top-12 left-0 w-full h-44 opacity-45"
+        className={`absolute top-12 left-0 w-full h-44 ${isLight ? 'opacity-50' : 'opacity-45'}`}
         viewBox="0 0 1440 200"
         fill="none"
         preserveAspectRatio="none"
       >
         <defs>
           <linearGradient id="topLoopGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="#D90D0D" stopOpacity="0" />
-            <stop offset="30%" stopColor="#FF4B4B" stopOpacity="0.85" />
-            <stop offset="65%" stopColor="#D90D0D" stopOpacity="0.9" />
-            <stop offset="100%" stopColor="#6E0508" stopOpacity="0" />
+            <stop offset="0%" stopColor={isLight ? '#159A85' : '#D90D0D'} stopOpacity="0" />
+            <stop offset="30%" stopColor={isLight ? '#FFFFFF' : '#FF4B4B'} stopOpacity="0.9" />
+            <stop offset="65%" stopColor={isLight ? '#149B85' : '#D90D0D'} stopOpacity="0.85" />
+            <stop offset="100%" stopColor={isLight ? '#0D6E5F' : '#6E0508'} stopOpacity="0" />
           </linearGradient>
         </defs>
         <path

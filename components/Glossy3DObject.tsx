@@ -17,7 +17,7 @@ const Glossy3DObject: React.FC<Glossy3DObjectProps> = ({
 
   return (
     <div
-      className={`pointer-events-none select-none ${blurred ? 'blur-[1.5px] opacity-80' : ''} ${className}`}
+      className={`glossy-3d-obj pointer-events-none select-none ${blurred ? 'glossy-3d-obj-blurred blur-[1.5px] opacity-80' : ''} ${className}`}
       style={{
         filter: blurred
           ? 'blur(2px) drop-shadow(0 18px 34px rgba(217, 13, 13, 0.55))'

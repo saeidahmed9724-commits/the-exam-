@@ -17,6 +17,7 @@ export enum AppStep {
 
 export type Grade = '1' | '2' | '3';
 export type Grade3Branch = 'BANKS' | 'PROJECTS';
+export type AcademicTerm = '1' | '2';
 export type BuiltInSubject =
   | 'BUSINESS_ANALYTICS'
   | 'FINANCIAL_MANAGEMENT'
@@ -160,6 +161,7 @@ export interface SubjectSettingItem {
   id: Subject;
   grade?: Grade;
   branch?: Grade3Branch;
+  term?: AcademicTerm;
   title: string;
   desc: string;
   badge: string;

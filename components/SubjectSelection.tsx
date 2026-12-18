@@ -1,6 +1,6 @@
-import React from 'react';
-import { Grade, Grade3Branch, Subject, SiteSettings } from '../types';
-import { DEFAULT_SITE_SETTINGS, getSubjectsForGrade, GRADE3_BRANCHES } from '../services/siteSettings';
+import React, { useEffect, useState } from 'react';
+import { AcademicTerm, Grade, Grade3Branch, Subject, SiteSettings } from '../types';
+import { ACADEMIC_TERMS, DEFAULT_SITE_SETTINGS, getSubjectsForGrade, GRADE3_BRANCHES } from '../services/siteSettings';
 import TiltCard from './TiltCard';
 import Glossy3DObject from './Glossy3DObject';
 
@@ -210,14 +210,36 @@ const SubjectSelection: React.FC<SubjectSelectionProps> = ({
   const configuredSubjects = getSubjectsForGrade(siteSettings, grade, grade === '3' ? branch : null).filter(
     (s) => s.enabled
   );
+  const term1Subjects = configuredSubjects.filter((s) => (s.term || '1') === '1');
+  const term2Subjects = configuredSubjects.filter((s) => s.term === '2');
+
+  const [selectedTerm, setSelectedTerm] = useState<AcademicTerm | 'ALL'>('1');
+
+  useEffect(() => {
+    if (term1Subjects.length === 0 && term2Subjects.length > 0) {
+      setSelectedTerm('2');
+    } else {
+      setSelectedTerm('1');
+    }
+  }, [grade, branch, term1Subjects.length, term2Subjects.length]);
+
+  const termFilteredSubjects =
+    selectedTerm === 'ALL'
+      ? configuredSubjects
+      : selectedTerm === '2'
+        ? term2Subjects
+        : term1Subjects;
+
   const activeBranchTitle = grade === '3' && branch ? GRADE3_BRANCHES[branch].title : null;
-  const resolvedSubjects = configuredSubjects.map((item) => {
+  const resolvedSubjects = termFilteredSubjects.map((item) => {
     const builtIn = SUBJECT_CARDS.find((c) => c.id === item.id);
+    const termKey: AcademicTerm = item.term === '2' ? '2' : '1';
     return {
       id: item.id,
       title: item.title,
       desc: item.desc,
       badge: item.badge || 'بنك أسئلة',
+      termLabel: ACADEMIC_TERMS[termKey].label,
       icon: builtIn?.icon || DEFAULT_CUSTOM_ICON,
     };
   });
@@ -267,8 +289,50 @@ const SubjectSelection: React.FC<SubjectSelectionProps> = ({
         </div>
       </div>
 
+      {/* Term 1 / Term 2 Segmented Selector */}
+      {configuredSubjects.length > 0 && (
+        <div
+          className="flex flex-wrap items-center justify-center gap-2"
+          role="tablist"
+          aria-label="تصفية المواد حسب الفصل الدراسي"
+        >
+          {(
+            [
+              { id: '1', label: 'الترم الأول', count: term1Subjects.length },
+              { id: '2', label: 'الترم الثاني', count: term2Subjects.length },
+              { id: 'ALL', label: 'كل المواد', count: configuredSubjects.length },
+            ] as { id: AcademicTerm | 'ALL'; label: string; count: number }[]
+          ).map((t) => {
+            const active = selectedTerm === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setSelectedTerm(t.id)}
+                className={`touch-press min-h-[42px] px-4 py-2 rounded-full text-xs sm:text-sm font-black border inline-flex items-center gap-2 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4B4B] ${
+                  active
+                    ? 'bg-[#F4F0F0] text-[#8A0A0A] border-white shadow-[0_8px_22px_rgba(217,13,13,0.3)]'
+                    : 'bg-[#160305]/95 text-[#E8D6D6] border-white/[0.1] hover:border-[#FF4B4B]/45 hover:text-white'
+                }`}
+              >
+                <span>{t.label}</span>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[11px] leading-none tabular-nums ${
+                    active ? 'bg-[#8A0A0A]/15 text-[#8A0A0A]' : 'bg-white/[0.08] text-[#D9C2C2]'
+                  }`}
+                >
+                  {t.count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       {/* Empty State OR 2-Column Mobile / 3-Column Desktop Subject Grid */}
-      {resolvedSubjects.length === 0 ? (
+      {configuredSubjects.length === 0 ? (
         <div className="red-glass-panel rounded-2xl p-8 sm:p-12 text-center space-y-4">
           <p className="text-lg sm:text-2xl font-black text-white">
             {activeBranchTitle
@@ -287,6 +351,24 @@ const SubjectSelection: React.FC<SubjectSelectionProps> = ({
             className="touch-press main-cta-btn px-7 py-3 text-sm font-black cursor-pointer"
           >
             {grade === '3' && branch ? '← العودة لاختيار الشعبة' : '← العودة لاختيار الصف'}
+          </button>
+        </div>
+      ) : resolvedSubjects.length === 0 ? (
+        <div className="red-glass-panel rounded-2xl p-8 sm:p-10 text-center space-y-4">
+          <p className="text-base sm:text-xl font-black text-white">
+            لا توجد مواد مضافة في {selectedTerm === '2' ? 'الترم الثاني' : 'الترم الأول'} حالياً
+          </p>
+          <p className="text-xs sm:text-sm text-[#E8D6D6]/80 max-w-md mx-auto">
+            يمكنك التبديل للترم الآخر أو استعراض كل المواد المتاحة لهذا الصف.
+          </p>
+          <button
+            type="button"
+            onClick={() => setSelectedTerm(selectedTerm === '2' ? '1' : 'ALL')}
+            className="touch-press main-cta-btn px-6 py-2.5 text-xs sm:text-sm font-black cursor-pointer"
+          >
+            {selectedTerm === '2' && term1Subjects.length > 0
+              ? 'عرض مواد الترم الأول ←'
+              : 'عرض كل المواد ←'}
           </button>
         </div>
       ) : (
@@ -311,6 +393,11 @@ const SubjectSelection: React.FC<SubjectSelectionProps> = ({
                   <span className="px-2 py-0.5 rounded-2xl text-[9px] sm:text-[10px] font-black bg-[#2A0306]/90 border border-[#FF4B4B]/35 text-[#E8D6D6] whitespace-nowrap">
                     {subj.badge}
                   </span>
+                  {selectedTerm === 'ALL' && (
+                    <span className="px-2 py-0.5 rounded-2xl text-[9px] font-black bg-white/[0.08] text-[#E8D6D6] whitespace-nowrap">
+                      {subj.termLabel}
+                    </span>
+                  )}
                   {typeof count === 'number' && count > 0 && (
                     <span className="text-[10px] sm:text-[11px] font-black text-white">
                       {count} سؤال

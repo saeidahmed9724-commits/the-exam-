@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AcademicTerm,
   AppNotification,
   CalendarEventCategory,
   CalendarEventItem,
@@ -23,7 +24,7 @@ import {
   formatEventTimeAr,
   getTodayYYYYMMDD,
 } from '../services/calendarService';
-import { DEFAULT_SITE_SETTINGS, getSubjectsForGrade, GRADE3_BRANCHES } from '../services/siteSettings';
+import { ACADEMIC_TERMS, DEFAULT_SITE_SETTINGS, getSubjectsForGrade, GRADE3_BRANCHES } from '../services/siteSettings';
 import { parseQuickQuizText } from '../services/quizAnswersService';
 import { uploadStudyFile } from '../services/resourceService';
 import {
@@ -182,9 +183,17 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
   // ======================== SUBJECTS & RESOURCES (PDF / VIDEO) ========================
   const [resGrade, setResGrade] = useState<Grade>('1');
   const [resBranch, setResBranch] = useState<Grade3Branch>('BANKS');
+  const [resTerm, setResTerm] = useState<AcademicTerm | 'ALL'>('ALL');
   const [newSubjTitle, setNewSubjTitle] = useState('');
   const [newSubjDesc, setNewSubjDesc] = useState('');
   const [newSubjBadge, setNewSubjBadge] = useState('بنك أسئلة');
+  const [newSubjTerm, setNewSubjTerm] = useState<AcademicTerm>('1');
+
+  const [editingSubjId, setEditingSubjId] = useState<string | null>(null);
+  const [editSubjTitle, setEditSubjTitle] = useState('');
+  const [editSubjDesc, setEditSubjDesc] = useState('');
+  const [editSubjBadge, setEditSubjBadge] = useState('');
+  const [editSubjTerm, setEditSubjTerm] = useState<AcademicTerm>('1');
 
   const [expandedSubjId, setExpandedSubjId] = useState<string | null>(null);
   const [resKind, setResKind] = useState<'pdf' | 'video'>('pdf');
@@ -221,6 +230,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
       id: newId,
       grade: resGrade,
       ...(resGrade === '3' ? { branch: resBranch } : {}),
+      term: newSubjTerm,
       title: newSubjTitle.trim(),
       desc: newSubjDesc.trim() || 'بنك أسئلة وشروحات وملفات المادة',
       badge: newSubjBadge.trim() || 'بنك أسئلة',
@@ -246,7 +256,61 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
     setNewSubjDesc('');
     setExpandedSubjId(newId);
     const branchLabel = resGrade === '3' ? ` (${GRADE3_BRANCHES[resBranch].title})` : '';
-    flashToast(`تمت إضافة "${newItem.title}" إلى ${GRADE_LABELS[resGrade]}${branchLabel} ✅`);
+    flashToast(`تمت إضافة "${newItem.title}" إلى ${GRADE_LABELS[resGrade]}${branchLabel} (${ACADEMIC_TERMS[newSubjTerm].label}) ✅`);
+  };
+
+  const handleUpdateSubjectTerm = (grade: Grade, subjId: string, term: AcademicTerm) => {
+    const list = getSubjectsForGrade(siteSettings, grade).map((s) =>
+      s.id === subjId ? { ...s, term } : s
+    );
+    onUpdateSiteSettings({
+      ...siteSettings,
+      subjectsSection:
+        grade === '2' ? { ...siteSettings.subjectsSection, items: list } : siteSettings.subjectsSection,
+      gradeSubjects: {
+        '1': getSubjectsForGrade(siteSettings, '1'),
+        '2': getSubjectsForGrade(siteSettings, '2'),
+        '3': getSubjectsForGrade(siteSettings, '3'),
+        [grade]: list,
+      },
+    });
+    flashToast(`تم نقل المادة إلى ${ACADEMIC_TERMS[term].label} ✅`);
+  };
+
+  const startEditSubject = (subj: SubjectSettingItem) => {
+    setEditingSubjId(subj.id);
+    setEditSubjTitle(subj.title);
+    setEditSubjDesc(subj.desc);
+    setEditSubjBadge(subj.badge);
+    setEditSubjTerm(subj.term === '2' ? '2' : '1');
+  };
+
+  const handleSaveEditSubject = (grade: Grade, subjId: string) => {
+    if (!editSubjTitle.trim()) return alert('اكتب اسم المادة أولاً');
+    const list = getSubjectsForGrade(siteSettings, grade).map((s) =>
+      s.id === subjId
+        ? {
+            ...s,
+            title: editSubjTitle.trim(),
+            desc: editSubjDesc.trim() || s.desc,
+            badge: editSubjBadge.trim() || s.badge,
+            term: editSubjTerm,
+          }
+        : s
+    );
+    onUpdateSiteSettings({
+      ...siteSettings,
+      subjectsSection:
+        grade === '2' ? { ...siteSettings.subjectsSection, items: list } : siteSettings.subjectsSection,
+      gradeSubjects: {
+        '1': getSubjectsForGrade(siteSettings, '1'),
+        '2': getSubjectsForGrade(siteSettings, '2'),
+        '3': getSubjectsForGrade(siteSettings, '3'),
+        [grade]: list,
+      },
+    });
+    setEditingSubjId(null);
+    flashToast('تم تحديث بيانات المادة والترم ✅');
   };
 
   const handleToggleSubjectEnabled = (grade: Grade, subjId: string) => {
@@ -1608,11 +1672,17 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
 
       {/* ================= TAB: SUBJECTS & RESOURCES (PDF / VIDEO) ================= */}
       {activeTab === 'subjects' && (() => {
-        const gradeSubjects = getSubjectsForGrade(
+        const allScopeSubjects = getSubjectsForGrade(
           siteSettings,
           resGrade,
           resGrade === '3' ? resBranch : null
         );
+        const term1Count = allScopeSubjects.filter((s) => (s.term || '1') === '1').length;
+        const term2Count = allScopeSubjects.filter((s) => s.term === '2').length;
+        const gradeSubjects =
+          resTerm === 'ALL'
+            ? allScopeSubjects
+            : allScopeSubjects.filter((s) => (s.term || '1') === resTerm);
         const gradeObj = siteSettings.gradesSection.items.find((g) => g.grade === resGrade);
         const isGradeOpen = Boolean(gradeObj?.enabled);
         const gradeQuestions = allQuestions[resGrade] || [];
@@ -1683,14 +1753,61 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
                   })}
                 </div>
               )}
+
+              {/* Academic Term Filter Strip */}
+              <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#FF4B4B]/20">
+                <span className="text-xs font-black text-[#E8D6D6]">تصفية بالترم:</span>
+                {(
+                  [
+                    { id: 'ALL', label: `الكل (${allScopeSubjects.length})` },
+                    { id: '1', label: `الترم الأول (${term1Count})` },
+                    { id: '2', label: `الترم الثاني (${term2Count})` },
+                  ] as { id: AcademicTerm | 'ALL'; label: string }[]
+                ).map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => {
+                      setResTerm(t.id);
+                      if (t.id === '1' || t.id === '2') setNewSubjTerm(t.id);
+                    }}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-black cursor-pointer transition-all ${
+                      resTerm === t.id
+                        ? 'bg-[#F4F0F0] text-[#8A0A0A]'
+                        : 'bg-[#0D0102] border border-[#FF4B4B]/30 text-[#E8D6D6]'
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
             {/* Add New Subject Card */}
             <div className="bg-[#2A0306]/50 border border-[#FF4B4B]/25 rounded-2xl p-4 space-y-3">
-              <h3 className="text-sm sm:text-base font-black text-white">
-                ➕ إضافة مادة جديدة إلى {GRADE_LABELS[resGrade]}
-                {resGrade === '3' ? ` (${GRADE3_BRANCHES[resBranch].title})` : ''}
-              </h3>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm sm:text-base font-black text-white">
+                  ➕ إضافة مادة جديدة إلى {GRADE_LABELS[resGrade]}
+                  {resGrade === '3' ? ` (${GRADE3_BRANCHES[resBranch].title})` : ''}
+                </h3>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[11px] font-bold text-[#E8D6D6]/80">الفصل الدراسي:</span>
+                  {(['1', '2'] as AcademicTerm[]).map((termOpt) => (
+                    <button
+                      key={termOpt}
+                      type="button"
+                      onClick={() => setNewSubjTerm(termOpt)}
+                      className={`px-3 py-1 rounded-xl text-xs font-black cursor-pointer transition-colors border ${
+                        newSubjTerm === termOpt
+                          ? 'bg-[#F4F0F0] text-[#8A0A0A] border-white'
+                          : 'bg-[#0D0102] text-[#E8D6D6] border-[#FF4B4B]/30'
+                      }`}
+                    >
+                      {ACADEMIC_TERMS[termOpt].label}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <input
                   type="text"
@@ -1719,7 +1836,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
                 onClick={handleAddSubjectToGrade}
                 className="touch-press main-cta-btn px-6 py-2.5 text-xs sm:text-sm font-black cursor-pointer"
               >
-                ➕ إضافة المادة للصف
+                ➕ إضافة المادة لـ {ACADEMIC_TERMS[newSubjTerm].label}
               </button>
             </div>
 
@@ -1764,6 +1881,25 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
                             <span className="px-2 py-0.5 rounded-lg bg-[#0D0102] border border-[#FF4B4B]/25 text-[10px] font-black text-[#E8D6D6]">
                               {subj.badge}
                             </span>
+                            <div className="inline-flex items-center rounded-lg bg-[#0D0102] border border-[#FF4B4B]/25 p-0.5">
+                              {(['1', '2'] as AcademicTerm[]).map((tKey) => {
+                                const isCurrent = (subj.term || '1') === tKey;
+                                return (
+                                  <button
+                                    key={tKey}
+                                    type="button"
+                                    onClick={() => handleUpdateSubjectTerm(resGrade, subj.id, tKey)}
+                                    className={`px-2 py-0.5 rounded-md text-[10px] font-black cursor-pointer transition-colors ${
+                                      isCurrent
+                                        ? 'bg-[#F4F0F0] text-[#8A0A0A]'
+                                        : 'text-[#E8D6D6]/70 hover:text-white'
+                                    }`}
+                                  >
+                                    {ACADEMIC_TERMS[tKey].label}
+                                  </button>
+                                );
+                              })}
+                            </div>
                             {!subj.enabled && (
                               <span className="px-2 py-0.5 rounded-lg bg-[#D90D0D]/30 text-[10px] font-black text-white">
                                 مخفية
@@ -1797,6 +1933,15 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
                           </button>
                           <button
                             type="button"
+                            onClick={() =>
+                              editingSubjId === subj.id ? setEditingSubjId(null) : startEditSubject(subj)
+                            }
+                            className="px-3 py-1.5 rounded-xl bg-[#0D0102] border border-[#FF4B4B]/30 text-xs font-bold text-[#E8D6D6] hover:text-white cursor-pointer"
+                          >
+                            {editingSubjId === subj.id ? 'إغلاق التعديل' : '✏️ تعديل'}
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => handleToggleSubjectEnabled(resGrade, subj.id)}
                             className="px-3 py-1.5 rounded-xl bg-[#0D0102] border border-[#FF4B4B]/30 text-xs font-bold text-[#E8D6D6] cursor-pointer"
                           >
@@ -1811,6 +1956,60 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
                           </button>
                         </div>
                       </div>
+
+                      {editingSubjId === subj.id && (
+                        <div className="p-3 rounded-xl bg-[#0D0102]/75 border border-[#FF4B4B]/30 space-y-2.5">
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            <input
+                              type="text"
+                              value={editSubjTitle}
+                              onChange={(e) => setEditSubjTitle(e.target.value)}
+                              className={inputClass}
+                              placeholder="اسم المادة"
+                            />
+                            <input
+                              type="text"
+                              value={editSubjDesc}
+                              onChange={(e) => setEditSubjDesc(e.target.value)}
+                              className={inputClass}
+                              placeholder="وصف المادة"
+                            />
+                            <input
+                              type="text"
+                              value={editSubjBadge}
+                              onChange={(e) => setEditSubjBadge(e.target.value)}
+                              className={inputClass}
+                              placeholder="الشارة"
+                            />
+                          </div>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-xs font-bold text-[#E8D6D6]">الترم:</span>
+                              {(['1', '2'] as AcademicTerm[]).map((tOpt) => (
+                                <button
+                                  key={tOpt}
+                                  type="button"
+                                  onClick={() => setEditSubjTerm(tOpt)}
+                                  className={`px-3 py-1 rounded-xl text-xs font-black cursor-pointer border ${
+                                    editSubjTerm === tOpt
+                                      ? 'bg-[#F4F0F0] text-[#8A0A0A] border-white'
+                                      : 'bg-[#2A0306] text-[#E8D6D6] border-[#FF4B4B]/30'
+                                  }`}
+                                >
+                                  {ACADEMIC_TERMS[tOpt].label}
+                                </button>
+                              ))}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleSaveEditSubject(resGrade, subj.id)}
+                              className="px-4 py-1.5 rounded-xl bg-[#F4F0F0] text-[#8A0A0A] text-xs font-black cursor-pointer"
+                            >
+                              حفظ التعديلات
+                            </button>
+                          </div>
+                        </div>
+                      )}
 
                       {isExpanded && (
                         <div className="pt-3 border-t border-[#FF4B4B]/20 space-y-4">
@@ -2515,20 +2714,43 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
                       />
                       <span>{subj.enabled ? 'ظاهرة في الموقع' : 'مخفية'}</span>
                     </label>
-                    <input
-                      type="text"
-                      value={subj.badge}
-                      onChange={(e) => {
-                        const items = [...siteDraft.subjectsSection.items];
-                        items[idx] = { ...subj, badge: e.target.value };
-                        setSiteDraft({
-                          ...siteDraft,
-                          subjectsSection: { ...siteDraft.subjectsSection, items },
-                        });
-                      }}
-                      className="px-2.5 py-1 bg-[#2A0306] border border-[#FF4B4B]/30 rounded-lg text-xs text-white w-32"
-                      placeholder="الشارة"
-                    />
+                    <div className="flex flex-wrap items-center gap-2">
+                      <select
+                        value={subj.term === '2' ? '2' : '1'}
+                        onChange={(e) => {
+                          const items = [...siteDraft.subjectsSection.items];
+                          const termVal = (e.target.value === '2' ? '2' : '1') as AcademicTerm;
+                          items[idx] = { ...subj, term: termVal };
+                          setSiteDraft({
+                            ...siteDraft,
+                            subjectsSection: { ...siteDraft.subjectsSection, items },
+                            gradeSubjects: {
+                              ...(siteDraft.gradeSubjects || { '1': [], '2': [], '3': [] }),
+                              '2': items.map((s) => ({ ...s, grade: '2' as Grade })),
+                            },
+                          });
+                        }}
+                        className="px-2.5 py-1 bg-[#2A0306] border border-[#FF4B4B]/30 rounded-lg text-xs text-white font-bold cursor-pointer"
+                        aria-label={`الفصل الدراسي لمادة ${subj.title}`}
+                      >
+                        <option value="1">الترم الأول</option>
+                        <option value="2">الترم الثاني</option>
+                      </select>
+                      <input
+                        type="text"
+                        value={subj.badge}
+                        onChange={(e) => {
+                          const items = [...siteDraft.subjectsSection.items];
+                          items[idx] = { ...subj, badge: e.target.value };
+                          setSiteDraft({
+                            ...siteDraft,
+                            subjectsSection: { ...siteDraft.subjectsSection, items },
+                          });
+                        }}
+                        className="px-2.5 py-1 bg-[#2A0306] border border-[#FF4B4B]/30 rounded-lg text-xs text-white w-32"
+                        placeholder="الشارة"
+                      />
+                    </div>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <input

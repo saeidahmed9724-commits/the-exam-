@@ -1,4 +1,9 @@
-import { Grade, Grade3Branch, SiteSettings, SubjectSettingItem } from '../types';
+import { AcademicTerm, Grade, Grade3Branch, SiteSettings, SubjectSettingItem } from '../types';
+
+export const ACADEMIC_TERMS: Record<AcademicTerm, { id: AcademicTerm; label: string }> = {
+  '1': { id: '1', label: 'الترم الأول' },
+  '2': { id: '2', label: 'الترم الثاني' },
+};
 
 export const GRADE3_BRANCHES: Record<
   Grade3Branch,
@@ -209,7 +214,8 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
 export function getSubjectsForGrade(
   settings: SiteSettings,
   grade: Grade,
-  branch?: Grade3Branch | null
+  branch?: Grade3Branch | null,
+  term?: AcademicTerm | 'ALL' | null
 ): SubjectSettingItem[] {
   let list: SubjectSettingItem[] = [];
   if (settings.gradeSubjects && Array.isArray(settings.gradeSubjects[grade])) {
@@ -218,7 +224,10 @@ export function getSubjectsForGrade(
     list = settings.subjectsSection.items;
   }
   if (grade === '3' && branch) {
-    return list.filter((s) => (s.branch || 'PROJECTS') === branch);
+    list = list.filter((s) => (s.branch || 'PROJECTS') === branch);
+  }
+  if (term === '1' || term === '2') {
+    list = list.filter((s) => (s.term || '1') === term);
   }
   return list;
 }

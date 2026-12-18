@@ -998,3 +998,33 @@ html:not([data-theme="light"]) .theme-logo-light {
   display: none !important;
 }
 
+
+/* ==========================================================================
+   SMOOTH LIGHT / DARK THEME SWITCH
+   The theme lives on <html data-theme>. Colours are animated instead of
+   flipping: a cross-fade through the View Transitions API where it exists
+   (Chrome / Android WebView), and a short colour-transition window on the
+   whole tree everywhere else. Reduced-motion users keep the instant switch.
+   ========================================================================== */
+
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 460ms;
+    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html.theme-switching,
+  html.theme-switching body,
+  html.theme-switching *,
+  html.theme-switching *::before,
+  html.theme-switching *::after {
+    transition-property: background-color, background-image, color, border-color,
+      outline-color, fill, stroke, box-shadow, text-decoration-color, opacity !important;
+    transition-duration: 460ms !important;
+    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1) !important;
+    transition-delay: 0s !important;
+  }
+}

@@ -1,4 +1,5 @@
 import React, { Suspense, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { AppStep, Question, ExamConfig, UserAnswer, ExamResult, ExamMode, Grade, Grade3Branch, Subject, SiteSettings, AppNotification, StudentProfileData, ExamAttemptRecord, StudyResourceItem, ChallengeInvitation, CalendarEventItem, StudentModerationRecord, QuizItem } from './types';
 import GradeSelection from './components/GradeSelection';
 import SubjectSelection from './components/SubjectSelection';
@@ -133,9 +134,81 @@ function seedFromDefaults(
   return base;
 }
 
+type ThemeName = 'dark' | 'light';
+
+/** Applies the theme to the document (attribute, theme-color meta, icons). */
+function applyThemeDom(theme: ThemeName): void {
+  const root = document.documentElement;
+  if (theme === 'light') {
+    root.setAttribute('data-theme', 'light');
+  } else {
+    root.removeAttribute('data-theme');
+  }
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+  if (metaTheme) {
+    metaTheme.setAttribute('content', theme === 'light' ? '#A6F0E4' : '#0D0102');
+  }
+  const favicon = document.getElementById('favicon-icon') as HTMLLinkElement | null;
+  if (favicon) {
+    favicon.href = theme === 'light' ? '/logo-icon-light.png' : '/logo-icon.png';
+  }
+  const appleIcon = document.getElementById('apple-touch-icon-link') as HTMLLinkElement | null;
+  if (appleIcon) {
+    appleIcon.href = theme === 'light' ? '/logo-icon-light.png' : '/logo-icon.png';
+  }
+}
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
+
+/**
+ * Switches the theme smoothly: a cross-fade through the View Transitions API
+ * where the browser supports it (Chrome / Android WebView), otherwise a short
+ * colour-transition window on the whole tree. Reduced-motion users get the
+ * instant switch.
+ */
+function switchTheme(
+  next: ThemeName,
+  commit: (value: ThemeName) => void,
+  onFallbackStart?: () => void,
+  onFallbackEnd?: () => void
+): void {
+  if (prefersReducedMotion()) {
+    applyThemeDom(next);
+    commit(next);
+    return;
+  }
+
+  const startViewTransition = (document as any).startViewTransition as
+    | ((callback: () => void) => { finished?: Promise<unknown> })
+    | undefined;
+
+  if (typeof startViewTransition === 'function') {
+    try {
+      startViewTransition.call(document, () => {
+        applyThemeDom(next);
+        flushSync(() => commit(next));
+      });
+      return;
+    } catch {
+      // fall through to the CSS transition path
+    }
+  }
+
+  onFallbackStart?.();
+  applyThemeDom(next);
+  commit(next);
+  window.setTimeout(() => onFallbackEnd?.(), 520);
+}
+
 const App: React.FC = () => {
   // --- STATE ---
-  const [theme, setTheme] = useState<'dark' | 'light'>(() => {
+  const [theme, setTheme] = useState<ThemeName>(() => {
     try {
       return localStorage.getItem('exam_theme') === 'light' ? 'light' : 'dark';
     } catch {
@@ -149,24 +222,18 @@ const App: React.FC = () => {
     } catch {
       // ignore storage quota errors
     }
-    if (theme === 'light') {
-      document.documentElement.setAttribute('data-theme', 'light');
-    } else {
-      document.documentElement.removeAttribute('data-theme');
-    }
-    const metaTheme = document.querySelector('meta[name="theme-color"]');
-    if (metaTheme) {
-      metaTheme.setAttribute('content', theme === 'light' ? '#A6F0E4' : '#0D0102');
-    }
-    const favicon = document.getElementById('favicon-icon') as HTMLLinkElement | null;
-    if (favicon) {
-      favicon.href = theme === 'light' ? '/logo-icon-light.png' : '/logo-icon.png';
-    }
-    const appleIcon = document.getElementById('apple-touch-icon-link') as HTMLLinkElement | null;
-    if (appleIcon) {
-      appleIcon.href = theme === 'light' ? '/logo-icon-light.png' : '/logo-icon.png';
-    }
+    applyThemeDom(theme);
   }, [theme]);
+
+  const handleThemeToggle = () => {
+    const root = document.documentElement;
+    switchTheme(
+      theme === 'light' ? 'dark' : 'light',
+      setTheme,
+      () => root.classList.add('theme-switching'),
+      () => root.classList.remove('theme-switching')
+    );
+  };
 
   const [step, setStep] = useState<AppStep>(AppStep.GRADE_SELECTION);
   const [selectedGrade, setSelectedGrade] = useState<Grade | null>(null);
@@ -1567,7 +1634,7 @@ const App: React.FC = () => {
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
-              onClick={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
+              onClick={handleThemeToggle}
               className="touch-press h-9 px-2.5 sm:px-3 rounded-full flex items-center justify-center gap-1.5 border border-white/[0.12] bg-white/[0.05] text-[#E8D6D6]/85 hover:text-white hover:bg-white/[0.1] transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4B4B]"
               title={theme === 'light' ? 'التبديل للثيم الداكن' : 'التبديل للثيم الفاتح (Mint)'}
               aria-label={theme === 'light' ? 'تبديل للثيم الداكن' : 'تبديل للثيم الفاتح'}

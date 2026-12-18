@@ -172,7 +172,7 @@ export interface StudyResourceItem {
   id: string;
   grade: Grade;
   subjectId: Subject;
-  kind: 'pdf' | 'video';
+  kind: 'pdf' | 'video' | 'image';
   sourceType: 'drive' | 'upload';
   title: string;
   description?: string;

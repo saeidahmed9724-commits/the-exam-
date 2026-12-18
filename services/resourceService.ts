@@ -1,5 +1,6 @@
 import { StudyResourceItem } from '../types';
 import { loadAppState, saveAppState, supabase, supabaseEnabled } from './supabaseService';
+import { getSavedAdminToken, clearSavedAdminToken } from './adminAuthService';
 
 const RESOURCES_STORAGE_KEY = 'study_resources_v1';
 const BLOB_PREFIX = 'study_blob::';
@@ -172,11 +173,77 @@ export interface UploadFileResult {
   note?: string;
 }
 
+interface SignedUpload {
+  bucket: string;
+  path: string;
+  token: string;
+  publicUrl: string;
+}
+
+/**
+ * Asks /api/upload for a signed storage URL. Only an admin session can get one,
+ * and the file goes straight from the browser to Supabase Storage, so size is
+ * not limited by the serverless function body limit.
+ */
+async function requestSignedUpload(file: File): Promise<SignedUpload | null> {
+  const adminToken = getSavedAdminToken();
+  if (!adminToken) return null;
+  try {
+    const res = await fetch('/api/upload', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'sign',
+        token: adminToken,
+        fileName: file.name,
+        contentType: file.type || undefined,
+        size: file.size,
+      }),
+    });
+    if (res.status === 401) {
+      clearSavedAdminToken();
+      return null;
+    }
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (!data?.ok || !data.path || !data.token) return null;
+    return {
+      bucket: String(data.bucket || 'exam-files'),
+      path: String(data.path),
+      token: String(data.token),
+      publicUrl: String(data.publicUrl),
+    };
+  } catch {
+    return null;
+  }
+}
+
 export async function uploadStudyFile(file: File): Promise<UploadFileResult> {
   const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
   const blobId = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}_${safeName}`;
 
-  // 1) Try Supabase Storage bucket "exam-files" if configured
+  // 1) Admin session: signed upload straight into Supabase Storage (any size).
+  if (supabaseEnabled && supabase) {
+    const signed = await requestSignedUpload(file);
+    if (signed) {
+      try {
+        const { error } = await supabase.storage
+          .from(signed.bucket)
+          .uploadToSignedUrl(signed.path, signed.token, file, {
+            contentType: file.type || undefined,
+            upsert: false,
+          });
+        if (!error) {
+          return { url: signed.publicUrl, storageKind: 'supabase-storage' };
+        }
+        console.warn('Signed upload failed', error.message);
+      } catch (e) {
+        console.warn('Signed upload error', e);
+      }
+    }
+  }
+
+  // 2) Fallback: direct upload with the public key, in case policies allow it
   if (supabaseEnabled && supabase) {
     try {
       const path = `uploads/${blobId}`;
@@ -212,7 +279,7 @@ export async function uploadStudyFile(file: File): Promise<UploadFileResult> {
   return {
     url: `idb://${blobId}`,
     storageKind: 'local-only',
-    note: 'الملف أكبر من 3.5MB وتم حفظه على هذا الجهاز فقط؛ لكي يعمل عند جميع الطلاب يُفضّل رفعه على Google Drive ووضع الرابط.',
+    note: 'الملف اتحفظ على الجهاز ده بس. سجّل دخول الأدمن تاني من صفحة الإدارة وارفع الملف مرة كمان عشان يتحفظ للطلاب كلهم.',
   };
 }
 

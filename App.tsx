@@ -99,46 +99,37 @@ const CANCELLED_ENGLISH_MCQ_IDS = new Set<string>([
 const EMPTY_GRADE_QUESTIONS: Record<Grade, Question[]> = { '1': [], '2': [], '3': [] };
 const SOLO_EXAM_SESSION_KEY = 'exam_active_solo_session_v1';
 
-function mergeWithDefaultQuestions(
-  baseLoaded: Partial<Record<Grade, Question[]>> | null | undefined,
+/**
+ * Supabase is the source of truth for the question bank. The bundled bank in
+ * data/defaultQuestions.ts is only a first-run seed: it fills a grade that has
+ * nothing stored yet, and it never overwrites or re-adds a question the admin
+ * edited or deleted from the admin page.
+ */
+function normalizeQuestionBank(
+  bank: Partial<Record<Grade, Question[]>> | null | undefined
+): Record<Grade, Question[]> {
+  const out: Record<Grade, Question[]> = { '1': [], '2': [], '3': [] };
+  if (bank && typeof bank === 'object') {
+    (['1', '2', '3'] as Grade[]).forEach((grade) => {
+      const list = (bank as any)[grade];
+      if (Array.isArray(list)) {
+        out[grade] = list.filter((q: any) => q && typeof q === 'object' && typeof q.id === 'string');
+      }
+    });
+  }
+  return out;
+}
+
+function seedFromDefaults(
+  loaded: Partial<Record<Grade, Question[]>> | null | undefined,
   defaultBank: Record<Grade, Question[]>
 ): Record<Grade, Question[]> {
-  const merged: Record<Grade, Question[]> = {
-    '1': Array.isArray(baseLoaded?.['1']) ? [...baseLoaded!['1']!] : [...(defaultBank['1'] || [])],
-    '2': Array.isArray(baseLoaded?.['2']) ? [...baseLoaded!['2']!] : [...(defaultBank['2'] || [])],
-    '3': Array.isArray(baseLoaded?.['3']) ? [...baseLoaded!['3']!] : [...(defaultBank['3'] || [])],
-  };
-
-  (Object.keys(defaultBank) as Grade[]).forEach((grade) => {
-    const defaultQs = defaultBank[grade] || [];
-    const defaultMap = new Map(defaultQs.map((q) => [q.id, q]));
-    const currentQs = merged[grade] || [];
-
-    const updatedQs = currentQs
-      .filter((q) => {
-        if (
-          q.id.startsWith('ba_') ||
-          q.id.startsWith('fa_') ||
-          q.id.startsWith('micro_') ||
-          q.id.startsWith('g1') ||
-          q.id.startsWith('g2') ||
-          q.id.startsWith('g3')
-        ) {
-          return defaultMap.has(q.id);
-        }
-        return true;
-      })
-      .map((q) => {
-        const defaultQ = defaultMap.get(q.id);
-        return defaultQ ? { ...q, ...defaultQ } : q;
-      });
-
-    const currentIds = new Set(updatedQs.map((q) => q.id));
-    const missingQs = defaultQs.filter((q) => !currentIds.has(q.id));
-    merged[grade] = [...updatedQs, ...missingQs];
+  const base = normalizeQuestionBank(loaded);
+  const seeds = normalizeQuestionBank(defaultBank);
+  (['1', '2', '3'] as Grade[]).forEach((grade) => {
+    if (base[grade].length === 0) base[grade] = seeds[grade];
   });
-
-  return merged;
+  return base;
 }
 
 const App: React.FC = () => {
@@ -610,7 +601,7 @@ const App: React.FC = () => {
             (idbCached['3']?.length || 0) > 0)
             ? idbCached
             : prev;
-        return mergeWithDefaultQuestions(base, mod.GRADE_QUESTIONS);
+        return seedFromDefaults(base, mod.GRADE_QUESTIONS);
       });
     })();
     return () => {
@@ -655,8 +646,9 @@ const App: React.FC = () => {
       ]);
       if (cancelled) return;
       if (remoteQuestions && typeof remoteQuestions === 'object') {
-        const def = defaultQuestionsRef.current;
-        setAllQuestions(def ? mergeWithDefaultQuestions(remoteQuestions, def) : remoteQuestions);
+        // What is stored in Supabase is the bank, exactly as it is: editing or
+        // deleting a question from the admin page must stick after a reload.
+        setAllQuestions(normalizeQuestionBank(remoteQuestions));
       }
       if (remoteConfig && typeof remoteConfig === 'object') {
         setConfig(remoteConfig);
@@ -676,6 +668,27 @@ const App: React.FC = () => {
     })();
     return () => { cancelled = true; };
   }, []);
+
+  // Keep the visible pool in sync when the bank itself changes, so questions the
+  // admin adds or edits in Supabase show up without re-picking the subject.
+  useEffect(() => {
+    if (!selectedGrade) return;
+    const list = allQuestions[selectedGrade] || [];
+    if (!selectedSubject) {
+      setQuestionPool(list);
+      return;
+    }
+    const filtered = list.filter((q) => {
+      if (selectedGrade === '2' && selectedSubject === 'FINANCIAL_ACCOUNTING') {
+        return q.subject === 'FINANCIAL_ACCOUNTING';
+      }
+      if (selectedGrade === '2' && selectedSubject === 'FINANCIAL_MANAGEMENT') {
+        return q.subject === 'FINANCIAL_MANAGEMENT' || (!q.subject && !q.id.startsWith('g1'));
+      }
+      return q.subject === selectedSubject;
+    });
+    setQuestionPool(filtered);
+  }, [allQuestions]);
 
   const handleUpdateStudyResources = (next: StudyResourceItem[]) => {
     setStudyResources(next);
@@ -1144,7 +1157,7 @@ const App: React.FC = () => {
         (r) =>
           r.grade === (selectedGrade || '2') &&
           r.subjectId === selectedSubject &&
-          r.kind === 'pdf'
+          (r.kind === 'pdf' || r.kind === 'image')
       ),
     [studyResources, selectedGrade, selectedSubject]
   );
@@ -2087,7 +2100,7 @@ const App: React.FC = () => {
                         </span>
                         <div className="flex-1 select-none">
                           <h4 className="text-sm sm:text-lg font-black text-white leading-tight">
-                            PDF المادة ({subjectPdfs.length})
+                            ملخصات المادة ({subjectPdfs.length})
                           </h4>
                           <p className="hidden sm:block text-white/85 text-xs mt-0.5">ملخصات وملفات المنهج</p>
                         </div>

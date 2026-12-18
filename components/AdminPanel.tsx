@@ -92,6 +92,18 @@ function subjectTitleFor(settings: SiteSettings, grade: Grade, subjectId: string
   return found ? found.title : '';
 }
 
+function resKindLabel(kind: 'pdf' | 'video' | 'image'): string {
+  if (kind === 'video') return 'فيديو الشرح';
+  if (kind === 'image') return 'صورة/مذكرة';
+  return 'ملف PDF';
+}
+
+function resKindBadge(kind: 'pdf' | 'video' | 'image'): string {
+  if (kind === 'video') return '🎬 فيديو';
+  if (kind === 'image') return '🖼️ صورة';
+  return '📄 PDF';
+}
+
 const AdminPanel: React.FC<AdminPanelProps> = ({
   allQuestions,
   onUpdateAllQuestions,
@@ -196,7 +208,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
   const [editSubjTerm, setEditSubjTerm] = useState<AcademicTerm>('1');
 
   const [expandedSubjId, setExpandedSubjId] = useState<string | null>(null);
-  const [resKind, setResKind] = useState<'pdf' | 'video'>('pdf');
+  const [resKind, setResKind] = useState<'pdf' | 'video' | 'image'>('pdf');
   const [resSourceType, setResSourceType] = useState<'drive' | 'upload'>('drive');
   const [resTitle, setResTitle] = useState('');
   const [resDesc, setResDesc] = useState('');
@@ -374,7 +386,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
     setResTitle('');
     setResDesc('');
     setResUrl('');
-    flashToast(`تمت إضافة ${resKind === 'pdf' ? 'ملف PDF' : 'فيديو الشرح'} بنجاح ✅`);
+    flashToast(`تمت إضافة ${resKindLabel(resKind)} بنجاح ✅`);
     announceNewContent('resource', { title: item.title, detail: subjectTitleFor(siteSettings, grade, subjectId) });
   };
 
@@ -1863,7 +1875,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
                   const subjRes = studyResources.filter(
                     (r) => r.grade === resGrade && r.subjectId === subj.id
                   );
-                  const pdfCount = subjRes.filter((r) => r.kind === 'pdf').length;
+                  const pdfCount = subjRes.filter((r) => r.kind === 'pdf' || r.kind === 'image').length;
                   const vidCount = subjRes.filter((r) => r.kind === 'video').length;
                   const isExpanded = expandedSubjId === subj.id;
 
@@ -2038,6 +2050,17 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
                               >
                                 🎬 إضافة فيديو شرح
                               </button>
+                              <button
+                                type="button"
+                                onClick={() => setResKind('image')}
+                                className={`px-3 py-1.5 rounded-xl text-xs font-black cursor-pointer ${
+                                  resKind === 'image'
+                                    ? 'bg-[#F4F0F0] text-[#8A0A0A]'
+                                    : 'bg-[#2A0306] text-[#E8D6D6]'
+                                }`}
+                              >
+                                🖼️ إضافة صورة/مذكرة
+                              </button>
                             </div>
 
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -2049,7 +2072,9 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
                                 placeholder={
                                   resKind === 'pdf'
                                     ? 'عنوان الـ PDF (مثال: ملخص الفصل الأول)'
-                                    : 'عنوان الفيديو (مثال: شرح الدرس الأول)'
+                                    : resKind === 'image'
+                                      ? 'عنوان الصورة/المذكرة (مثال: مذكرة الفصل الأول)'
+                                      : 'عنوان الفيديو (مثال: شرح الدرس الأول)'
                                 }
                               />
                               <input
@@ -2109,7 +2134,13 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
                                 <label className="block w-full p-4 rounded-xl border border-dashed border-[#FF4B4B]/50 bg-[#2A0306]/40 text-center cursor-pointer hover:bg-[#2A0306]/70 transition-colors">
                                   <input
                                     type="file"
-                                    accept={resKind === 'pdf' ? '.pdf,application/pdf' : 'video/*,.mp4,.webm,.mov'}
+                                    accept={
+                                      resKind === 'pdf'
+                                        ? '.pdf,application/pdf'
+                                        : resKind === 'image'
+                                          ? 'image/*'
+                                          : 'video/*,.mp4,.webm,.mov'
+                                    }
                                     disabled={resUploading}
                                     onChange={(e) => {
                                       const file = e.target.files?.[0];
@@ -2124,12 +2155,16 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
                                     {resUploading
                                       ? '⏳ جاري رفع الملف وحفظه...'
                                       : `📤 اضغط لاختيار ${
-                                          resKind === 'pdf' ? 'ملف PDF' : 'ملف الفيديو'
+                                          resKind === 'pdf'
+                                            ? 'ملف PDF'
+                                            : resKind === 'image'
+                                              ? 'صورة'
+                                              : 'ملف الفيديو'
                                         } من جهازك ورفعه فوراً`}
                                   </span>
                                 </label>
                                 <p className="text-[11px] text-[#E8D6D6]/70">
-                                  ✦ يُنصح للـ PDF والفيديوهات الصغيرة (&le; 3.5MB) بالرفع المباشر، وللفيديوهات الكبيرة برابط Google Drive أو YouTube.
+                                  ✦ الملفات المرفوعة بتتخزن في Supabase Storage وبتظهر لكل الطلاب، والفيديو الكبير تقدر تحطه برابط Google Drive أو YouTube كمان.
                                 </p>
                               </div>
                             )}
@@ -2139,7 +2174,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
                           <div className="space-y-2">
                             {subjRes.length === 0 ? (
                               <p className="text-xs text-[#E8D6D6]/60 text-center py-2">
-                                لا توجد ملفات PDF أو فيديوهات مضافة لهذه المادة بعد.
+                                لا توجد ملفات أو فيديوهات أو صور مضافة لهذه المادة بعد.
                               </p>
                             ) : (
                               subjRes.map((r) => (
@@ -2150,7 +2185,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
                                   <div className="min-w-0">
                                     <div className="flex items-center gap-2">
                                       <span className="px-2 py-0.5 rounded-lg bg-[#D90D0D]/30 text-[10px] font-black text-white">
-                                        {r.kind === 'pdf' ? '📄 PDF' : '🎬 فيديو'}
+                                        {resKindBadge(r.kind)}
                                       </span>
                                       <span className="text-[10px] text-[#E8D6D6]/75 font-bold">
                                         {r.sourceType === 'upload' ? 'مرفوع من الجهاز' : 'رابط خارجي'}

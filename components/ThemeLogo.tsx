@@ -19,7 +19,7 @@ const ThemeLogo: React.FC<ThemeLogoProps> = ({
   width,
   height,
 }) => {
-  const darkSrc = variant === 'full' ? '/logo.jpg' : '/logo-icon.png';
+  const darkSrc = variant === 'full' ? '/logo-dark.png' : '/logo-icon.png';
   const lightSrc = variant === 'full' ? '/logo-light.png' : '/logo-icon-light.png';
 
   return (

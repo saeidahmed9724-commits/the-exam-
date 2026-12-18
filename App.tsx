@@ -1497,7 +1497,7 @@ const App: React.FC = () => {
               alt="EXAM COMMUNITY"
               width={72}
               height={34}
-              darkClassName="h-8 sm:h-9 lg:h-10 w-auto rounded-lg object-contain border border-white/10 group-hover:border-[#FF4B4B]/50 transition-colors"
+              darkClassName="h-8 sm:h-9 lg:h-11 w-auto object-contain bg-transparent group-hover:drop-shadow-[0_0_12px_rgba(255,75,75,0.45)] transition-all"
               lightClassName="h-8 sm:h-9 lg:h-11 w-auto object-contain bg-transparent"
             />
           </button>

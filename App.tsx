@@ -1928,7 +1928,7 @@ const App: React.FC = () => {
                 <h3 className="text-xl sm:text-2xl font-black text-white">{activeSubjectTitle}</h3>
                 <p className="text-sm sm:text-base text-[#E8D6D6] leading-relaxed text-center">
                   {hasPdfSummary
-                    ? `ملخصات مادة "${activeSubjectTitle}" جاهزة للتحميل من هنا، والأسئلة هتتضاف قريباً!`
+                    ? `ملفات PDF مادة "${activeSubjectTitle}" جاهزة للتحميل من هنا، والأسئلة هتتضاف قريباً!`
                     : `عذراً، لا توجد أسئلة مضافة حالياً في مادة "${activeSubjectTitle}". سيتم إضافتها قريباً!`}
                 </p>
                 {hasPdfSummary && (
@@ -1939,7 +1939,7 @@ const App: React.FC = () => {
                     }}
                     className="touch-press neon-glow-btn-primary shine-sweep py-3.5 px-8 w-full cursor-pointer font-black"
                   >
-                    ملخصات المادة ({subjectPdfs.length}) ←
+                    PDF المادة ({subjectPdfs.length}) ←
                   </button>
                 )}
                 <button
@@ -2264,9 +2264,9 @@ const App: React.FC = () => {
                         </span>
                         <div className="flex-1 select-none">
                           <h4 className="text-sm sm:text-lg font-black text-white leading-tight">
-                            ملخصات المادة ({subjectPdfs.length})
+                            PDF المادة ({subjectPdfs.length})
                           </h4>
-                          <p className="hidden sm:block text-white/85 text-xs mt-0.5">ملخصات وملفات المنهج</p>
+                          <p className="hidden sm:block text-white/85 text-xs mt-0.5">ملفات PDF ومذكرات المنهج</p>
                         </div>
                       </button>
                     )}

@@ -107,6 +107,17 @@ function page(): string {
     </ol>
     <div class="foot">لو انت المسؤول: <a href="/?admin=1">دخول لوحة الإدارة</a></div>
   </main>
+  <script>
+    // The admin/registrations link is a hash route (#registrations/<key>), so the fragment
+    // never reaches the server and this page would swallow it. Send it through the admin
+    // entry instead of dropping it; the site then opens that private view on this device.
+    (function () {
+      var h = location.hash || '';
+      if (h.indexOf('#registrations/') === 0) {
+        location.replace('/?admin=1' + h);
+      }
+    })();
+  </script>
 </body>
 </html>`;
 }

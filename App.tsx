@@ -88,7 +88,11 @@ const SUBJECT_NAMES_AR: Record<Subject, string> = {
   'FINANCIAL_ACCOUNTING': 'مبادئ المحاسبة الإدارية',
   'ENGLISH': 'اللغة الانجليزية',
   'PRODUCTION_OPERATIONS': 'إدارة الإنتاج والعمليات',
-  'MICROECONOMICS': 'اقتصاد جزئي'
+  'MICROECONOMICS': 'اقتصاد جزئي',
+  'LOGISTICS_SCM': 'ادارة لوجيستيات وسلاسل الامداد',
+  'COMMERCIAL_LAW': 'قانون التجاري',
+  'COST_ACCOUNTING': 'محاسبة التكاليف',
+  'MARKETING_PRINCIPLES': 'مبادئ التسويق'
 };
 
 const CANCELLED_ENGLISH_MCQ_IDS = new Set<string>([
@@ -1276,6 +1280,12 @@ const App: React.FC = () => {
 
   const hasPdfSummary = subjectPdfs.length > 0;
 
+  const activeSubjectTitle = selectedSubject
+    ? getSubjectsForGrade(siteSettings, selectedGrade || '2').find((s) => s.id === selectedSubject)?.title ||
+      SUBJECT_NAMES_AR[selectedSubject] ||
+      String(selectedSubject)
+    : 'بنك الأسئلة';
+
   useEffect(() => {
     if (!showPdfModal || subjectPdfs.length === 0) return;
     const current = subjectPdfs[Math.min(activePdfIdx, subjectPdfs.length - 1)];
@@ -1915,10 +1925,23 @@ const App: React.FC = () => {
                 <div className="w-20 h-20">
                   <Glossy3DObject type="folder" className="w-full h-full" />
                 </div>
-                <h3 className="text-xl sm:text-2xl font-black text-white">{selectedSubject ? SUBJECT_NAMES_AR[selectedSubject] : 'تحليلات الأعمال'}</h3>
+                <h3 className="text-xl sm:text-2xl font-black text-white">{activeSubjectTitle}</h3>
                 <p className="text-sm sm:text-base text-[#E8D6D6] leading-relaxed text-center">
-                  عذراً، لا توجد أسئلة مضافة حالياً في مادة "{selectedSubject ? SUBJECT_NAMES_AR[selectedSubject] : 'تحليلات الأعمال'}". سيتم إضافتها قريباً!
+                  {hasPdfSummary
+                    ? `ملخصات مادة "${activeSubjectTitle}" جاهزة للتحميل من هنا، والأسئلة هتتضاف قريباً!`
+                    : `عذراً، لا توجد أسئلة مضافة حالياً في مادة "${activeSubjectTitle}". سيتم إضافتها قريباً!`}
                 </p>
+                {hasPdfSummary && (
+                  <button
+                    onClick={() => {
+                      setActivePdfIdx(0);
+                      setShowPdfModal(true);
+                    }}
+                    className="touch-press neon-glow-btn-primary shine-sweep py-3.5 px-8 w-full cursor-pointer font-black"
+                  >
+                    ملخصات المادة ({subjectPdfs.length}) ←
+                  </button>
+                )}
                 <button
                   onClick={() => setStep(AppStep.SUBJECT_SELECTION)}
                   className="touch-press main-cta-btn shine-sweep py-3.5 px-8 w-full cursor-pointer"

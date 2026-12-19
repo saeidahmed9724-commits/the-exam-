@@ -1,0 +1,2959 @@
+import React, { Suspense, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { AppStep, Question, ExamConfig, UserAnswer, ExamResult, ExamMode, Grade, Grade3Branch, Subject, SiteSettings, AppNotification, StudentProfileData, ExamAttemptRecord, StudyResourceItem, ChallengeInvitation, CalendarEventItem, StudentModerationRecord, QuizItem } from './types';
+import GradeSelection from './components/GradeSelection';
+import SubjectSelection from './components/SubjectSelection';
+import LoadingSpinner from './components/LoadingSpinner';
+import StudentIdentityGate from './components/StudentIdentity';
+import AnimatedBackdrop from './components/AnimatedBackdrop';
+import TiltCard from './components/TiltCard';
+import Glossy3DObject from './components/Glossy3DObject';
+import ThemeLogo from './components/ThemeLogo';
+
+const ExamPaper = React.lazy(() => import('./components/ExamPaper'));
+const ResultCard = React.lazy(() => import('./components/ResultCard'));
+const AdminPanel = React.lazy(() => import('./components/AdminPanel'));
+const InfoModal = React.lazy(() => import('./components/InfoModal'));
+const QuestionsViewer = React.lazy(() => import('./components/QuestionsViewer'));
+const RegistrationsView = React.lazy(() => import('./components/RegistrationsView'));
+const StudentProfileView = React.lazy(() => import('./components/StudentProfileView'));
+const ChallengeHub = React.lazy(() => import('./components/ChallengeHub'));
+const CalendarModal = React.lazy(() => import('./components/CalendarModal'));
+const QuizAnswersView = React.lazy(() => import('./components/QuizAnswersView'));
+import { loadIdentity, saveIdentity, recordSignin, StudentBranchChoice, StudentIdentity } from './services/registrationService';
+import { logActivity, resumeActivity } from './services/activityService';
+
+/** Arabic labels for the steps we show in the registrations activity trail. */
+const STEP_ACTIVITY: Partial<Record<AppStep, { label: string; kind: 'nav' | 'challenge' | 'quiz' | 'profile' }>> = {
+  [AppStep.GRADE_SELECTION]: { label: 'شاشة اختيار الصف', kind: 'nav' },
+  [AppStep.SUBJECT_SELECTION]: { label: 'شاشة اختيار المادة', kind: 'nav' },
+  [AppStep.MODE_SELECTION]: { label: 'شاشة اختيار نمط الامتحان', kind: 'nav' },
+  [AppStep.EXAM_MCQ]: { label: 'داخل أسئلة الاختيار', kind: 'nav' },
+  [AppStep.EXAM_TF]: { label: 'داخل أسئلة الصح والغلط', kind: 'nav' },
+  [AppStep.EXAM_ESSAY]: { label: 'داخل الأسئلة المقالية', kind: 'nav' },
+  [AppStep.GRADING]: { label: 'جاري التصحيح', kind: 'nav' },
+  [AppStep.RESULT]: { label: 'شاشة النتيجة', kind: 'nav' },
+  [AppStep.VIEW_QUESTIONS]: { label: 'عرض بنك الأسئلة', kind: 'nav' },
+  [AppStep.STUDENT_PROFILE]: { label: 'فتح الملف الشخصي', kind: 'profile' },
+  [AppStep.CHALLENGE]: { label: 'فتح التحديات', kind: 'challenge' },
+  [AppStep.QUIZ_ANSWERS]: { label: 'فتح بنك الأسئلة والإجابات', kind: 'quiz' },
+};
+
+const MODE_AR_LABELS: Record<string, string> = {
+  FULL: 'شامل',
+  MCQ: 'اختيارات',
+  TF: 'صح وغلط',
+  TRANSLATION: 'مقال / ترجمة',
+};
+import { recordGeneralVisitorEntry } from './services/visitorLogService';
+import {
+  buildProfileKey,
+  hasPriorAndroidBrowserHistory,
+  isAndroidMobileBrowser,
+  isAndroidNativeApp,
+  loadLocalStudentProfile,
+  recordExamAttemptToProfile,
+  syncStudentProfileOnEntry,
+  updateProfileIdentity,
+} from './services/profileService';
+import { dismissChallengeInvitation, fetchMyChallengeInvitations, loadActiveChallengeSession } from './services/challengeService';
+import {
+  fetchCalendarEvents,
+  getDaysLeftBadge,
+  getUpcomingCalendarEvents,
+  loadLocalCalendarEvents,
+  saveCalendarEvents,
+} from './services/calendarService';
+import {
+  fetchQuizItems,
+  loadLocalQuizItems,
+  QUIZ_ANSWERS_KEY,
+  saveQuizItems,
+} from './services/quizAnswersService';
+import { gradeEssayQuestions } from './services/geminiService';
+import { loginAdminServer } from './services/adminAuthService';
+import { recordAdminAuditLog } from './services/auditService';
+import {
+  acknowledgeStudentWarning,
+  fetchStudentModeration,
+  MODERATION_PREFIX,
+} from './services/moderationService';
+import { idbGetJson, idbSetJson, reportClientError } from './services/resilienceService';
+import { loadAppState, saveAppState, saveExamResult, supabase, supabaseEnabled, getSupabaseCredentials } from './services/supabaseService';
+import { DEFAULT_SITE_SETTINGS, getSubjectsForGrade, mergeSiteSettings } from './services/siteSettings';
+import {
+  loadLocalStudyResources,
+  resolveStudyResourceUrl,
+  syncLoadStudyResources,
+  syncSaveStudyResources,
+} from './services/resourceService';
+import {
+  fetchLatestNotification,
+  fetchNotificationHistory,
+  getSeenNotificationIds,
+  loadLocalNotificationHistory,
+  markNotificationSeen,
+  triggerDeviceNotification,
+} from './services/notificationService';
+
+// Default / Initial Data
+const INITIAL_CONFIG: ExamConfig = {
+  mcqCount: 20,
+  tfCount: 20,
+  essayCount: 0,
+  passingScore: 50,
+  questionTimer: 30
+};
+
+const SUBJECT_NAMES_AR: Record<Subject, string> = {
+  'BUSINESS_ANALYTICS': 'تحليلات الأعمال',
+  'FINANCIAL_MANAGEMENT': 'مبادئ الإدارة المالية',
+  'MIS': 'نظم المعلومات الإدارية',
+  'FINANCIAL_ACCOUNTING': 'مبادئ المحاسبة الإدارية',
+  'ENGLISH': 'اللغة الانجليزية',
+  'PRODUCTION_OPERATIONS': 'إدارة الإنتاج والعمليات',
+  'MICROECONOMICS': 'اقتصاد جزئي',
+  'LOGISTICS_SCM': 'ادارة لوجيستيات وسلاسل الامداد',
+  'COMMERCIAL_LAW': 'قانون التجاري',
+  'COST_ACCOUNTING': 'محاسبة التكاليف',
+  'MARKETING_PRINCIPLES': 'مبادئ التسويق'
+};
+
+const CANCELLED_ENGLISH_MCQ_IDS = new Set<string>([
+  'eng_mcq_4', 'eng_mcq_6', 'eng_mcq_7', 'eng_mcq_9', 'eng_mcq_12',
+  'eng_mcq_13', 'eng_mcq_17', 'eng_mcq_18', 'eng_mcq_19', 'eng_mcq_23',
+  'eng_mcq_30', 'eng_mcq_34', 'eng_mcq_35', 'eng_mcq_36', 'eng_mcq_41',
+  'eng_mcq_42', 'eng_mcq_44', 'eng_mcq_46', 'eng_mcq_49', 'eng_mcq_50'
+]);
+
+const EMPTY_GRADE_QUESTIONS: Record<Grade, Question[]> = { '1': [], '2': [], '3': [] };
+const SOLO_EXAM_SESSION_KEY = 'exam_active_solo_session_v1';
+
+/**
+ * Supabase is the source of truth for the question bank. The bundled bank in
+ * data/defaultQuestions.ts is only a first-run seed: it fills a grade that has
+ * nothing stored yet, and it never overwrites or re-adds a question the admin
+ * edited or deleted from the admin page.
+ */
+function normalizeQuestionBank(
+  bank: Partial<Record<Grade, Question[]>> | null | undefined
+): Record<Grade, Question[]> {
+  const out: Record<Grade, Question[]> = { '1': [], '2': [], '3': [] };
+  if (bank && typeof bank === 'object') {
+    (['1', '2', '3'] as Grade[]).forEach((grade) => {
+      const list = (bank as any)[grade];
+      if (Array.isArray(list)) {
+        out[grade] = list.filter((q: any) => q && typeof q === 'object' && typeof q.id === 'string');
+      }
+    });
+  }
+  return out;
+}
+
+function seedFromDefaults(
+  loaded: Partial<Record<Grade, Question[]>> | null | undefined,
+  defaultBank: Record<Grade, Question[]>
+): Record<Grade, Question[]> {
+  const base = normalizeQuestionBank(loaded);
+  const seeds = normalizeQuestionBank(defaultBank);
+  (['1', '2', '3'] as Grade[]).forEach((grade) => {
+    if (base[grade].length === 0) base[grade] = seeds[grade];
+  });
+  return base;
+}
+
+type ThemeName = 'dark' | 'light';
+
+/** Applies the theme to the document (attribute, theme-color meta, icons). */
+function applyThemeDom(theme: ThemeName): void {
+  const root = document.documentElement;
+  if (theme === 'light') {
+    root.setAttribute('data-theme', 'light');
+  } else {
+    root.removeAttribute('data-theme');
+  }
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+  if (metaTheme) {
+    metaTheme.setAttribute('content', theme === 'light' ? '#A6F0E4' : '#0D0102');
+  }
+  const favicon = document.getElementById('favicon-icon') as HTMLLinkElement | null;
+  if (favicon) {
+    favicon.href = theme === 'light' ? '/logo-icon-light.png' : '/logo-icon.png';
+  }
+  const appleIcon = document.getElementById('apple-touch-icon-link') as HTMLLinkElement | null;
+  if (appleIcon) {
+    appleIcon.href = theme === 'light' ? '/logo-icon-light.png' : '/logo-icon.png';
+  }
+}
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
+
+/**
+ * Switches the theme smoothly: a cross-fade through the View Transitions API
+ * where the browser supports it (Chrome / Android WebView), otherwise a short
+ * colour-transition window on the whole tree. Reduced-motion users get the
+ * instant switch.
+ */
+function switchTheme(
+  next: ThemeName,
+  commit: (value: ThemeName) => void,
+  onFallbackStart?: () => void,
+  onFallbackEnd?: () => void
+): void {
+  if (prefersReducedMotion()) {
+    applyThemeDom(next);
+    commit(next);
+    return;
+  }
+
+  const startViewTransition = (document as any).startViewTransition as
+    | ((callback: () => void) => { finished?: Promise<unknown> })
+    | undefined;
+
+  if (typeof startViewTransition === 'function') {
+    try {
+      startViewTransition.call(document, () => {
+        applyThemeDom(next);
+        flushSync(() => commit(next));
+      });
+      return;
+    } catch {
+      // fall through to the CSS transition path
+    }
+  }
+
+  onFallbackStart?.();
+  applyThemeDom(next);
+  commit(next);
+  window.setTimeout(() => onFallbackEnd?.(), 520);
+}
+
+const App: React.FC = () => {
+  // --- STATE ---
+  const [theme, setTheme] = useState<ThemeName>(() => {
+    try {
+      return localStorage.getItem('exam_theme') === 'light' ? 'light' : 'dark';
+    } catch {
+      return 'dark';
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('exam_theme', theme);
+    } catch {
+      // ignore storage quota errors
+    }
+    applyThemeDom(theme);
+  }, [theme]);
+
+  const handleThemeToggle = () => {
+    const root = document.documentElement;
+    switchTheme(
+      theme === 'light' ? 'dark' : 'light',
+      setTheme,
+      () => root.classList.add('theme-switching'),
+      () => root.classList.remove('theme-switching')
+    );
+  };
+
+  const [step, setStep] = useState<AppStep>(AppStep.GRADE_SELECTION);
+  const [selectedGrade, setSelectedGrade] = useState<Grade | null>(null);
+  const [selectedBranch, setSelectedBranch] = useState<Grade3Branch | null>(() => {
+    const saved = loadIdentity();
+    return saved?.branch === 'BANKS' || saved?.branch === 'PROJECTS' ? saved.branch : null;
+  });
+  const [selectedSubject, setSelectedSubject] = useState<Subject | null>(null);
+  const [showInfoModal, setShowInfoModal] = useState(false);
+  const [showWhatsAppPopup, setShowWhatsAppPopup] = useState(false);
+  const [showPdfModal, setShowPdfModal] = useState(false);
+  const [popupDismissed, setPopupDismissed] = useState(false);
+
+  // Toggle for English grade 2 settings
+  const [includeCancelledQuestions, setIncludeCancelledQuestions] = useState<boolean>(false);
+  const [includeEssayQuestions, setIncludeEssayQuestions] = useState<boolean>(true);
+  const [importantOnly, setImportantOnly] = useState<boolean>(false);
+
+  // Load cached questions synchronously, then asynchronously merge lazily-loaded default bank & IndexedDB cache
+  const questionsDirtyRef = useRef(false);
+  const defaultQuestionsRef = useRef<Record<Grade, Question[]> | null>(null);
+  const [allQuestions, setAllQuestions] = useState<Record<Grade, Question[]>>(() => {
+    const stored = localStorage.getItem('custom_grade_questions');
+    if (stored) {
+      try {
+        const parsed = JSON.parse(stored);
+        if (parsed && typeof parsed === 'object') {
+          return {
+            '1': Array.isArray(parsed['1']) ? parsed['1'] : [],
+            '2': Array.isArray(parsed['2']) ? parsed['2'] : [],
+            '3': Array.isArray(parsed['3']) ? parsed['3'] : [],
+          };
+        }
+      } catch (e) {
+        reportClientError('parse_local_questions', e);
+      }
+    }
+    return { ...EMPTY_GRADE_QUESTIONS };
+  });
+
+  // Data & Site CMS Settings
+  const [questionPool, setQuestionPool] = useState<Question[]>([]);
+  const [config, setConfig] = useState<ExamConfig>(INITIAL_CONFIG);
+  const [siteSettings, setSiteSettings] = useState<SiteSettings>(() => {
+    try {
+      const raw = localStorage.getItem('site_settings');
+      return raw ? mergeSiteSettings(JSON.parse(raw)) : DEFAULT_SITE_SETTINGS;
+    } catch {
+      return DEFAULT_SITE_SETTINGS;
+    }
+  });
+
+  const displayedQuestionPool = React.useMemo(() => {
+    let pool = questionPool;
+    if (selectedGrade === '2' && selectedSubject === 'ENGLISH' && !includeCancelledQuestions) {
+      pool = pool.filter(q => !CANCELLED_ENGLISH_MCQ_IDS.has(q.id));
+    }
+    if (importantOnly) {
+      pool = pool.filter(q => q.isImportant);
+    }
+    return pool;
+  }, [questionPool, selectedGrade, selectedSubject, includeCancelledQuestions, importantOnly]);
+
+  const subjectCountsForSelectedGrade = React.useMemo(() => {
+    const counts: Record<string, number> = {};
+    const activeGrade: Grade = selectedGrade || '2';
+    const gradeQs = allQuestions[activeGrade] || [];
+    const list = getSubjectsForGrade(siteSettings, activeGrade);
+    list.forEach((subj) => {
+      counts[subj.id] = gradeQs.filter((q) => {
+        if (activeGrade === '2' && subj.id === 'FINANCIAL_MANAGEMENT') {
+          return q.subject === 'FINANCIAL_MANAGEMENT' || (!q.subject && !q.id.startsWith('g1'));
+        }
+        return q.subject === subj.id;
+      }).length;
+    });
+    return counts;
+  }, [allQuestions, selectedGrade, siteSettings]);
+
+  const totalGrade2Count = React.useMemo(() => (allQuestions['2'] || []).length, [allQuestions]);
+  
+  // Current Exam Session
+  const [examQuestions, setExamQuestions] = useState<Question[]>([]);
+  const [userAnswers, setUserAnswers] = useState<UserAnswer[]>([]);
+  const [result, setResult] = useState<ExamResult | null>(null);
+  const [examMode, setExamMode] = useState<ExamMode | null>(null);
+
+  // Student identity (name + committee number), saved once per device
+  const [studentIdentity, setStudentIdentity] = useState<StudentIdentity | null>(() => loadIdentity());
+  const [studentProfile, setStudentProfile] = useState<StudentProfileData | null>(() => {
+    const id = loadIdentity();
+    return id ? loadLocalStudentProfile(id) : null;
+  });
+  const [studentModeration, setStudentModeration] = useState<StudentModerationRecord | null>(null);
+  const [showEditIdentity, setShowEditIdentity] = useState(false);
+  const runningInAndroidBrowser = isAndroidMobileBrowser();
+  const [priorAndroidBrowser, setPriorAndroidBrowser] = useState<boolean>(() =>
+    hasPriorAndroidBrowserHistory()
+  );
+  const isAndroidBrowserBlocked =
+    !isAndroidNativeApp() && (runningInAndroidBrowser || priorAndroidBrowser);
+  const hideAdminEntryOnAndroid = runningInAndroidBrowser || isAndroidBrowserBlocked;
+  const examStartAtRef = useRef<number>(Date.now());
+
+  // Hidden private registrations view (no link anywhere in the site)
+  const [hashPath, setHashPath] = useState(() =>
+    typeof window !== 'undefined' ? window.location.hash.replace(/^#/, '').split('?')[0] : ''
+  );
+  useEffect(() => {
+    const onHashChange = () => {
+      setHashPath(window.location.hash.replace(/^#/, '').split('?')[0]);
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+  const isRegistrationsRoute = hashPath === 'registrations' || hashPath.startsWith('registrations/');
+  const registrationsKey = hashPath.startsWith('registrations/')
+    ? decodeURIComponent(hashPath.slice('registrations/'.length))
+    : undefined;
+
+  // Every page load logs general visitor telemetry (IP, geo, device, OS, browser, screen, referrer)
+  const generalVisitRecorded = useRef(false);
+  useEffect(() => {
+    if (generalVisitRecorded.current || isRegistrationsRoute) return;
+    generalVisitRecorded.current = true;
+    void recordGeneralVisitorEntry(studentIdentity, true);
+  }, [isRegistrationsRoute]);
+
+  // Every page load counts as a visit for the saved student (once per load) & syncs profile.
+  const visitRecorded = useRef(false);
+  useEffect(() => {
+    if (!studentIdentity || visitRecorded.current || isRegistrationsRoute) return;
+    visitRecorded.current = true;
+    void syncStudentProfileOnEntry(studentIdentity, true).then((prof) => {
+      setStudentProfile(prof);
+      if (
+        !isAndroidNativeApp() &&
+        (prof.usedAndroidBrowser || prof.deviceLabel === '📱 موبايل أندرويد')
+      ) {
+        setPriorAndroidBrowser(true);
+      }
+    });
+    void recordSignin(studentIdentity).then((id) => {
+      if (!id || id === studentIdentity.id) return;
+      const next = { ...studentIdentity, id };
+      saveIdentity(next);
+      setStudentIdentity(next);
+      resumeActivity(next);
+    });
+  }, [studentIdentity, isRegistrationsRoute]);
+
+  // Activity trail: one entry line per page load, then one line per screen the
+  // student moves through. Failures are queued on the device by activityService.
+  const entryLogged = useRef(false);
+  useEffect(() => {
+    if (!studentIdentity || isRegistrationsRoute || entryLogged.current) return;
+    entryLogged.current = true;
+    logActivity({ kind: 'entry', label: 'فتح الموقع' }, studentIdentity);
+  }, [studentIdentity, isRegistrationsRoute]);
+
+  const lastActivityStep = useRef<AppStep | null>(null);
+  useEffect(() => {
+    if (!studentIdentity || isRegistrationsRoute) return;
+    if (lastActivityStep.current === step) return;
+    lastActivityStep.current = step;
+    const meta = STEP_ACTIVITY[step];
+    if (!meta) return;
+    logActivity(
+      { kind: meta.kind, label: meta.label, subject: selectedSubject ? String(selectedSubject) : null },
+      studentIdentity
+    );
+  }, [step, studentIdentity, isRegistrationsRoute, selectedSubject]);
+
+  // Backfill telemetry automatically on tab resume/focus if an older session didn't record IP yet
+  const telemetryBackfilled = useRef(false);
+  useEffect(() => {
+    if (!studentIdentity || isRegistrationsRoute || studentProfile?.telemetry?.ip) return;
+    const backfill = () => {
+      if (telemetryBackfilled.current || document.hidden) return;
+      telemetryBackfilled.current = true;
+      void recordGeneralVisitorEntry(studentIdentity, false);
+      void syncStudentProfileOnEntry(studentIdentity, false).then(setStudentProfile);
+    };
+    window.addEventListener('focus', backfill);
+    document.addEventListener('visibilitychange', backfill);
+    return () => {
+      window.removeEventListener('focus', backfill);
+      document.removeEventListener('visibilitychange', backfill);
+    };
+  }, [studentIdentity, studentProfile?.telemetry?.ip, isRegistrationsRoute]);
+
+  // Check Student Moderation Status (Bans & Warnings) in real-time + on entry/focus
+  useEffect(() => {
+    if (!studentIdentity || isRegistrationsRoute) {
+      setStudentModeration(null);
+      return;
+    }
+    const myKey = buildProfileKey(studentIdentity.name, studentIdentity.committee);
+    let cancelled = false;
+
+    const refreshMod = async () => {
+      const rec = await fetchStudentModeration(myKey);
+      if (!cancelled) setStudentModeration(rec);
+    };
+
+    void refreshMod();
+
+    const ch =
+      supabaseEnabled && supabase
+        ? supabase
+            .channel(`student_mod_${myKey}`)
+            .on(
+              'postgres_changes',
+              {
+                event: '*',
+                schema: 'public',
+                table: 'app_state',
+                filter: `key=eq.${MODERATION_PREFIX}${myKey}`,
+              },
+              () => {
+                void refreshMod();
+              }
+            )
+            .subscribe()
+        : null;
+
+    const onStorageOrFocus = () => {
+      void refreshMod();
+    };
+    window.addEventListener('focus', onStorageOrFocus);
+    window.addEventListener('storage', onStorageOrFocus);
+    window.addEventListener('exam-moderation-updated', onStorageOrFocus);
+    const modPoll = setInterval(() => {
+      if (!document.hidden) void refreshMod();
+    }, 45000);
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener('focus', onStorageOrFocus);
+      window.removeEventListener('storage', onStorageOrFocus);
+      window.removeEventListener('exam-moderation-updated', onStorageOrFocus);
+      clearInterval(modPoll);
+      if (ch && supabase) {
+        void supabase.removeChannel(ch);
+      }
+    };
+  }, [studentIdentity, isRegistrationsRoute]);
+
+  const unackedWarning = React.useMemo(
+    () => studentModeration?.warnings?.find((w) => !w.acknowledgedAt) ?? null,
+    [studentModeration]
+  );
+
+  const handleAcknowledgeWarning = async (warningId: string) => {
+    if (!studentIdentity) return;
+    const myKey = buildProfileKey(studentIdentity.name, studentIdentity.committee);
+    const updated = await acknowledgeStudentWarning(myKey, warningId);
+    if (updated) setStudentModeration(updated);
+  };
+
+  const handleSelectStudentBranch = (branch: StudentBranchChoice) => {
+    setSelectedBranch(branch === 'BANKS' || branch === 'PROJECTS' ? branch : null);
+    if (!studentIdentity) return;
+    const nextIdentity: StudentIdentity = { ...studentIdentity, branch };
+    saveIdentity(nextIdentity);
+    setStudentIdentity(nextIdentity);
+  };
+
+  const handleEditStudentIdentity = (nextIdentity: StudentIdentity) => {
+    if (!studentIdentity || studentModeration?.isBanned) {
+      setShowEditIdentity(false);
+      return;
+    }
+    const nameOrCommitteeChanged =
+      nextIdentity.name !== studentIdentity.name ||
+      nextIdentity.committee !== studentIdentity.committee;
+    const branchChanged = (nextIdentity.branch ?? null) !== (studentIdentity.branch ?? null);
+    if (!nameOrCommitteeChanged && !branchChanged) {
+      setShowEditIdentity(false);
+      return;
+    }
+
+    const prevIdentity = studentIdentity;
+    saveIdentity(nextIdentity);
+    setStudentIdentity(nextIdentity);
+    if (nextIdentity.branch === 'BANKS' || nextIdentity.branch === 'PROJECTS') {
+      setSelectedBranch(nextIdentity.branch);
+    } else if (nextIdentity.branch === 'OTHER') {
+      setSelectedBranch(null);
+    }
+    setShowEditIdentity(false);
+
+    if (!nameOrCommitteeChanged) return;
+
+    void updateProfileIdentity(prevIdentity, nextIdentity).then((updatedProf) => {
+      setStudentProfile(updatedProf);
+    });
+    void recordSignin(nextIdentity).then((id) => {
+      if (!id) return;
+      const synced = { ...nextIdentity, id };
+      saveIdentity(synced);
+      setStudentIdentity(synced);
+    });
+  };
+
+  // Manual Question Count
+  const [customCount, setCustomCount] = useState<number>(20);
+
+  // Admin
+  const [showAdminLogin, setShowAdminLogin] = useState(false);
+  const [adminPass, setAdminPass] = useState('');
+  const [adminLoginLoading, setAdminLoginLoading] = useState(false);
+  const [adminLoginError, setAdminLoginError] = useState<string | null>(null);
+
+  // Live Notifications
+  const [notifications, setNotifications] = useState<AppNotification[]>(() => loadLocalNotificationHistory());
+  const [activeToastNotif, setActiveToastNotif] = useState<AppNotification | null>(null);
+  const [showNotifDrawer, setShowNotifDrawer] = useState(false);
+  const [hasUnreadNotifs, setHasUnreadNotifs] = useState(false);
+
+  // Public Events Calendar (Admin manages, everyone sees)
+  const [calendarEvents, setCalendarEvents] = useState<CalendarEventItem[]>(() => loadLocalCalendarEvents());
+  const [showCalendarModal, setShowCalendarModal] = useState(false);
+  const upcomingCalendarEvents = React.useMemo(
+    () => getUpcomingCalendarEvents(calendarEvents),
+    [calendarEvents]
+  );
+
+  // Quiz Answers Hub (Admin adds Q&A, all students browse)
+  const [quizzes, setQuizzes] = useState<QuizItem[]>(() => loadLocalQuizItems());
+
+  // Study Resources (PDFs & Videos per grade + subject)
+  const [studyResources, setStudyResources] = useState<StudyResourceItem[]>(() => loadLocalStudyResources());
+  const [activePdfIdx, setActivePdfIdx] = useState<number>(0);
+  const [resolvedPdfUrl, setResolvedPdfUrl] = useState<{ playableUrl: string; externalUrl: string }>({
+    playableUrl: '',
+    externalUrl: '',
+  });
+  const [activeVideoRes, setActiveVideoRes] = useState<StudyResourceItem | null>(null);
+  const [resolvedVideoUrl, setResolvedVideoUrl] = useState<{
+    playableUrl: string;
+    externalUrl: string;
+    isIframe: boolean;
+  }>({ playableUrl: '', externalUrl: '', isIframe: true });
+
+  // Multiplayer Challenge deep link / active invite
+  const [challengeJoinCode, setChallengeJoinCode] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const qp = new URLSearchParams(window.location.search).get('challenge');
+    if (qp && /^\d{6}$/.test(qp)) return qp;
+    return null;
+  });
+  const [pendingChallengeInvite, setPendingChallengeInvite] = useState<ChallengeInvitation | null>(null);
+
+  useEffect(() => {
+    if (challengeJoinCode && studentIdentity) {
+      setStep(AppStep.CHALLENGE);
+      return;
+    }
+    const activeSess = loadActiveChallengeSession();
+    if (activeSess && studentIdentity) {
+      const myK = buildProfileKey(studentIdentity.name, studentIdentity.committee);
+      if (activeSess.profileKey === myK) {
+        setStep(AppStep.CHALLENGE);
+      }
+    }
+  }, [challengeJoinCode, studentIdentity]);
+
+  useEffect(() => {
+    if (!studentIdentity || step === AppStep.CHALLENGE) return;
+    const myK = buildProfileKey(studentIdentity.name, studentIdentity.committee);
+    const checkInvites = async () => {
+      const invs = await fetchMyChallengeInvitations(myK);
+      if (invs.length > 0) {
+        setPendingChallengeInvite(invs[0]);
+      }
+    };
+    void checkInvites();
+    const timer = setInterval(() => void checkInvites(), 12000);
+    return () => clearInterval(timer);
+  }, [studentIdentity, step]);
+
+  // --- EFFECTS ---
+  useEffect(() => {
+    const savedGrade = localStorage.getItem('selectedGrade') as Grade | null;
+    const savedSubject = localStorage.getItem('selectedSubject') as Subject | null;
+    
+    if (savedGrade && allQuestions[savedGrade]) {
+      setSelectedGrade(savedGrade);
+      if (savedGrade === '2' && savedSubject) {
+        setSelectedSubject(savedSubject);
+        const filtered = (allQuestions['2'] || []).filter(q => {
+          if (savedSubject === 'FINANCIAL_MANAGEMENT') return q.subject === 'FINANCIAL_MANAGEMENT' || (!q.subject && !q.id.startsWith('g1'));
+          return q.subject === savedSubject;
+        });
+        setQuestionPool(filtered);
+      } else {
+        setQuestionPool(allQuestions[savedGrade] || []);
+      }
+    }
+
+    const savedConfig = localStorage.getItem('examConfig');
+    if (savedConfig) {
+      try {
+        setConfig(JSON.parse(savedConfig));
+      } catch {
+        setConfig(INITIAL_CONFIG);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    void idbSetJson('custom_grade_questions_idb', allQuestions);
+    try {
+      localStorage.setItem('custom_grade_questions', JSON.stringify(allQuestions));
+    } catch {
+      // IndexedDB handles large storage gracefully when localStorage quota is reached
+    }
+  }, [allQuestions]);
+
+  // Recover active solo exam session across refreshes / brief disconnects
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(SOLO_EXAM_SESSION_KEY);
+      if (!raw) return;
+      const saved = JSON.parse(raw);
+      if (!saved || !Array.isArray(saved.examQuestions) || saved.examQuestions.length === 0) return;
+      if (typeof saved.savedAt === 'number' && Date.now() - saved.savedAt > 3 * 60 * 60 * 1000) {
+        localStorage.removeItem(SOLO_EXAM_SESSION_KEY);
+        return;
+      }
+      setSelectedGrade(saved.selectedGrade ?? null);
+      setSelectedSubject(saved.selectedSubject ?? null);
+      setExamMode(saved.examMode ?? null);
+      setExamQuestions(saved.examQuestions);
+      setUserAnswers(Array.isArray(saved.userAnswers) ? saved.userAnswers : []);
+      if (typeof saved.examStartAt === 'number') {
+        examStartAtRef.current = saved.examStartAt;
+      }
+      if (
+        saved.step === AppStep.EXAM_MCQ ||
+        saved.step === AppStep.EXAM_TF ||
+        saved.step === AppStep.EXAM_ESSAY
+      ) {
+        setStep(saved.step);
+      }
+    } catch {
+      localStorage.removeItem(SOLO_EXAM_SESSION_KEY);
+    }
+  }, []);
+
+  useEffect(() => {
+    const inSoloExam =
+      step === AppStep.EXAM_MCQ || step === AppStep.EXAM_TF || step === AppStep.EXAM_ESSAY;
+    if (!inSoloExam || examQuestions.length === 0) return;
+    try {
+      localStorage.setItem(
+        SOLO_EXAM_SESSION_KEY,
+        JSON.stringify({
+          step,
+          selectedGrade,
+          selectedSubject,
+          examMode,
+          examQuestions,
+          userAnswers,
+          examStartAt: examStartAtRef.current,
+          savedAt: Date.now(),
+        })
+      );
+    } catch {
+      // ignore storage errors
+    }
+  }, [step, selectedGrade, selectedSubject, examMode, examQuestions, userAnswers]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const [mod, idbCached] = await Promise.all([
+        import('./data/defaultQuestions'),
+        idbGetJson<Record<Grade, Question[]>>('custom_grade_questions_idb'),
+      ]);
+      if (cancelled) return;
+      defaultQuestionsRef.current = mod.GRADE_QUESTIONS;
+      setAllQuestions((prev) => {
+        const base =
+          idbCached &&
+          ((idbCached['2']?.length || 0) > (prev['2']?.length || 0) ||
+            (idbCached['1']?.length || 0) > 0 ||
+            (idbCached['3']?.length || 0) > 0)
+            ? idbCached
+            : prev;
+        return seedFromDefaults(base, mod.GRADE_QUESTIONS);
+      });
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (selectedGrade) {
+      localStorage.setItem('selectedGrade', selectedGrade);
+      if (selectedSubject) {
+        localStorage.setItem('selectedSubject', selectedSubject);
+      } else {
+        localStorage.removeItem('selectedSubject');
+      }
+      localStorage.setItem('questionPool', JSON.stringify(questionPool));
+    }
+    localStorage.setItem('examConfig', JSON.stringify(config));
+  }, [selectedGrade, selectedSubject, questionPool, config]);
+
+  // --- Supabase (shared storage) ---
+  // On first load, pull the shared question bank, exam config, and site CMS settings from Supabase
+  // so every device sees the same data. localStorage stays as the offline cache.
+  useEffect(() => {
+    const creds = getSupabaseCredentials();
+    if (creds) {
+      try {
+        window.AndroidBridge?.saveSupabaseConfig?.(creds.url, creds.anonKey);
+      } catch {
+        // ignore if not inside Android APK
+      }
+    }
+
+    if (!supabaseEnabled) return;
+    let cancelled = false;
+    (async () => {
+      const [remoteQuestions, remoteConfig, remoteSite, remoteResources] = await Promise.all([
+        loadAppState<Record<Grade, Question[]>>('custom_grade_questions'),
+        loadAppState<ExamConfig>('examConfig'),
+        loadAppState<Partial<SiteSettings>>('site_settings'),
+        syncLoadStudyResources(),
+      ]);
+      if (cancelled) return;
+      if (remoteQuestions && typeof remoteQuestions === 'object') {
+        // What is stored in Supabase is the bank, exactly as it is: editing or
+        // deleting a question from the admin page must stick after a reload.
+        setAllQuestions(normalizeQuestionBank(remoteQuestions));
+      }
+      if (remoteConfig && typeof remoteConfig === 'object') {
+        setConfig(remoteConfig);
+      }
+      if (remoteSite && typeof remoteSite === 'object') {
+        const merged = mergeSiteSettings(remoteSite);
+        setSiteSettings(merged);
+        try {
+          localStorage.setItem('site_settings', JSON.stringify(merged));
+        } catch {
+          // ignore
+        }
+      }
+      if (remoteResources) {
+        setStudyResources(remoteResources);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  // Keep the visible pool in sync when the bank itself changes, so questions the
+  // admin adds or edits in Supabase show up without re-picking the subject.
+  useEffect(() => {
+    if (!selectedGrade) return;
+    const list = allQuestions[selectedGrade] || [];
+    if (!selectedSubject) {
+      setQuestionPool(list);
+      return;
+    }
+    const filtered = list.filter((q) => {
+      if (selectedGrade === '2' && selectedSubject === 'FINANCIAL_ACCOUNTING') {
+        return q.subject === 'FINANCIAL_ACCOUNTING';
+      }
+      if (selectedGrade === '2' && selectedSubject === 'FINANCIAL_MANAGEMENT') {
+        return q.subject === 'FINANCIAL_MANAGEMENT' || (!q.subject && !q.id.startsWith('g1'));
+      }
+      return q.subject === selectedSubject;
+    });
+    setQuestionPool(filtered);
+  }, [allQuestions]);
+
+  const handleUpdateStudyResources = (next: StudyResourceItem[]) => {
+    setStudyResources(next);
+    void syncSaveStudyResources(next);
+  };
+
+  // Sync latest notifications & calendar on mount + Supabase Realtime (replaces 25s polling)
+  useEffect(() => {
+    let cancelled = false;
+    const syncNotifications = async () => {
+      const [latest, history] = await Promise.all([
+        fetchLatestNotification(),
+        fetchNotificationHistory(),
+      ]);
+      if (cancelled) return;
+      if (history.length > 0) setNotifications(history);
+      if (latest && latest.id) {
+        const seen = getSeenNotificationIds();
+        if (!seen.includes(latest.id)) {
+          markNotificationSeen(latest.id);
+          setActiveToastNotif(latest);
+          setHasUnreadNotifs(true);
+          triggerDeviceNotification(latest);
+        }
+      }
+    };
+
+    void syncNotifications();
+    void fetchCalendarEvents().then((evs) => {
+      if (!cancelled) setCalendarEvents(evs);
+    });
+    void fetchQuizItems().then((qs) => {
+      if (!cancelled) setQuizzes(qs);
+    });
+
+    const channel =
+      supabaseEnabled && supabase
+        ? supabase
+            .channel('global_app_state_updates')
+            .on(
+              'postgres_changes',
+              { event: '*', schema: 'public', table: 'app_state' },
+              (payload: any) => {
+                const changedKey = payload?.new?.key;
+                if (changedKey === 'latest_notification' || changedKey === 'notification_history') {
+                  void syncNotifications();
+                } else if (changedKey === 'calendar_events_v1') {
+                  void fetchCalendarEvents().then((evs) => {
+                    if (!cancelled) setCalendarEvents(evs);
+                  });
+                } else if (changedKey === QUIZ_ANSWERS_KEY) {
+                  void fetchQuizItems().then((qs) => {
+                    if (!cancelled) setQuizzes(qs);
+                  });
+                }
+              }
+            )
+            .subscribe()
+        : null;
+
+    // Low-frequency 120s safety fallback if Realtime socket drops
+    const fallbackInterval = setInterval(() => {
+      if (document.hidden) return;
+      void syncNotifications();
+      void fetchCalendarEvents().then((evs) => {
+        if (!cancelled) setCalendarEvents(evs);
+      });
+      void fetchQuizItems().then((qs) => {
+        if (!cancelled) setQuizzes(qs);
+      });
+    }, 120000);
+
+    return () => {
+      cancelled = true;
+      clearInterval(fallbackInterval);
+      if (channel && supabase) {
+        void supabase.removeChannel(channel);
+      }
+    };
+  }, []);
+
+  const handleUpdateCalendarEvents = (next: CalendarEventItem[]) => {
+    void saveCalendarEvents(next).then(setCalendarEvents);
+  };
+
+  const handleUpdateQuizzes = (next: QuizItem[]) => {
+    void saveQuizItems(next).then(setQuizzes);
+  };
+
+  const handleUpdateSiteSettings = (next: SiteSettings) => {
+    setSiteSettings(next);
+    try {
+      localStorage.setItem('site_settings', JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+    if (supabaseEnabled) {
+      void saveAppState('site_settings', next);
+    }
+  };
+
+  useEffect(() => {
+    if (!supabaseEnabled || !questionsDirtyRef.current) return;
+    const timer = setTimeout(() => {
+      questionsDirtyRef.current = false;
+      void saveAppState('custom_grade_questions', allQuestions);
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [allQuestions]);
+
+  useEffect(() => {
+    if (!supabaseEnabled) return;
+    const timer = setTimeout(() => { void saveAppState('examConfig', config); }, 1500);
+    return () => clearTimeout(timer);
+  }, [config]);
+
+  useEffect(() => {
+    if (customCount > displayedQuestionPool.length && displayedQuestionPool.length > 0) {
+      setCustomCount(displayedQuestionPool.length);
+    }
+  }, [displayedQuestionPool, customCount]);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [step]);
+
+  useEffect(() => {
+    let timer: NodeJS.Timeout;
+    if (step === AppStep.GRADE_SELECTION && !popupDismissed && siteSettings.whatsappPopup.enabled) {
+      timer = setTimeout(() => {
+        setShowWhatsAppPopup(true);
+      }, 3000);
+    } else {
+      setShowWhatsAppPopup(false);
+    }
+    return () => {
+      if (timer) clearTimeout(timer);
+    };
+  }, [step, popupDismissed, siteSettings.whatsappPopup.enabled]);
+
+  const handleGradeSelect = (grade: Grade) => {
+    setSelectedGrade(grade);
+    setSelectedBranch(
+      grade === '3' && (studentIdentity?.branch === 'BANKS' || studentIdentity?.branch === 'PROJECTS')
+        ? studentIdentity.branch
+        : null
+    );
+    setSelectedSubject(null);
+    setImportantOnly(false);
+    setStep(AppStep.SUBJECT_SELECTION);
+  };
+
+  const handleSubjectSelect = (subject: Subject) => {
+    setSelectedSubject(subject);
+    setImportantOnly(false);
+    const activeGrade = selectedGrade || '2';
+
+    const filteredQuestions = (allQuestions[activeGrade] || []).filter(q => {
+      if (activeGrade === '2' && subject === 'FINANCIAL_ACCOUNTING') {
+        return q.subject === 'FINANCIAL_ACCOUNTING';
+      }
+      if (activeGrade === '2' && subject === 'FINANCIAL_MANAGEMENT') {
+        return q.subject === 'FINANCIAL_MANAGEMENT' || (!q.subject && !q.id.startsWith('g1'));
+      }
+      return q.subject === subject;
+    });
+
+    setQuestionPool(filteredQuestions);
+    setCustomCount(Math.min(20, filteredQuestions.length));
+    const subjectTitle =
+      getSubjectsForGrade(siteSettings, activeGrade).find((s) => s.id === subject)?.title ||
+      SUBJECT_NAMES_AR[subject] ||
+      String(subject);
+    logActivity(
+      {
+        kind: 'subject',
+        subject: String(subject),
+        label: `فتح مادة ${subjectTitle}`,
+        detail: { grade: activeGrade, questions: filteredQuestions.length },
+      },
+      studentIdentity
+    );
+    setStep(AppStep.MODE_SELECTION);
+  };
+
+  // Fisher-Yates Shuffle Algorithm
+  const shuffleArray = <T extends unknown>(array: T[]): T[] => {
+    const newArr = [...array];
+    for (let i = newArr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [newArr[i], newArr[j]] = [newArr[j], newArr[i]];
+    }
+    return newArr;
+  };
+
+  const startExam = (mode: ExamMode) => {
+    setExamMode(mode);
+    let targetMcqCount = 0;
+    let targetTfCount = 0;
+    let targetEssayCount = 0;
+
+    const isEnglishGrade2 = selectedGrade === '2' && selectedSubject === 'ENGLISH';
+
+    if (mode === 'MCQ') {
+      targetMcqCount = customCount;
+    } else if (mode === 'TF') {
+      targetTfCount = customCount;
+    } else if (mode === 'FULL') {
+      targetMcqCount = Math.ceil(customCount / 2);
+      targetTfCount = Math.floor(customCount / 2);
+      if (isEnglishGrade2) {
+        targetEssayCount = includeEssayQuestions ? 2 : 0;
+      } else {
+        targetEssayCount = 5;
+      }
+    } else if (mode === 'TRANSLATION') {
+      targetEssayCount = isEnglishGrade2 ? 2 : customCount;
+    }
+
+    const allMcqs = displayedQuestionPool.filter(q => q.type === 'MCQ');
+    const allTfs = displayedQuestionPool.filter(q => q.type === 'TF');
+    const allEssays = displayedQuestionPool.filter(q => q.type === 'ESSAY');
+
+    const selectedMcqs = shuffleArray(allMcqs).slice(0, targetMcqCount);
+    const selectedTfs = shuffleArray(allTfs).slice(0, targetTfCount);
+    const selectedEssays = shuffleArray(allEssays).slice(0, targetEssayCount);
+
+    if (selectedMcqs.length === 0 && selectedTfs.length === 0 && selectedEssays.length === 0) {
+      alert("لا توجد أسئلة كافية في بنك الأسئلة لهذا النوع.");
+      return;
+    }
+
+    const processedMcqs = selectedMcqs.map((q: Question) => {
+      if (!q.options || q.options.length === 0) return q;
+      const correctIndex = parseInt(q.correctAnswer);
+      const correctText = q.options[correctIndex];
+      const shuffledOptions = shuffleArray(q.options);
+      const newCorrectIndex = shuffledOptions.indexOf(correctText);
+      return {
+        ...q,
+        options: shuffledOptions,
+        correctAnswer: newCorrectIndex.toString()
+      };
+    });
+
+    setExamQuestions([...processedMcqs, ...selectedTfs, ...selectedEssays]);
+    setUserAnswers([]);
+    setResult(null);
+    examStartAtRef.current = Date.now();
+    logActivity(
+      {
+        kind: 'exam_start',
+        subject: selectedSubject ? String(selectedSubject) : null,
+        label: `بدأ امتحان ${MODE_AR_LABELS[mode] || mode} — ${processedMcqs.length + selectedTfs.length + selectedEssays.length} سؤال`,
+        detail: {
+          mode: MODE_AR_LABELS[mode] || mode,
+          questions: processedMcqs.length + selectedTfs.length + selectedEssays.length,
+          grade: selectedGrade || '2',
+        },
+      },
+      studentIdentity
+    );
+    
+    if (processedMcqs.length > 0) setStep(AppStep.EXAM_MCQ);
+    else if (selectedTfs.length > 0) setStep(AppStep.EXAM_TF);
+    else setStep(AppStep.EXAM_ESSAY);
+  };
+
+  const handleAnswer = (qId: string, val: string) => {
+    setUserAnswers(prev => {
+      const existingIndex = prev.findIndex(a => a.questionId === qId);
+      if (existingIndex !== -1) {
+        const updatedAnswers = [...prev];
+        updatedAnswers[existingIndex] = { questionId: qId, answer: val };
+        return updatedAnswers;
+      }
+      return [...prev, { questionId: qId, answer: val }];
+    });
+  };
+
+  const handleNextSection = async () => {
+    if (step === AppStep.EXAM_MCQ) {
+       const hasTF = examQuestions.some(q => q.type === 'TF');
+       if (hasTF) setStep(AppStep.EXAM_TF);
+       else {
+         const hasEssay = examQuestions.some(q => q.type === 'ESSAY');
+         if (hasEssay) setStep(AppStep.EXAM_ESSAY);
+         else finishExam();
+       }
+    } else if (step === AppStep.EXAM_TF) {
+       const hasEssay = examQuestions.some(q => q.type === 'ESSAY');
+       if (hasEssay) setStep(AppStep.EXAM_ESSAY);
+       else finishExam();
+    } else if (step === AppStep.EXAM_ESSAY) {
+       finishExam();
+    }
+  };
+
+  const finishExam = async () => {
+    try {
+      localStorage.removeItem(SOLO_EXAM_SESSION_KEY);
+    } catch {
+      // ignore
+    }
+    setStep(AppStep.GRADING);
+
+    const mcqs = examQuestions.filter(q => q.type === 'MCQ');
+    const tfs = examQuestions.filter(q => q.type === 'TF');
+    const essays = examQuestions.filter(q => q.type === 'ESSAY');
+    
+    let mcqScore = 0;
+    let tfScore = 0;
+    let correctCount = 0;
+
+    const wrongQuestions: { question: Question; userAnswer: string }[] = [];
+
+    mcqs.forEach(q => {
+      const userAns = userAnswers.find(a => a.questionId === q.id)?.answer;
+      if (userAns && q.correctAnswer && userAns.trim() === q.correctAnswer.trim()) {
+        mcqScore++;
+        correctCount++;
+      } else {
+        wrongQuestions.push({ question: q, userAnswer: userAns || '' });
+      }
+    });
+
+    tfs.forEach(q => {
+      const userAns = userAnswers.find(a => a.questionId === q.id)?.answer;
+      if (userAns && q.correctAnswer && userAns.trim() === q.correctAnswer.trim()) {
+        tfScore++;
+        correctCount++;
+      } else {
+        wrongQuestions.push({ question: q, userAnswer: userAns || '' });
+      }
+    });
+
+    let essayScore = 0;
+    let essayCorrectCount = 0;
+    if (essays.length > 0) {
+      try {
+        const gradedEssays = await gradeEssayQuestions(essays, userAnswers);
+        gradedEssays.forEach(g => {
+          essayScore += g.score;
+          if (g.score >= 7) {
+            essayCorrectCount++;
+          } else {
+            const qObj = essays.find(eq => eq.id === g.questionId);
+            if (qObj) {
+              const uAns = userAnswers.find(ua => ua.questionId === g.questionId)?.answer || '';
+              wrongQuestions.push({ question: qObj, userAnswer: uAns });
+            }
+          }
+        });
+      } catch (e) {
+        console.error("Failed to grade essay questions", e);
+      }
+    }
+
+    const maxScore = mcqs.length + tfs.length + (essays.length * 10); 
+    const totalScore = mcqScore + tfScore + essayScore;
+    const percentage = maxScore > 0 ? Math.round((totalScore / maxScore) * 100) : 0;
+    const isPassed = percentage >= config.passingScore;
+    const durationSeconds = Math.max(1, Math.round((Date.now() - examStartAtRef.current) / 1000));
+    const totalQuestionsCount = mcqs.length + tfs.length + essays.length;
+    const totalCorrectCount = correctCount + essayCorrectCount;
+    const totalWrongCount = totalQuestionsCount - totalCorrectCount;
+
+    const finalResult: ExamResult = {
+      totalScore,
+      maxScore,
+      mcqScore,
+      tfScore,
+      essayScore,
+      isPassed,
+      durationSeconds,
+      details: {
+        correctCount: totalCorrectCount, 
+        wrongCount: totalWrongCount,
+        wrongQuestions
+      }
+    };
+
+    setResult(finalResult);
+    void saveExamResult(finalResult, {
+      studentId: studentIdentity?.id ?? null,
+      grade: selectedGrade,
+      subject: selectedSubject,
+      mode: examMode
+    });
+    logActivity(
+      {
+        kind: 'exam_finish',
+        subject: selectedSubject ? String(selectedSubject) : null,
+        label: `خلّص امتحان ${MODE_AR_LABELS[examMode] || examMode} — ${percentage}%`,
+        detail: {
+          mode: MODE_AR_LABELS[examMode] || examMode,
+          score: totalScore,
+          max: maxScore,
+          pct: percentage,
+          passed: isPassed,
+          duration: durationSeconds,
+          correct: totalCorrectCount,
+          wrong: totalWrongCount,
+          grade: selectedGrade || '2',
+        },
+      },
+      studentIdentity
+    );
+
+    if (studentIdentity) {
+      const gradeCfg = siteSettings.gradesSection.items.find((g) => g.grade === (selectedGrade || '2'));
+      const subjCfg = selectedSubject
+        ? siteSettings.subjectsSection.items.find((s) => s.id === selectedSubject)
+        : undefined;
+      const resolvedGradeTitle = gradeCfg?.title || `الصف ${selectedGrade || '2'}`;
+      const resolvedSubjectTitle = selectedSubject
+        ? subjCfg?.title || SUBJECT_NAMES_AR[selectedSubject]
+        : resolvedGradeTitle;
+
+      const attempt: ExamAttemptRecord = {
+        id: `att_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        grade: selectedGrade || '2',
+        gradeTitle: resolvedGradeTitle,
+        subject: selectedSubject,
+        subjectTitle: resolvedSubjectTitle,
+        mode: examMode,
+        totalQuestions: totalQuestionsCount,
+        correctCount: totalCorrectCount,
+        wrongCount: totalWrongCount,
+        totalScore,
+        maxScore,
+        percentage,
+        isPassed,
+        durationSeconds,
+        createdAt: new Date().toISOString(),
+      };
+      void recordExamAttemptToProfile(studentIdentity, attempt).then((updated) => {
+        setStudentProfile(updated);
+      });
+    }
+
+    setStep(AppStep.RESULT);
+  };
+
+  const checkAdmin = async () => {
+    if (adminLoginLoading) return;
+    setAdminLoginLoading(true);
+    setAdminLoginError(null);
+    try {
+      const res = await loginAdminServer(adminPass);
+      if (res.ok) {
+        void recordAdminAuditLog('ADMIN_LOGIN', 'لوحة الإدارة', 'تسجيل دخول إلى لوحة الإدارة بنجاح');
+        setStep(AppStep.ADMIN);
+        setShowAdminLogin(false);
+        setAdminPass('');
+      } else {
+        setAdminLoginError(res.error || 'كلمة المرور خاطئة');
+      }
+    } finally {
+      setAdminLoginLoading(false);
+    }
+  };
+
+  const handleRestart = () => {
+    setStep(AppStep.GRADE_SELECTION);
+  };
+
+  const startMistakesExam = () => {
+    if (!result?.details.wrongQuestions || result.details.wrongQuestions.length === 0) {
+      alert("لا توجد أخطاء للامتحان بها!");
+      return;
+    }
+
+    const mistakes = result.details.wrongQuestions.map(wq => wq.question);
+    
+    // Shuffle the mistakes
+    const shuffledMistakes = shuffleArray(mistakes);
+
+    setExamQuestions(shuffledMistakes);
+    setUserAnswers([]);
+    setResult(null);
+    examStartAtRef.current = Date.now();
+    
+    const firstQ = shuffledMistakes[0];
+    if (firstQ.type === 'MCQ') setStep(AppStep.EXAM_MCQ);
+    else if (firstQ.type === 'TF') setStep(AppStep.EXAM_TF);
+    else setStep(AppStep.EXAM_ESSAY);
+  };
+
+  const currentQuestions = examQuestions.filter(q => {
+    if (step === AppStep.EXAM_MCQ) return q.type === 'MCQ';
+    if (step === AppStep.EXAM_TF) return q.type === 'TF';
+    if (step === AppStep.EXAM_ESSAY) return q.type === 'ESSAY';
+    return false;
+  });
+
+  const isLastSection = (() => {
+    if (step === AppStep.EXAM_ESSAY) return true;
+    if (step === AppStep.EXAM_TF) {
+      return !examQuestions.some(q => q.type === 'ESSAY');
+    }
+    if (step === AppStep.EXAM_MCQ) {
+      return !examQuestions.some(q => q.type === 'TF' || q.type === 'ESSAY');
+    }
+    return false;
+  })();
+
+  const subjectPdfs = React.useMemo(
+    () =>
+      studyResources.filter(
+        (r) =>
+          r.grade === (selectedGrade || '2') &&
+          r.subjectId === selectedSubject &&
+          (r.kind === 'pdf' || r.kind === 'image')
+      ),
+    [studyResources, selectedGrade, selectedSubject]
+  );
+
+  const subjectVideos = React.useMemo(
+    () =>
+      studyResources.filter(
+        (r) =>
+          r.grade === (selectedGrade || '2') &&
+          r.subjectId === selectedSubject &&
+          r.kind === 'video'
+      ),
+    [studyResources, selectedGrade, selectedSubject]
+  );
+
+  const hasPdfSummary = subjectPdfs.length > 0;
+
+  const activeSubjectTitle = selectedSubject
+    ? getSubjectsForGrade(siteSettings, selectedGrade || '2').find((s) => s.id === selectedSubject)?.title ||
+      SUBJECT_NAMES_AR[selectedSubject] ||
+      String(selectedSubject)
+    : 'بنك الأسئلة';
+
+  useEffect(() => {
+    if (!showPdfModal || subjectPdfs.length === 0) return;
+    const current = subjectPdfs[Math.min(activePdfIdx, subjectPdfs.length - 1)];
+    if (!current) return;
+    let cancelled = false;
+    void resolveStudyResourceUrl(current.url).then((res) => {
+      if (!cancelled) {
+        setResolvedPdfUrl({ playableUrl: res.playableUrl, externalUrl: res.externalUrl });
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [showPdfModal, activePdfIdx, subjectPdfs]);
+
+  useEffect(() => {
+    if (!activeVideoRes) return;
+    let cancelled = false;
+    void resolveStudyResourceUrl(activeVideoRes.url).then((res) => {
+      if (!cancelled) {
+        setResolvedVideoUrl(res);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeVideoRes]);
+
+  if (isRegistrationsRoute) {
+    return (
+      <Suspense fallback={<LoadingSpinner />}>
+        <RegistrationsView accessKey={registrationsKey} />
+      </Suspense>
+    );
+  }
+
+  const isExamActiveStep =
+    step === AppStep.EXAM_MCQ ||
+    step === AppStep.EXAM_TF ||
+    step === AppStep.EXAM_ESSAY ||
+    step === AppStep.CHALLENGE;
+
+  return (
+    <div
+      className={`min-h-screen font-sans flex flex-col transition-colors duration-300 relative ${
+        theme === 'light'
+          ? 'bg-[#A6F0E4] text-[#072B25]'
+          : 'bg-[#0D0102] text-[#E8D6D6]'
+      }`}
+    >
+      {/* Cinematic Red-on-Black OR Mint-Emerald Light Backdrop (pauses during exams) */}
+      <AnimatedBackdrop paused={isExamActiveStep} theme={theme} />
+
+      {/* Subtle Top Announcement Strip for Official Channel */}
+      {siteSettings.topBar.enabled && (
+        <div
+          id="sticky-whatsapp-bar"
+          className="relative z-[55] w-full bg-[#140305] text-[#E8D6D6] py-1.5 px-3 sm:px-4 flex items-center justify-between sm:justify-center gap-2 sm:gap-3 text-right sm:text-center select-none border-b border-white/[0.07] pt-safe"
+        >
+          <div className="flex items-center gap-2 font-bold text-[11px] sm:text-xs min-w-0">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#FF4B4B] shrink-0 animate-pulse" />
+            <span className="truncate">{siteSettings.topBar.text}</span>
+          </div>
+          <a
+            href={siteSettings.topBar.link}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="touch-press bg-[#D90D0D]/20 hover:bg-[#D90D0D] border border-[#FF4B4B]/40 text-[#FFD6D6] hover:text-white px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-black transition-colors inline-flex items-center gap-1 shrink-0"
+          >
+            <span>{siteSettings.topBar.buttonText}</span>
+            <span>←</span>
+          </a>
+        </div>
+      )}
+
+      {/* Android Mobile Browser Lockout (Blocks Android browser & prior Android-browser visitors from entering via any browser) */}
+      {isAndroidBrowserBlocked && (
+        <div
+          id="android-browser-lockout"
+          className="fixed inset-0 z-[260] bg-[#0D0102] flex items-center justify-center p-4 animate-fade-in text-right"
+          dir="rtl"
+        >
+          <div className="w-full max-w-md red-glass-panel holo-border rounded-2xl p-6 sm:p-8 text-center space-y-5 shadow-[0_0_60px_rgba(217,13,13,0.55)] border border-[#D90D0D]/80">
+            <div className="w-16 h-16 mx-auto rounded-2xl bg-[#D90D0D]/25 border border-[#FF4B4B]/60 flex items-center justify-center text-4xl shadow-[0_0_25px_rgba(217,13,13,0.6)]">
+              📱🔒
+            </div>
+
+            <div className="space-y-1.5">
+              <span className="inline-block px-3 py-1 rounded-full bg-[#D90D0D] text-white text-[11px] font-black">
+                الدخول متاح من التطبيق فقط
+              </span>
+              <h2 className="text-xl sm:text-2xl font-black text-white">
+                غير مسموح بالدخول من المتصفح
+              </h2>
+              {studentIdentity?.name && (
+                <p className="text-xs font-bold text-[#E8D6D6]/75">
+                  {studentIdentity.name} {studentIdentity.committee ? `• لجنة #${studentIdentity.committee}` : ''}
+                </p>
+              )}
+            </div>
+
+            <div className="p-4 rounded-2xl bg-[#2A0306]/85 border border-[#FF4B4B]/45 text-right space-y-1.5">
+              <p className="text-xs sm:text-sm font-bold text-white leading-relaxed">
+                {!runningInAndroidBrowser && priorAndroidBrowser
+                  ? 'تم تسجيل دخولك سابقاً من متصفح أندرويد، لذلك تم إيقاف الدخول من أي متصفح لحماية المنصة. برجاء استخدام تطبيق الأندرويد الرسمي EXAM COMMUNITY فقط.'
+                  : 'الدخول عبر متصفح الأندرويد غير متاح. برجاء تحميل وفتح تطبيق الأندرويد الرسمي EXAM COMMUNITY للدخول للامتحانات والكويزات.'}
+              </p>
+            </div>
+
+            {(siteSettings.whatsappPopup.link || siteSettings.header.whatsappUrl) && (
+              <a
+                href={siteSettings.whatsappPopup.link || siteSettings.header.whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="touch-press main-cta-btn shine-sweep w-full py-3.5 text-xs sm:text-sm font-black inline-flex items-center justify-center gap-2"
+              >
+                <span>الحصول على التطبيق / قناة التحديثات</span>
+                <span>←</span>
+              </a>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Ban Lockout Gate (Blocks student access when banned by Admin) */}
+      {!isAndroidBrowserBlocked && studentModeration?.isBanned && step !== AppStep.ADMIN && (
+        <div
+          id="student-ban-lockout"
+          className="fixed inset-0 z-[200] bg-[#0D0102] flex items-center justify-center p-4 animate-fade-in text-right"
+          dir="rtl"
+        >
+          <div className="w-full max-w-md red-glass-panel holo-border rounded-2xl p-6 sm:p-8 text-center space-y-5 shadow-[0_0_60px_rgba(217,13,13,0.55)] border border-[#D90D0D]/80">
+            <div className="w-16 h-16 mx-auto rounded-2xl bg-[#D90D0D]/25 border border-[#FF4B4B]/60 flex items-center justify-center text-4xl shadow-[0_0_25px_rgba(217,13,13,0.6)]">
+              🚫
+            </div>
+
+            <div className="space-y-1.5">
+              <span className="inline-block px-3 py-1 rounded-full bg-[#D90D0D] text-white text-[11px] font-black">
+                تم إيقاف الحساب من الإدارة
+              </span>
+              <h2 className="text-xl sm:text-2xl font-black text-white">
+                عذراً يا {studentIdentity?.name}، تم حظرك من استخدام الموقع
+              </h2>
+              {studentIdentity?.committee && (
+                <p className="text-xs font-bold text-[#E8D6D6]/75">
+                  لجنة #{studentIdentity.committee}
+                </p>
+              )}
+            </div>
+
+            <div className="p-4 rounded-2xl bg-[#2A0306]/85 border border-[#FF4B4B]/45 text-right space-y-1.5">
+              <div className="text-xs font-black text-[#FF4B4B]">سبب الحظر من الإدارة:</div>
+              <p className="text-sm font-bold text-white leading-relaxed whitespace-pre-wrap">
+                {studentModeration.banReason || 'مخالفة قواعد استخدام المنصة.'}
+              </p>
+              {studentModeration.bannedAt && (
+                <div className="text-[10px] text-[#E8D6D6]/60 pt-1">
+                  تاريخ الحظر:{' '}
+                  {new Date(studentModeration.bannedAt).toLocaleString('ar-EG', {
+                    dateStyle: 'medium',
+                    timeStyle: 'short',
+                  })}
+                </div>
+              )}
+            </div>
+
+            {siteSettings.header.whatsappUrl && (
+              <a
+                href={siteSettings.header.whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="touch-press main-cta-btn shine-sweep w-full py-3 text-xs sm:text-sm font-black inline-flex items-center justify-center gap-2"
+              >
+                <span>التواصل مع الإدارة لمراجعة الحظر</span>
+                <span>←</span>
+              </a>
+            )}
+
+            {!hideAdminEntryOnAndroid && (
+              <div className="pt-2 flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => setShowAdminLogin(true)}
+                  className="text-[11px] text-[#E8D6D6]/40 hover:text-white font-bold cursor-pointer"
+                  title="دخول الإدارة"
+                >
+                  ⚙️ دخول الإدارة
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Official Ban Warning Modal (Must read reason & acknowledge) */}
+      {!isAndroidBrowserBlocked && !studentModeration?.isBanned && unackedWarning && step !== AppStep.ADMIN && (
+        <div
+          id="student-warning-modal"
+          className="fixed inset-0 z-[190] bg-[#0D0102]/96 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in text-right"
+          dir="rtl"
+        >
+          <div className="w-full max-w-md red-glass-panel holo-border rounded-t-2xl sm:rounded-2xl p-6 pb-safe sm:pb-6 space-y-4 shadow-[0_0_50px_rgba(245,158,11,0.35)] border border-amber-500/60 animate-sheet-up sm:animate-card-3d-in">
+            <div className="sm:hidden w-12 h-1.5 rounded-full bg-amber-400/50 mx-auto" />
+
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 rounded-2xl bg-amber-950/80 border border-amber-400/60 flex items-center justify-center text-2xl shrink-0">
+                ⚠️
+              </div>
+              <div>
+                <span className="inline-block px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-300 text-[10px] font-black mb-1">
+                  تحذير إداري بالحظر ({studentModeration?.warnings.length || 1})
+                </span>
+                <h3 className="text-base sm:text-lg font-black text-white">
+                  تنبيه هام يا {studentIdentity?.name}
+                </h3>
+              </div>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-[#2A0306]/85 border border-amber-500/45 space-y-1.5">
+              <div className="text-xs font-black text-amber-300">سبب التحذير بالحظر:</div>
+              <p className="text-sm font-bold text-white leading-relaxed whitespace-pre-wrap">
+                {unackedWarning.reason}
+              </p>
+              <div className="text-[10px] text-[#E8D6D6]/60 pt-1">
+                {new Date(unackedWarning.createdAt).toLocaleString('ar-EG', {
+                  dateStyle: 'short',
+                  timeStyle: 'short',
+                })}
+              </div>
+            </div>
+
+            <p className="text-xs text-[#E8D6D6]/80 leading-relaxed">
+              يرجى الالتزام بقواعد المنصة فوراً، حيث قد يؤدي تكرار المخالفة إلى حظر حسابك نهائياً من الدخول إلى الموقع.
+            </p>
+
+            <button
+              type="button"
+              onClick={() => void handleAcknowledgeWarning(unackedWarning.id)}
+              className="touch-press main-cta-btn shine-sweep w-full py-3.5 text-sm font-black cursor-pointer"
+            >
+              فهمت التحذير وسألتزم ←
+            </button>
+          </div>
+        </div>
+      )}
+
+      {!isAndroidBrowserBlocked && !studentIdentity && (
+        <StudentIdentityGate
+          onSave={(identity) => {
+            saveIdentity(identity);
+            setStudentIdentity(identity);
+            void recordGeneralVisitorEntry(identity, false);
+            if (identity.branch === 'BANKS' || identity.branch === 'PROJECTS') {
+              setSelectedBranch(identity.branch);
+            }
+          }}
+        />
+      )}
+
+      {!isAndroidBrowserBlocked && studentIdentity && showEditIdentity && !studentModeration?.isBanned && !unackedWarning && (
+        <StudentIdentityGate
+          initialIdentity={studentIdentity}
+          onSave={handleEditStudentIdentity}
+          onCancel={() => setShowEditIdentity(false)}
+        />
+      )}
+
+      {showInfoModal && (
+        <Suspense fallback={null}>
+          <InfoModal onClose={() => setShowInfoModal(false)} />
+        </Suspense>
+      )}
+
+      {/* Minimal Translucent Sticky Navigation Bar */}
+      <header className="sticky top-0 z-50 w-full backdrop-blur-xl bg-[#0D0102]/82 border-b border-white/[0.08]">
+        <div className="max-w-5xl lg:max-w-7xl mx-auto px-3 sm:px-5 lg:px-8 h-14 lg:h-16 flex items-center justify-between gap-2 sm:gap-4">
+          {/* Right (RTL Start): Clean Brand Mark */}
+          <button
+            type="button"
+            onClick={() => setStep(AppStep.GRADE_SELECTION)}
+            className="touch-press flex items-center gap-2.5 select-none cursor-pointer group shrink-0"
+            title="العودة للرئيسية"
+          >
+            <ThemeLogo
+              variant="full"
+              alt="EXAM COMMUNITY"
+              width={72}
+              height={34}
+              darkClassName="h-8 sm:h-9 lg:h-11 w-auto object-contain bg-transparent group-hover:drop-shadow-[0_0_12px_rgba(255,75,75,0.45)] transition-all"
+              lightClassName="h-8 sm:h-9 lg:h-11 w-auto object-contain bg-transparent"
+            />
+          </button>
+
+          {/* Center: Clean Ghost Nav Links (Desktop) */}
+          {step !== AppStep.ADMIN && (
+            <nav className="hidden md:flex items-center gap-1 lg:gap-2" aria-label="التنقل السريع">
+              <button
+                type="button"
+                onClick={() => setStep(AppStep.GRADE_SELECTION)}
+                className={`px-3 lg:px-4 py-1.5 lg:py-2 rounded-lg text-xs lg:text-sm font-bold transition-colors cursor-pointer ${
+                  step === AppStep.GRADE_SELECTION
+                    ? 'bg-white/[0.08] text-white'
+                    : 'text-[#E8D6D6]/70 hover:text-white hover:bg-white/[0.05]'
+                }`}
+              >
+                الرئيسية
+              </button>
+              <button
+                type="button"
+                onClick={() => setStep(AppStep.QUIZ_ANSWERS)}
+                className={`px-3 lg:px-4 py-1.5 lg:py-2 rounded-lg text-xs lg:text-sm font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${
+                  step === AppStep.QUIZ_ANSWERS
+                    ? 'bg-white/[0.08] text-white'
+                    : 'text-[#E8D6D6]/70 hover:text-white hover:bg-white/[0.05]'
+                }`}
+              >
+                <span>الكويزات</span>
+                {quizzes.length > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-white/10 text-[10px] lg:text-[11px] font-black text-[#E8D6D6] leading-none">
+                    {quizzes.length}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowCalendarModal(true)}
+                className="px-3 lg:px-4 py-1.5 lg:py-2 rounded-lg text-xs lg:text-sm font-bold text-[#E8D6D6]/70 hover:text-white hover:bg-white/[0.05] transition-colors cursor-pointer flex items-center gap-1.5"
+              >
+                <span>الكالندر</span>
+                {upcomingCalendarEvents.length > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-[#D90D0D]/30 text-[#FFD6D6] text-[10px] lg:text-[11px] font-black leading-none">
+                    {upcomingCalendarEvents.length}
+                  </span>
+                )}
+              </button>
+              {studentIdentity && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setChallengeJoinCode(null);
+                    setStep(AppStep.CHALLENGE);
+                  }}
+                  className={`px-3 lg:px-4 py-1.5 lg:py-2 rounded-lg text-xs lg:text-sm font-bold transition-colors cursor-pointer ${
+                    step === AppStep.CHALLENGE
+                      ? 'bg-white/[0.08] text-white'
+                      : 'text-[#E8D6D6]/70 hover:text-white hover:bg-white/[0.05]'
+                  }`}
+                >
+                  تحدي الأصدقاء
+                </button>
+              )}
+            </nav>
+          )}
+
+          {/* Left (RTL End): Minimal Utilities */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={handleThemeToggle}
+              className="touch-press h-9 px-2.5 sm:px-3 rounded-full flex items-center justify-center gap-1.5 border border-white/[0.12] bg-white/[0.05] text-[#E8D6D6]/85 hover:text-white hover:bg-white/[0.1] transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4B4B]"
+              title={theme === 'light' ? 'التبديل للثيم الداكن' : 'التبديل للثيم الفاتح (Mint)'}
+              aria-label={theme === 'light' ? 'تبديل للثيم الداكن' : 'تبديل للثيم الفاتح'}
+              aria-pressed={theme === 'light'}
+            >
+              {theme === 'light' ? (
+                <>
+                  <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+                  </svg>
+                  <span className="hidden lg:inline text-xs font-bold">داكن</span>
+                </>
+              ) : (
+                <>
+                  <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="4" />
+                    <path d="M12 2v2" />
+                    <path d="M12 20v2" />
+                    <path d="m4.93 4.93 1.41 1.41" />
+                    <path d="m17.66 17.66 1.41 1.41" />
+                    <path d="M2 12h2" />
+                    <path d="M20 12h2" />
+                    <path d="m6.34 17.66-1.41 1.41" />
+                    <path d="m19.07 4.93-1.41 1.41" />
+                  </svg>
+                  <span className="hidden lg:inline text-xs font-bold">فاتح</span>
+                </>
+              )}
+            </button>
+
+            <a
+              href={siteSettings.header.whatsappUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="touch-press w-9 h-9 rounded-full flex items-center justify-center text-[#E8D6D6]/75 hover:text-white hover:bg-white/[0.07] transition-colors shrink-0"
+              title="قناة التحديثات"
+              aria-label="WhatsApp"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981zm11.387-5.464c-.074-.124-.272-.198-.57-.347-.297-.149-1.758-.868-2.031-.967-.272-.099-.47-.149-.669.149-.198.297-.768.967-.941 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.521.151-.172.2-.296.3-.495.099-.198.05-.372-.025-.521-.075-.148-.669-1.611-.916-2.206-.242-.579-.487-.501-.669-.51l-.57-.01c-.198 0-.52.074-.792.372-.272.297-1.04 1.017-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.095 3.2 5.076 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.695.248-1.29.173-1.414z" />
+              </svg>
+            </a>
+
+            <button
+              type="button"
+              onClick={() => {
+                setShowNotifDrawer(true);
+                setHasUnreadNotifs(false);
+                void fetchNotificationHistory().then((history) => {
+                  if (history.length > 0) setNotifications(history);
+                });
+              }}
+              className="touch-press relative w-9 h-9 rounded-full flex items-center justify-center text-[#E8D6D6]/75 hover:text-white hover:bg-white/[0.07] transition-colors cursor-pointer"
+              title="الإشعارات"
+              aria-label="الإشعارات"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+              </svg>
+              {(hasUnreadNotifs || notifications.length > 0) && (
+                <span
+                  className={`absolute top-2 right-2 w-2 h-2 rounded-full bg-[#FF4B4B] ${
+                    hasUnreadNotifs ? 'animate-ping' : ''
+                  }`}
+                />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowInfoModal(true)}
+              className="hidden sm:flex touch-press w-9 h-9 rounded-full items-center justify-center text-[#E8D6D6]/75 hover:text-white hover:bg-white/[0.07] transition-colors cursor-pointer"
+              title="عن المنصة"
+              aria-label="عن المنصة"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="16" x2="12" y2="12"></line>
+                <line x1="12" y1="8" x2="12.01" y2="8"></line>
+              </svg>
+            </button>
+
+            {studentIdentity && step !== AppStep.ADMIN && (
+              <button
+                type="button"
+                onClick={() => setStep(AppStep.STUDENT_PROFILE)}
+                className="touch-press flex items-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-full bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.09] text-xs font-bold text-[#E8D6D6] hover:text-white transition-colors cursor-pointer shrink-0"
+                title="بروفايلي وإحصائياتي"
+                aria-label="بروفايلي وإحصائياتي"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-[#FF4B4B]">
+                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                  <circle cx="12" cy="7" r="4" />
+                </svg>
+                <span className="hidden sm:inline max-w-[110px] truncate text-white">{studentIdentity.name}</span>
+              </button>
+            )}
+
+            {step !== AppStep.ADMIN && !hideAdminEntryOnAndroid && (
+              <button
+                type="button"
+                onClick={() => setShowAdminLogin(true)}
+                className="touch-press h-9 px-3 rounded-full border border-white/[0.1] hover:border-white/25 text-[11px] font-bold text-[#E8D6D6]/75 hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0"
+              >
+                الإدارة
+              </button>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {/* Quiet Inline Next-Event Ticker Pill (Shown only when upcoming events exist) */}
+      {upcomingCalendarEvents.length > 0 &&
+        step !== AppStep.ADMIN &&
+        step !== AppStep.EXAM_MCQ &&
+        step !== AppStep.EXAM_TF &&
+        step !== AppStep.EXAM_ESSAY &&
+        step !== AppStep.GRADING && (
+          <div className="relative z-40 px-3 pt-2.5 flex justify-center">
+            <button
+              type="button"
+              onClick={() => setShowCalendarModal(true)}
+              className="touch-press max-w-full inline-flex items-center gap-2 rounded-full bg-[#160305]/90 hover:bg-[#220508] border border-white/[0.08] hover:border-[#FF4B4B]/40 px-3.5 py-1.5 text-right cursor-pointer transition-colors shadow-[0_6px_18px_rgba(0,0,0,0.35)]"
+            >
+              <span className="w-2 h-2 rounded-full bg-[#FF4B4B] shrink-0" />
+              <span className="text-[10px] font-black text-[#FF4B4B] shrink-0">
+                {getDaysLeftBadge(upcomingCalendarEvents[0].date)}
+              </span>
+              <span className="text-[11px] sm:text-xs font-bold text-white truncate max-w-[200px] sm:max-w-[360px]">
+                {upcomingCalendarEvents[0].title}
+              </span>
+              {upcomingCalendarEvents.length > 1 && (
+                <span className="text-[10px] font-bold text-[#E8D6D6]/60 shrink-0">
+                  +{upcomingCalendarEvents.length - 1}
+                </span>
+              )}
+              <span className="text-[11px] text-[#E8D6D6]/50 shrink-0">←</span>
+            </button>
+          </div>
+        )}
+
+      <main className="flex-1 flex flex-col items-center justify-center p-2.5 sm:p-5 lg:px-8 lg:py-6 relative z-10 min-h-[82dvh]">
+        <Suspense fallback={<LoadingSpinner />}>
+
+        {step === AppStep.GRADE_SELECTION && (
+          <GradeSelection
+            onSelect={handleGradeSelect}
+            availableGrades={siteSettings.gradesSection.items.filter(g => g.enabled).map(g => g.grade)}
+            onOpenInfo={() => setShowInfoModal(true)}
+            onOpenProfile={studentIdentity ? () => setStep(AppStep.STUDENT_PROFILE) : undefined}
+            onEditIdentity={studentIdentity ? () => setShowEditIdentity(true) : undefined}
+            onOpenQuizAnswers={() => setStep(AppStep.QUIZ_ANSWERS)}
+            onOpenCalendar={() => setShowCalendarModal(true)}
+            upcomingEventsCount={upcomingCalendarEvents.length}
+            quizzesCount={quizzes.length}
+            onOpenChallenge={
+              studentIdentity
+                ? () => {
+                    setChallengeJoinCode(null);
+                    setStep(AppStep.CHALLENGE);
+                  }
+                : undefined
+            }
+            studentName={studentIdentity?.name}
+            studentCommittee={studentIdentity?.committee}
+            totalBankCount={totalGrade2Count}
+            siteSettings={siteSettings}
+          />
+        )}
+
+        {step === AppStep.CHALLENGE && studentIdentity && (
+          <ChallengeHub
+            identity={studentIdentity}
+            allQuestions={allQuestions}
+            siteSettings={siteSettings}
+            initialJoinCode={challengeJoinCode}
+            onExit={() => {
+              setChallengeJoinCode(null);
+              if (typeof window !== 'undefined' && window.location.search.includes('challenge=')) {
+                window.history.replaceState({}, '', window.location.pathname);
+              }
+              setStep(AppStep.GRADE_SELECTION);
+            }}
+            onProfileAttemptAdded={() => {
+              setStudentProfile(loadLocalStudentProfile(studentIdentity));
+            }}
+          />
+        )}
+
+        {step === AppStep.STUDENT_PROFILE && studentIdentity && (
+          <StudentProfileView
+            profile={studentProfile || loadLocalStudentProfile(studentIdentity)}
+            onBack={() => setStep(AppStep.GRADE_SELECTION)}
+            onStartExam={() => setStep(AppStep.GRADE_SELECTION)}
+            onEditIdentity={() => setShowEditIdentity(true)}
+          />
+        )}
+
+        {step === AppStep.QUIZ_ANSWERS && (
+          <QuizAnswersView
+            quizzes={quizzes}
+            onBack={() => setStep(AppStep.GRADE_SELECTION)}
+            initialGrade={selectedGrade}
+            initialBranch={selectedBranch}
+            studentBranch={studentIdentity?.branch ?? null}
+            onSelectStudentBranch={handleSelectStudentBranch}
+          />
+        )}
+
+        {step === AppStep.SUBJECT_SELECTION && (
+          <SubjectSelection
+            grade={selectedGrade || '2'}
+            branch={selectedBranch}
+            onSelectBranch={setSelectedBranch}
+            onSelect={handleSubjectSelect}
+            onBack={() => setStep(AppStep.GRADE_SELECTION)}
+            subjectCounts={subjectCountsForSelectedGrade}
+            siteSettings={siteSettings}
+            gradeTitle={siteSettings.gradesSection.items.find(g => g.grade === (selectedGrade || '2'))?.title}
+          />
+        )}
+
+        {step === AppStep.MODE_SELECTION && (
+          <div className="w-full max-w-4xl mx-auto flex flex-col gap-5 sm:gap-7 py-2 px-0.5 sm:px-1 pb-24 lg:pb-6">
+            {/* Top Subject Mission Bar */}
+            <div className="red-glass-panel holo-border rounded-2xl p-4 sm:p-6 flex flex-wrap items-center justify-between gap-3 animate-pop-spring relative overflow-hidden">
+              <div
+                className="pointer-events-none absolute -top-16 -right-16 w-48 h-48 rounded-full blur-[70px] opacity-45"
+                style={{ background: 'radial-gradient(circle, #D90D0D 0%, transparent 72%)' }}
+              />
+              <div className="flex items-center gap-3 min-w-0 relative z-10">
+                <button
+                  onClick={() => setStep(AppStep.SUBJECT_SELECTION)}
+                  className="touch-press flex items-center gap-1.5 text-white bg-[#2A0306] hover:bg-[#D90D0D] border border-[#FF4B4B]/35 px-3 sm:px-4 py-2 sm:py-2.5 rounded-2xl cursor-pointer shrink-0 text-xs sm:text-sm font-black transition-all"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                    <line x1="19" y1="12" x2="5" y2="12"></line>
+                    <polyline points="12 19 5 12 12 5"></polyline>
+                  </svg>
+                  <span>تغيير المادة</span>
+                </button>
+
+                <div className="text-right min-w-0">
+                  <span className="text-[11px] font-medium text-[#E8D6D6] block">إعداد الامتحان</span>
+                  <h2 className="text-lg sm:text-2xl font-black text-white truncate">
+                    {selectedSubject
+                      ? getSubjectsForGrade(siteSettings, selectedGrade || '2').find((s) => s.id === selectedSubject)?.title ||
+                        SUBJECT_NAMES_AR[selectedSubject] ||
+                        selectedSubject
+                      : 'بنك الأسئلة'}
+                  </h2>
+                </div>
+              </div>
+
+              {questionPool.length > 0 && (
+                <div className="relative z-10 flex items-center gap-1.5 sm:gap-2 flex-wrap w-full sm:w-auto text-[11px] sm:text-xs font-black">
+                  <span className="px-2.5 sm:px-3 py-1 rounded-2xl bg-[#F4F0F0] text-[#8A0A0A]">
+                    الإجمالي: {displayedQuestionPool.length}
+                  </span>
+                  <span className="px-2.5 sm:px-3 py-1 rounded-2xl bg-[#2A0306]/85 border border-[#FF4B4B]/25 text-[#E8D6D6]">
+                    {displayedQuestionPool.filter(q => q.type === 'MCQ').length} اختيارات
+                  </span>
+                  <span className="px-2.5 sm:px-3 py-1 rounded-2xl bg-[#2A0306]/85 border border-[#FF4B4B]/25 text-[#E8D6D6]">
+                    {displayedQuestionPool.filter(q => q.type === 'TF').length} صح وغلط
+                  </span>
+                  {displayedQuestionPool.some(q => q.type === 'ESSAY') && (
+                    <span className="px-2.5 sm:px-3 py-1 rounded-2xl bg-[#2A0306]/85 border border-[#FF4B4B]/25 text-[#E8D6D6]">
+                      {displayedQuestionPool.filter(q => q.type === 'ESSAY').length} ترجمة
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {questionPool.length === 0 ? (
+              <div className="red-glass-panel holo-border rounded-2xl p-8 sm:p-10 text-center space-y-5 flex flex-col items-center max-w-xl mx-auto animate-pop-spring">
+                <div className="w-20 h-20">
+                  <Glossy3DObject type="folder" className="w-full h-full" />
+                </div>
+                <h3 className="text-xl sm:text-2xl font-black text-white">{activeSubjectTitle}</h3>
+                <p className="text-sm sm:text-base text-[#E8D6D6] leading-relaxed text-center">
+                  {hasPdfSummary
+                    ? `ملفات PDF مادة "${activeSubjectTitle}" جاهزة للتحميل من هنا، والأسئلة هتتضاف قريباً!`
+                    : `عذراً، لا توجد أسئلة مضافة حالياً في مادة "${activeSubjectTitle}". سيتم إضافتها قريباً!`}
+                </p>
+                {hasPdfSummary && (
+                  <button
+                    onClick={() => {
+                      setActivePdfIdx(0);
+                      setShowPdfModal(true);
+                    }}
+                    className="touch-press neon-glow-btn-primary shine-sweep py-3.5 px-8 w-full cursor-pointer font-black"
+                  >
+                    PDF المادة ({subjectPdfs.length}) ←
+                  </button>
+                )}
+                <button
+                  onClick={() => setStep(AppStep.SUBJECT_SELECTION)}
+                  className="touch-press main-cta-btn shine-sweep py-3.5 px-8 w-full cursor-pointer"
+                >
+                  العودة لاختيار مادة أخرى
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                {/* Configuration Control Deck */}
+                <div className="lg:col-span-5 flex flex-col gap-4 animate-pop-spring" style={{ animationDelay: '70ms' }}>
+                  <div className="red-glass-panel holo-border rounded-2xl p-4 sm:p-6 space-y-5">
+                    <div>
+                      <div className="flex items-center justify-between mb-3">
+                        <span className="text-[11px] sm:text-xs font-black text-white bg-[#D90D0D]/30 border border-[#FF4B4B]/45 px-2.5 py-0.5 rounded-2xl">
+                          {config.questionTimer === 0 ? 'مفتوح ∞' : `${config.questionTimer} ثانية`}
+                        </span>
+                        <h3 className="text-white font-black text-sm sm:text-base flex items-center gap-1.5">
+                          <span>✦</span>
+                          <span>وقت السؤال</span>
+                        </h3>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2">
+                        {[0, 5, 10, 15, 20, 30].map(time => {
+                          const active = config.questionTimer === time;
+                          return (
+                            <button
+                              key={time}
+                              onClick={() => setConfig({ ...config, questionTimer: time })}
+                              className={`touch-press py-2 sm:py-2.5 px-2 rounded-2xl font-black text-xs transition-all cursor-pointer whitespace-nowrap ${
+                                active
+                                  ? 'bg-[#F4F0F0] text-[#8A0A0A] shadow-[0_0_18px_rgba(255,75,75,0.45)]'
+                                  : 'bg-[#2A0306]/75 border border-[#FF4B4B]/25 text-[#E8D6D6] hover:border-[#FF4B4B] hover:text-white'
+                              }`}
+                            >
+                              {time === 0 ? 'بدون وقت ∞' : `${time} ث`}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="pt-4 border-t border-[#FF4B4B]/20 space-y-3.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] sm:text-xs font-bold text-[#E8D6D6]">
+                          أقصى عدد: {displayedQuestionPool.length}
+                        </span>
+                        <h3 className="text-white font-black text-sm sm:text-base flex items-center gap-1.5">
+                          <span>✦</span>
+                          <span>عدد الأسئلة</span>
+                        </h3>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-3 bg-[#0D0102]/80 border border-[#FF4B4B]/30 rounded-2xl p-2">
+                        <button
+                          type="button"
+                          onClick={() => setCustomCount(c => Math.max(1, c - 1))}
+                          className="touch-press w-10 h-10 rounded-xl bg-[#2A0306] hover:bg-[#D90D0D] border border-[#FF4B4B]/35 text-white font-black text-xl transition-all cursor-pointer"
+                        >
+                          −
+                        </button>
+                        <input
+                          type="number"
+                          min="1"
+                          max={displayedQuestionPool.length}
+                          value={customCount}
+                          onChange={(e) => {
+                            const val = parseInt(e.target.value);
+                            if (!isNaN(val)) setCustomCount(Math.min(Math.max(1, val), displayedQuestionPool.length));
+                          }}
+                          className="bg-transparent text-white w-20 text-center text-xl sm:text-2xl font-black outline-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setCustomCount(c => Math.min(displayedQuestionPool.length, c + 1))}
+                          className="touch-press w-10 h-10 rounded-xl bg-[#2A0306] hover:bg-[#D90D0D] border border-[#FF4B4B]/35 text-white font-black text-xl transition-all cursor-pointer"
+                        >
+                          +
+                        </button>
+                      </div>
+
+                      <input
+                        type="range"
+                        min={1}
+                        max={Math.max(1, displayedQuestionPool.length)}
+                        value={customCount}
+                        onChange={(e) => setCustomCount(parseInt(e.target.value) || 1)}
+                        className="w-full cyber-range cursor-pointer"
+                      />
+
+                      <div className="flex flex-wrap gap-1.5 sm:gap-2 justify-center">
+                        {[10, 20, 30, displayedQuestionPool.length]
+                          .filter((v, i, arr) => v > 0 && v <= displayedQuestionPool.length && arr.indexOf(v) === i)
+                          .map(preset => (
+                            <button
+                              key={preset}
+                              type="button"
+                              onClick={() => setCustomCount(preset)}
+                              className={`touch-press px-2.5 sm:px-3 py-1 rounded-2xl text-[11px] font-black transition-all cursor-pointer border ${
+                                customCount === preset
+                                  ? 'bg-[#F4F0F0] text-[#8A0A0A] border-white'
+                                  : 'bg-[#2A0306] text-[#E8D6D6] border-[#FF4B4B]/25 hover:border-[#FF4B4B]'
+                              }`}
+                            >
+                              {preset === displayedQuestionPool.length ? `الكل (${preset})` : `${preset} سؤال`}
+                            </button>
+                          ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Filters & Toggles */}
+                  {(questionPool.some(q => q.isImportant) || (selectedGrade === '2' && selectedSubject === 'ENGLISH')) && (
+                    <div className="red-glass-panel rounded-2xl p-3.5 sm:p-5 space-y-2.5">
+                      {questionPool.some(q => q.isImportant) && (
+                        <div id="important-questions-toggle-card" className="flex items-center justify-between bg-[#6E0508]/35 p-3 sm:p-3.5 rounded-2xl border border-[#FF4B4B]/35">
+                          <div className="text-right pr-1">
+                            <span className="text-white font-black text-xs sm:text-sm flex items-center gap-1.5">
+                              <span className="text-[#FF4B4B]">✦</span>
+                              <span>الأسئلة الهامّة فقط</span>
+                            </span>
+                            <span className="text-[10px] sm:text-[11px] text-[#E8D6D6]/80 block mt-0.5">
+                              تصفية الامتحان للأسئلة المهمة فقط
+                            </span>
+                          </div>
+                          <button
+                            id="important-questions-toggle-btn"
+                            type="button"
+                            onClick={() => setImportantOnly(!importantOnly)}
+                            className={`w-14 h-7 rounded-full transition-colors relative focus:outline-none shrink-0 cursor-pointer ${
+                              importantOnly ? 'bg-[#D90D0D]' : 'bg-[#0D0102] border border-[#FF4B4B]/30'
+                            }`}
+                          >
+                            <span
+                              className={`absolute top-0.5 left-0.5 w-6 h-6 rounded-full bg-[#F4F0F0] shadow-md transition-transform duration-200 ${
+                                importantOnly ? 'translate-x-7' : ''
+                              }`}
+                            />
+                          </button>
+                        </div>
+                      )}
+
+                      {selectedGrade === '2' && selectedSubject === 'ENGLISH' && (
+                        <>
+                          <div className="flex items-center justify-between bg-[#2A0306]/70 p-3 sm:p-3.5 rounded-2xl border border-[#FF4B4B]/25">
+                            <div className="text-right pr-1">
+                              <span className="text-white font-black text-xs sm:text-sm block">الأسئلة الملغية</span>
+                              <span className="text-[10px] sm:text-[11px] text-[#E8D6D6]/75">إدراج الأسئلة الملغية في الامتحان</span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setIncludeCancelledQuestions(!includeCancelledQuestions)}
+                              className={`w-14 h-7 rounded-full transition-colors relative focus:outline-none shrink-0 cursor-pointer ${
+                                includeCancelledQuestions ? 'bg-[#D90D0D]' : 'bg-[#0D0102] border border-[#FF4B4B]/30'
+                              }`}
+                            >
+                              <span
+                                className={`absolute top-0.5 left-0.5 w-6 h-6 rounded-full bg-[#F4F0F0] shadow-md transition-transform duration-200 ${
+                                  includeCancelledQuestions ? 'translate-x-7' : ''
+                                }`}
+                              />
+                            </button>
+                          </div>
+
+                          <div className="flex items-center justify-between bg-[#2A0306]/70 p-3 sm:p-3.5 rounded-2xl border border-[#FF4B4B]/25">
+                            <div className="text-right pr-1">
+                              <span className="text-white font-black text-xs sm:text-sm block">الأسئلة المقالية (الترجمة)</span>
+                              <span className="text-[10px] sm:text-[11px] text-[#E8D6D6]/75">تضمين سؤالين ترجمة في الشامل</span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setIncludeEssayQuestions(!includeEssayQuestions)}
+                              className={`w-14 h-7 rounded-full transition-colors relative focus:outline-none shrink-0 cursor-pointer ${
+                                includeEssayQuestions ? 'bg-[#D90D0D]' : 'bg-[#0D0102] border border-[#FF4B4B]/30'
+                              }`}
+                            >
+                              <span
+                                className={`absolute top-0.5 left-0.5 w-6 h-6 rounded-full bg-[#F4F0F0] shadow-md transition-transform duration-200 ${
+                                  includeEssayQuestions ? 'translate-x-7' : ''
+                                }`}
+                              />
+                            </button>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* RIGHT/MAIN: Exam Modes + Resources */}
+                <div className="lg:col-span-7 flex flex-col gap-4 sm:gap-5">
+                  <div className="flex items-center justify-between px-1 animate-pop-spring" style={{ animationDelay: '110ms' }}>
+                    <h3 className="text-lg sm:text-2xl font-black text-white">
+                      اختر <span className="red-glow-underline">نوع الامتحان</span>
+                    </h3>
+                    <span className="text-[11px] sm:text-xs font-bold text-[#E8D6D6]">اضغط للبدء فوراً</span>
+                  </div>
+
+                  {/* 2-Column Mobile & Desktop Bento Grid */}
+                  <div className="grid grid-cols-2 gap-3 sm:gap-4">
+                    <TiltCard
+                      onClick={() => startExam('FULL')}
+                      maxTilt={8}
+                      style={{ animationDelay: '140ms' }}
+                      className="col-span-2 sm:col-span-1 animate-pop-spring touch-press glass-card holo-border glass-card-hover shine-sweep shine-auto rounded-2xl p-4 sm:p-6 text-right flex flex-row sm:flex-col items-center sm:items-stretch justify-between gap-3 sm:gap-0 sm:min-h-[168px] cursor-pointer group overflow-hidden"
+                    >
+                      <div className="flex items-center sm:items-start justify-between relative z-10 shrink-0">
+                        <span className="bg-[#F4F0F0] text-[#8A0A0A] rounded-2xl w-12 h-12 sm:w-14 sm:h-14 flex items-center justify-center shadow-[0_0_22px_rgba(255,75,75,0.45)] group-hover:scale-110 transition-transform">
+                          <svg viewBox="0 0 24 24" fill="currentColor" className="w-6 h-6 sm:w-7 sm:h-7">
+                            <path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z" />
+                          </svg>
+                        </span>
+                        <span className="hidden sm:inline-block px-2.5 py-1 rounded-2xl bg-[#D90D0D]/30 border border-[#FF4B4B]/50 text-white text-[10px] font-black">
+                          ✦ الأكثر شمولاً
+                        </span>
+                      </div>
+                      <div className="relative z-10 flex-1 sm:mt-4">
+                        <h4 className="text-base sm:text-xl font-black text-white">امتحان شامل</h4>
+                        <p className="text-[#E8D6D6]/85 text-[11px] sm:text-xs mt-0.5 sm:mt-1">كوكتيل أسئلة (اختيارات + صح وغلط + مقالي)</p>
+                      </div>
+                      <span className="sm:hidden text-[#F4F0F0] text-lg font-black shrink-0">←</span>
+                    </TiltCard>
+
+                    <TiltCard
+                      onClick={() => startExam('MCQ')}
+                      maxTilt={8}
+                      style={{ animationDelay: '190ms' }}
+                      className="animate-pop-spring touch-press glass-card glass-card-hover shine-sweep rounded-2xl p-4 sm:p-6 text-right flex flex-col justify-between min-h-[136px] sm:min-h-[168px] cursor-pointer group overflow-hidden"
+                    >
+                      <div className="flex items-start justify-between relative z-10">
+                        <span className="bg-[#F4F0F0] text-[#8A0A0A] rounded-2xl w-11 h-11 sm:w-14 sm:h-14 flex items-center justify-center shadow-[0_0_18px_rgba(255,75,75,0.35)] group-hover:scale-110 transition-transform">
+                          <svg viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5 sm:w-6 sm:h-6">
+                            <path d="M4 6h2v2H4V6zm0 5h2v2H4v-2zm0 5h2v2H4v-2zm4-10h12v2H8V6zm0 5h12v2H8v-2zm0 5h12v2H8v-2z" />
+                          </svg>
+                        </span>
+                        <span className="px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-2xl bg-[#2A0306] border border-[#FF4B4B]/30 text-[#E8D6D6] text-[9px] sm:text-[10px] font-black">
+                          MCQ
+                        </span>
+                      </div>
+                      <div className="relative z-10 mt-3 sm:mt-4">
+                        <h4 className="text-sm sm:text-xl font-black text-white">اختيارات فقط</h4>
+                        <p className="text-[#E8D6D6]/80 text-[10px] sm:text-xs mt-0.5 sm:mt-1 line-clamp-2">أسئلة الاختيار من متعدد</p>
+                      </div>
+                    </TiltCard>
+
+                    <TiltCard
+                      onClick={() => startExam('TF')}
+                      maxTilt={8}
+                      style={{ animationDelay: '240ms' }}
+                      className="animate-pop-spring touch-press glass-card glass-card-hover shine-sweep rounded-2xl p-4 sm:p-6 text-right flex flex-col justify-between min-h-[136px] sm:min-h-[168px] cursor-pointer group overflow-hidden"
+                    >
+                      <div className="flex items-start justify-between relative z-10">
+                        <span className="bg-[#F4F0F0] text-[#8A0A0A] rounded-2xl w-11 h-11 sm:w-14 sm:h-14 flex items-center justify-center shadow-[0_0_18px_rgba(255,75,75,0.35)] group-hover:scale-110 transition-transform font-black text-lg sm:text-xl">
+                          ✓
+                        </span>
+                        <span className="px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-2xl bg-[#2A0306] border border-[#FF4B4B]/30 text-[#E8D6D6] text-[9px] sm:text-[10px] font-black">
+                          T / F
+                        </span>
+                      </div>
+                      <div className="relative z-10 mt-3 sm:mt-4">
+                        <h4 className="text-sm sm:text-xl font-black text-white">صح و غلط فقط</h4>
+                        <p className="text-[#E8D6D6]/80 text-[10px] sm:text-xs mt-0.5 sm:mt-1 line-clamp-2">أسئلة الصواب والخطأ</p>
+                      </div>
+                    </TiltCard>
+
+                    {questionPool.some(q => q.type === 'ESSAY') && (
+                      <TiltCard
+                        onClick={() => startExam('TRANSLATION')}
+                        maxTilt={8}
+                        style={{ animationDelay: '290ms' }}
+                        className="col-span-2 sm:col-span-1 animate-pop-spring touch-press glass-card glass-card-hover shine-sweep rounded-2xl p-4 sm:p-6 text-right flex flex-row sm:flex-col items-center sm:items-stretch justify-between gap-3 sm:gap-0 sm:min-h-[168px] cursor-pointer group overflow-hidden"
+                      >
+                        <div className="flex items-start justify-between relative z-10 shrink-0">
+                          <span className="bg-[#F4F0F0] text-[#8A0A0A] rounded-2xl w-11 h-11 sm:w-14 sm:h-14 flex items-center justify-center shadow-[0_0_18px_rgba(255,75,75,0.35)] group-hover:scale-110 transition-transform font-black text-base sm:text-lg">
+                            En
+                          </span>
+                          <span className="hidden sm:inline-block px-2.5 py-1 rounded-2xl bg-[#D90D0D]/30 border border-[#FF4B4B]/45 text-white text-[10px] font-black">
+                            تقييم AI
+                          </span>
+                        </div>
+                        <div className="relative z-10 flex-1 sm:mt-4">
+                          <h4 className="text-base sm:text-xl font-black text-white">امتحان ترجمة فقط</h4>
+                          <p className="text-[#E8D6D6]/80 text-[11px] sm:text-xs mt-0.5 sm:mt-1">ترجمة الجمل من الإنجليزية إلى العربية</p>
+                        </div>
+                        <span className="sm:hidden text-[#F4F0F0] text-lg font-black shrink-0">←</span>
+                      </TiltCard>
+                    )}
+                  </div>
+
+                  {/* Study Resources Dock (Questions Viewer + PDF) */}
+                  <div className={`grid ${hasPdfSummary ? 'grid-cols-2' : 'grid-cols-1'} gap-3 sm:gap-4 animate-pop-spring`} style={{ animationDelay: '330ms' }}>
+                    <button
+                      onClick={() => setStep(AppStep.VIEW_QUESTIONS)}
+                      className="touch-press group relative main-cta-btn shine-sweep rounded-2xl p-3.5 sm:p-5 flex flex-col sm:flex-row items-center gap-2 sm:gap-4 text-center sm:text-right cursor-pointer"
+                    >
+                      <span className="bg-[#8A0A0A] text-[#F4F0F0] rounded-2xl w-11 h-11 sm:w-12 sm:h-12 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
+                        <svg viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5 sm:w-6 sm:h-6">
+                          <path d="M18 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 4h5v8l-2.5-1.5L6 12V4z" />
+                        </svg>
+                      </span>
+                      <div className="flex-1 select-none">
+                        <h4 className="text-sm sm:text-lg font-black text-[#8A0A0A] leading-tight">الأسئلة بالإجابات</h4>
+                        <p className="hidden sm:block text-[#8A0A0A]/80 text-xs mt-0.5">راجع كل الأسئلة والأجوبة الصح</p>
+                      </div>
+                    </button>
+
+                    {hasPdfSummary && (
+                      <button
+                        onClick={() => {
+                          setActivePdfIdx(0);
+                          setShowPdfModal(true);
+                        }}
+                        className="touch-press group relative neon-glow-btn-primary shine-sweep rounded-2xl p-3.5 sm:p-5 flex flex-col sm:flex-row items-center gap-2 sm:gap-4 text-center sm:text-right cursor-pointer"
+                      >
+                        <span className="bg-[#F4F0F0] text-[#8A0A0A] rounded-2xl w-11 h-11 sm:w-12 sm:h-12 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
+                          <svg viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5 sm:w-6 sm:h-6">
+                            <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8l-6-6zm1 7V3.5L18.5 7H15zm-7 4h8v2H8v-2zm0 4h5v2H8v-2z" />
+                          </svg>
+                        </span>
+                        <div className="flex-1 select-none">
+                          <h4 className="text-sm sm:text-lg font-black text-white leading-tight">
+                            PDF المادة ({subjectPdfs.length})
+                          </h4>
+                          <p className="hidden sm:block text-white/85 text-xs mt-0.5">ملفات PDF ومذكرات المنهج</p>
+                        </div>
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Dynamic Study Videos Section (Google Drive + Uploaded Videos) */}
+                  {subjectVideos.length > 0 && (
+                    <div id="essay-videos-section" className="red-glass-panel rounded-2xl p-5 space-y-4 animate-pop-spring relative overflow-hidden" style={{ animationDelay: '410ms' }}>
+                      <div className="flex items-center gap-3 border-b border-[#FF4B4B]/20 pb-3">
+                        <span className="text-white text-xl">✦</span>
+                        <div className="text-right">
+                          <h3 className="text-base font-black text-white">
+                            فيديوهات الشرح ({subjectVideos.length})
+                          </h3>
+                          <p className="text-[11px] text-[#E8D6D6]/80 font-medium">
+                            اضغط لمشاهدة فيديوهات وشروحات المادة
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className={`grid grid-cols-1 ${subjectVideos.length > 1 ? 'sm:grid-cols-2' : ''} gap-3`}>
+                        {subjectVideos.map((vid, vIdx) => (
+                          <button
+                            key={vid.id}
+                            type="button"
+                            onClick={() => setActiveVideoRes(vid)}
+                            className="touch-press group relative overflow-hidden glass-card shine-sweep rounded-2xl p-4 transition-all duration-300 flex justify-between items-center text-right cursor-pointer"
+                          >
+                            <div className="flex items-center gap-3.5 z-10 min-w-0">
+                              <div className="bg-[#F4F0F0] text-[#8A0A0A] rounded-2xl w-11 h-11 flex items-center justify-center shrink-0 shadow-[0_0_15px_rgba(255,75,75,0.4)] group-hover:scale-110 transition-transform text-sm font-black">
+                                ▶
+                              </div>
+                              <div className="space-y-0.5 min-w-0">
+                                <span className="inline-block bg-[#D90D0D]/30 text-white border border-[#FF4B4B]/40 text-[10px] font-black px-2 py-0.5 rounded-2xl">
+                                  فيديو {vIdx + 1}
+                                </span>
+                                <h4 className="text-sm font-black text-white truncate">{vid.title}</h4>
+                                {vid.description && (
+                                  <p className="text-[11px] text-[#E8D6D6]/75 truncate">{vid.description}</p>
+                                )}
+                              </div>
+                            </div>
+                            <span className="text-[#FF4B4B] group-hover:-translate-x-1 transition-transform z-10 text-sm shrink-0">◀</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {/* Mobile Sticky Bottom Quick-Launch Thumb Bar */}
+                  {questionPool.length > 0 && (
+                    <div className="lg:hidden fixed bottom-0 left-0 right-0 z-50 px-3 pt-2 pb-safe bg-gradient-to-t from-[#0D0102] via-[#0D0102]/95 to-transparent">
+                      <div className="red-glass-panel holo-border rounded-2xl p-2 flex items-center gap-2 shadow-[0_-8px_30px_rgba(0,0,0,0.75)]">
+                        <button
+                          onClick={() => startExam('FULL')}
+                          className="touch-press main-cta-btn shine-sweep flex-1 py-2.5 px-3 font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                          <span>ابدأ امتحان شامل ({customCount})</span>
+                          <span>←</span>
+                        </button>
+                        <button
+                          onClick={() => setStep(AppStep.VIEW_QUESTIONS)}
+                          className="touch-press px-3.5 py-2.5 rounded-2xl bg-[#2A0306] border border-[#FF4B4B]/40 text-white font-black text-xs flex items-center gap-1 cursor-pointer shrink-0"
+                        >
+                          <span>الأسئلة</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {(step === AppStep.EXAM_MCQ || step === AppStep.EXAM_TF || step === AppStep.EXAM_ESSAY) && (
+          <ExamPaper
+            questions={currentQuestions}
+            currentSectionTitle={
+              step === AppStep.EXAM_MCQ ? 'أسئلة الاختيار من متعدد' :
+              step === AppStep.EXAM_TF ? 'أسئلة الصواب والخطأ' :
+              selectedSubject === 'ENGLISH' ? 'الترجمة إلى العربية' : 'الأسئلة المقالية'
+            }
+            answers={userAnswers}
+            onAnswer={handleAnswer}
+            onNext={handleNextSection}
+            isLastSection={isLastSection}
+            totalQuestionsCount={examQuestions.length}
+            timerSeconds={config.questionTimer}
+            onExit={() => {
+              try {
+                localStorage.removeItem(SOLO_EXAM_SESSION_KEY);
+              } catch {
+                // ignore
+              }
+              setStep(AppStep.GRADE_SELECTION);
+            }}
+          />
+        )}
+
+        {(step === AppStep.GRADING) && (
+          <LoadingSpinner />
+        )}
+
+        {step === AppStep.RESULT && result && (
+          <ResultCard
+            result={result}
+            onRestart={handleRestart}
+            onStartMistakesExam={startMistakesExam}
+          />
+        )}
+
+        {step === AppStep.VIEW_QUESTIONS && (
+          <QuestionsViewer questions={questionPool} onBack={() => setStep(AppStep.MODE_SELECTION)} grade={selectedGrade} subject={selectedSubject} />
+        )}
+
+        {step === AppStep.ADMIN && (
+          <AdminPanel
+            allQuestions={allQuestions}
+            onUpdateAllQuestions={(nextAll) => {
+              questionsDirtyRef.current = true;
+              setAllQuestions(nextAll);
+              const g = selectedGrade || '2';
+              const qs = nextAll[g] || [];
+              if (g === '2' && selectedSubject) {
+                setQuestionPool(qs.filter(q => {
+                  if (selectedSubject === 'FINANCIAL_ACCOUNTING') {
+                    return q.subject === 'FINANCIAL_ACCOUNTING';
+                  }
+                  if (selectedSubject === 'FINANCIAL_MANAGEMENT') {
+                    return q.subject === 'FINANCIAL_MANAGEMENT' || !q.subject;
+                  }
+                  return q.subject === selectedSubject;
+                }));
+              } else {
+                setQuestionPool(qs);
+              }
+            }}
+            config={config}
+            onUpdateConfig={setConfig}
+            siteSettings={siteSettings}
+            onUpdateSiteSettings={handleUpdateSiteSettings}
+            studyResources={studyResources}
+            onUpdateStudyResources={handleUpdateStudyResources}
+            calendarEvents={calendarEvents}
+            onUpdateCalendarEvents={handleUpdateCalendarEvents}
+            quizzes={quizzes}
+            onUpdateQuizzes={handleUpdateQuizzes}
+            notifications={notifications}
+            onNotificationsChange={setNotifications}
+            onClose={() => setStep(AppStep.GRADE_SELECTION)}
+          />
+        )}
+
+        </Suspense>
+      </main>
+
+      {/* Interactive Public Calendar Modal */}
+      {showCalendarModal && (
+        <Suspense fallback={null}>
+          <CalendarModal
+            events={calendarEvents}
+            initialBranch={
+              studentIdentity?.branch === 'BANKS' || studentIdentity?.branch === 'PROJECTS'
+                ? studentIdentity.branch
+                : selectedBranch
+            }
+            onClose={() => setShowCalendarModal(false)}
+          />
+        </Suspense>
+      )}
+
+      {/* WhatsApp Interactive Popup Modal (Mobile Bottom Sheet / Desktop Centered) */}
+      {!isAndroidBrowserBlocked && showWhatsAppPopup && !studentModeration?.isBanned && !unackedWarning && (
+        <div id="whatsapp-popup-overlay" className="fixed inset-0 bg-[#0D0102]/90 backdrop-blur-md flex items-end sm:items-center justify-center z-[100] p-0 sm:p-4 animate-fade-in">
+          <div
+            id="whatsapp-popup-card"
+            className="w-full max-w-md red-glass-panel holo-border rounded-t-2xl sm:rounded-2xl p-6 sm:p-7 pb-safe sm:pb-7 relative text-right flex flex-col items-center justify-center animate-sheet-up sm:animate-card-3d-in"
+          >
+            <div className="sm:hidden w-12 h-1.5 rounded-full bg-[#FF4B4B]/45 mb-4" />
+            <button
+              id="whatsapp-close-btn"
+              onClick={() => {
+                setPopupDismissed(true);
+                setShowWhatsAppPopup(false);
+              }}
+              className="touch-press absolute top-4 left-4 p-2 rounded-2xl bg-[#2A0306] hover:bg-[#D90D0D] border border-[#FF4B4B]/30 text-white transition-all cursor-pointer"
+              aria-label="إغلاق"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+              </svg>
+            </button>
+
+            <div className="relative mb-4 sm:mb-5 flex items-center justify-center">
+              <div className="absolute inset-0 bg-[#D90D0D]/45 rounded-full blur-xl w-20 h-20 sm:w-24 sm:h-24 animate-pulse" />
+              <ThemeLogo
+                variant="icon"
+                alt="EXAM COMMUNITY"
+                className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl object-contain z-10 border border-[#FF4B4B]/55 shadow-[0_0_25px_rgba(217,13,13,0.55)]"
+              />
+            </div>
+
+            <h3 className="text-xl sm:text-2xl font-black text-white mb-2 text-center">
+              {siteSettings.whatsappPopup.title}
+            </h3>
+            <p className="text-[#E8D6D6] text-xs sm:text-sm leading-relaxed text-center mb-5 sm:mb-6">
+              {siteSettings.whatsappPopup.description}
+            </p>
+
+            <div className="flex flex-col gap-2.5 sm:gap-3 w-full">
+              <a
+                id="whatsapp-join-btn"
+                href={siteSettings.whatsappPopup.link}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => {
+                  setPopupDismissed(true);
+                  setShowWhatsAppPopup(false);
+                }}
+                className="touch-press w-full main-cta-btn shine-sweep font-black text-center py-3.5 px-6 flex items-center justify-center gap-2 text-sm"
+              >
+                <span>{siteSettings.whatsappPopup.buttonText}</span>
+                <span>←</span>
+              </a>
+              <button
+                id="whatsapp-skip-btn"
+                onClick={() => {
+                  setPopupDismissed(true);
+                  setShowWhatsAppPopup(false);
+                }}
+                className="w-full text-[#E8D6D6]/75 hover:text-white py-2 text-xs font-bold transition-colors text-center cursor-pointer"
+              >
+                تخطي لاحقاً
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Admin Password Login Modal */}
+      {showAdminLogin && !hideAdminEntryOnAndroid && (
+        <div className="fixed inset-0 bg-[#0D0102]/90 backdrop-blur-md flex items-end sm:items-center justify-center z-[250] p-0 sm:p-4 animate-fade-in">
+          <div className="w-full max-w-sm red-glass-panel holo-border rounded-t-2xl sm:rounded-2xl p-6 pb-safe sm:pb-6 space-y-4 animate-sheet-up sm:animate-card-3d-in text-right">
+            <div className="sm:hidden w-12 h-1.5 rounded-full bg-[#FF4B4B]/45 mx-auto" />
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-black text-white">دخول لوحة الإدارة</h3>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowAdminLogin(false);
+                  setAdminPass('');
+                }}
+                className="p-2 rounded-xl bg-[#2A0306] text-[#FF4B4B] hover:text-white text-xs font-black cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+            <input
+              type="password"
+              inputMode="numeric"
+              autoFocus
+              value={adminPass}
+              onChange={(e) => {
+                setAdminPass(e.target.value);
+                if (adminLoginError) setAdminLoginError(null);
+              }}
+              onKeyDown={(e) => e.key === 'Enter' && void checkAdmin()}
+              className="w-full px-4 py-3 rounded-xl bg-[#0D0102] border border-[#FF4B4B]/40 text-white text-center text-lg tracking-widest focus:outline-none focus:border-[#FF4B4B]"
+              placeholder="كلمة مرور الإدارة"
+            />
+            {adminLoginError && (
+              <p className="text-xs font-bold text-[#FF4B4B] text-center">{adminLoginError}</p>
+            )}
+            <button
+              type="button"
+              disabled={adminLoginLoading}
+              onClick={() => void checkAdmin()}
+              className="touch-press main-cta-btn shine-sweep w-full py-3.5 text-sm font-black cursor-pointer disabled:opacity-50"
+            >
+              {adminLoginLoading ? 'جاري التحقق من الخادم...' : 'دخول لوحة التحكم ←'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Live Challenge Invite Notification */}
+      {pendingChallengeInvite && step !== AppStep.CHALLENGE && (
+        <div className="fixed top-16 left-3 right-3 sm:left-auto sm:right-5 sm:max-w-sm z-[96] animate-sheet-up">
+          <div className="red-glass-panel holo-border rounded-2xl p-4 shadow-[0_12px_40px_rgba(217,13,13,0.6)] space-y-2 text-right">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-black text-[#FF4B4B]">⚔️ دعوة تحدي مباشرة</span>
+              <button
+                type="button"
+                onClick={() => {
+                  if (studentIdentity) {
+                    const myK = buildProfileKey(studentIdentity.name, studentIdentity.committee);
+                    void dismissChallengeInvitation(myK, pendingChallengeInvite.id);
+                  }
+                  setPendingChallengeInvite(null);
+                }}
+                className="text-xs text-[#E8D6D6]/70 hover:text-white font-black cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+            <p className="text-sm font-black text-white">
+              {pendingChallengeInvite.fromName} يدعوك لتحدي في {pendingChallengeInvite.subjectTitle}
+            </p>
+            <div className="flex items-center gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  const code = pendingChallengeInvite.roomCode;
+                  if (studentIdentity) {
+                    const myK = buildProfileKey(studentIdentity.name, studentIdentity.committee);
+                    void dismissChallengeInvitation(myK, pendingChallengeInvite.id);
+                  }
+                  setPendingChallengeInvite(null);
+                  setChallengeJoinCode(code);
+                  setStep(AppStep.CHALLENGE);
+                }}
+                className="touch-press main-cta-btn px-4 py-1.5 text-xs font-black cursor-pointer"
+              >
+                قبول ودخول الغرفة ({pendingChallengeInvite.roomCode}) ←
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Live Notification Toast */}
+      {activeToastNotif && (
+        <div className="fixed bottom-4 left-3 right-3 sm:left-auto sm:right-5 sm:max-w-sm z-[95] animate-sheet-up">
+          <div className="red-glass-panel holo-border rounded-2xl p-4 shadow-[0_12px_40px_rgba(217,13,13,0.55)] flex items-start gap-3">
+            <ThemeLogo
+              variant="icon"
+              alt="EXAM COMMUNITY"
+              className="w-10 h-10 rounded-xl border border-[#FF4B4B]/40 shrink-0 object-contain"
+            />
+            <div className="flex-1 min-w-0 text-right space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-black text-[#FF4B4B]">
+                  {activeToastNotif.level === 'urgent' ? '🔥 تنبيه عاجل' : '🔔 إشعار جديد'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setActiveToastNotif(null)}
+                  className="text-xs text-[#E8D6D6]/70 hover:text-white font-black cursor-pointer"
+                >
+                  ✕
+                </button>
+              </div>
+              <h4 className="text-sm font-black text-white leading-snug">{activeToastNotif.title}</h4>
+              <p className="text-xs text-[#E8D6D6]/90 leading-relaxed">{activeToastNotif.body}</p>
+              {activeToastNotif.link && (
+                <a
+                  href={activeToastNotif.link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 mt-1 px-3 py-1 rounded-xl bg-[#F4F0F0] text-[#8A0A0A] text-xs font-black"
+                >
+                  فتح الرابط ←
+                </a>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Notification History Drawer Modal */}
+      {showNotifDrawer && (
+        <div className="fixed inset-0 bg-[#0D0102]/90 backdrop-blur-md flex items-end sm:items-center justify-center z-[110] p-0 sm:p-4 animate-fade-in">
+          <div className="w-full max-w-md red-glass-panel holo-border rounded-t-2xl sm:rounded-2xl p-5 pb-safe sm:pb-6 space-y-4 max-h-[82dvh] overflow-y-auto animate-sheet-up sm:animate-card-3d-in text-right">
+            <div className="sm:hidden w-12 h-1.5 rounded-full bg-[#FF4B4B]/45 mx-auto" />
+            <div className="flex items-center justify-between border-b border-[#FF4B4B]/20 pb-3">
+              <div className="flex items-center gap-2">
+                <ThemeLogo variant="icon" alt="EXAM COMMUNITY" className="w-8 h-8 rounded-lg object-contain" />
+                <h3 className="text-base sm:text-lg font-black text-white">الإشعارات والتنبيهات</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowNotifDrawer(false)}
+                className="p-2 rounded-xl bg-[#2A0306] text-[#FF4B4B] hover:text-white text-xs font-black cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            {typeof Notification !== 'undefined' && Notification.permission === 'default' && !window.AndroidBridge && (
+              <button
+                type="button"
+                onClick={() => {
+                  void Notification.requestPermission();
+                }}
+                className="w-full py-2.5 px-4 rounded-xl bg-[#2A0306] border border-[#FF4B4B]/40 text-xs font-black text-white hover:bg-[#D90D0D] transition-colors cursor-pointer"
+              >
+                🔔 تفعيل إشعارات المتصفح للتنبيهات الجديدة
+              </button>
+            )}
+
+            {notifications.length === 0 ? (
+              <p className="text-center text-xs text-[#E8D6D6]/70 py-8">
+                لا توجد إشعارات جديدة حالياً.
+              </p>
+            ) : (
+              <div className="space-y-2.5">
+                {notifications.map((n) => (
+                  <div
+                    key={n.id}
+                    className="bg-[#2A0306]/55 border border-[#FF4B4B]/25 rounded-xl p-3.5 space-y-1"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-black text-white">{n.title}</span>
+                      <span className="text-[10px] px-2 py-0.5 rounded-lg bg-[#D90D0D]/30 border border-[#FF4B4B]/40 text-white font-black">
+                        {n.level === 'urgent' ? 'عاجل' : n.level === 'exam' ? 'امتحان' : 'إعلان'}
+                      </span>
+                    </div>
+                    <p className="text-xs text-[#E8D6D6]/90 leading-relaxed">{n.body}</p>
+                    <div className="flex items-center justify-between pt-1">
+                      <span className="text-[10px] text-[#E8D6D6]/50" dir="ltr">
+                        {new Date(n.createdAt).toLocaleString('ar-EG')}
+                      </span>
+                      {n.link && (
+                        <a
+                          href={n.link}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-xs font-black text-[#FF4B4B] hover:text-white"
+                        >
+                          فتح ←
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Large Floating PDF Viewer Modal */}
+      {showPdfModal && subjectPdfs.length > 0 && (
+        <div id="pdf-viewer-overlay" className="fixed inset-0 bg-[#0D0102]/92 backdrop-blur-md flex items-end sm:items-center justify-center z-[120] p-0 sm:p-4 md:p-6 animate-fade-in">
+          <div
+            id="pdf-viewer-card"
+            className="w-full max-w-5xl h-[92dvh] sm:h-[86vh] red-glass-panel holo-border rounded-t-2xl sm:rounded-2xl p-3.5 sm:p-6 pb-safe sm:pb-6 shadow-2xl relative text-right flex flex-col justify-between animate-sheet-up sm:animate-card-3d-in"
+          >
+            <div className="sm:hidden flex justify-center pb-2">
+              <span className="w-12 h-1.5 rounded-full bg-[#FF4B4B]/45" />
+            </div>
+            <div className="flex flex-row-reverse justify-between items-center border-b border-[#FF4B4B]/25 pb-3 sm:pb-4 mb-3 gap-2">
+              <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+                <span className="text-white text-xl shrink-0">✦</span>
+                <div className="text-right min-w-0">
+                  <h3 className="text-sm sm:text-lg md:text-xl font-black text-white truncate">
+                    {subjectPdfs[Math.min(activePdfIdx, subjectPdfs.length - 1)]?.title || 'ملف PDF'}
+                  </h3>
+                  <p className="text-[10px] sm:text-xs text-[#E8D6D6] font-bold truncate">
+                    عرض تفاعلي شامل بصيغة PDF
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                {resolvedPdfUrl.externalUrl && (
+                  <a
+                    href={resolvedPdfUrl.externalUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    download={subjectPdfs[Math.min(activePdfIdx, subjectPdfs.length - 1)]?.fileName || undefined}
+                    className="touch-press main-cta-btn text-[11px] sm:text-xs font-black px-2.5 sm:px-3.5 py-2 flex items-center gap-1"
+                  >
+                    <span>فتح / تحميل</span>
+                    <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                      <polyline points="15 3 21 3 21 9"></polyline>
+                      <line x1="10" y1="14" x2="21" y2="3"></line>
+                    </svg>
+                  </a>
+                )}
+
+                <button
+                  id="pdf-close-btn"
+                  onClick={() => setShowPdfModal(false)}
+                  className="touch-press p-2 rounded-2xl bg-[#2A0306] hover:bg-[#D90D0D] text-white border border-[#FF4B4B]/40 transition-all cursor-pointer"
+                  aria-label="إغلاق النافذة"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            {subjectPdfs.length > 1 && (
+              <div className="flex flex-wrap gap-2 pb-3">
+                {subjectPdfs.map((pdf, idx) => (
+                  <button
+                    key={pdf.id}
+                    type="button"
+                    onClick={() => setActivePdfIdx(idx)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-black cursor-pointer transition-colors ${
+                      idx === Math.min(activePdfIdx, subjectPdfs.length - 1)
+                        ? 'bg-[#F4F0F0] text-[#8A0A0A]'
+                        : 'bg-[#2A0306] border border-[#FF4B4B]/30 text-[#E8D6D6]'
+                    }`}
+                  >
+                    📄 {pdf.title}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div className="flex-1 w-full bg-[#0D0102] rounded-2xl overflow-hidden relative border border-[#FF4B4B]/25 shadow-inner flex items-center justify-center">
+              {resolvedPdfUrl.playableUrl ? (
+                <iframe
+                  src={resolvedPdfUrl.playableUrl}
+                  className="w-full h-full border-0 absolute inset-0"
+                  allow="autoplay"
+                  title="مستعرض ملخص PDF"
+                  referrerPolicy="no-referrer"
+                ></iframe>
+              ) : (
+                <p className="text-xs font-bold text-[#E8D6D6]">جاري تحميل الملف...</p>
+              )}
+            </div>
+
+            <div className="text-center pt-2.5 sm:pt-3 text-[11px] sm:text-sm text-[#FF4B4B] font-extrabold flex items-center justify-center gap-1.5 select-none animate-pulse">
+              <span>✦</span>
+              <span>لوضع أوضح على الموبايل اضغط "فتح / تحميل" بالأعلى</span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Video Player Modal (Drive + YouTube + Uploaded Videos) */}
+      {activeVideoRes && (
+        <div className="fixed inset-0 bg-[#0D0102]/92 backdrop-blur-md flex items-end sm:items-center justify-center z-[120] p-0 sm:p-4 animate-fade-in">
+          <div className="w-full max-w-4xl red-glass-panel holo-border rounded-t-2xl sm:rounded-2xl p-4 sm:p-6 pb-safe sm:pb-6 shadow-2xl space-y-4 animate-sheet-up sm:animate-card-3d-in text-right">
+            <div className="flex flex-row-reverse items-center justify-between gap-2 border-b border-[#FF4B4B]/25 pb-3">
+              <div className="min-w-0">
+                <h3 className="text-sm sm:text-lg font-black text-white truncate">{activeVideoRes.title}</h3>
+                {activeVideoRes.description && (
+                  <p className="text-xs text-[#E8D6D6]/75 truncate">{activeVideoRes.description}</p>
+                )}
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                {resolvedVideoUrl.externalUrl && (
+                  <a
+                    href={resolvedVideoUrl.externalUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="touch-press main-cta-btn px-3 py-2 text-xs font-black"
+                  >
+                    فتح خارجياً ←
+                  </a>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setActiveVideoRes(null)}
+                  className="p-2 rounded-xl bg-[#2A0306] text-[#FF4B4B] hover:text-white text-xs font-black cursor-pointer"
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+
+            <div className="w-full aspect-video bg-[#0D0102] rounded-2xl overflow-hidden border border-[#FF4B4B]/25 flex items-center justify-center">
+              {!resolvedVideoUrl.playableUrl ? (
+                <p className="text-xs font-bold text-[#E8D6D6]">جاري تحميل الفيديو...</p>
+              ) : resolvedVideoUrl.isIframe ? (
+                <iframe
+                  src={resolvedVideoUrl.playableUrl}
+                  className="w-full h-full border-0"
+                  allow="autoplay; fullscreen"
+                  allowFullScreen
+                  title={activeVideoRes.title}
+                />
+              ) : (
+                <video
+                  src={resolvedVideoUrl.playableUrl}
+                  controls
+                  autoPlay
+                  className="w-full h-full object-contain bg-black"
+                />
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default App;

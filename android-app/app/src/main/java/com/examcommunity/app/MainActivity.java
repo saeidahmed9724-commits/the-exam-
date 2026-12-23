@@ -32,7 +32,7 @@ public class MainActivity extends Activity {
     private static final String START_URL = "https://the-exam-six.vercel.app/";
     private static final String TOPIC = "all";
     private static final String GATE_HEADER = "X-App-Key";
-    private static final String APP_VERSION = "1.5";
+    private static final String APP_VERSION = "1.6";
 
     private WebView web;
     private ValueCallback<Uri[]> fileCallback;
@@ -64,6 +64,29 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String getAppVersion() {
             return APP_VERSION;
+        }
+
+        // The WebView has no navigator.share, so the site calls this to open
+        // Android's own share sheet with the app link.
+        @JavascriptInterface
+        public void share(String title, String text, String url) {
+            String subject = (title == null || title.trim().isEmpty()) ? "EXAM COMMUNITY" : title.trim();
+            String body = text == null ? "" : text;
+            String link = url == null ? "" : url.trim();
+            if (!link.isEmpty()) body = body.isEmpty() ? link : body + "\n" + link;
+            final String shareText = body;
+            runOnUiThread(() -> {
+                try {
+                    Intent send = new Intent(Intent.ACTION_SEND);
+                    send.setType("text/plain");
+                    send.putExtra(Intent.EXTRA_SUBJECT, subject);
+                    send.putExtra(Intent.EXTRA_TEXT, shareText);
+                    Intent chooser = Intent.createChooser(send, "شارك الابليكشن");
+                    chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(chooser);
+                } catch (Exception ignored) {
+                }
+            });
         }
     }
 

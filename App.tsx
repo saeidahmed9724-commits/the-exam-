@@ -9,6 +9,7 @@ import AnimatedBackdrop from './components/AnimatedBackdrop';
 import TiltCard from './components/TiltCard';
 import Glossy3DObject from './components/Glossy3DObject';
 import ThemeLogo from './components/ThemeLogo';
+import CommunityInviteCard from './components/CommunityInviteCard';
 
 const ExamPaper = React.lazy(() => import('./components/ExamPaper'));
 const ResultCard = React.lazy(() => import('./components/ResultCard'));
@@ -81,6 +82,7 @@ import {
 import { idbGetJson, idbSetJson, reportClientError } from './services/resilienceService';
 import { loadAppState, saveAppState, saveExamResult, supabase, supabaseEnabled, getSupabaseCredentials } from './services/supabaseService';
 import { DEFAULT_SITE_SETTINGS, getSubjectsForGrade, mergeSiteSettings } from './services/siteSettings';
+import { communityGroupUrl } from './services/communityLinks';
 import {
   loadLocalStudyResources,
   resolveStudyResourceUrl,
@@ -1442,7 +1444,7 @@ const App: React.FC = () => {
             <span className="truncate">{siteSettings.topBar.text}</span>
           </div>
           <a
-            href={siteSettings.topBar.link}
+            href={communityGroupUrl(siteSettings.topBar.link)}
             target="_blank"
             rel="noopener noreferrer"
             className="touch-press bg-[#D90D0D]/20 hover:bg-[#D90D0D] border border-[#FF4B4B]/40 text-[#FFD6D6] hover:text-white px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-black transition-colors inline-flex items-center gap-1 shrink-0"
@@ -1489,7 +1491,7 @@ const App: React.FC = () => {
 
             {(siteSettings.whatsappPopup.link || siteSettings.header.whatsappUrl) && (
               <a
-                href={siteSettings.whatsappPopup.link || siteSettings.header.whatsappUrl}
+                href={communityGroupUrl(siteSettings.whatsappPopup.link || siteSettings.header.whatsappUrl)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="touch-press main-cta-btn shine-sweep w-full py-3.5 text-xs sm:text-sm font-black inline-flex items-center justify-center gap-2"
@@ -1546,7 +1548,7 @@ const App: React.FC = () => {
 
             {siteSettings.header.whatsappUrl && (
               <a
-                href={siteSettings.header.whatsappUrl}
+                href={communityGroupUrl(siteSettings.header.whatsappUrl)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="touch-press main-cta-btn shine-sweep w-full py-3 text-xs sm:text-sm font-black inline-flex items-center justify-center gap-2"
@@ -1768,7 +1770,7 @@ const App: React.FC = () => {
             </button>
 
             <a
-              href={siteSettings.header.whatsappUrl}
+              href={communityGroupUrl(siteSettings.header.whatsappUrl)}
               target="_blank"
               rel="noopener noreferrer"
               className="touch-press w-9 h-9 rounded-full flex items-center justify-center text-[#E8D6D6]/75 hover:text-white hover:bg-white/[0.07] transition-colors shrink-0"
@@ -1880,6 +1882,11 @@ const App: React.FC = () => {
         )}
 
       <main className="flex-1 flex flex-col items-center justify-center p-2.5 sm:p-5 lg:px-8 lg:py-6 relative z-10 min-h-[82dvh]">
+        {step === AppStep.GRADE_SELECTION && !isAndroidBrowserBlocked && !studentModeration?.isBanned && (
+          <div className="w-full px-1">
+            <CommunityInviteCard />
+          </div>
+        )}
         <Suspense fallback={<LoadingSpinner />}>
 
         {step === AppStep.GRADE_SELECTION && (
@@ -2572,7 +2579,7 @@ const App: React.FC = () => {
             <div className="flex flex-col gap-2.5 sm:gap-3 w-full">
               <a
                 id="whatsapp-join-btn"
-                href={siteSettings.whatsappPopup.link}
+                href={communityGroupUrl(siteSettings.whatsappPopup.link)}
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => {

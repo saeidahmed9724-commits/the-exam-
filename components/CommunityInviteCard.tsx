@@ -3,6 +3,11 @@ import { appShareUrl, COMMUNITY_GROUP_URL } from '../services/communityLinks';
 
 type ShareState = 'idle' | 'copied' | 'failed';
 
+const SHARE_TITLE = 'EXAM COMMUNITY — الامتحان';
+const SHARE_TEXT = 'نزّل ابلكيشن الامتحان وامتحن نفسك';
+
+type ShareBridge = { share?: (title: string, text: string, url: string) => void };
+
 async function copyText(text: string): Promise<boolean> {
   try {
     if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
@@ -30,7 +35,10 @@ async function copyText(text: string): Promise<boolean> {
 
 /**
  * Non-blocking invite strip: join the WhatsApp group or share the app.
- * Share uses the phone's native share sheet and falls back to copying the link.
+ * The share button opens the phone's own share sheet: the Web Share API in a
+ * browser, the Android share chooser through the app's JS bridge inside the
+ * app (the WebView has no navigator.share). Copying the link only happens when
+ * neither exists, or when sharing actually fails.
  */
 const CommunityInviteCard: React.FC = () => {
   const [hidden, setHidden] = useState(false);
@@ -50,25 +58,44 @@ const CommunityInviteCard: React.FC = () => {
     resetTimer.current = window.setTimeout(() => setShareState('idle'), 2600);
   };
 
-  const handleShare = async () => {
+  const copyAndFlash = (url: string) => {
+    void copyText(url).then((ok) => flash(ok ? 'copied' : 'failed'));
+  };
+
+  // Kept synchronous on purpose: the share call has to happen inside the tap,
+  // before any await, or the browser drops the user gesture and rejects it.
+  const handleShare = () => {
     const url = appShareUrl();
-    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+    const nav = typeof navigator === 'undefined' ? undefined : (navigator as Navigator & { share?: (data: ShareData) => Promise<void> });
+    if (nav && typeof nav.share === 'function') {
       try {
-        await navigator.share({
-          title: 'EXAM COMMUNITY — الامتحان',
-          text: 'نزّل ابلكيشن الامتحان وامتحن نفسك',
-          url,
-        });
+        const pending = nav.share({ title: SHARE_TITLE, text: SHARE_TEXT, url });
+        if (pending && typeof pending.catch === 'function') {
+          pending.catch((error: unknown) => {
+            // The student closed the share sheet: nothing to confirm.
+            if ((error as DOMException | undefined)?.name === 'AbortError') return;
+            copyAndFlash(url);
+          });
+        }
         return;
-      } catch (error) {
-        // The student closed the share sheet: nothing to confirm.
-        if ((error as DOMException | undefined)?.name === 'AbortError') return;
+      } catch {
+        // fall through to the app bridge, then to copying
       }
     }
-    flash((await copyText(url)) ? 'copied' : 'failed');
+    const bridge = typeof window === 'undefined' ? undefined : (window as Window & { AndroidBridge?: ShareBridge }).AndroidBridge;
+    if (bridge && typeof bridge.share === 'function') {
+      try {
+        bridge.share(SHARE_TITLE, SHARE_TEXT, url);
+        return;
+      } catch {
+        // fall through to copying
+      }
+    }
+    copyAndFlash(url);
   };
 
   if (hidden) return null;
+
 
   return (
     <div
@@ -112,7 +139,7 @@ const CommunityInviteCard: React.FC = () => {
           <button
             type="button"
             id="community-share-btn"
-            onClick={() => void handleShare()}
+            onClick={handleShare}
             className="touch-press px-3.5 py-2 rounded-2xl bg-[#2A0306] hover:bg-[#3A0508] border border-[#FF4B4B]/40 text-white text-[11px] sm:text-xs font-black inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
           >
             <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

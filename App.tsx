@@ -49,7 +49,6 @@ const MODE_AR_LABELS: Record<string, string> = {
 import { recordGeneralVisitorEntry } from './services/visitorLogService';
 import {
   buildProfileKey,
-  hasPriorAndroidBrowserHistory,
   isAndroidMobileBrowser,
   isAndroidNativeApp,
   loadLocalStudentProfile,
@@ -360,11 +359,10 @@ const App: React.FC = () => {
   const [studentModeration, setStudentModeration] = useState<StudentModerationRecord | null>(null);
   const [showEditIdentity, setShowEditIdentity] = useState(false);
   const runningInAndroidBrowser = isAndroidMobileBrowser();
-  const [priorAndroidBrowser, setPriorAndroidBrowser] = useState<boolean>(() =>
-    hasPriorAndroidBrowserHistory()
-  );
-  const isAndroidBrowserBlocked =
-    !isAndroidNativeApp() && (runningInAndroidBrowser || priorAndroidBrowser);
+  // Access model (Dec 24, 2026): the site opens as a normal website on every device,
+  // Android phones included. Downloading the Android app is optional, so no browser is
+  // locked out and a past Android-browser visit no longer blocks the site elsewhere.
+  const isAndroidBrowserBlocked = false;
   const hideAdminEntryOnAndroid = runningInAndroidBrowser || isAndroidBrowserBlocked;
   const examStartAtRef = useRef<number>(Date.now());
 
@@ -399,12 +397,6 @@ const App: React.FC = () => {
     visitRecorded.current = true;
     void syncStudentProfileOnEntry(studentIdentity, true).then((prof) => {
       setStudentProfile(prof);
-      if (
-        !isAndroidNativeApp() &&
-        (prof.usedAndroidBrowser || prof.deviceLabel === '📱 موبايل أندرويد')
-      ) {
-        setPriorAndroidBrowser(true);
-      }
     });
     void recordSignin(studentIdentity).then((id) => {
       if (!id || id === studentIdentity.id) return;
@@ -1452,55 +1444,6 @@ const App: React.FC = () => {
             <span>{siteSettings.topBar.buttonText}</span>
             <span>←</span>
           </a>
-        </div>
-      )}
-
-      {/* Android Mobile Browser Lockout (Blocks Android browser & prior Android-browser visitors from entering via any browser) */}
-      {isAndroidBrowserBlocked && (
-        <div
-          id="android-browser-lockout"
-          className="fixed inset-0 z-[260] bg-[#0D0102] flex items-center justify-center p-4 animate-fade-in text-right"
-          dir="rtl"
-        >
-          <div className="w-full max-w-md red-glass-panel holo-border rounded-2xl p-6 sm:p-8 text-center space-y-5 shadow-[0_0_60px_rgba(217,13,13,0.55)] border border-[#D90D0D]/80">
-            <div className="w-16 h-16 mx-auto rounded-2xl bg-[#D90D0D]/25 border border-[#FF4B4B]/60 flex items-center justify-center text-4xl shadow-[0_0_25px_rgba(217,13,13,0.6)]">
-              📱🔒
-            </div>
-
-            <div className="space-y-1.5">
-              <span className="inline-block px-3 py-1 rounded-full bg-[#D90D0D] text-white text-[11px] font-black">
-                الدخول متاح من التطبيق فقط
-              </span>
-              <h2 className="text-xl sm:text-2xl font-black text-white">
-                غير مسموح بالدخول من المتصفح
-              </h2>
-              {studentIdentity?.name && (
-                <p className="text-xs font-bold text-[#E8D6D6]/75">
-                  {studentIdentity.name} {studentIdentity.committee ? `• لجنة #${studentIdentity.committee}` : ''}
-                </p>
-              )}
-            </div>
-
-            <div className="p-4 rounded-2xl bg-[#2A0306]/85 border border-[#FF4B4B]/45 text-right space-y-1.5">
-              <p className="text-xs sm:text-sm font-bold text-white leading-relaxed">
-                {!runningInAndroidBrowser && priorAndroidBrowser
-                  ? 'تم تسجيل دخولك سابقاً من متصفح أندرويد، لذلك تم إيقاف الدخول من أي متصفح لحماية المنصة. برجاء استخدام تطبيق الأندرويد الرسمي EXAM COMMUNITY فقط.'
-                  : 'الدخول عبر متصفح الأندرويد غير متاح. برجاء تحميل وفتح تطبيق الأندرويد الرسمي EXAM COMMUNITY للدخول للامتحانات والكويزات.'}
-              </p>
-            </div>
-
-            {(siteSettings.whatsappPopup.link || siteSettings.header.whatsappUrl) && (
-              <a
-                href={communityGroupUrl(siteSettings.whatsappPopup.link || siteSettings.header.whatsappUrl)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="touch-press main-cta-btn shine-sweep w-full py-3.5 text-xs sm:text-sm font-black inline-flex items-center justify-center gap-2"
-              >
-                <span>الحصول على التطبيق / قناة التحديثات</span>
-                <span>←</span>
-              </a>
-            )}
-          </div>
         </div>
       )}
 
@@ -2957,6 +2900,18 @@ const App: React.FC = () => {
               )}
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Optional Android app download — the site itself opens on every device */}
+      {step === AppStep.GRADE_SELECTION && !isAndroidNativeApp() && (
+        <div className="relative z-[45] w-full text-center px-4 pb-5 pt-1">
+          <a
+            href="/app"
+            className="inline-block text-[11px] font-bold text-[#E8D6D6]/45 hover:text-[#FF4B4B] underline decoration-dotted underline-offset-4"
+          >
+            تحميل تطبيق الأندرويد (اختياري)
+          </a>
         </div>
       )}
     </div>

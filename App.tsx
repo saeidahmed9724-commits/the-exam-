@@ -9,7 +9,6 @@ import AnimatedBackdrop from './components/AnimatedBackdrop';
 import TiltCard from './components/TiltCard';
 import Glossy3DObject from './components/Glossy3DObject';
 import ThemeLogo from './components/ThemeLogo';
-import CommunityInviteCard from './components/CommunityInviteCard';
 
 const ExamPaper = React.lazy(() => import('./components/ExamPaper'));
 const ResultCard = React.lazy(() => import('./components/ResultCard'));
@@ -1825,11 +1824,6 @@ const App: React.FC = () => {
         )}
 
       <main className="flex-1 flex flex-col items-center justify-center p-2.5 sm:p-5 lg:px-8 lg:py-6 relative z-10 min-h-[82dvh]">
-        {step === AppStep.GRADE_SELECTION && !isAndroidBrowserBlocked && !studentModeration?.isBanned && (
-          <div className="w-full px-1">
-            <CommunityInviteCard />
-          </div>
-        )}
         <Suspense fallback={<LoadingSpinner />}>
 
         {step === AppStep.GRADE_SELECTION && (

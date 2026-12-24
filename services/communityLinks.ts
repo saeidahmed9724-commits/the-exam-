@@ -20,9 +20,3 @@ export function communityGroupUrl(stored?: string | null): string {
   if (LEGACY_WHATSAPP_MARKERS.some((marker) => value.includes(marker))) return COMMUNITY_GROUP_URL;
   return value;
 }
-
-/** Site root, so the Android browser gets the app download page and iPhone/desktop the site. */
-export function appShareUrl(): string {
-  if (typeof window === 'undefined') return 'https://the-exam-six.vercel.app/';
-  return `${window.location.origin}/`;
-}

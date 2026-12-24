@@ -346,6 +346,14 @@ export interface ChallengeInvitation {
 
 export type CalendarEventCategory = 'exam' | 'revision' | 'deadline' | 'live' | 'general';
 
+/** Outcome of persisting the question bank to Supabase. */
+export interface QuestionSaveResult {
+  /** true only when the server confirmed the write. */
+  ok: boolean;
+  /** true when this save also pushed edits that an earlier failed save left pending. */
+  recovered: boolean;
+}
+
 export interface CalendarEventItem {
   id: string;
   title: string;

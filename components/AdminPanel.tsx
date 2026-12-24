@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import ThemeLogo from './ThemeLogo';
 import {
+  QuestionSaveResult,
   AcademicTerm,
   AppNotification,
   CalendarEventCategory,
@@ -53,7 +54,7 @@ import ModerationActionModal from './ModerationActionModal';
 
 interface AdminPanelProps {
   allQuestions: Record<Grade, Question[]>;
-  onUpdateAllQuestions: (next: Record<Grade, Question[]>) => void;
+  onUpdateAllQuestions: (next: Record<Grade, Question[]>) => Promise<QuestionSaveResult>;
   config: ExamConfig;
   onUpdateConfig: (cfg: ExamConfig) => void;
   siteSettings: SiteSettings;
@@ -647,7 +648,12 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
     setEditingId(null);
   };
 
-  const handleSaveQuestion = () => {
+  const [qSaving, setQSaving] = useState(false);
+
+  const SAVE_FAILED_MSG =
+    '⚠️ التعديل ما اتحفظش على السيرفر. متعملش تحديث للصفحة — التعديل لسه ظاهر عندك. سجّل دخول الإدارة تاني (أو اتأكد من النت) وجرّب تحفظ مرة كمان.';
+
+  const handleSaveQuestion = async () => {
     if (!newQText.trim()) return alert('اكتب نص السؤال');
 
     const subjectsForTargetGrade = getSubjectsForGrade(
@@ -689,14 +695,30 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
         nextAll[editingOriginGrade] = nextAll[editingOriginGrade].filter((q) => q.id !== editingId);
         nextAll[targetGrade] = [questionData, ...nextAll[targetGrade]];
       }
-      onUpdateAllQuestions(nextAll);
+      setQSaving(true);
+      const saved = await onUpdateAllQuestions(nextAll);
+      setQSaving(false);
+      if (!saved.ok) {
+        flashToast(SAVE_FAILED_MSG);
+        return;
+      }
       void recordAdminAuditLog('QUESTION_UPDATED', questionData.id, `تعديل سؤال (${questionData.id}) في الصف ${targetGrade}`);
-      flashToast('تم تعديل السؤال وحفظه بنجاح ✅');
+      flashToast(saved.recovered ? 'تم حفظ التعديل مع تعديلات كانت معلقة ✅' : 'تم تعديل السؤال وحفظه بنجاح ✅');
     } else {
       nextAll[targetGrade] = [questionData, ...nextAll[targetGrade]];
-      onUpdateAllQuestions(nextAll);
+      setQSaving(true);
+      const saved = await onUpdateAllQuestions(nextAll);
+      setQSaving(false);
+      if (!saved.ok) {
+        // The new row already sits in the page state: switch the form into edit
+        // mode for it so a retry replaces it instead of adding a duplicate.
+        setEditingId(questionData.id);
+        setEditingOriginGrade(targetGrade);
+        flashToast(SAVE_FAILED_MSG);
+        return;
+      }
       void recordAdminAuditLog('QUESTION_ADDED', questionData.id, `إضافة سؤال (${questionData.id}) في الصف ${targetGrade}`);
-      flashToast('تمت إضافة السؤال في البنك بنجاح ✅');
+      flashToast(saved.recovered ? 'تمت إضافة السؤال مع تعديلات كانت معلقة ✅' : 'تمت إضافة السؤال في البنك بنجاح ✅');
     }
 
     resetForm();
@@ -725,17 +747,21 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
     setActiveTab('add');
   };
 
-  const handleDeleteQuestion = (id: string, grade: Grade) => {
+  const handleDeleteQuestion = async (id: string, grade: Grade) => {
     if (!confirm('هل أنت متأكد من حذف هذا السؤال؟')) return;
     const nextAll: Record<Grade, Question[]> = {
       ...allQuestions,
       [grade]: (allQuestions[grade] || []).filter((q) => q.id !== id),
     };
-    onUpdateAllQuestions(nextAll);
+    const saved = await onUpdateAllQuestions(nextAll);
     setSelectedQIds((prev) => prev.filter((x) => x !== id));
+    if (!saved.ok) {
+      flashToast(SAVE_FAILED_MSG);
+      return;
+    }
     if (editingId === id) resetForm();
     void recordAdminAuditLog('QUESTION_DELETED', id, `حذف سؤال (${id}) من الصف ${grade}`);
-    flashToast('تم حذف السؤال بنجاح 🗑️');
+    flashToast(saved.recovered ? 'تم الحذف مع تعديلات كانت معلقة ✅' : 'تم حذف السؤال بنجاح 🗑️');
   };
 
   // ======================== BULK SELECTION FOR QUESTIONS ========================
@@ -747,7 +773,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
     );
   };
 
-  const handleBulkDeleteSelected = () => {
+  const handleBulkDeleteSelected = async () => {
     if (selectedQIds.length === 0) return;
     const count = selectedQIds.length;
     if (!confirm(`هل أنت متأكد من حذف ${count} سؤال دفعة واحدة؟ لا يمكن التراجع!`)) return;
@@ -756,11 +782,15 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
       ...allQuestions,
       [filterGrade]: (allQuestions[filterGrade] || []).filter((q) => !idSet.has(q.id)),
     };
-    onUpdateAllQuestions(nextAll);
+    const saved = await onUpdateAllQuestions(nextAll);
+    if (!saved.ok) {
+      flashToast(SAVE_FAILED_MSG);
+      return;
+    }
     if (editingId && idSet.has(editingId)) resetForm();
     setSelectedQIds([]);
     void recordAdminAuditLog('QUESTIONS_BULK_DELETED', `grade_${filterGrade}`, `حذف ${count} سؤال دفعة واحدة من الصف ${filterGrade}`);
-    flashToast(`تم حذف ${count} سؤال دفعة واحدة 🗑️`);
+    flashToast(saved.recovered ? `تم حذف ${count} سؤال مع تعديلات كانت معلقة ✅` : `تم حذف ${count} سؤال دفعة واحدة 🗑️`);
   };
 
   // ======================== AUDIT LOGS (SECURITY) ========================
@@ -3117,9 +3147,14 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
             <button
               type="button"
               onClick={handleSaveQuestion}
-              className="touch-press main-cta-btn shine-sweep flex-1 py-3.5 text-sm sm:text-base font-black cursor-pointer"
+              disabled={qSaving}
+              className="touch-press main-cta-btn shine-sweep flex-1 py-3.5 text-sm sm:text-base font-black cursor-pointer disabled:opacity-60 disabled:cursor-wait"
             >
-              {editingId ? 'حفظ التعديلات ✅' : 'حفظ السؤال في البنك ➕'}
+              {qSaving
+                ? '⏳ جاري الحفظ على السيرفر...'
+                : editingId
+                  ? 'حفظ التعديلات ✅'
+                  : 'حفظ السؤال في البنك ➕'}
             </button>
             {editingId && (
               <button

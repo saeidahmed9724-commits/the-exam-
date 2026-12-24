@@ -1,6 +1,6 @@
-import React, { Suspense, useEffect, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { AppStep, Question, ExamConfig, UserAnswer, ExamResult, ExamMode, Grade, Grade3Branch, Subject, SiteSettings, AppNotification, StudentProfileData, ExamAttemptRecord, StudyResourceItem, ChallengeInvitation, CalendarEventItem, StudentModerationRecord, QuizItem } from './types';
+import { AppStep, Question, QuestionSaveResult, ExamConfig, UserAnswer, ExamResult, ExamMode, Grade, Grade3Branch, Subject, SiteSettings, AppNotification, StudentProfileData, ExamAttemptRecord, StudyResourceItem, ChallengeInvitation, CalendarEventItem, StudentModerationRecord, QuizItem } from './types';
 import GradeSelection from './components/GradeSelection';
 import SubjectSelection from './components/SubjectSelection';
 import LoadingSpinner from './components/LoadingSpinner';
@@ -935,14 +935,88 @@ const App: React.FC = () => {
     }
   };
 
-  useEffect(() => {
-    if (!supabaseEnabled || !questionsDirtyRef.current) return;
-    const timer = setTimeout(() => {
+  // --- Question bank persistence -------------------------------------------
+  // The admin panel only reports "saved" after the server confirms the write.
+  // A failed save (expired admin session, 502, 413, offline) keeps the bank
+  // queued so the next save pushes it, and never looks like success.
+  const pendingQuestionSaveRef = useRef<{
+    bank: Record<Grade, Question[]> | null;
+    timer: number | null;
+    waiters: Array<(result: QuestionSaveResult) => void>;
+  }>({ bank: null, timer: null, waiters: [] });
+  const questionSaveFailedRef = useRef(false);
+
+  const flushQuestionBank = useCallback(async (): Promise<QuestionSaveResult> => {
+    const state = pendingQuestionSaveRef.current;
+    if (state.timer !== null) {
+      window.clearTimeout(state.timer);
+      state.timer = null;
+    }
+    const bank = state.bank;
+    const waiters = state.waiters;
+    state.bank = null;
+    state.waiters = [];
+
+    if (!bank) {
+      const idle: QuestionSaveResult = { ok: true, recovered: false };
+      waiters.forEach((resolve) => resolve(idle));
+      return idle;
+    }
+
+    let ok = false;
+    try {
+      ok = await saveAppState('custom_grade_questions', bank);
+    } catch {
+      ok = false;
+    }
+
+    const recovered = ok && questionSaveFailedRef.current;
+    if (ok) {
       questionsDirtyRef.current = false;
-      void saveAppState('custom_grade_questions', allQuestions);
-    }, 1500);
-    return () => clearTimeout(timer);
-  }, [allQuestions]);
+      questionSaveFailedRef.current = false;
+    } else {
+      questionsDirtyRef.current = true;
+      questionSaveFailedRef.current = true;
+      state.bank = bank; // keep it so the next save retries the whole bank
+    }
+
+    const result: QuestionSaveResult = { ok, recovered };
+    waiters.forEach((resolve) => resolve(result));
+    return result;
+  }, []);
+
+  const queueQuestionBankSave = useCallback(
+    (bank: Record<Grade, Question[]>): Promise<QuestionSaveResult> => {
+      const state = pendingQuestionSaveRef.current;
+      state.bank = bank;
+      return new Promise<QuestionSaveResult>((resolve) => {
+        state.waiters.push(resolve);
+        if (state.timer !== null) window.clearTimeout(state.timer);
+        state.timer = window.setTimeout(() => {
+          state.timer = null;
+          void flushQuestionBank();
+        }, 600);
+      });
+    },
+    [flushQuestionBank]
+  );
+
+  // Best effort: if the tab is hidden or closed right after an edit, push the
+  // pending save instead of waiting for the debounce.
+  useEffect(() => {
+    const flush = () => {
+      if (pendingQuestionSaveRef.current.bank) void flushQuestionBank();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flush();
+    };
+    window.addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [flushQuestionBank]);
 
   useEffect(() => {
     if (!supabaseEnabled) return;
@@ -2439,6 +2513,7 @@ const App: React.FC = () => {
               } else {
                 setQuestionPool(qs);
               }
+              return queueQuestionBankSave(nextAll);
             }}
             config={config}
             onUpdateConfig={setConfig}

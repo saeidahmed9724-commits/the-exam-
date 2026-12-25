@@ -137,8 +137,9 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
     
     // 3. Commit Answer & update Emotional Momentum Streak
     onAnswer(q.id, value);
+    const isCorrectAnswer = q.type !== 'ESSAY' && value.trim() === q.correctAnswer.trim();
     if (q.type !== 'ESSAY') {
-      if (value.trim() === q.correctAnswer.trim()) {
+      if (isCorrectAnswer) {
         setStreak(prev => prev + 1);
       } else {
         setStreak(0);
@@ -148,8 +149,8 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
     // 4. Start Feedback Phase
     setViewState('feedback');
 
-    // Let students read the answer and its reason before moving on.
-    if (findMicroeconomicsExplanation(q)) {
+    // Only pause to show the answer explanation when the student answered wrong or timed out.
+    if (!isCorrectAnswer && findMicroeconomicsExplanation(q)) {
       setShowExplanation(true);
       return;
     }

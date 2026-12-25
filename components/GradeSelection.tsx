@@ -347,7 +347,7 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
             </h2>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-5 lg:gap-6 xl:gap-8 text-right">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-5 lg:gap-6 xl:gap-8 text-right" data-kbnav="grid">
             {gradeItems.map((item) => {
               const unlocked = isAvailable(item.grade);
               return (

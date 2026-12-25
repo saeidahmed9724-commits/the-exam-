@@ -13,6 +13,7 @@ import App from './App';
 import ErrorBoundary from './components/ErrorBoundary';
 import { offerWebPushIfNeeded } from './services/webPush';
 import { initMotion } from './utils/motion';
+import { installKeyboardSupport } from './utils/keyboard';
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {
@@ -20,6 +21,7 @@ if (!rootElement) {
 }
 
 initMotion();
+installKeyboardSupport();
 
 const root = ReactDOM.createRoot(rootElement);
 root.render(

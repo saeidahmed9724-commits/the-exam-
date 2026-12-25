@@ -372,7 +372,7 @@ const SubjectSelection: React.FC<SubjectSelectionProps> = ({
           </button>
         </div>
       ) : (
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-5">
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-5" data-kbnav="grid">
         {resolvedSubjects.map((subj, idx) => {
           const count = subjectCounts[subj.id];
           return (

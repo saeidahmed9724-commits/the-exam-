@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { Question, UserAnswer } from '../types';
+import { isModalOpen, isTextEntry, useDesktopKeyboard } from '../utils/keyboard';
 
 interface ExamPaperProps {
   questions: Question[];
@@ -49,6 +50,12 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
   
   // Locks
   const isAnsweredRef = useRef(false);
+  // Reviewing an already-answered question (reached with the keyboard).
+  const reviewModeRef = useRef(false);
+  const answersRef = useRef<UserAnswer[]>(answers);
+  useEffect(() => {
+    answersRef.current = answers;
+  }, [answers]);
 
   // --- CRITICAL FIX: Keep track of the latest onNext function ---
   const onNextRef = useRef(onNext);
@@ -125,6 +132,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
     if (viewState !== 'idle' && value !== 'TIMEOUT') return;
 
     // Lock immediately
+    reviewModeRef.current = false;
     isAnsweredRef.current = true;
     if (timerRef.current) clearInterval(timerRef.current);
     
@@ -180,13 +188,112 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
   // Force idle safety
   useEffect(() => {
     if (viewState === 'enter') {
-       const t = setTimeout(() => setViewState('idle'), 260);
+       const t = setTimeout(() => setViewState(reviewModeRef.current ? 'feedback' : 'idle'), 260);
        return () => clearTimeout(t);
     }
   }, [localIndex]);
 
+  // Moving back onto an already-answered question keeps it locked: it opens in
+  // review state so the answer can't be changed after the solution was shown.
+  useEffect(() => {
+    const q = questions[localIndex];
+    if (!q) return;
+    const wasAnswered = answersRef.current.some((a) => a.questionId === q.id);
+    if (wasAnswered) {
+      isAnsweredRef.current = true;
+      reviewModeRef.current = true;
+      setViewState('feedback');
+    } else {
+      reviewModeRef.current = false;
+    }
+  }, [localIndex, questions]);
+
   // --- RENDER ---
   const currentQ = questions[localIndex];
+  const showKeyboardHint = useDesktopKeyboard();
+
+  // Keyboard jump between questions (same animation path as auto-advance).
+  const goToQuestion = (target: number) => {
+    if (target < 0) return;
+    if (target >= questions.length) {
+      if (onNextRef.current) onNextRef.current();
+      return;
+    }
+    setViewState('exit');
+    setTimeout(() => {
+      setViewState('gap');
+      setTimeout(() => {
+        setLocalIndex(target);
+        setViewState('enter');
+        setTimeout(() => {
+          setViewState((prev) => (prev === 'enter' ? (reviewModeRef.current ? 'feedback' : 'idle') : prev));
+        }, 250);
+      }, 100);
+    }, 200);
+  };
+
+  // Desktop keyboard: 1-4 / A-D pick an option, arrows move between questions,
+  // Enter confirms and moves on. Ignored while typing and while a popup is open.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (isTextEntry(event.target as Element | null)) return;
+      if (isModalOpen()) return;
+
+      const canAnswer = viewState === 'idle' || viewState === 'enter';
+      const canNavigate = canAnswer || (viewState === 'feedback' && reviewModeRef.current);
+      if (!canNavigate) return;
+
+      const q = questions[localIndex];
+      if (!q) return;
+
+      const latinDigits = '123456789';
+      const arabicDigits = '١٢٣٤٥٦٧٨٩';
+      const latinIndex = latinDigits.indexOf(event.key);
+      const arabicIndex = arabicDigits.indexOf(event.key);
+      let optionIndex = latinIndex !== -1 ? latinIndex : arabicIndex;
+      if (optionIndex === -1 && event.key.length === 1) {
+        const letter = 'abcd'.indexOf(event.key.toLowerCase());
+        if (letter !== -1) optionIndex = letter;
+      }
+
+      if (optionIndex !== -1 && canAnswer) {
+        if (q.type === 'MCQ' && q.options && optionIndex < q.options.length) {
+          event.preventDefault();
+          handleOptionClick(q, optionIndex.toString());
+          return;
+        }
+        if (q.type === 'TF' && optionIndex <= 1) {
+          event.preventDefault();
+          handleOptionClick(q, optionIndex === 0 ? 'true' : 'false');
+          return;
+        }
+        return;
+      }
+
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') {
+        event.preventDefault();
+        goToQuestion(localIndex + 1);
+        return;
+      }
+      if (event.key === 'ArrowRight' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        goToQuestion(localIndex - 1);
+        return;
+      }
+      if (event.key === 'Enter' && canAnswer) {
+        // Enter on a focused option is handled by the button itself; here it
+        // only moves on from a question that already has an answer.
+        if (answersRef.current.some((a) => a.questionId === q.id)) {
+          event.preventDefault();
+          goToQuestion(localIndex + 1);
+        }
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [localIndex, questions, viewState]);
   const answeredCount = answers.length;
   const safeTotal = totalQuestionsCount || 1; 
   const progressPercent = Math.min(100, Math.round((answeredCount / safeTotal) * 100));
@@ -354,6 +461,38 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
             style={{ width: `${Math.max(4, progressPercent)}%` }}
           />
         </div>
+
+        {/* Keyboard hint: desktop only (never on a phone) */}
+        {showKeyboardHint && currentQ.type !== 'ESSAY' && (
+          <div
+            className="hidden lg:flex items-center justify-center gap-1.5 flex-wrap kb-hint select-none"
+            dir="rtl"
+            aria-hidden="true"
+          >
+            {currentQ.type === 'TF' ? (
+              <span className="inline-flex items-center gap-1">
+                <kbd className="kb-key">1</kbd> صح
+                <span className="opacity-50">·</span>
+                <kbd className="kb-key">2</kbd> غلط
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1">
+                <kbd className="kb-key">1</kbd>
+                <span className="opacity-50">–</span>
+                <kbd className="kb-key">4</kbd> اختيار
+              </span>
+            )}
+            <span className="opacity-50">·</span>
+            <span className="inline-flex items-center gap-1">
+              <kbd className="kb-key">←</kbd>
+              <kbd className="kb-key">→</kbd> تنقّل بين الأسئلة
+            </span>
+            <span className="opacity-50">·</span>
+            <span className="inline-flex items-center gap-1">
+              <kbd className="kb-key">Enter</kbd> تأكيد
+            </span>
+          </div>
+        )}
       </header>
 
       {/* Main Question Stage */}

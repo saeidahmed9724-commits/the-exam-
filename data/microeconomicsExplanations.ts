@@ -1,3 +1,6 @@
+import type { Question } from '../types';
+import { MICROECONOMICS_QUESTIONS } from './microeconomicsQuestions';
+
 // Explanations shown after answering a microeconomics question.
 export const MICROECONOMICS_EXPLANATIONS: Record<string, string> = {
   micro_mcq_1: "ناس أكتر عايزة تشتري، والكمية المعروضة زي ما هي؛ فالسعر يعلى والبائعين يبيعوا كمية أكبر.",
@@ -210,3 +213,20 @@ export const MICROECONOMICS_EXPLANATIONS: Record<string, string> = {
   micro_tf_141: "كل منحنى سواء يمثل مستوى إشباع مختلفًا عن منحنى آخر أعلى أو أدنى.",
   micro_tf_142: "التوازن عند أعلى منحنى سواء متاح على خط الميزانية مع استنفاد الدخل في الفرض المعتاد.",
 };
+
+const normalizeQuestionText = (text: string) => text.replace(/\s+/g, ' ').trim();
+const microQuestionsByText = new Map<string, Question>(
+  MICROECONOMICS_QUESTIONS.map(question => [normalizeQuestionText(question.text), question] as const)
+);
+const microQuestionsById = new Map<string, Question>(MICROECONOMICS_QUESTIONS.map(question => [question.id, question] as const));
+
+// The shared question bank may have different IDs from the bundled seed.
+export function findMicroeconomicsExplanation(question: Question) {
+  if (question.subject !== 'MICROECONOMICS') return null;
+  const source = microQuestionsById.get(question.id)
+    ?? microQuestionsByText.get(normalizeQuestionText(question.text));
+  if (!source) return null;
+  const reason = MICROECONOMICS_EXPLANATIONS[source.id];
+  if (!reason) return null;
+  return { id: source.id, reason, source };
+}

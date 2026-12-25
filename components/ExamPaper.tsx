@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { Question, UserAnswer } from '../types';
 import { isModalOpen, isTextEntry, useDesktopKeyboard } from '../utils/keyboard';
-import { MICROECONOMICS_EXPLANATIONS } from '../data/microeconomicsExplanations';
+import { findMicroeconomicsExplanation } from '../data/microeconomicsExplanations';
 
 interface ExamPaperProps {
   questions: Question[];
@@ -149,7 +149,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
     setViewState('feedback');
 
     // Let students read the answer and its reason before moving on.
-    if (MICROECONOMICS_EXPLANATIONS[q.id]) {
+    if (findMicroeconomicsExplanation(q)) {
       setShowExplanation(true);
       return;
     }
@@ -238,7 +238,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
     if (advanceTimerRef.current) clearTimeout(advanceTimerRef.current);
   }, []);
 
-  // Desktop keyboard: 1-4 / A-D pick an option, 1/2 for ?? ????, Enter confirms
+  // Desktop keyboard: 1-4 / A-D pick an option, 1/2 for صح وغلط, Enter confirms
   // the answer. There is deliberately no way to move between questions here:
   // answering is the only thing that moves the exam forward.
   useEffect(() => {
@@ -266,7 +266,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
       if (!q) return;
 
       const latinDigits = '123456789';
-      const arabicDigits = '?????????';
+      const arabicDigits = '١٢٣٤٥٦٧٨٩';
       const latinIndex = latinDigits.indexOf(event.key);
       const arabicIndex = arabicDigits.indexOf(event.key);
       let optionIndex = latinIndex !== -1 ? latinIndex : arabicIndex;
@@ -305,20 +305,23 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
   
   const isFeedbackPhase = viewState === 'feedback' || viewState === 'exit';
   const currentAnswer = answers.find(a => a.questionId === currentQ.id)?.answer;
-  const explanation = MICROECONOMICS_EXPLANATIONS[currentQ.id];
+  const explanationInfo = findMicroeconomicsExplanation(currentQ);
+  const explanation = explanationInfo?.reason;
+  const explanationId = explanationInfo?.id;
   const keyedAnswer = currentQ.type === 'TF'
-    ? (currentQ.correctAnswer === 'true' ? '??' : '???')
+    ? (currentQ.correctAnswer === 'true' ? 'صح' : 'غلط')
     : currentQ.options?.[Number(currentQ.correctAnswer)] ?? currentQ.correctAnswer;
-  const disputedKey = (currentQ.id === 'micro_mcq_9' && currentQ.correctAnswer !== '3')
-    || (currentQ.id === 'micro_mcq_57' && currentQ.correctAnswer !== '2')
-    || (currentQ.id === 'micro_mcq_59' && !keyedAnswer.includes('70'));
+  const canonicalAnswer = explanationInfo?.source.options?.[Number(explanationInfo?.source.correctAnswer)];
+  const disputedKey = explanationId === 'micro_mcq_9'
+    || (explanationId === 'micro_mcq_57' && keyedAnswer !== canonicalAnswer)
+    || (explanationId === 'micro_mcq_59' && !keyedAnswer.includes('70'));
   let answerToExplain = keyedAnswer;
-  if (currentQ.id === 'micro_mcq_9') {
-    answerToExplain = '?? ???? ?????? ???? ??? ???? ??????';
-  } else if (currentQ.id === 'micro_mcq_57') {
-    answerToExplain = currentQ.options?.[2] ?? keyedAnswer;
-  } else if (currentQ.id === 'micro_mcq_59' && !keyedAnswer.includes('70')) {
-    answerToExplain = '????? ?? ??????? ?? (?????????? ???? ???)';
+  if (explanationId === 'micro_mcq_9') {
+    answerToExplain = 'لا يوجد اختيار صحيح كما كُتب السؤال';
+  } else if (explanationId === 'micro_mcq_57' && disputedKey) {
+    answerToExplain = canonicalAnswer ?? keyedAnswer;
+  } else if (explanationId === 'micro_mcq_59' && !keyedAnswer.includes('70')) {
+    answerToExplain = 'السعر ١٥ والكمية ٧٠ (الاختيارات فيها خطأ)';
   }
 
   const getTimerTheme = () => {
@@ -388,15 +391,15 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
               type="button"
               onClick={onExit}
               className="touch-press min-h-[44px] px-3.5 rounded-full bg-[#190507] hover:bg-[#2A070B] border border-white/[0.12] hover:border-white/30 text-xs font-black text-[#F4E6E6] hover:text-white inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4B4B]"
-              title="????? ????????"
-              aria-label="???? ?? ????????"
+              title="إنهاء الامتحان"
+              aria-label="خروج من الامتحان"
             >
               <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
                 <polyline points="16 17 21 12 16 7" />
                 <line x1="21" y1="12" x2="9" y2="12" />
               </svg>
-              <span>????</span>
+              <span>خروج</span>
             </button>
 
             <div className="min-w-0">
@@ -405,9 +408,9 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
               </h2>
               <div className="flex items-center gap-2 text-xs font-bold text-[#D9C2C2] tabular-nums">
                 <span>
-                  ???? <strong className="text-white">{localIndex + 1}</strong> / {questions.length}
+                  سؤال <strong className="text-white">{localIndex + 1}</strong> / {questions.length}
                 </span>
-                <span aria-hidden="true">�</span>
+                <span aria-hidden="true">·</span>
                 <span>{progressPercent}%</span>
               </div>
             </div>
@@ -420,15 +423,15 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
                 <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                   <path d="M12.7 2.3a1 1 0 0 0-1.5.7c-.2 2.2-1.2 3.8-2.8 5.2C6.8 9.6 5.5 11.4 5.5 14a6.5 6.5 0 0 0 13 0c0-3.2-1.8-5.9-3.7-8.2-.7-.8-1.4-2.1-2.1-3.5Zm-.7 15.7a2.5 2.5 0 0 1-2.5-2.5c0-1.1.6-2 1.5-2.8.6-.5 1.1-1.1 1.4-1.8.8 1.1 2.1 2.6 2.1 4.6a2.5 2.5 0 0 1-2.5 2.5Z" />
                 </svg>
-                <span>{streak} ???????</span>
+                <span>{streak} متتالية</span>
               </span>
             )}
 
             {currentQ.type !== 'ESSAY' && (
               <div
                 className={`min-h-[42px] px-3 rounded-full border inline-flex items-center gap-2 transition-colors ${timerTheme.ringBg}`}
-                title="????? ??????? ??????"
-                aria-label={timerSeconds === 0 ? '??? ?????' : `????? ??????? ${timeLeft} ?????`}
+                title="الوقت المتبقي للسؤال"
+                aria-label={timerSeconds === 0 ? 'وقت مفتوح' : `الوقت المتبقي ${timeLeft} ثانية`}
               >
                 <svg className="w-6 h-6 -rotate-90 shrink-0" viewBox="0 0 36 36" aria-hidden="true">
                   <circle
@@ -453,7 +456,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
                   />
                 </svg>
                 <span className={`text-xs sm:text-sm font-black tabular-nums ${timerTheme.text}`}>
-                  {timerSeconds === 0 ? '?????' : `${timeLeft}?`}
+                  {timerSeconds === 0 ? 'مفتوح' : `${timeLeft}ث`}
                 </span>
               </div>
             )}
@@ -483,23 +486,23 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
           >
             {currentQ.type === 'TF' ? (
               <span className="inline-flex items-center gap-1">
-                <kbd className="kb-key">1</kbd> ??
-                <span className="opacity-50">�</span>
-                <kbd className="kb-key">2</kbd> ???
+                <kbd className="kb-key">1</kbd> صح
+                <span className="opacity-50">·</span>
+                <kbd className="kb-key">2</kbd> غلط
               </span>
             ) : (
               <span className="inline-flex items-center gap-1">
                 <kbd className="kb-key">1</kbd>
-                <span className="opacity-50">-</span>
-                <kbd className="kb-key">4</kbd> ??????
+                <span className="opacity-50">–</span>
+                <kbd className="kb-key">4</kbd> اختيار
               </span>
             )}
-            <span className="opacity-50">�</span>
+            <span className="opacity-50">·</span>
             <span className="inline-flex items-center gap-1">
-              <kbd className="kb-key">Enter</kbd> ?????
+              <kbd className="kb-key">Enter</kbd> تأكيد
             </span>
-            <span className="opacity-50">�</span>
-            <span className="inline-flex items-center gap-1">???? ???? ????? ???</span>
+            <span className="opacity-50">·</span>
+            <span className="inline-flex items-center gap-1">مفيش رجوع لسؤال فات</span>
           </div>
         )}
       </header>
@@ -518,10 +521,10 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/[0.08]">
             <div className="flex items-center gap-2">
               <span className="px-3 py-1 rounded-full bg-[#F4F0F0] text-[#8A0A0A] text-xs font-black tabular-nums">
-                ???? {String(localIndex + 1).padStart(2, '0')}
+                سؤال {String(localIndex + 1).padStart(2, '0')}
               </span>
               <span className="text-xs font-bold text-[#D9C2C2] tabular-nums">
-                ({Math.min(answeredCount, totalQuestionsCount)} / {totalQuestionsCount} ??????)
+                ({Math.min(answeredCount, totalQuestionsCount)} / {totalQuestionsCount} إجمالي)
               </span>
             </div>
 
@@ -539,10 +542,10 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
                   <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                     <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
                   </svg>
-                  <span>???? ???</span>
+                  <span>سؤال مهم</span>
                 </span>
               )}
-              {currentSectionTitle === '??????? ??? ???????' && (
+              {currentSectionTitle === 'الترجمة إلى العربية' && (
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/[0.08] border border-white/[0.12] text-[#F4E6E6] text-[11px] font-bold">
                   <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="m5 8 6 6" />
@@ -552,7 +555,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
                     <path d="m22 22-5-10-5 10" />
                     <path d="M14 18h6" />
                   </svg>
-                  <span>???? ???????</span>
+                  <span>ترجم للعربية</span>
                 </span>
               )}
             </div>
@@ -564,7 +567,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
               {currentQ.media.type === 'image' && (
                 <img
                   src={currentQ.media.url}
-                  alt="???? ??????"
+                  alt="مرفق السؤال"
                   className="max-h-56 sm:max-h-64 rounded-2xl border border-white/[0.12] object-contain bg-[#0D0102]"
                 />
               )}
@@ -578,7 +581,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
               {currentQ.media.type === 'audio' && (
                 <div className="w-full bg-[#0D0102]/90 p-3.5 rounded-2xl border border-white/[0.1]">
                   <div className="text-xs text-[#F4E6E6] font-bold mb-2">
-                    ????? ?????? ??????:
+                    استمع للمقطع الصوتي:
                   </div>
                   <audio src={currentQ.media.url} controls className="w-full" />
                 </div>
@@ -596,7 +599,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
                   <line x1="16" x2="8" y1="13" y2="13" />
                   <line x1="16" x2="8" y1="17" y2="17" />
                 </svg>
-                <span>?????? ???????</span>
+                <span>معطيات المسألة</span>
               </div>
               <div className="text-xs sm:text-sm md:text-base font-medium leading-relaxed whitespace-pre-wrap text-[#F4E6E6]">
                 {currentQ.context}
@@ -625,7 +628,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
                   <path d="M9 18h6" />
                   <path d="M10 22h4" />
                 </svg>
-                <span>??? ???? ???????? (???? ???)</span>
+                <span>شرح الحل بالخطوات (اضغط هنا)</span>
               </button>
             </div>
           )}
@@ -639,7 +642,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
               const valStr = optIdx.toString();
               const isSelected = currentAnswer === valStr;
               const isCorrect = valStr === currentQ.correctAnswer;
-              const letters = ['?', '?', '?', '?', '??', '?'];
+              const letters = ['أ', 'ب', 'ج', 'د', 'هـ', 'و'];
               const letter = letters[optIdx] || String(optIdx + 1);
 
               let cardClass =
@@ -663,7 +666,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
                       <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                         <polyline points="20 6 9 17 4 12" />
                       </svg>
-                      <span>??</span>
+                      <span>صح</span>
                     </span>
                   );
                 } else if (isSelected && !isCorrect) {
@@ -676,7 +679,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
                         <line x1="18" y1="6" x2="6" y2="18" />
                         <line x1="6" y1="6" x2="18" y2="18" />
                       </svg>
-                      <span>???</span>
+                      <span>خطأ</span>
                     </span>
                   );
                 } else if (isCorrect) {
@@ -687,7 +690,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
                       <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                         <polyline points="20 6 9 17 4 12" />
                       </svg>
-                      <span>????</span>
+                      <span>الصح</span>
                     </span>
                   );
                 } else {
@@ -718,7 +721,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
           {currentQ.type === 'TF' && (
             <div className="grid grid-cols-2 gap-3.5 items-stretch w-full pt-1">
               {(['true', 'false'] as const).map((valStr) => {
-                const label = valStr === 'true' ? '??' : '???';
+                const label = valStr === 'true' ? 'صح' : 'خطأ';
                 const isSelected = currentAnswer === valStr;
                 const isCorrect = valStr === currentQ.correctAnswer;
 
@@ -786,19 +789,19 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
               <div className="bg-[#150305] rounded-2xl border border-white/[0.12] focus-within:border-[#FF4B4B] focus-within:ring-2 focus-within:ring-[#FF4B4B]/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-colors overflow-hidden">
                 <div className="flex items-center justify-between px-4 pt-3 pb-1 border-b border-white/[0.06] text-[11px] font-bold text-[#D9C2C2]">
                   <label htmlFor={`essay-input-${currentQ.id}`}>
-                    {currentSectionTitle === '??????? ??? ???????'
-                      ? '??????? ????????'
-                      : '?????? ????????'}
+                    {currentSectionTitle === 'الترجمة إلى العربية'
+                      ? 'الترجمة المطلوبة'
+                      : 'إجابتك المقالية'}
                   </label>
-                  <span className="tabular-nums">{essayValue.length} ???</span>
+                  <span className="tabular-nums">{essayValue.length} حرف</span>
                 </div>
                 <textarea
                   id={`essay-input-${currentQ.id}`}
                   className="w-full bg-transparent p-4 sm:p-5 text-sm sm:text-base md:text-lg min-h-[165px] sm:min-h-[200px] focus:outline-none text-white placeholder:text-[#B89B9B] leading-relaxed text-right"
                   placeholder={
-                    currentSectionTitle === '??????? ??? ???????'
-                      ? '???? ??????? ??????? ??????? ???...'
-                      : '???? ?????? ???...'
+                    currentSectionTitle === 'الترجمة إلى العربية'
+                      ? 'اكتب الترجمة العربية للعبارة هنا...'
+                      : 'اكتب إجابتك هنا...'
                   }
                   onChange={(e) => handleEssayAnswer(currentQ.id, e.target.value)}
                   value={essayValue}
@@ -810,7 +813,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
                 className="touch-press min-h-[48px] main-cta-btn w-full sm:w-auto sm:self-end px-8 py-3.5 text-sm sm:text-base inline-flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4B4B]"
               >
                 <span>
-                  {localIndex + 1 >= questions.length && isLastSection ? '????? ????????' : '?????? ??????'}
+                  {localIndex + 1 >= questions.length && isLastSection ? 'إنهاء الامتحان' : 'السؤال التالي'}
                 </span>
                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="m15 18-6-6 6-6" />
@@ -833,19 +836,19 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
             className="w-full max-w-lg max-h-[85vh] overflow-y-auto rounded-[24px] border border-white/20 bg-[#190507] p-5 sm:p-7 shadow-2xl text-right"
             onClick={(event) => event.stopPropagation()}
           >
-            <p className="mb-2 text-xs font-black text-[#FF8D8D]">???? ?????? ??? ????</p>
-            <h2 id="micro-answer-title" className="text-xl sm:text-2xl font-black text-white mb-5">??????? ???? ?????</h2>
+            <p className="mb-2 text-xs font-black text-[#FF8D8D]">راجع إجابتك على مهلك</p>
+            <h2 id="micro-answer-title" className="text-xl sm:text-2xl font-black text-white mb-5">الإجابة الصح وليه؟</h2>
             {disputedKey && (
               <p className="mb-4 rounded-xl border border-amber-400/50 bg-amber-950/40 p-3 text-sm font-bold leading-relaxed text-amber-100">
-                ?????: ????? ?????? ?????? ????? ?? ???? ??????. ??????? ??????? ?? ?????? ?? ????? ??? ?????? ??? ??????? ??????.
+                تنبيه: مفتاح السؤال الحالي مختلف عن الحل الصحيح. التقييم الموجود في الموقع قد يحتسب هذا السؤال على المفتاح القديم.
               </p>
             )}
             <div className="rounded-2xl border border-emerald-400/50 bg-emerald-950/50 p-4 mb-4">
-              <p className="text-sm font-black text-emerald-300 mb-1">??????? ????{disputedKey ? ' ??? ????' : ''}</p>
+              <p className="text-sm font-black text-emerald-300 mb-1">الإجابة الصح{disputedKey ? ' حسب الحل' : ''}</p>
               <p className="text-base sm:text-lg font-black leading-relaxed text-white">{answerToExplain}</p>
             </div>
             <div className="rounded-2xl border border-white/15 bg-white/[0.06] p-4 mb-6">
-              <p className="text-sm font-black text-[#FF8D8D] mb-2">??? ?? ???</p>
+              <p className="text-sm font-black text-[#FF8D8D] mb-2">ليه دي صح؟</p>
               <p className="text-sm sm:text-base font-semibold leading-[1.9] whitespace-pre-wrap text-[#F4E6E6]">{explanation}</p>
             </div>
             <button
@@ -854,7 +857,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
               onClick={continueAfterExplanation}
               className="touch-press main-cta-btn min-h-[48px] w-full rounded-xl px-5 py-3 font-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
             >
-              {localIndex + 1 >= questions.length && isLastSection ? '??? ???????' : '?????? ??????'}
+              {localIndex + 1 >= questions.length && isLastSection ? 'شوف النتيجة' : 'السؤال التالي'}
             </button>
           </div>
         </div>
@@ -867,17 +870,17 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
             {/* Header */}
             <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
               <div className="flex items-center gap-2.5">
-                <span className="text-3xl">??</span>
+                <span className="text-3xl">💡</span>
                 <div className="text-right">
-                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">????? ?? ????? ???? ??????</h3>
-                  <p className="text-[11px] text-slate-400">???? ??????? ???????? ????????? ?????? ???? ??????</p>
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">خطوات حل مسألة هامش الأمان</h3>
+                  <p className="text-[11px] text-slate-400">تابع الخطوات الرياضية والمنطقية للوصول للحل الصحيح</p>
                 </div>
               </div>
               <button 
                 onClick={() => setShowSolutionModal(false)}
                 className="text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer"
               >
-                ?
+                ✕
               </button>
             </div>
 
@@ -885,55 +888,55 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
             <div className="space-y-5 text-slate-200 text-sm">
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
                 <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
-                  <span className="text-lg">1??</span> ???? ??? ?????? (???? ????????)
+                  <span className="text-lg">1️⃣</span> نحسب ربح الوحدة (هامش المساهمة)
                 </h5>
                 <p className="leading-relaxed text-slate-300">
-                  ?? ???? ????? ???? <strong className="text-white font-black text-base">9 ????</strong>? ???????? ???????? <strong className="text-white font-black text-base">6 ????</strong>.
+                  كل وحدة تُباع بسعر <strong className="text-white font-black text-base">9 جنيه</strong>، وتكلفتها المتغيرة <strong className="text-white font-black text-base">6 جنيه</strong>.
                 </p>
                 <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-[#FF4B4B] text-xl font-black border border-white/5">
-                  9 - 6 = 3 ????
+                  9 − 6 = 3 جنيه
                 </div>
-                <span className="text-slate-400 text-xs text-right block">???? ?? ???? ????? ?? 3 ???? ?? ????? ???????? ???????.</span>
+                <span className="text-slate-400 text-xs text-right block">يعني كل وحدة تساهم بـ 3 جنيه في تغطية التكاليف الثابتة.</span>
               </div>
 
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
                 <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
-                  <span className="text-lg">2??</span> ???? ???? ???????
+                  <span className="text-lg">2️⃣</span> نحسب نقطة التعادل
                 </h5>
                 <p className="leading-relaxed text-slate-300">
-                  ???? ??????? ?? ??? ??????? ???? ???? ???????? ??????? ??? ??? ??? ?? ?????. ???????? ??????? ???? <strong className="text-white font-black">54,000 ????</strong>.
+                  نقطة التعادل هي عدد الوحدات التي تغطي التكاليف الثابتة فقط دون ربح أو خسارة. التكاليف الثابتة تبلغ <strong className="text-white font-black">54,000 جنيه</strong>.
                 </p>
                 <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-[#FF4B4B] text-xl font-black border border-white/5">
-                  54,000 � 3 = 18,000 ????
+                  54,000 ÷ 3 = 18,000 وحدة
                 </div>
-                <span className="text-slate-400 text-xs text-right block">???? ???? ?????? ???? 18,000 ???? ??? ????? ??? ?? ????.</span>
+                <span className="text-slate-400 text-xs text-right block">يعني لازم الشركة تبيع 18,000 وحدة على الأقل حتى لا تخسر.</span>
               </div>
 
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
                 <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
-                  <span className="text-lg">3??</span> ???? ???????? ??????? ????????
+                  <span className="text-lg">3️⃣</span> نحسب المبيعات الفعلية بالوحدات
                 </h5>
                 <p className="leading-relaxed text-slate-300">
-                  ???????? ??????? ????????? ?????? <strong className="text-white font-black">180,000 ????</strong> ???? ??? ?????? <strong className="text-white font-black">9 ????</strong>.
+                  المبيعات الفعلية الإجمالية قيمتها <strong className="text-white font-black">180,000 جنيه</strong> وسعر بيع الوحدة <strong className="text-white font-black">9 جنيه</strong>.
                 </p>
-                <p className="text-xs text-slate-300 mt-2 font-bold select-none text-right block">??? ??????? ???????:</p>
+                <p className="text-xs text-slate-300 mt-2 font-bold select-none text-right block">عدد الوحدات المباعة:</p>
                 <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-[#FF4B4B] text-xl font-black border border-white/5">
-                  180,000 � 9 = 20,000 ????
+                  180,000 ÷ 9 = 20,000 وحدة
                 </div>
               </div>
 
               <div className="bg-[#102a45]/60 p-4 rounded-xl border border-[#00C8FF]/30 select-none">
                 <h5 className="font-extrabold text-emerald-400 mb-2 text-base flex items-center gap-1.5">
-                  <span className="text-lg">4??</span> ???? ???? ??????
+                  <span className="text-lg">4️⃣</span> نحسب هامش الأمان
                 </h5>
                 <p className="text-xs text-slate-300 mb-2">
-                  ???? ?????? ???? ????? ??? ???????? ??????? ??????? ???????:
+                  هامش الأمان يمثل الفرق بين المبيعات الفعلية ومبيعات التعادل:
                 </p>
                 <div className="bg-black/50 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-emerald-400 text-lg font-bold border border-white/10">
-                  ???? ?????? = ???????? ??????? - ?????? ???????
+                  هامش الأمان = المبيعات الفعلية − مبيعات التعادل
                 </div>
                 <div className="bg-emerald-500/20 text-emerald-200 py-3 rounded-lg text-center font-bold text-2xl border border-emerald-500/30">
-                  20,000 - 18,000 = 2,000 ????
+                  20,000 − 18,000 = 2,000 وحدة
                 </div>
               </div>
             </div>
@@ -944,7 +947,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
                 onClick={() => setShowSolutionModal(false)}
                 className="bg-gradient-to-r from-blue-600 to-[#1E6DFF] hover:from-blue-500 hover:to-[#00C8FF] text-white px-8 py-3 rounded-xl font-bold cursor-pointer transition-all duration-300 shadow-lg shadow-blue-600/20 w-full sm:w-auto text-center"
               >
-                ???? ???????? ?????
+                فهمت الطريقة، إغلاق
               </button>
             </div>
           </div>
@@ -958,88 +961,88 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
             {/* Header */}
             <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
               <div className="flex items-center gap-2.5">
-                <span className="text-3xl">??</span>
+                <span className="text-3xl">💡</span>
                 <div className="text-right">
-                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">????? ?? ???????? ???????</h3>
-                  <p className="text-[11px] text-slate-400">???? ??????? ???????? ????????? ?????? ???? ??????</p>
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">خطوات حل التكاليف الثابتة</h3>
+                  <p className="text-[11px] text-slate-400">تابع الخطوات الرياضية والمنطقية للوصول للحل الصحيح</p>
                 </div>
               </div>
               <button 
                 onClick={() => setShowSolutionModal16(false)}
                 className="text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer"
               >
-                ?
+                ✕
               </button>
             </div>
 
-            {/* Inputs / ???????? */}
+            {/* Inputs / المعطيات */}
             <div className="bg-white/5 p-4 rounded-xl border border-white/5 mb-5 text-slate-300 space-y-1">
-              <h5 className="font-extrabold text-amber-400 mb-2 border-b border-white/5 pb-1">?? ????????:</h5>
-              <div>?? ??? ??????? ??????? = <span className="text-white font-bold">3,000 ????</span></div>
-              <div>?? ??? ??? ?????? = <span className="text-white font-bold">100 ????</span></div>
-              <div>?? ??????? ???????? ?????? = <span className="text-white font-bold">60 ????</span></div>
-              <div>?? ???? ????? = <span className="text-white font-bold">50,000 ????</span></div>
+              <h5 className="font-extrabold text-amber-400 mb-2 border-b border-white/5 pb-1">📋 المعطيات:</h5>
+              <div>👤 عدد الوحدات المباعة = <span className="text-white font-bold">3,000 وحدة</span></div>
+              <div>💰 سعر بيع الوحدة = <span className="text-white font-bold">100 جنيه</span></div>
+              <div>📉 التكلفة المتغيرة للوحدة = <span className="text-white font-bold">60 جنيه</span></div>
+              <div>💵 صافي الدخل = <span className="text-white font-bold">50,000 جنيه</span></div>
             </div>
 
             {/* Steps list */}
             <div className="space-y-5 text-slate-200 text-sm">
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
                 <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
-                  <span className="text-lg">1??</span> ???? ?????? ????????
+                  <span className="text-lg">1️⃣</span> نحسب إجمالي المبيعات
                 </h5>
                 <p className="leading-relaxed text-slate-300">
-                  ?????? ???????? = ??? ??????? x ??? ?????
+                  إجمالي المبيعات = عدد الوحدات × سعر البيع
                 </p>
                 <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-[#FF4B4B] text-xl font-black border border-white/5">
-                  3,000 x 100 = 300,000 ????
+                  3,000 × 100 = 300,000 جنيه
                 </div>
               </div>
 
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
                 <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
-                  <span className="text-lg">2??</span> ???? ?????? ???????? ????????
+                  <span className="text-lg">2️⃣</span> نحسب إجمالي التكاليف المتغيرة
                 </h5>
                 <p className="leading-relaxed text-slate-300">
-                  ?????? ???????? ???????? = ??? ??????? x ??????? ???????? ??????
+                  إجمالي التكاليف المتغيرة = عدد الوحدات × التكلفة المتغيرة للوحدة
                 </p>
                 <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-[#FF4B4B] text-xl font-black border border-white/5">
-                  3,000 x 60 = 180,000 ????
+                  3,000 × 60 = 180,000 جنيه
                 </div>
               </div>
 
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
                 <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
-                  <span className="text-lg">3??</span> ???? ???? ????????
+                  <span className="text-lg">3️⃣</span> نحسب هامش المساهمة
                 </h5>
                 <p className="leading-relaxed text-slate-300">
-                  ???? ???????? = ?????? ???????? - ?????? ???????? ????????
+                  هامش المساهمة = إجمالي المبيعات − إجمالي التكاليف المتغيرة
                 </p>
                 <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-[#FF4B4B] text-xl font-black border border-white/5">
-                  300,000 - 180,000 = 120,000 ????
+                  300,000 − 180,000 = 120,000 جنيه
                 </div>
                 <div className="text-xs text-slate-400 mt-2">
-                  ?? ?? ?????? ???? ???? ?????? ??????:
+                  💡 أو مباشرة بضرب هامش مساهمة الوحدة:
                   <div className="font-mono bg-black/25 p-1 mt-1 rounded text-center text-slate-300 font-bold border border-white/5">
-                    (100 - 60) x 3,000 = 40 x 3,000 = 120,000 ????
+                    (100 − 60) × 3,000 = 40 × 3,000 = 120,000 جنيه
                   </div>
                 </div>
               </div>
 
               <div className="bg-[#102a45]/60 p-4 rounded-xl border border-[#00C8FF]/30 select-none">
                 <h5 className="font-extrabold text-emerald-400 mb-2 text-base flex items-center gap-1.5">
-                  <span className="text-lg">4??</span> ?????? ?????? ???? ?????
+                  <span className="text-lg">4️⃣</span> نستخدم معادلة صافي الدخل
                 </h5>
                 <p className="text-xs text-slate-300 mb-2">
-                  ???? ????? = ???? ???????? - ???????? ???????
+                  صافي الدخل = هامش المساهمة − التكاليف الثابتة
                 </p>
                 <div className="bg-black/50 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-emerald-400 text-base font-bold border border-white/10">
-                  50,000 = 120,000 - ???????? ???????
+                  50,000 = 120,000 − التكاليف الثابتة
                 </div>
                 <p className="text-xs text-slate-300 mb-2">
-                  ???? ???????? ??????? = 120,000 - 50,000
+                  إذن، التكاليف الثابتة = 120,000 − 50,000
                 </p>
                 <div className="bg-emerald-500/20 text-emerald-200 py-3 rounded-lg text-center font-bold text-2xl border border-emerald-500/30">
-                  ???????? ??????? = 70,000 ????
+                  التكاليف الثابتة = 70,000 جنيه
                 </div>
               </div>
             </div>
@@ -1050,7 +1053,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
                 onClick={() => setShowSolutionModal16(false)}
                 className="bg-gradient-to-r from-blue-600 to-[#1E6DFF] hover:from-blue-500 hover:to-[#00C8FF] text-white px-8 py-3 rounded-xl font-bold cursor-pointer transition-all duration-300 shadow-lg shadow-blue-600/20 w-full sm:w-auto text-center"
               >
-                ???? ???????? ?????
+                فهمت الطريقة، إغلاق
               </button>
             </div>
           </div>
@@ -1064,54 +1067,54 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
             {/* Header */}
             <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
               <div className="flex items-center gap-2.5">
-                <span className="text-3xl">??</span>
+                <span className="text-3xl">💡</span>
                 <div className="text-right">
-                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">????? ???? ???? ???? ????????</h3>
-                  <p className="text-[11px] text-slate-400">???? ??????? ???????? ????????? ?????? ???? ??????</p>
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">خطوات حساب نسبة هامش المساهمة</h3>
+                  <p className="text-[11px] text-slate-400">تابع الخطوات الرياضية والمنطقية للوصول للحل الصحيح</p>
                 </div>
               </div>
               <button 
                 onClick={() => setShowSolutionModal18(false)}
                 className="text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer"
               >
-                ?
+                ✕
               </button>
             </div>
 
-            {/* Inputs / ???????? */}
+            {/* Inputs / المعطيات */}
             <div className="bg-white/5 p-4 rounded-xl border border-white/5 mb-5 text-slate-300 space-y-1">
-              <h5 className="font-extrabold text-amber-400 mb-2 border-b border-white/5 pb-1">?? ????????:</h5>
-              <div>?? ?????? ???????? = <span className="text-white font-bold">500,000 ????</span></div>
-              <div>?? ???????? ???????? = <span className="text-white font-bold">310,000 ????</span></div>
-              <div>?? ???????? ??????? = <span className="text-teal-400 font-bold">40,000 ????</span> <span className="text-xs text-slate-400">(??? ??? ??? ?? ???? ??? ??????)</span></div>
+              <h5 className="font-extrabold text-amber-400 mb-2 border-b border-white/5 pb-1">📋 المعطيات:</h5>
+              <div>👤 إجمالي المبيعات = <span className="text-white font-bold">500,000 جنيه</span></div>
+              <div>📉 التكاليف المتغيرة = <span className="text-white font-bold">310,000 جنيه</span></div>
+              <div>🏢 التكاليف الثابتة = <span className="text-teal-400 font-bold">40,000 جنيه</span> <span className="text-xs text-slate-400">(ليس لها دور في حساب هذه النسبة)</span></div>
             </div>
 
             {/* Steps list */}
             <div className="space-y-5 text-slate-200 text-sm">
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
                 <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
-                  <span className="text-lg">1??</span> ???? ???? ????????
+                  <span className="text-lg">1️⃣</span> نحسب هامش المساهمة
                 </h5>
                 <p className="leading-relaxed text-slate-300">
-                  ???? ???????? = ???????? - ???????? ????????
+                  هامش المساهمة = المبيعات − التكاليف المتغيرة
                 </p>
                 <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-[#FF4B4B] text-xl font-black border border-white/5">
-                  500,000 - 310,000 = 190,000 ????
+                  500,000 − 310,000 = 190,000 جنيه
                 </div>
               </div>
 
               <div className="bg-[#102a45]/60 p-4 rounded-xl border border-[#00C8FF]/30 select-none">
                 <h5 className="font-extrabold text-emerald-400 mb-2 text-base flex items-center gap-1.5">
-                  <span className="text-lg">2??</span> ???? ???? ???? ????????
+                  <span className="text-lg">2️⃣</span> نحسب نسبة هامش المساهمة
                 </h5>
                 <p className="text-xs text-slate-300 mb-2">
-                  ???? ???? ???????? = (???? ???????? � ????????) x 100
+                  نسبة هامش المساهمة = (هامش المساهمة ÷ المبيعات) × 100
                 </p>
                 <div className="bg-black/50 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-emerald-400 text-base font-bold border border-white/10">
-                  (190,000 � 500,000) x 100
+                  (190,000 ÷ 500,000) × 100
                 </div>
                 <p className="text-xs text-slate-300 mb-2 font-mono text-center">
-                  0.38 x 100
+                  0.38 × 100
                 </p>
                 <div className="bg-emerald-500/20 text-emerald-200 py-3 rounded-lg text-center font-bold text-2xl border border-emerald-500/30">
                   = 38%
@@ -1125,7 +1128,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
                 onClick={() => setShowSolutionModal18(false)}
                 className="bg-gradient-to-r from-blue-600 to-[#1E6DFF] hover:from-blue-500 hover:to-[#00C8FF] text-white px-8 py-3 rounded-xl font-bold cursor-pointer transition-all duration-300 shadow-lg shadow-blue-600/20 w-full sm:w-auto text-center"
               >
-                ???? ???????? ?????
+                فهمت الطريقة، إغلاق
               </button>
             </div>
           </div>
@@ -1139,51 +1142,51 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
             {/* Header */}
             <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
               <div className="flex items-center gap-2.5">
-                <span className="text-3xl">??</span>
+                <span className="text-3xl">💡</span>
                 <div className="text-right">
-                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">????? ???? ???? ??????? ????????</h3>
-                  <p className="text-[11px] text-slate-400">???? ??????? ???????? ????????? ?????? ???? ??????</p>
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">خطوات حساب نقطة التعادل بالوحدات</h3>
+                  <p className="text-[11px] text-slate-400">تابع الخطوات الرياضية والمنطقية للوصول للحل الصحيح</p>
                 </div>
               </div>
               <button 
                 onClick={() => setShowSolutionModal19(false)}
                 className="text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer"
               >
-                ?
+                ✕
               </button>
             </div>
 
-            {/* Inputs / ???????? */}
+            {/* Inputs / المعطيات */}
             <div className="bg-white/5 p-4 rounded-xl border border-white/5 mb-5 text-slate-300 space-y-1">
-              <h5 className="font-extrabold text-amber-400 mb-2 border-b border-white/5 pb-1">?? ????????:</h5>
-              <div>?? ???????? ??????? = <span className="text-white font-bold">300,000 ????</span></div>
-              <div>?? ???? ???????? ?????? = <span className="text-white font-bold">72 ????</span></div>
-              <div className="text-xs text-slate-400">(???????? ???? ????? ???? ???? ?? ??????? ????? ???? ??????? ????????)</div>
+              <h5 className="font-extrabold text-amber-400 mb-2 border-b border-white/5 pb-1">📋 المعطيات:</h5>
+              <div>🏢 التكاليف الثابتة = <span className="text-white font-bold">300,000 جنيه</span></div>
+              <div>📈 هامش المساهمة للوحدة = <span className="text-white font-bold">72 جنيه</span></div>
+              <div className="text-xs text-slate-400">(المبيعات بلغت مليون جنيه ولكن لا نحتاجها لحساب نقطة التعادل بالوحدات)</div>
             </div>
 
             {/* Steps list */}
             <div className="space-y-5 text-slate-200 text-sm">
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
                 <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
-                  <span className="text-lg">1??</span> ???? ????? ???? ??????? ????????
+                  <span className="text-lg">1️⃣</span> نطبق قانون نقطة التعادل بالوحدات
                 </h5>
                 <p className="leading-relaxed text-slate-300 font-bold">
-                  ???? ??????? (????????) = ???????? ??????? � ???? ???????? ??????
+                  نقطة التعادل (بالوحدات) = التكاليف الثابتة ÷ هامش المساهمة للوحدة
                 </p>
               </div>
 
               <div className="bg-[#102a45]/60 p-4 rounded-xl border border-[#00C8FF]/30 select-none">
                 <h5 className="font-extrabold text-emerald-400 mb-2 text-base flex items-center gap-1.5">
-                  <span className="text-lg">2??</span> ??????? ???????
+                  <span className="text-lg">2️⃣</span> التعويض والحساب
                 </h5>
                 <div className="bg-black/50 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-emerald-400 text-xl font-bold border border-white/10">
-                  300,000 � 72 = 4,166.67 ????
+                  300,000 ÷ 72 = 4,166.67 وحدة
                 </div>
                 <p className="text-xs text-slate-300 mb-2">
-                  ??? ????? ????? ????? ???? ?????:
+                  عند تقريب الكسر لأقرب وحدة صحيحة:
                 </p>
                 <div className="bg-emerald-500/20 text-emerald-200 py-3 rounded-lg text-center font-bold text-2xl border border-emerald-500/30">
-                  = 4,167 ???? ?
+                  = 4,167 وحدة ✅
                 </div>
               </div>
             </div>
@@ -1194,7 +1197,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
                 onClick={() => setShowSolutionModal19(false)}
                 className="bg-gradient-to-r from-blue-600 to-[#1E6DFF] hover:from-blue-500 hover:to-[#00C8FF] text-white px-8 py-3 rounded-xl font-bold cursor-pointer transition-all duration-300 shadow-lg shadow-blue-600/20 w-full sm:w-auto text-center"
               >
-                ???? ???????? ?????
+                فهمت الطريقة، إغلاق
               </button>
             </div>
           </div>
@@ -1208,54 +1211,54 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
             {/* Header */}
             <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
               <div className="flex items-center gap-2.5">
-                <span className="text-3xl">??</span>
+                <span className="text-3xl">💡</span>
                 <div className="text-right">
-                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">????? ???? ???? ?????</h3>
-                  <p className="text-[11px] text-slate-400">???? ??????? ???????? ????????? ?????? ???? ??????</p>
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">خطوات حساب صافي الدخل</h3>
+                  <p className="text-[11px] text-slate-400">تابع الخطوات الرياضية والمنطقية للوصول للحل الصحيح</p>
                 </div>
               </div>
               <button 
                 onClick={() => setShowSolutionModal20(false)}
                 className="text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer"
               >
-                ?
+                ✕
               </button>
             </div>
 
-            {/* Inputs / ???????? */}
+            {/* Inputs / المعطيات */}
             <div className="bg-white/5 p-4 rounded-xl border border-white/5 mb-5 text-slate-300 space-y-1">
-              <h5 className="font-extrabold text-amber-400 mb-2 border-b border-white/5 pb-1">?? ????????:</h5>
-              <div>?? ???????? = <span className="text-white font-bold">1,000,000 ????</span></div>
-              <div>?? ???? ???? ???????? = <span className="text-white font-bold">36%</span></div>
-              <div>?? ???????? ??????? = <span className="text-white font-bold">300,000 ????</span></div>
+              <h5 className="font-extrabold text-amber-400 mb-2 border-b border-white/5 pb-1">📋 المعطيات:</h5>
+              <div>👤 المبيعات = <span className="text-white font-bold">1,000,000 جنيه</span></div>
+              <div>📈 نسبة هامش المساهمة = <span className="text-white font-bold">36%</span></div>
+              <div>📉 التكاليف الثابتة = <span className="text-white font-bold">300,000 جنيه</span></div>
             </div>
 
             {/* Steps list */}
             <div className="space-y-5 text-slate-200 text-sm">
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
                 <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
-                  <span className="text-lg">1??</span> ???? ???? ????????
+                  <span className="text-lg">1️⃣</span> نحسب هامش المساهمة
                 </h5>
                 <p className="leading-relaxed text-slate-300">
-                  ???? ???????? = ???????? x ???? ???? ????????
+                  هامش المساهمة = المبيعات × نسبة هامش المساهمة
                 </p>
                 <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-[#FF4B4B] text-xl font-black border border-white/5">
-                  1,000,000 x 36% = 360,000 ????
+                  1,000,000 × 36% = 360,000 جنيه
                 </div>
               </div>
 
               <div className="bg-[#102a45]/60 p-4 rounded-xl border border-[#00C8FF]/30 select-none">
                 <h5 className="font-extrabold text-emerald-400 mb-2 text-base flex items-center gap-1.5">
-                  <span className="text-lg">2??</span> ???? ???? ?????
+                  <span className="text-lg">2️⃣</span> نحسب صافي الدخل
                 </h5>
                 <p className="text-xs text-slate-300 mb-2">
-                  ???? ????? = ???? ???????? - ???????? ???????
+                  صافي الدخل = هامش المساهمة − التكاليف الثابتة
                 </p>
                 <div className="bg-black/50 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-emerald-400 text-xl font-bold border border-white/10">
-                  360,000 - 300,000
+                  360,000 − 300,000
                 </div>
                 <div className="bg-emerald-500/20 text-emerald-200 py-3 rounded-lg text-center font-bold text-2xl border border-emerald-500/30">
-                  = 60,000 ???? ?
+                  = 60,000 جنيه ✅
                 </div>
               </div>
             </div>
@@ -1266,7 +1269,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
                 onClick={() => setShowSolutionModal20(false)}
                 className="bg-gradient-to-r from-blue-600 to-[#1E6DFF] hover:from-blue-500 hover:to-[#00C8FF] text-white px-8 py-3 rounded-xl font-bold cursor-pointer transition-all duration-300 shadow-lg shadow-blue-600/20 w-full sm:w-auto text-center"
               >
-                ???? ???????? ?????
+                فهمت الطريقة، إغلاق
               </button>
             </div>
           </div>
@@ -1280,54 +1283,54 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
             {/* Header */}
             <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
               <div className="flex items-center gap-2.5">
-                <span className="text-3xl">??</span>
+                <span className="text-3xl">💡</span>
                 <div className="text-right">
-                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">????? ???? ???????? ????????</h3>
-                  <p className="text-[11px] text-slate-400">???? ??????? ???????? ????????? ?????? ???? ??????</p>
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">خطوات حساب التكاليف المتغيرة</h3>
+                  <p className="text-[11px] text-slate-400">تابع الخطوات الرياضية والمنطقية للوصول للحل الصحيح</p>
                 </div>
               </div>
               <button 
                 onClick={() => setShowSolutionModal21(false)}
                 className="text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer"
               >
-                ?
+                ✕
               </button>
             </div>
 
-            {/* Inputs / ???????? */}
+            {/* Inputs / المعطيات */}
             <div className="bg-white/5 p-4 rounded-xl border border-white/5 mb-5 text-slate-300 space-y-1">
-              <h5 className="font-extrabold text-amber-400 mb-2 border-b border-white/5 pb-1">?? ????????:</h5>
-              <div>?? ???????? = <span className="text-white font-bold">1,000,000 ????</span></div>
-              <div>?? ???? ???? ???????? = <span className="text-white font-bold">36%</span></div>
-              <div className="text-xs text-red-400 font-bold">?? ??????: ???????? ??????? (300 ??? ????) ??? ??? ?? ??????? ?? ??? ??????.</div>
+              <h5 className="font-extrabold text-amber-400 mb-2 border-b border-white/5 pb-1">📋 المعطيات:</h5>
+              <div>👤 المبيعات = <span className="text-white font-bold">1,000,000 جنيه</span></div>
+              <div>📈 نسبة هامش المساهمة = <span className="text-white font-bold">36%</span></div>
+              <div className="text-xs text-red-400 font-bold">⚠️ ملحوظة: التكاليف الثابتة (300 ألف جنيه) ليس لها أي استخدام في هذا السؤال.</div>
             </div>
 
             {/* Steps list */}
             <div className="space-y-5 text-slate-200 text-sm">
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
                 <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
-                  <span className="text-lg">1??</span> ???? ???? ????????
+                  <span className="text-lg">1️⃣</span> نحسب هامش المساهمة
                 </h5>
                 <p className="leading-relaxed text-slate-300">
-                  ???? ???????? = ???????? x ???? ???? ????????
+                  هامش المساهمة = المبيعات × نسبة هامش المساهمة
                 </p>
                 <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-[#FF4B4B] text-xl font-black border border-white/5">
-                  1,000,000 x 36% = 360,000 ????
+                  1,000,000 × 36% = 360,000 جنيه
                 </div>
               </div>
 
               <div className="bg-[#102a45]/60 p-4 rounded-xl border border-[#00C8FF]/30 select-none">
                 <h5 className="font-extrabold text-emerald-400 mb-2 text-base flex items-center gap-1.5">
-                  <span className="text-lg">2??</span> ???? ???????? ????????
+                  <span className="text-lg">2️⃣</span> نحسب التكاليف المتغيرة
                 </h5>
                 <p className="text-xs text-slate-300 mb-2">
-                  ???????? ???????? = ???????? - ???? ????????
+                  التكاليف المتغيرة = المبيعات − هامش المساهمة
                 </p>
                 <div className="bg-black/50 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-emerald-400 text-xl font-bold border border-white/10">
-                  1,000,000 - 360,000
+                  1,000,000 − 360,000
                 </div>
                 <div className="bg-emerald-500/20 text-emerald-200 py-3 rounded-lg text-center font-bold text-2xl border border-emerald-500/30">
-                  = 640,000 ???? ?
+                  = 640,000 جنيه ✅
                 </div>
               </div>
             </div>
@@ -1338,7 +1341,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
                 onClick={() => setShowSolutionModal21(false)}
                 className="bg-gradient-to-r from-blue-600 to-[#1E6DFF] hover:from-blue-500 hover:to-[#00C8FF] text-white px-8 py-3 rounded-xl font-bold cursor-pointer transition-all duration-300 shadow-lg shadow-blue-600/20 w-full sm:w-auto text-center"
               >
-                ???? ???????? ?????
+                فهمت الطريقة، إغلاق
               </button>
             </div>
           </div>
@@ -1352,58 +1355,58 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
             {/* Header */}
             <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
               <div className="flex items-center gap-2.5">
-                <span className="text-3xl">??</span>
+                <span className="text-3xl">💡</span>
                 <div className="text-right">
-                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">????? ???? ???? ?????</h3>
-                  <p className="text-[11px] text-slate-400">???? ??????? ???????? ????????? ?????? ???? ??????</p>
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">خطوات حساب صافي الدخل</h3>
+                  <p className="text-[11px] text-slate-400">تابع الخطوات الرياضية والمنطقية للوصول للحل الصحيح</p>
                 </div>
               </div>
               <button 
                 onClick={() => setShowSolutionModal22(false)}
                 className="text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer"
               >
-                ?
+                ✕
               </button>
             </div>
 
-            {/* Inputs / ???????? */}
+            {/* Inputs / المعطيات */}
             <div className="bg-white/5 p-4 rounded-xl border border-white/5 mb-5 text-slate-300 space-y-1">
-              <h5 className="font-extrabold text-amber-400 mb-2 border-b border-white/5 pb-1">?? ????????:</h5>
-              <div>?? ??? ??????? ??????? = <span className="text-white font-bold">3,000 ????</span></div>
-              <div>?? ??? ??? ?????? = <span className="text-white font-bold">500 ????</span></div>
-              <div>?? ??????? ???????? ?????? = <span className="text-white font-bold">350 ????</span></div>
-              <div>?? ???????? ??????? = <span className="text-white font-bold">200,000 ????</span></div>
+              <h5 className="font-extrabold text-amber-400 mb-2 border-b border-white/5 pb-1">📋 المعطيات:</h5>
+              <div>📦 عدد الوحدات المباعة = <span className="text-white font-bold">3,000 وحدة</span></div>
+              <div>💵 سعر بيع الوحدة = <span className="text-white font-bold">500 جنيه</span></div>
+              <div>📉 التكلفة المتغيرة للوحدة = <span className="text-white font-bold">350 جنيه</span></div>
+              <div>🏢 التكاليف الثابتة = <span className="text-white font-bold">200,000 جنيه</span></div>
             </div>
 
             {/* Steps list */}
             <div className="space-y-5 text-slate-200 text-sm">
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
                 <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
-                  <span className="text-lg">1??</span> ???? ???? ???????? ????????
+                  <span className="text-lg">1️⃣</span> نحسب هامش المساهمة الإجمالي
                 </h5>
                 <p className="leading-relaxed text-slate-300">
-                  ???? ???????? = (??? ??? ?????? - ??????? ???????? ??????) x ??? ??????? ???????
+                  هامش المساهمة = (سعر بيع الوحدة − التكلفة المتغيرة للوحدة) × عدد الوحدات المباعة
                 </p>
                 <div className="bg-black/40 px-3 py-2 rounded-lg font-mono text-center my-2 text-[#FF4B4B] text-lg font-bold border border-white/5">
-                  (500 - 350) x 3,000
+                  (500 − 350) × 3,000
                 </div>
                 <div className="bg-black/40 px-3 py-2 rounded-lg font-mono text-center my-2 text-[#FF4B4B] text-xl font-black border border-white/5">
-                  150 x 3,000 = 450,000 ????
+                  150 × 3,000 = 450,000 جنيه
                 </div>
               </div>
 
               <div className="bg-[#102a45]/60 p-4 rounded-xl border border-[#00C8FF]/30 select-none">
                 <h5 className="font-extrabold text-emerald-400 mb-2 text-base flex items-center gap-1.5">
-                  <span className="text-lg">2??</span> ???? ???? ?????
+                  <span className="text-lg">2️⃣</span> نحسب صافي الدخل
                 </h5>
                 <p className="text-xs text-slate-300 mb-2">
-                  ???? ????? = ???? ???????? - ???????? ???????
+                  صافي الدخل = هامش المساهمة − التكاليف الثابتة
                 </p>
                 <div className="bg-black/50 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-emerald-400 text-xl font-bold border border-white/10">
-                  450,000 - 200,000
+                  450,000 − 200,000
                 </div>
                 <div className="bg-emerald-500/20 text-emerald-200 py-3 rounded-lg text-center font-bold text-2xl border border-emerald-500/30">
-                  = 250,000 ???? ?
+                  = 250,000 جنيه ✅
                 </div>
               </div>
             </div>
@@ -1414,7 +1417,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
                 onClick={() => setShowSolutionModal22(false)}
                 className="bg-gradient-to-r from-blue-600 to-[#1E6DFF] hover:from-blue-500 hover:to-[#00C8FF] text-white px-8 py-3 rounded-xl font-bold cursor-pointer transition-all duration-300 shadow-lg shadow-blue-600/20 w-full sm:w-auto text-center"
               >
-                ???? ???????? ?????
+                فهمت الطريقة، إغلاق
               </button>
             </div>
           </div>
@@ -1428,70 +1431,70 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
             {/* Header */}
             <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
               <div className="flex items-center gap-2.5">
-                <span className="text-3xl">??</span>
+                <span className="text-3xl">💡</span>
                 <div className="text-right">
-                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">????? ???? ???? ?????? ???????</h3>
-                  <p className="text-[11px] text-slate-400">???? ??????? ???????? ????????? ?????? ???? ??????</p>
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">خطوات حساب قيمة مبيعات التعادل</h3>
+                  <p className="text-[11px] text-slate-400">تابع الخطوات الرياضية والمنطقية للوصول للحل الصحيح</p>
                 </div>
               </div>
               <button 
                 onClick={() => setShowSolutionModal23(false)}
                 className="text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer"
               >
-                ?
+                ✕
               </button>
             </div>
 
-            {/* Inputs / ???????? */}
+            {/* Inputs / المعطيات */}
             <div className="bg-white/5 p-4 rounded-xl border border-white/5 mb-5 text-slate-300 space-y-1">
-              <h5 className="font-extrabold text-amber-400 mb-2 border-b border-white/5 pb-1">?? ????????:</h5>
-              <div>?? ??? ??? ?????? = <span className="text-white font-bold">500 ????</span></div>
-              <div>?? ??????? ???????? ?????? = <span className="text-white font-bold">350 ????</span></div>
-              <div>?? ???????? ??????? = <span className="text-white font-bold">200,000 ????</span></div>
-              <div className="text-xs text-red-400 font-bold">?? ??????: ??? ??????? ??????? (3,000 ????) ??? ?? ?? ??????? ?? ??? ?????? ??? ??????? ???? ?????? ??????? ???? ????? ?? ???????? ???????.</div>
+              <h5 className="font-extrabold text-amber-400 mb-2 border-b border-white/5 pb-1">📋 المعطيات:</h5>
+              <div>💵 سعر بيع الوحدة = <span className="text-white font-bold">500 جنيه</span></div>
+              <div>📉 التكلفة المتغيرة للوحدة = <span className="text-white font-bold">350 جنيه</span></div>
+              <div>🏢 التكاليف الثابتة = <span className="text-white font-bold">200,000 جنيه</span></div>
+              <div className="text-xs text-red-400 font-bold">⚠️ ملحوظة: عدد الوحدات المباعة (3,000 وحدة) ليس له أي استخدام في هذا السؤال لأن المطلوب قيمة مبيعات التعادل وليس الربح أو المبيعات الفعلية.</div>
             </div>
 
             {/* Steps list */}
             <div className="space-y-5 text-slate-200 text-sm">
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
                 <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
-                  <span className="text-lg">1??</span> ???? ???? ???????? ??????
+                  <span className="text-lg">1️⃣</span> نحسب هامش المساهمة للوحدة
                 </h5>
                 <p className="leading-relaxed text-slate-300">
-                  ???? ???????? ?????? = ??? ????? - ??????? ???????? ??????
+                  هامش المساهمة للوحدة = سعر البيع − التكلفة المتغيرة للوحدة
                 </p>
                 <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#FF4B4B] text-xl font-bold border border-white/5">
-                  500 - 350 = 150 ????
+                  500 − 350 = 150 جنيه
                 </div>
               </div>
 
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
                 <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
-                  <span className="text-lg">2??</span> ???? ???? ???? ????????
+                  <span className="text-lg">2️⃣</span> نحسب نسبة هامش المساهمة
                 </h5>
                 <p className="leading-relaxed text-slate-300">
-                  ???? ???? ???????? = ???? ???????? ?????? � ??? ?????
+                  نسبة هامش المساهمة = هامش المساهمة للوحدة ÷ سعر البيع
                 </p>
                 <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#FF4B4B] text-xl font-bold border border-white/5">
-                  150 � 500 = 0.30 (?? 30%)
+                  150 ÷ 500 = 0.30 (أي 30%)
                 </div>
               </div>
 
               <div className="bg-[#102a45]/60 p-4 rounded-xl border border-[#00C8FF]/30 select-none">
                 <h5 className="font-extrabold text-emerald-400 mb-2 text-base flex items-center gap-1.5">
-                  <span className="text-lg">3??</span> ???? ???? ?????? ???????
+                  <span className="text-lg">3️⃣</span> نحسب قيمة مبيعات التعادل
                 </h5>
                 <p className="text-xs text-slate-300 mb-2">
-                  ???? ?????? ??????? = ???????? ??????? � ???? ???? ????????
+                  قيمة مبيعات التعادل = التكاليف الثابتة ÷ نسبة هامش المساهمة
                 </p>
                 <div className="bg-black/50 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-emerald-400 text-xl font-bold border border-white/10">
-                  200,000 � 0.30 = 666,666.67 ????
+                  200,000 ÷ 0.30 = 666,666.67 جنيه
                 </div>
                 <p className="text-xs text-slate-300 mb-2">
-                  ??? ????? ?????? ????? ???? ????:
+                  عند تقريب المبلغ لأقرب جنيه صحيح:
                 </p>
                 <div className="bg-emerald-500/20 text-emerald-200 py-3 rounded-lg text-center font-bold text-2xl border border-emerald-500/30">
-                  = 666,667 ???? ?
+                  = 666,667 جنيه ✅
                 </div>
               </div>
             </div>
@@ -1502,7 +1505,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
                 onClick={() => setShowSolutionModal23(false)}
                 className="bg-gradient-to-r from-blue-600 to-[#1E6DFF] hover:from-blue-500 hover:to-[#00C8FF] text-white px-8 py-3 rounded-xl font-bold cursor-pointer transition-all duration-300 shadow-lg shadow-blue-600/20 w-full sm:w-auto text-center"
               >
-                ???? ???????? ?????
+                فهمت الطريقة، إغلاق
               </button>
             </div>
           </div>
@@ -1516,57 +1519,57 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
             {/* Header */}
             <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
               <div className="flex items-center gap-2.5">
-                <span className="text-3xl">??</span>
+                <span className="text-3xl">💡</span>
                 <div className="text-right">
-                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">????? ???? ???? ??????? ????????</h3>
-                  <p className="text-[11px] text-slate-400">???? ??????? ???????? ????????? ?????? ???? ??????</p>
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">خطوات حساب نقطة التعادل بالوحدات</h3>
+                  <p className="text-[11px] text-slate-400">تابع الخطوات الرياضية والمنطقية للوصول للحل الصحيح</p>
                 </div>
               </div>
               <button 
                 onClick={() => setShowSolutionModal24(false)}
                 className="text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer"
               >
-                ?
+                ✕
               </button>
             </div>
 
-            {/* Inputs / ???????? */}
+            {/* Inputs / المعطيات */}
             <div className="bg-white/5 p-4 rounded-xl border border-white/5 mb-5 text-slate-300 space-y-1">
-              <h5 className="font-extrabold text-amber-400 mb-2 border-b border-white/5 pb-1">?? ????????:</h5>
-              <div>?? ??? ??? ?????? = <span className="text-white font-bold">500 ????</span></div>
-              <div>?? ??????? ???????? ?????? = <span className="text-white font-bold">350 ????</span></div>
-              <div>?? ???????? ??????? = <span className="text-white font-bold">200,000 ????</span></div>
+              <h5 className="font-extrabold text-amber-400 mb-2 border-b border-white/5 pb-1">📋 المعطيات:</h5>
+              <div>💵 سعر بيع الوحدة = <span className="text-white font-bold">500 جنيه</span></div>
+              <div>📉 التكلفة المتغيرة للوحدة = <span className="text-white font-bold">350 جنيه</span></div>
+              <div>🏢 التكاليف الثابتة = <span className="text-white font-bold">200,000 جنيه</span></div>
             </div>
 
             {/* Steps list */}
             <div className="space-y-5 text-slate-200 text-sm">
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
                 <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
-                  <span className="text-lg">1??</span> ???? ???? ???????? ??????
+                  <span className="text-lg">1️⃣</span> نحسب هامش المساهمة للوحدة
                 </h5>
                 <p className="leading-relaxed text-slate-300">
-                  ???? ???????? ?????? = ??? ????? - ??????? ???????? ??????
+                  هامش المساهمة للوحدة = سعر البيع − التكلفة المتغيرة للوحدة
                 </p>
                 <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#FF4B4B] text-xl font-bold border border-white/5">
-                  500 - 350 = 150 ????
+                  500 − 350 = 150 جنيه
                 </div>
               </div>
 
               <div className="bg-[#102a45]/60 p-4 rounded-xl border border-[#00C8FF]/30 select-none">
                 <h5 className="font-extrabold text-emerald-400 mb-2 text-base flex items-center gap-1.5">
-                  <span className="text-lg">2??</span> ???? ???? ??????? ????????
+                  <span className="text-lg">2️⃣</span> نحسب نقطة التعادل بالوحدات
                 </h5>
                 <p className="text-xs text-slate-300 mb-2">
-                  ???? ??????? (?????) = ???????? ??????? � ???? ???????? ??????
+                  نقطة التعادل (وحدات) = التكاليف الثابتة ÷ هامش المساهمة للوحدة
                 </p>
                 <div className="bg-black/50 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-emerald-400 text-xl font-bold border border-white/10">
-                  200,000 � 150 = 1,333.33 ????
+                  200,000 ÷ 150 = 1,333.33 وحدة
                 </div>
                 <p className="text-xs text-slate-300 mb-2">
-                  ??? ????? ????? ????? ???? ?????:
+                  عند تقريب الكسر لأقرب وحدة صحيحة:
                 </p>
                 <div className="bg-emerald-500/20 text-emerald-200 py-3 rounded-lg text-center font-bold text-2xl border border-emerald-500/30">
-                  = 1,333 ???? ?
+                  = 1,333 وحدة ✅
                 </div>
               </div>
             </div>
@@ -1577,7 +1580,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
                 onClick={() => setShowSolutionModal24(false)}
                 className="bg-gradient-to-r from-blue-600 to-[#1E6DFF] hover:from-blue-500 hover:to-[#00C8FF] text-white px-8 py-3 rounded-xl font-bold cursor-pointer transition-all duration-300 shadow-lg shadow-blue-600/20 w-full sm:w-auto text-center"
               >
-                ???? ???????? ?????
+                فهمت الطريقة، إغلاق
               </button>
             </div>
           </div>
@@ -1591,64 +1594,64 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
             {/* Header */}
             <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
               <div className="flex items-center gap-2.5">
-                <span className="text-3xl">??</span>
+                <span className="text-3xl">💡</span>
                 <div className="text-right">
-                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">????? ???? ???? ???????? ?????????</h3>
-                  <p className="text-[11px] text-slate-400">???? ??????? ???????? ????????? ?????? ???? ??????</p>
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">خطوات حساب قيمة المبيعات المستهدفة</h3>
+                  <p className="text-[11px] text-slate-400">تابع الخطوات الرياضية والمنطقية للوصول للحل الصحيح</p>
                 </div>
               </div>
               <button 
                 onClick={() => setShowSolutionModal25(false)}
                 className="text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer"
               >
-                ?
+                ✕
               </button>
             </div>
 
-            {/* Inputs / ???????? */}
+            {/* Inputs / المعطيات */}
             <div className="bg-white/5 p-4 rounded-xl border border-white/5 mb-5 text-slate-300 space-y-1">
-              <h5 className="font-extrabold text-amber-400 mb-2 border-b border-white/5 pb-1">?? ????????:</h5>
-              <div>?? ???????? ??????? = <span className="text-white font-bold">300,000 ????</span></div>
-              <div>?? ???? ???? ???????? = <span className="text-white font-bold">36%</span></div>
-              <div>?? ???? ????? ???????? = <span className="text-white font-bold">200,000 ????</span></div>
+              <h5 className="font-extrabold text-amber-400 mb-2 border-b border-white/5 pb-1">📋 المعطيات:</h5>
+              <div>🏢 التكاليف الثابتة = <span className="text-white font-bold">300,000 جنيه</span></div>
+              <div>📈 نسبة هامش المساهمة = <span className="text-white font-bold">36%</span></div>
+              <div>🎯 صافي الدخل المستهدف = <span className="text-white font-bold">200,000 جنيه</span></div>
             </div>
 
             {/* Steps list */}
             <div className="space-y-5 text-slate-200 text-sm">
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
                 <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
-                  <span className="text-lg">1??</span> ???? ???????? ??????? ?????? ????????
+                  <span className="text-lg">1️⃣</span> نجمع التكاليف الثابتة والدخل المستهدف
                 </h5>
                 <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#FF4B4B] text-xl font-bold border border-white/5">
-                  300,000 + 200,000 = 500,000 ????
+                  300,000 + 200,000 = 500,000 جنيه
                 </div>
               </div>
 
               <div className="bg-[#102a45]/60 p-4 rounded-xl border border-[#00C8FF]/30 select-none">
                 <h5 className="font-extrabold text-emerald-400 mb-2 text-base flex items-center gap-1.5">
-                  <span className="text-lg">2??</span> ???? ???????? ???????? ???????
+                  <span className="text-lg">2️⃣</span> نحسب المبيعات المطلوبة بالقيمة
                 </h5>
                 <p className="text-xs text-slate-300 mb-2">
-                  ???????? ???????? = ?????? ????? � ???? ???? ????????
+                  المبيعات المطلوبة = إجمالي البسط ÷ نسبة هامش المساهمة
                 </p>
                 <div className="bg-black/50 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-emerald-400 text-xl font-bold border border-white/10">
-                  500,000 � 36% = 1,388,888.89 ????
+                  500,000 ÷ 36% = 1,388,888.89 جنيه
                 </div>
                 <p className="text-xs text-slate-300 mb-2">
-                  ??? ????? ?????? ????? ???? ????:
+                  عند تقريب المبلغ لأقرب جنيه صحيح:
                 </p>
                 <div className="bg-emerald-500/20 text-emerald-200 py-3 rounded-lg text-center font-bold text-2xl border border-emerald-500/30">
-                  = 1,388,889 ???? ?
+                  = 1,388,889 جنيه ✅
                 </div>
               </div>
             </div>
 
-            {/* Note / ?????? */}
+            {/* Note / ملحوظة */}
             <div className="bg-amber-500/10 border border-amber-500/20 p-4 rounded-xl mt-5 text-slate-300 text-xs leading-relaxed">
-              <strong className="text-amber-400 block mb-1">?? ?????? ????:</strong>
-              ?? ????? "????? ????????" ???? ?????? ???????: 
+              <strong className="text-amber-400 block mb-1">💡 ملحوظة هامة:</strong>
+              في مسائل "الدخل المستهدف" تذكر دائمًا القانون: 
               <br />
-              <span className="font-bold underline">???????? ???????? = (???????? ??????? + ????? ????????) � ???? ???? ????????</span>
+              <span className="font-bold underline">المبيعات المطلوبة = (التكاليف الثابتة + الربح المستهدف) ÷ نسبة هامش المساهمة</span>
             </div>
 
             {/* Footer action */}
@@ -1657,7 +1660,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
                 onClick={() => setShowSolutionModal25(false)}
                 className="bg-gradient-to-r from-blue-600 to-[#1E6DFF] hover:from-blue-500 hover:to-[#00C8FF] text-white px-8 py-3 rounded-xl font-bold cursor-pointer transition-all duration-300 shadow-lg shadow-blue-600/20 w-full sm:w-auto text-center"
               >
-                ???? ???????? ?????
+                فهمت الطريقة، إغلاق
               </button>
             </div>
           </div>
@@ -1671,66 +1674,66 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
             {/* Header */}
             <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
               <div className="flex items-center gap-2.5">
-                <span className="text-3xl">??</span>
+                <span className="text-3xl">💡</span>
                 <div className="text-right">
-                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">????? ???? ???? ???? ??????</h3>
-                  <p className="text-[11px] text-slate-400">???? ??????? ???????? ????????? ?????? ???? ??????</p>
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">خطوات حساب نسبة هامش الأمان</h3>
+                  <p className="text-[11px] text-slate-400">تابع الخطوات الرياضية والمنطقية للوصول للحل الصحيح</p>
                 </div>
               </div>
               <button 
                 onClick={() => setShowSolutionModal26(false)}
                 className="text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer"
               >
-                ?
+                ✕
               </button>
             </div>
 
-            {/* Inputs / ???????? */}
+            {/* Inputs / المعطيات */}
             <div className="bg-white/5 p-4 rounded-xl border border-white/5 mb-5 text-slate-300 space-y-1">
-              <h5 className="font-extrabold text-amber-400 mb-2 border-b border-white/5 pb-1">?? ????????:</h5>
-              <div>?? ???? ???????? ???????? = <span className="text-white font-bold">2,000,000 ????</span></div>
-              <div>?? ??? ??? ?????? = <span className="text-white font-bold">20 ????</span></div>
-              <div>?? ??? ??????? = <span className="text-white font-bold">80,000 ????</span></div>
+              <h5 className="font-extrabold text-amber-400 mb-2 border-b border-white/5 pb-1">📋 المعطيات:</h5>
+              <div>👤 قيمة المبيعات الفعليّة = <span className="text-white font-bold">2,000,000 جنيه</span></div>
+              <div>💵 سعر بيع الوحدة = <span className="text-white font-bold">20 جنيه</span></div>
+              <div>📉 حجم التعادل = <span className="text-white font-bold">80,000 وحدة</span></div>
             </div>
 
             {/* Steps list */}
             <div className="space-y-4 text-slate-200 text-sm">
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
                 <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
-                  <span className="text-lg">1??</span> ???? ???????? ??????? ????????
+                  <span className="text-lg">1️⃣</span> نحسب المبيعات الفعلية بالوحدات
                 </h5>
                 <p className="leading-relaxed text-slate-300">
-                  ???????? ???????? = ???? ???????? � ??? ??? ??????
+                  المبيعات بالوحدات = قيمة المبيعات ÷ سعر بيع الوحدة
                 </p>
                 <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#FF4B4B] text-xl font-bold border border-white/5">
-                  2,000,000 � 20 = 100,000 ????
+                  2,000,000 ÷ 20 = 100,000 وحدة
                 </div>
               </div>
 
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
                 <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
-                  <span className="text-lg">2??</span> ???? ???? ?????? ????????
+                  <span className="text-lg">2️⃣</span> نحسب هامش الأمان بالوحدات
                 </h5>
                 <p className="leading-relaxed text-slate-300">
-                  ???? ?????? ???????? = ???????? ??????? ???????? - ??? ?????? ???????
+                  هامش الأمان بالوحدات = المبيعات الفعلية بالوحدات − حجم مبيعات التعادل
                 </p>
                 <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#FF4B4B] text-xl font-bold border border-white/5">
-                  100,000 - 80,000 = 20,000 ????
+                  100,000 − 80,000 = 20,000 وحدة
                 </div>
               </div>
 
               <div className="bg-[#102a45]/60 p-4 rounded-xl border border-[#00C8FF]/30 select-none">
                 <h5 className="font-extrabold text-emerald-400 mb-2 text-base flex items-center gap-1.5">
-                  <span className="text-lg">3??</span> ???? ???? ???? ??????
+                  <span className="text-lg">3️⃣</span> نحسب نسبة هامش الأمان
                 </h5>
                 <p className="text-xs text-slate-300 mb-2 font-mono">
-                  ???? ???? ?????? = (???? ?????? ???????? � ???????? ??????? ????????) x 100
+                  نسبة هامش الأمان = (هامش الأمان بالوحدات ÷ المبيعات الفعلية بالوحدات) × 100
                 </p>
                 <div className="bg-black/50 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-emerald-400 text-xl font-bold border border-white/10">
-                  (20,000 � 100,000) x 100 = 20%
+                  (20,000 ÷ 100,000) × 100 = 20%
                 </div>
                 <div className="bg-emerald-500/20 text-emerald-200 py-3 rounded-lg text-center font-bold text-2xl border border-emerald-500/30">
-                  = 20% ?
+                  = 20% ✅
                 </div>
               </div>
             </div>
@@ -1741,7 +1744,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
                 onClick={() => setShowSolutionModal26(false)}
                 className="bg-gradient-to-r from-blue-600 to-[#1E6DFF] hover:from-blue-500 hover:to-[#00C8FF] text-white px-8 py-3 rounded-xl font-bold cursor-pointer transition-all duration-300 shadow-lg shadow-blue-600/20 w-full sm:w-auto text-center"
               >
-                ???? ???????? ?????
+                فهمت الطريقة، إغلاق
               </button>
             </div>
           </div>
@@ -1755,78 +1758,78 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
             {/* Header */}
             <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
               <div className="flex items-center gap-2.5">
-                <span className="text-3xl">??</span>
+                <span className="text-3xl">💡</span>
                 <div className="text-right">
-                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">????? ???? ???? ?????? ???????</h3>
-                  <p className="text-[11px] text-slate-400">???? ??????? ???????? ????????? ?????? ???? ??????</p>
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">خطوات حساب هامش الأمان بالقيمة</h3>
+                  <p className="text-[11px] text-slate-400">تابع الخطوات الرياضية والمنطقية للوصول للحل الصحيح</p>
                 </div>
               </div>
               <button 
                 onClick={() => setShowSolutionModal27(false)}
                 className="text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer"
               >
-                ?
+                ✕
               </button>
             </div>
 
-            {/* Inputs / ???????? */}
+            {/* Inputs / المعطيات */}
             <div className="bg-white/5 p-4 rounded-xl border border-white/5 mb-5 text-slate-300 space-y-1">
-              <h5 className="font-extrabold text-amber-400 mb-2 border-b border-white/5 pb-1">?? ????????:</h5>
-              <div>?? ?????? ???????? = <span className="text-white font-bold">1,000,000 ???? (5,000 ????)</span></div>
-              <div>?? ???????? ??????? = <span className="text-white font-bold">300,000 ????</span></div>
-              <div>?? ???? ???????? ?????? = <span className="text-white font-bold">80 ????</span></div>
+              <h5 className="font-extrabold text-amber-400 mb-2 border-b border-white/5 pb-1">📋 المعطيات:</h5>
+              <div>👤 إجمالي المبيعات = <span className="text-white font-bold">1,000,000 جنيه (5,000 وحدة)</span></div>
+              <div>🏢 التكاليف الثابتة = <span className="text-white font-bold">300,000 جنيه</span></div>
+              <div>💵 هامش المساهمة للوحدة = <span className="text-white font-bold">80 جنيه</span></div>
             </div>
 
             {/* Steps list */}
             <div className="space-y-4 text-slate-200 text-sm">
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
                 <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
-                  <span className="text-lg">1??</span> ???? ???? ??????? ????????
+                  <span className="text-lg">1️⃣</span> نحسب نقطة التعادل بالوحدات
                 </h5>
                 <p className="leading-relaxed text-slate-300">
-                  ???? ??????? = ???????? ??????? � ???? ???????? ??????
+                  نقطة التعادل = التكاليف الثابتة ÷ هامش المساهمة للوحدة
                 </p>
                 <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#FF4B4B] text-xl font-bold border border-white/5">
-                  300,000 � 80 = 3,750 ????
+                  300,000 ÷ 80 = 3,750 وحدة
                 </div>
               </div>
 
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
                 <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
-                  <span className="text-lg">2??</span> ???? ??? ??? ??????
+                  <span className="text-lg">2️⃣</span> نحسب سعر بيع الوحدة
                 </h5>
                 <p className="leading-relaxed text-slate-300">
-                  ???????? = 5,000 ???? ????? 1,000,000 ????
+                  المبيعات = 5,000 وحدة بقيمة 1,000,000 جنيه
                 </p>
                 <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#FF4B4B] text-xl font-bold border border-white/5">
-                  1,000,000 � 5,000 = 200 ????
+                  1,000,000 ÷ 5,000 = 200 جنيه
                 </div>
               </div>
 
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
                 <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
-                  <span className="text-lg">3??</span> ???? ?????? ??????? ???????
+                  <span className="text-lg">3️⃣</span> نحسب مبيعات التعادل بالقيمة
                 </h5>
                 <p className="leading-relaxed text-slate-300">
-                  ?????? ??????? ??????? = ???? ??????? (????????) x ??? ??? ??????
+                  مبيعات التعادل بالقيمة = نقطة التعادل (بالوحدات) × سعر بيع الوحدة
                 </p>
                 <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#FF4B4B] text-xl font-bold border border-white/5">
-                  3,750 x 200 = 750,000 ????
+                  3,750 × 200 = 750,000 جنيه
                 </div>
               </div>
 
               <div className="bg-[#102a45]/60 p-4 rounded-xl border border-[#00C8FF]/30 select-none">
                 <h5 className="font-extrabold text-emerald-400 mb-2 text-base flex items-center gap-1.5">
-                  <span className="text-lg">4??</span> ???? ???? ?????? ???????
+                  <span className="text-lg">4️⃣</span> نحسب هامش الأمان بالقيمة
                 </h5>
                 <p className="text-xs text-slate-300 mb-2">
-                  ???? ?????? ??????? = ???????? ??????? - ?????? ???????
+                  هامش الأمان بالقيمة = المبيعات الفعلية − مبيعات التعادل
                 </p>
                 <div className="bg-black/50 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-emerald-400 text-xl font-bold border border-white/10">
-                  1,000,000 - 750,000
+                  1,000,000 − 750,000
                 </div>
                 <div className="bg-emerald-500/20 text-emerald-200 py-3 rounded-lg text-center font-bold text-2xl border border-emerald-500/30">
-                  = 250,000 ???? ?
+                  = 250,000 جنيه ✅
                 </div>
               </div>
             </div>
@@ -1837,7 +1840,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
                 onClick={() => setShowSolutionModal27(false)}
                 className="bg-gradient-to-r from-blue-600 to-[#1E6DFF] hover:from-blue-500 hover:to-[#00C8FF] text-white px-8 py-3 rounded-xl font-bold cursor-pointer transition-all duration-300 shadow-lg shadow-blue-600/20 w-full sm:w-auto text-center"
               >
-                ???? ???????? ?????
+                فهمت الطريقة، إغلاق
               </button>
             </div>
           </div>
@@ -1851,54 +1854,54 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
             {/* Header */}
             <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
               <div className="flex items-center gap-2.5">
-                <span className="text-3xl">??</span>
+                <span className="text-3xl">💡</span>
                 <div className="text-right">
-                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">????? ???? ??? ??????? ????????</h3>
-                  <p className="text-[11px] text-slate-400">???? ??????? ???????? ????????? ?????? ???? ??????</p>
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">خطوات حساب حجم التعادل بالوحدات</h3>
+                  <p className="text-[11px] text-slate-400">تابع الخطوات الرياضية والمنطقية للوصول للحل الصحيح</p>
                 </div>
               </div>
               <button 
                 onClick={() => setShowSolutionModal31(false)}
                 className="text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer"
               >
-                ?
+                ✕
               </button>
             </div>
 
-            {/* Inputs / ???????? */}
+            {/* Inputs / المعطيات */}
             <div className="bg-white/5 p-4 rounded-xl border border-white/5 mb-5 text-slate-300 space-y-1">
-              <h5 className="font-extrabold text-amber-400 mb-2 border-b border-white/5 pb-1">?? ????????:</h5>
-              <div>?? ???????? ??????? = <span className="text-white font-bold">60,000 ????</span></div>
-              <div>?? ??? ????? ?????? = <span className="text-white font-bold">20 ????</span></div>
-              <div>?? ???? ???? ???????? = <span className="text-white font-bold">40%</span></div>
+              <h5 className="font-extrabold text-amber-400 mb-2 border-b border-white/5 pb-1">📋 المعطيات:</h5>
+              <div>🏢 التكاليف الثابتة = <span className="text-white font-bold">60,000 جنيه</span></div>
+              <div>💵 سعر البيع للوحدة = <span className="text-white font-bold">20 جنيه</span></div>
+              <div>📈 نسبة هامش المساهمة = <span className="text-white font-bold">40%</span></div>
             </div>
 
             {/* Steps list */}
             <div className="space-y-4 text-slate-200 text-sm">
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
                 <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
-                  <span className="text-lg">1??</span> ???? ???? ???????? ??????
+                  <span className="text-lg">1️⃣</span> نحسب هامش المساهمة للوحدة
                 </h5>
                 <p className="leading-relaxed text-slate-300">
-                  ???? ???????? ?????? = ??? ????? x ???? ???? ????????
+                  هامش المساهمة للوحدة = سعر البيع × نسبة هامش المساهمة
                 </p>
                 <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#FF4B4B] text-xl font-bold border border-white/5">
-                  20 x 40% = 20 x 0.40 = 8 ????
+                  20 × 40% = 20 × 0.40 = 8 جنيه
                 </div>
               </div>
 
               <div className="bg-[#102a45]/60 p-4 rounded-xl border border-[#00C8FF]/30 select-none">
                 <h5 className="font-extrabold text-emerald-400 mb-2 text-base flex items-center gap-1.5">
-                  <span className="text-lg">2??</span> ???? ???? ??????? ????????
+                  <span className="text-lg">2️⃣</span> نحسب نقطة التعادل بالوحدات
                 </h5>
                 <p className="text-xs text-slate-300 mb-2 font-mono">
-                  ???? ??????? ???????? = ???????? ??????? � ???? ???????? ??????
+                  نقطة التعادل بالوحدات = التكاليف الثابتة ÷ هامش المساهمة للوحدة
                 </p>
                 <div className="bg-black/50 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-emerald-400 text-xl font-bold border border-white/10">
-                  60,000 � 8
+                  60,000 ÷ 8
                 </div>
                 <div className="bg-emerald-500/20 text-emerald-200 py-3 rounded-lg text-center font-bold text-2xl border border-emerald-500/30">
-                  = 7,500 ???? ?
+                  = 7,500 وحدة ✅
                 </div>
               </div>
             </div>
@@ -1909,7 +1912,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
                 onClick={() => setShowSolutionModal31(false)}
                 className="bg-gradient-to-r from-blue-600 to-[#1E6DFF] hover:from-blue-500 hover:to-[#00C8FF] text-white px-8 py-3 rounded-xl font-bold cursor-pointer transition-all duration-300 shadow-lg shadow-blue-600/20 w-full sm:w-auto text-center"
               >
-                ???? ???????? ?????
+                فهمت الطريقة، إغلاق
               </button>
             </div>
           </div>
@@ -1923,85 +1926,85 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
             {/* Header */}
             <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
               <div className="flex items-center gap-2.5">
-                <span className="text-3xl">??</span>
+                <span className="text-3xl">💡</span>
                 <div className="text-right">
-                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">????? ???? ????? ??? ???? ????????</h3>
-                  <p className="text-[11px] text-slate-400">???? ??????? ???????? ????????? ?????? ???? ??????</p>
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">خطوات حساب الأثر على هامش المساهمة</h3>
+                  <p className="text-[11px] text-slate-400">تابع الخطوات الرياضية والمنطقية للوصول للحل الصحيح</p>
                 </div>
               </div>
               <button 
                 onClick={() => setShowSolutionModal33(false)}
                 className="text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer"
               >
-                ?
+                ✕
               </button>
             </div>
 
-            {/* Inputs / ???????? */}
+            {/* Inputs / المعطيات */}
             <div className="bg-white/5 p-4 rounded-xl border border-white/5 mb-5 text-slate-300 space-y-1">
-              <h5 className="font-extrabold text-amber-400 mb-2 border-b border-white/5 pb-1">?? ???????? ???????????:</h5>
-              <div>?? ???? ???????? ???????? = <span className="text-white font-bold">60% ?? ????????</span></div>
-              <div>? ?? ????? ????? ????? ????? = <span className="text-white font-bold">10%</span></div>
-              <div>?? ???????? ??????? = <span className="text-white font-bold">?? ?????</span></div>
+              <h5 className="font-extrabold text-amber-400 mb-2 border-b border-white/5 pb-1">📋 المعطيات والافتراضات:</h5>
+              <div>📉 نسبة التكاليف المتغيرة = <span className="text-white font-bold">60% من المبيعات</span></div>
+              <div>⚡ تم زيادة أسعار البيع بنسبة = <span className="text-white font-bold">10%</span></div>
+              <div>🏢 التكاليف الثابتة = <span className="text-white font-bold">لم تتغير</span></div>
             </div>
 
             {/* Steps list */}
             <div className="space-y-4 text-slate-200 text-sm">
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
                 <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
-                  <span className="text-lg">1??</span> ???? ???? ???????? ??? ???????
+                  <span className="text-lg">1️⃣</span> نسبة هامش المساهمة قبل الزيادة
                 </h5>
                 <p className="leading-relaxed text-slate-300">
-                  ???? ???? ???????? = 100% - ???? ???????? ????????
+                  نسبة هامش المساهمة = 100% − نسبة التكاليف المتغيرة
                 </p>
                 <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#FF4B4B] text-xl font-bold border border-white/5">
-                  100% - 60% = 40%
+                  100% − 60% = 40%
                 </div>
               </div>
 
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
                 <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
-                  <span className="text-lg">2??</span> ?????? ?????? ???????
+                  <span className="text-lg">2️⃣</span> افتراض مبيعات للتوضيح
                 </h5>
                 <p className="leading-relaxed text-slate-300">
-                  ????? ?? ???? ???????? ??????? ???? 100 ????:<br />
-                   ???????? ???????? ???? = 60 ????<br />
-                   ???? ???????? ?????? = 40 ????
+                  نفترض أن قيمة المبيعات الأصلية كانت 100 جنيه:<br />
+                  • التكاليف المتغيرة تبلغ = 60 جنيه<br />
+                  • هامش المساهمة الأصلي = 40 جنيه
                 </p>
               </div>
 
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
                 <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
-                  <span className="text-lg">3??</span> ??? ????? ????? ????? %10
+                  <span className="text-lg">3️⃣</span> بعد زيادة السعر بنسبة %10
                 </h5>
                 <p className="leading-relaxed text-slate-300">
-                  ???????? ??????? = 110 ???? (????? 10%)<br />
-                  ???????? ???????? ??? ????? = 60 ????<br />
-                   ???? ???????? ?????? = 110 - 60 = 50 ????
+                  المبيعات الجديدة = 110 جنيه (زيادة 10%)<br />
+                  التكاليف المتغيرة تظل ثابتة = 60 جنيه<br />
+                  • هامش المساهمة الجديد = 110 − 60 = 50 جنيه
                 </p>
               </div>
 
               <div className="bg-[#102a45]/60 p-4 rounded-xl border border-[#00C8FF]/30 select-none">
                 <h5 className="font-extrabold text-emerald-400 mb-2 text-base flex items-center gap-1.5">
-                  <span className="text-lg">4??</span> ???? ???? ??????? (???????)
+                  <span className="text-lg">4️⃣</span> حساب نسبة التغيّر (الزيادة)
                 </h5>
                 <p className="text-xs text-slate-300 mb-2">
-                  ??????? ?? ?????? = 50 - 40 = 10 ????<br />
-                  ???? ??????? = (??????? � ?????? ??????) x 100
+                  الزيادة في الهامش = 50 − 40 = 10 جنيه<br />
+                  نسبة الزيادة = (الزيادة ÷ الهامش الأصلي) × 100
                 </p>
                 <div className="bg-black/50 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-emerald-400 text-xl font-bold border border-white/10">
-                  (10 � 40) x 100 = 25%
+                  (10 ÷ 40) × 100 = 25%
                 </div>
                 <div className="bg-emerald-500/20 text-emerald-200 py-3 rounded-lg text-center font-bold text-2xl border border-emerald-500/30">
-                  = ????? ????? 25% ?
+                  = زيادة بنسبة 25% ✅
                 </div>
               </div>
             </div>
 
-            {/* Note / ?????? */}
+            {/* Note / ملحوظة */}
             <div className="bg-amber-500/10 border border-amber-500/20 p-4 rounded-xl mt-5 text-slate-300 text-xs leading-relaxed">
-              <strong className="text-amber-400 block mb-1">?? ?????? ?????:</strong>
-              ??? ????? ??? ????? ????? 10% ?? ???? ???????? ?????? ????? ???? ???????? ????? ???? ????? (????? 25%) ????? ??????? ????????? ?????? ????? ???????? ?????? ?? ??????.
+              <strong className="text-amber-400 block mb-1">💡 ملحوظة هامّة:</strong>
+              عند زيادة سعر البيع بنسبة 10% مع بقاء التكاليف ثابتة، يرتفع هامش المساهمة بمعدل أسرع بكثير (بنسبة 25%) نظرًا للرافعة التشغيلية وتركيز الأثر الإيجابي مباشرة في الهامش.
             </div>
 
             {/* Footer action */}
@@ -2010,7 +2013,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
                 onClick={() => setShowSolutionModal33(false)}
                 className="bg-gradient-to-r from-blue-600 to-[#1E6DFF] hover:from-blue-500 hover:to-[#00C8FF] text-white px-8 py-3 rounded-xl font-bold cursor-pointer transition-all duration-300 shadow-lg shadow-blue-600/20 w-full sm:w-auto text-center"
               >
-                ???? ???????? ?????
+                فهمت الطريقة، إغلاق
               </button>
             </div>
           </div>
@@ -2024,70 +2027,70 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
             {/* Header */}
             <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
               <div className="flex items-center gap-2.5">
-                <span className="text-3xl">??</span>
+                <span className="text-3xl">💡</span>
                 <div className="text-right">
-                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">????? ???? ??? ??????? ????????</h3>
-                  <p className="text-[11px] text-slate-400">???? ??????? ?????? ????? ?????? ?? ??? ????????</p>
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">خطوات حساب عدد الوحدات المطلوبة</h3>
+                  <p className="text-[11px] text-slate-400">تابع الخطوات للوصول للهدف المخطط من حجم المبيعات</p>
                 </div>
               </div>
               <button 
                 onClick={() => setShowSolutionModal34(false)}
                 className="text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer"
               >
-                ?
+                ✕
               </button>
             </div>
 
-            {/* Inputs / ???????? */}
+            {/* Inputs / المعطيات */}
             <div className="bg-white/5 p-4 rounded-xl border border-white/5 mb-5 text-slate-300 space-y-1">
-              <h5 className="font-extrabold text-amber-400 mb-2 border-b border-white/5 pb-1">?? ????????:</h5>
-              <div>?? ??? ??? ?????? = <span className="text-white font-bold">130 ????</span></div>
-              <div>?? ?????? ???????? = <span className="text-white font-bold">22 ????</span></div>
-              <div>?? ??????? ???????? = <span className="text-white font-bold">15 ????</span></div>
-              <div>? ?????? ?????? ?????? = <span className="text-white font-bold">10 ????</span></div>
-              <div>?? ?????? ?????? ???? = <span className="text-white font-bold">3 ????</span></div>
-              <div>?? ???????? ??????? = <span className="text-white font-bold">1,600,000 ????</span></div>
-              <div>?? ????? ??????? = <span className="text-white font-bold">250,000 ????</span></div>
+              <h5 className="font-extrabold text-amber-400 mb-2 border-b border-white/5 pb-1">📋 المعطيات:</h5>
+              <div>💵 سعر بيع الوحدة = <span className="text-white font-bold">130 جنيه</span></div>
+              <div>📦 المواد المباشرة = <span className="text-white font-bold">22 جنيه</span></div>
+              <div>👥 العمالة المباشرة = <span className="text-white font-bold">15 جنيه</span></div>
+              <div>⚡ تكاليف متغيرة صناعية = <span className="text-white font-bold">10 جنيه</span></div>
+              <div>🔗 تكاليف مباشرة أخرى = <span className="text-white font-bold">3 جنيه</span></div>
+              <div>🏢 التكاليف الثابتة = <span className="text-white font-bold">1,600,000 جنيه</span></div>
+              <div>🎯 الربح المطلوب = <span className="text-white font-bold">250,000 جنيه</span></div>
             </div>
 
             {/* Steps list */}
             <div className="space-y-4 text-slate-200 text-sm">
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
                 <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
-                  <span className="text-lg">1??</span> ???? ?????? ???????? ???????? ??????
+                  <span className="text-lg">1️⃣</span> نحسب إجمالي التكاليف المتغيرة للوحدة
                 </h5>
                 <p className="leading-relaxed text-slate-300 font-mono text-xs">
-                  ?????? ???????? ???????? ?????? = ?????? ???????? + ??????? ???????? + ???????? ???????? ???????? + ???????? ???????? ??????
+                  إجمالي التكاليف المتغيرة للوحدة = المواد المباشرة + العمالة المباشرة + التكاليف المتغيرة الصناعية + التكاليف المباشرة الأخرى
                 </p>
                 <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#FF4B4B] text-xl font-bold border border-white/5">
-                  22 + 15 + 10 + 3 = 50 ????
+                  22 + 15 + 10 + 3 = 50 جنيه
                 </div>
               </div>
 
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
                 <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
-                  <span className="text-lg">2??</span> ???? ???? ???????? ??????
+                  <span className="text-lg">2️⃣</span> نحسب هامش المساهمة للوحدة
                 </h5>
                 <p className="leading-relaxed text-slate-300 font-mono text-xs">
-                  ???? ???????? ?????? = ??? ????? - ???????? ???????? ??????
+                  هامش المساهمة للوحدة = سعر البيع − التكاليف المتغيرة للوحدة
                 </p>
                 <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#FF4B4B] text-xl font-bold border border-white/5">
-                  130 - 50 = 80 ????
+                  130 − 50 = 80 جنيه
                 </div>
               </div>
 
               <div className="bg-[#102a45]/60 p-4 rounded-xl border border-[#00C8FF]/30 select-none">
                 <h5 className="font-extrabold text-emerald-400 mb-2 text-base flex items-center gap-1.5">
-                  <span className="text-lg">3??</span> ???? ??? ??????? ??????? ?????? ?????
+                  <span className="text-lg">3️⃣</span> نحسب عدد الوحدات اللازمة لتحقيق الربح
                 </h5>
                 <p className="text-xs text-slate-300 mb-2 font-mono">
-                  ??? ??????? = (???????? ??????? + ????? ???????) � ???? ????????
+                  عدد الوحدات = (التكاليف الثابتة + الربح المطلوب) ÷ هامش المساهمة
                 </p>
                 <div className="bg-black/50 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-emerald-400 text-lg md:text-xl font-bold border border-white/10">
-                  (1,600,000 + 250,000) � 80 = 1,850,000 � 80
+                  (1,600,000 + 250,000) ÷ 80 = 1,850,000 ÷ 80
                 </div>
                 <div className="bg-emerald-500/20 text-emerald-200 py-3 rounded-lg text-center font-bold text-2xl border border-emerald-500/30">
-                  = 23,125 ???? ?
+                  = 23,125 وحدة ✅
                 </div>
               </div>
             </div>
@@ -2098,7 +2101,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
                 onClick={() => setShowSolutionModal34(false)}
                 className="bg-gradient-to-r from-blue-600 to-[#1E6DFF] hover:from-blue-500 hover:to-[#00C8FF] text-white px-8 py-3 rounded-xl font-bold cursor-pointer transition-all duration-300 shadow-lg shadow-blue-600/20 w-full sm:w-auto text-center"
               >
-                ???? ???????? ?????
+                فهمت الطريقة، إغلاق
               </button>
             </div>
           </div>
@@ -2112,65 +2115,65 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
             {/* Header */}
             <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
               <div className="flex items-center gap-2.5">
-                <span className="text-3xl">??</span>
+                <span className="text-3xl">💡</span>
                 <div className="text-right">
-                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">????? ???? ???????? ?? ?????</h3>
-                  <p className="text-[11px] text-slate-400">????? ??????? ?????? ?????? ????? ????? ?????</p>
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">خطوات قرار المعالجة أو البيع</h3>
+                  <p className="text-[11px] text-slate-400">تحليل التفاضل المالي للوصول لأقصى ربحية ممكنة</p>
                 </div>
               </div>
               <button 
                 onClick={() => setShowSolutionModal42(false)}
                 className="text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer"
               >
-                ?
+                ✕
               </button>
             </div>
 
-            {/* Inputs / ???????? */}
+            {/* Inputs / المعطيات */}
             <div className="bg-white/5 p-4 rounded-xl border border-white/5 mb-5 text-slate-300 space-y-1">
-              <h5 className="font-extrabold text-amber-400 mb-2 border-b border-white/5 pb-1">?? ????????:</h5>
-              <div>?? ??? ??????? ?????? = <span className="text-white font-bold">1,000 ???</span></div>
-              <div>?? ??? ????? ?????? = <span className="text-white font-bold">10 ???? / ???</span></div>
-              <div>? ??? ????? ??? ???????? = <span className="text-white font-bold">13 ???? / ???</span></div>
-              <div>??? ????? ???????? ???????? = <span className="text-white font-bold">2,000 ????</span></div>
+              <h5 className="font-extrabold text-amber-400 mb-2 border-b border-white/5 pb-1">📋 المعطيات:</h5>
+              <div>📦 حجم الإنتاج الحالي = <span className="text-white font-bold">1,000 كجم</span></div>
+              <div>💵 سعر البيع الحالي = <span className="text-white font-bold">10 جنيه / كجم</span></div>
+              <div>⚡ سعر البيع بعد المعالجة = <span className="text-white font-bold">13 جنيه / كجم</span></div>
+              <div>🛠️ تكلفة المعالجة الإضافية = <span className="text-white font-bold">2,000 جنيه</span></div>
             </div>
 
             {/* Steps list */}
             <div className="space-y-4 text-slate-200 text-sm">
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
                 <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
-                  <span className="text-lg">1??</span> ???? ??????? ??????? ?? ????????
+                  <span className="text-lg">1️⃣</span> نحسب الإيراد الإضافي من المعالجة
                 </h5>
                 <p className="leading-relaxed text-slate-300 font-mono text-xs">
-                  ??????? ??????? = (??? ????? ??? ???????? - ??? ????? ??????) x ??? ???????
+                  الإيراد الإضافي = (سعر البيع بعد المعالجة − سعر البيع الحالي) × حجم الإنتاج
                 </p>
                 <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#FF4B4B] text-xl font-bold border border-white/5">
-                  (13 - 10) x 1,000 = 3 x 1,000 = 3,000 ????
+                  (13 − 10) × 1,000 = 3 × 1,000 = 3,000 جنيه
                 </div>
               </div>
 
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
                 <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
-                  <span className="text-lg">2??</span> ????? ??????? ??????? ?? ??????? ????????
+                  <span className="text-lg">2️⃣</span> نقارن الإيراد الإضافي مع التكلفة الإضافية
                 </h5>
                 <p className="leading-relaxed text-slate-300">
-                   ??????? ??????? = 3,000 ????<br />
-                   ??????? ???????? = 2,000 ????
+                  • الإيراد الإضافي = 3,000 جنيه<br />
+                  • التكلفة الإضافية = 2,000 جنيه
                 </p>
               </div>
 
               <div className="bg-[#102a45]/60 p-4 rounded-xl border border-[#00C8FF]/30 select-none">
                 <h5 className="font-extrabold text-emerald-400 mb-2 text-base flex items-center gap-1.5">
-                  <span className="text-lg">3??</span> ???? ???? ???? ???????? ????????
+                  <span className="text-lg">3️⃣</span> نحسب صافي مكسب المعالجة الإضافية
                 </h5>
                 <p className="text-xs text-slate-300 mb-2 font-mono">
-                  ???? ?????? = ??????? ??????? - ??????? ????????
+                  صافي المكسب = الإيراد الإضافي − التكلفة الإضافية
                 </p>
                 <div className="bg-black/50 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-emerald-400 text-xl font-bold border border-white/10">
-                  3,000 - 2,000 = 1,000 ????
+                  3,000 − 2,000 = 1,000 جنيه
                 </div>
                 <div className="bg-emerald-500/20 text-emerald-200 py-3 rounded-lg text-center font-bold text-lg md:text-xl border border-emerald-500/30">
-                  ??? ???????? ????????? ??? ?????? ????? ????? ??????? ???? 1000 ???? ?
+                  تتم المعالجة الإضافية، لأن الشركة ستحقق ربحًا إضافيًا قدره 1000 جنيه ✅
                 </div>
               </div>
             </div>
@@ -2181,7 +2184,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
                 onClick={() => setShowSolutionModal42(false)}
                 className="bg-gradient-to-r from-blue-600 to-[#1E6DFF] hover:from-blue-500 hover:to-[#00C8FF] text-white px-8 py-3 rounded-xl font-bold cursor-pointer transition-all duration-300 shadow-lg shadow-blue-600/20 w-full sm:w-auto text-center"
               >
-                ???? ???????? ?????
+                فهمت الطريقة، إغلاق
               </button>
             </div>
           </div>
@@ -2195,51 +2198,51 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
             {/* Header */}
             <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
               <div className="flex items-center gap-2.5">
-                <span className="text-3xl">??</span>
+                <span className="text-3xl">💡</span>
                 <div className="text-right">
-                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">???? ?????? ???? ?????? ???????</h3>
-                  <p className="text-[11px] text-slate-400">????? ??????? ??????? ?????? ?????? ??? ?????? ??????</p>
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">الحد الأقصى لسعر الشراء الخارجي</h3>
+                  <p className="text-[11px] text-slate-400">تحليل التكلفة القابلة للتجنب لتحديد سعر الشراء العادل</p>
                 </div>
               </div>
               <button 
                 onClick={() => setShowSolutionModal43(false)}
                 className="text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer"
               >
-                ?
+                ✕
               </button>
             </div>
 
-            {/* Inputs / ???????? */}
+            {/* Inputs / المعطيات */}
             <div className="bg-white/5 p-4 rounded-xl border border-white/5 mb-5 text-slate-300 space-y-1">
-              <h5 className="font-extrabold text-amber-400 mb-2 border-b border-white/5 pb-1">?? ????????:</h5>
-              <div>?? ??? ???????? = <span className="text-white font-bold">60,000 ??? ????</span></div>
-              <div>?? ???????? ???????? ???? ???? ?????? = <span className="text-white font-bold">29,000 ????</span></div>
-              <div>?? ????? ????????? ??????? ??? ???????? = <span className="text-white font-bold">4,000 ????</span></div>
+              <h5 className="font-extrabold text-amber-400 mb-2 border-b border-white/5 pb-1">📋 المعطيات:</h5>
+              <div>📦 حجم الاحتياج = <span className="text-white font-bold">60,000 قرص مدمج</span></div>
+              <div>💵 التكاليف المتغيرة التي يمكن تجنبها = <span className="text-white font-bold">29,000 جنيه</span></div>
+              <div>🏢 توفير بالتكاليف الثابتة غير المباشرة = <span className="text-white font-bold">4,000 جنيه</span></div>
             </div>
 
             {/* Steps list */}
             <div className="space-y-4 text-slate-200 text-sm">
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
                 <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
-                  <span className="text-lg">1??</span> ????? ?????? ???????? ??????? (??????? ??????)
+                  <span className="text-lg">1️⃣</span> تحديد إجمالي التكاليف الموفرة (القابلة للتجنب)
                 </h5>
                 <p className="leading-relaxed text-slate-300 font-mono text-xs">
-                  ?????? ???????? ???? ??? ?????? ?? ??? ?????? ??????? = ???????? ???????? + ??????? ?? ???????? ???????
+                  إجمالي التكاليف التي يتم تجنبها في حال الشراء الخارجي = التكاليف المتغيرة + التوفير في التكاليف الثابتة
                 </p>
                 <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#FF4B4B] text-xl font-bold border border-white/5">
-                  29,000 + 4,000 = 33,000 ????
+                  29,000 + 4,000 = 33,000 جنيه
                 </div>
               </div>
 
               <div className="bg-[#102a45]/60 p-4 rounded-xl border border-[#00C8FF]/30 select-none">
                 <h5 className="font-extrabold text-emerald-400 mb-2 text-base flex items-center gap-1.5">
-                  <span className="text-lg">2??</span> ????? ???? ?????? ???? ?????? ????????
+                  <span className="text-lg">2️⃣</span> تحديد الحد الأقصى لسعر الشراء الإجمالي
                 </h5>
                 <p className="text-xs text-slate-300 mb-2">
-                  ??? ??? ????? ??? ?????? ?? ?????? ?????? ???????? ???? ??? ??????? ??????? ??? ?? ???? ???????? ?????????.
+                  يجب ألا يتعدى سعر الشراء من الخارج إجمالي التكاليف التي يتم توفيرها بالشركة حتى لا تزيد التكاليف الإجمالية.
                 </p>
                 <div className="bg-emerald-500/20 text-emerald-200 py-3 rounded-lg text-center font-bold text-2xl border border-emerald-500/30">
-                  ?? ???? ?????? = 33,000 ???? ?
+                  🎯 الحد الأقصى = 33,000 جنيه ✅
                 </div>
               </div>
             </div>
@@ -2250,7 +2253,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
                 onClick={() => setShowSolutionModal43(false)}
                 className="bg-gradient-to-r from-blue-600 to-[#1E6DFF] hover:from-blue-500 hover:to-[#00C8FF] text-white px-8 py-3 rounded-xl font-bold cursor-pointer transition-all duration-300 shadow-lg shadow-blue-600/20 w-full sm:w-auto text-center"
               >
-                ???? ???????? ?????
+                فهمت الطريقة، إغلاق
               </button>
             </div>
           </div>
@@ -2264,60 +2267,60 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
             {/* Header */}
             <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
               <div className="flex items-center gap-2.5">
-                <span className="text-3xl">??</span>
+                <span className="text-3xl">💡</span>
                 <div className="text-right">
-                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">???? ?????? ?? ???? ?????</h3>
-                  <p className="text-[11px] text-slate-400">????? ????? ?????? ??????? ?? ????? ????? ?? ??????</p>
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">الحد الأقصى مع فرصة بديلة</h3>
+                  <p className="text-[11px] text-slate-400">إدخال تكلفة الفرصة البديلة في تحليل الصنع أو الشراء</p>
                 </div>
               </div>
               <button 
                 onClick={() => setShowSolutionModal44(false)}
                 className="text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer"
               >
-                ?
+                ✕
               </button>
             </div>
 
-            {/* Inputs / ???????? */}
+            {/* Inputs / المعطيات */}
             <div className="bg-white/5 p-4 rounded-xl border border-white/5 mb-5 text-slate-300 space-y-1">
-              <h5 className="font-extrabold text-amber-400 mb-2 border-b border-white/5 pb-1">?? ????????:</h5>
-              <div>?? ????? ???????? ??????? = <span className="text-white font-bold">0 ???? (?? ???? ?????)</span></div>
-              <div>?? ???? ??? ?????? ?????? ?????? = <span className="text-white font-bold">4,000 ????</span></div>
-              <div>?? ?????? ????? ?????? ??? ?????? = <span className="text-white font-bold">28,000 ????</span></div>
+              <h5 className="font-extrabold text-amber-400 mb-2 border-b border-white/5 pb-1">📋 المعطيات:</h5>
+              <div>🏢 توفير التكاليف الثابتة = <span className="text-white font-bold">0 جنيه (لا يمكن خفضها)</span></div>
+              <div>🌱 هامش ربح المنتج البديل الجديد = <span className="text-white font-bold">4,000 جنيه</span></div>
+              <div>💵 تكاليف تصنيع متغيرة يتم تجنبها = <span className="text-white font-bold">28,000 جنيه</span></div>
             </div>
 
             {/* Steps list */}
             <div className="space-y-4 text-slate-200 text-sm">
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
                 <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
-                  <span className="text-lg">1??</span> ??? ???? ?????? (????? ?????? ???????)
+                  <span className="text-lg">1️⃣</span> فهم فكرة البديل (منفعة الفرصة البديلة)
                 </h5>
                 <p className="leading-relaxed text-slate-300 text-xs">
-                  ??? ???? ?????? ?? ??????? ????? ?????? ??????? ??????? ?????? ????????? ??????? ?????? ???? ??? ??? ????? ???? ??? ????? ???? ????? <span className="text-emerald-400 font-bold">4,000 ????</span>. ??? ????? ???? ?????? ?????? ?? ?????? ???????.
+                  عند شراء المنتج من الخارج، ستتاح للشركة إمكانية استغلال الطاقة الإنتاجية الشاغرة لإنتاج منتج آخر يدر عليها هامش ربح إضافي تبلغ قيمته <span className="text-emerald-400 font-bold">4,000 جنيه</span>. هذا يعتبر ميزة ومنفعة إضافية من الشراء الخارجي.
                 </p>
               </div>
 
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
                 <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
-                  <span className="text-lg">2??</span> ????? ?????? ??????? ????????? ???????? ??????? ??????
+                  <span className="text-lg">2️⃣</span> تجميع إجمالي المنافع والتكاليف الملائمة القابلة للتجنب
                 </h5>
                 <p className="leading-relaxed text-slate-300 font-mono text-xs">
-                  ???? ?????? ???? ?????? = ???????? ??????? ?????? + ????? ?????? ??????? (?????? ??????)
+                  الحد الأقصى لسعر الشراء = التكاليف القابلة للتجنب + منفعة الفرصة البديلة (المنتج البديل)
                 </p>
                 <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#FF4B4B] text-xl font-bold border border-white/5">
-                  28,000 + 4,000 = 32,000 ????
+                  28,000 + 4,000 = 32,000 جنيه
                 </div>
               </div>
 
               <div className="bg-[#102a45]/60 p-4 rounded-xl border border-[#00C8FF]/30 select-none">
                 <h5 className="font-extrabold text-emerald-400 mb-2 text-base flex items-center gap-1.5">
-                  <span className="text-lg">3??</span> ????? ?????? ???????
+                  <span className="text-lg">3️⃣</span> اتخاذ القرار النهائي
                 </h5>
                 <p className="text-xs text-slate-300 mb-2">
-                  ???? ?????? ??????? ???? ?????? ?? ?????? ??:
+                  الحد الأقصى المقبول لسعر الشراء من الخارج هو:
                 </p>
                 <div className="bg-emerald-500/20 text-emerald-200 py-3 rounded-lg text-center font-bold text-2xl border border-emerald-500/30">
-                  ?? 32,000 ???? ?
+                  🎯 32,000 جنيه ✅
                 </div>
               </div>
             </div>
@@ -2328,7 +2331,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
                 onClick={() => setShowSolutionModal44(false)}
                 className="bg-gradient-to-r from-blue-600 to-[#1E6DFF] hover:from-blue-500 hover:to-[#00C8FF] text-white px-8 py-3 rounded-xl font-bold cursor-pointer transition-all duration-300 shadow-lg shadow-blue-600/20 w-full sm:w-auto text-center"
               >
-                ???? ???????? ?????
+                فهمت الطريقة، إغلاق
               </button>
             </div>
           </div>
@@ -2342,55 +2345,55 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
             {/* Header */}
             <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
               <div className="flex items-center gap-2.5">
-                <span className="text-3xl">??</span>
+                <span className="text-3xl">💡</span>
                 <div className="text-right">
-                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">????? ???? ??? ??????? ???????</h3>
-                  <p className="text-[11px] text-slate-400">???? ??????? ?????? ???? ???????? ???? ?? ???????</p>
+                  <h3 className="text-lg md:text-xl font-extrabold text-[#FF4B4B]">خطوات حساب عدد الوحدات المصنعة</h3>
+                  <p className="text-[11px] text-slate-400">تابع الخطوات لمعرفة كمية المنتجات التي تم تصنيعها</p>
                 </div>
               </div>
               <button 
                 onClick={() => setShowSolutionModal57(false)}
                 className="text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer"
               >
-                ?
+                ✕
               </button>
             </div>
 
-            {/* Inputs / ???????? */}
+            {/* Inputs / المعطيات */}
             <div className="bg-white/5 p-4 rounded-xl border border-white/5 mb-5 text-slate-300 space-y-1">
-              <h5 className="font-extrabold text-amber-400 mb-2 border-b border-white/5 pb-1">?? ????????:</h5>
-              <div>?? ????? ??? ????? = <span className="text-white font-bold">46,000 ???? ???? ???</span></div>
-              <div>?? ????????? ???? ????? = <span className="text-white font-bold">185,000 ???? ???? ???</span></div>
-              <div>?? ????? ??? ????? = <span className="text-white font-bold">51,000 ???? ???? ???</span></div>
-              <div>?? ?????? ?????? ??????? = <span className="text-white font-bold">4 ????? ???? ??? ??????</span></div>
+              <h5 className="font-extrabold text-amber-400 mb-2 border-b border-white/5 pb-1">📋 المعطيات:</h5>
+              <div>📦 مخزون أول يناير = <span className="text-white font-bold">46,000 وحدة مواد خام</span></div>
+              <div>🛒 المشتريات خلال يناير = <span className="text-white font-bold">185,000 وحدة مواد خام</span></div>
+              <div>📦 مخزون آخر يناير = <span className="text-white font-bold">51,000 وحدة مواد خام</span></div>
+              <div>📐 احتياج المنتج النهائي = <span className="text-white font-bold">4 وحدات مواد خام للوحدة</span></div>
             </div>
 
             {/* Steps list */}
             <div className="space-y-4 text-slate-200 text-sm">
               <div className="bg-white/5 p-4 rounded-xl border border-white/5 select-none hover:border-white/10 transition-colors">
                 <h5 className="font-extrabold text-[#FF4B4B] mb-1.5 text-base flex items-center gap-1.5">
-                  <span className="text-lg">1??</span> ???? ?????? ????????? ?? ???????
+                  <span className="text-lg">1️⃣</span> نحسب المواد المستخدمة في الإنتاج
                 </h5>
                 <p className="leading-relaxed text-slate-300 font-mono text-xs">
-                  ?????? ????????? = ????? ??? ????? + ????????? - ????? ??? ?????
+                  المواد المستخدمة = مخزون أول المدة + المشتريات − مخزون آخر المدة
                 </p>
                 <div className="bg-black/40 px-3 py-2.5 rounded-lg font-mono text-center my-2 text-[#FF4B4B] text-xl font-bold border border-white/5">
-                  46,000 + 185,000 - 51,000 = 180,000 ???? ???? ???
+                  46,000 + 185,000 − 51,000 = 180,000 وحدة مواد خام
                 </div>
               </div>
 
               <div className="bg-[#102a45]/60 p-4 rounded-xl border border-[#00C8FF]/30 select-none">
                 <h5 className="font-extrabold text-emerald-400 mb-2 text-base flex items-center gap-1.5">
-                  <span className="text-lg">2??</span> ???? ??? ??????? ??????? (???? ?? ???????)
+                  <span className="text-lg">2️⃣</span> نحسب عدد الوحدات المنتجة (التي تم تصنيعها)
                 </h5>
                 <p className="text-xs text-slate-300 mb-2 font-mono">
-                  ??? ??????? ??????? = ?????? ????????? � ?????? ?????? ??????
+                  عدد الوحدات المنتجة = المواد المستخدمة ÷ احتياج المنتج الواحد
                 </p>
                 <div className="bg-black/50 px-3 py-2.5 rounded-lg font-mono text-center my-3 text-emerald-400 text-xl font-bold border border-white/10">
-                  180,000 � 4
+                  180,000 ÷ 4
                 </div>
                 <div className="bg-emerald-500/20 text-emerald-200 py-3 rounded-lg text-center font-bold text-2xl border border-emerald-500/30">
-                  = 45,000 ???? ?
+                  = 45,000 وحدة ✅
                 </div>
               </div>
             </div>
@@ -2401,7 +2404,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
                 onClick={() => setShowSolutionModal57(false)}
                 className="bg-gradient-to-r from-blue-600 to-[#1E6DFF] hover:from-blue-500 hover:to-[#00C8FF] text-white px-8 py-3 rounded-xl font-bold cursor-pointer transition-all duration-300 shadow-lg shadow-blue-600/20 w-full sm:w-auto text-center"
               >
-                ???? ???????? ?????
+                فهمت الطريقة، إغلاق
               </button>
             </div>
           </div>
@@ -2413,5 +2416,3 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
 };
 
 export default ExamPaper;
-
-

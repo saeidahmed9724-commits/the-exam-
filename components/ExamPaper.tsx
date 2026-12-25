@@ -149,9 +149,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
     setViewState('feedback');
 
     // Let students read the answer and its reason before moving on.
-    const explanationMatch = findMicroeconomicsExplanation(q);
-    console.info('[micro-answer-lookup]', q.id, q.subject, q.text, explanationMatch?.id ?? 'none');
-    if (explanationMatch) {
+    if (findMicroeconomicsExplanation(q)) {
       setShowExplanation(true);
       return;
     }

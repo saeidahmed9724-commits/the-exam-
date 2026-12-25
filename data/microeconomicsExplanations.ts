@@ -222,8 +222,9 @@ const microQuestionsById = new Map<string, Question>(MICROECONOMICS_QUESTIONS.ma
 
 // The shared question bank may have different IDs from the bundled seed.
 export function findMicroeconomicsExplanation(question: Question) {
-  if (question.subject !== 'MICROECONOMICS') return null;
-  const source = microQuestionsById.get(question.id)
+  if (question.subject !== 'MICROECONOMICS' && question.subject !== 'MICRO_RETAKE') return null;
+  const canonicalId = question.id.replace(/^retake_/, '');
+  const source = microQuestionsById.get(canonicalId)
     ?? microQuestionsByText.get(normalizeQuestionText(question.text));
   if (!source) return null;
   const reason = MICROECONOMICS_EXPLANATIONS[source.id];

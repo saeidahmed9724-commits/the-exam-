@@ -53,8 +53,26 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
   
   // Locks
   const isAnsweredRef = useRef(false);
+  const isAdvancingRef = useRef(false);
+  const armedQuestionKeyRef = useRef('');
   // Pending auto-advance after an answer (Enter can skip the pause).
   const advanceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const transitionTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  const clearTransitionTimers = () => {
+    transitionTimersRef.current.forEach((id) => clearTimeout(id));
+    transitionTimersRef.current = [];
+  };
+
+  const scheduleTransition = (fn: () => void, delayMs: number) => {
+    const id = setTimeout(() => {
+      transitionTimersRef.current = transitionTimersRef.current.filter((item) => item !== id);
+      fn();
+    }, delayMs);
+    transitionTimersRef.current.push(id);
+  };
+
+  const currentQuestionKey = `${currentSectionTitle}:${localIndex}:${questions[localIndex]?.id ?? ''}`;
 
   // --- CRITICAL FIX: Keep track of the latest onNext function ---
   const onNextRef = useRef(onNext);
@@ -62,26 +80,51 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
     onNextRef.current = onNext;
   }, [onNext]);
 
-  // Reset when section title changes or question index changes
+  // Reset when section title changes
   useEffect(() => {
+    clearTransitionTimers();
+    if (advanceTimerRef.current) {
+      clearTimeout(advanceTimerRef.current);
+      advanceTimerRef.current = null;
+    }
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+    armedQuestionKeyRef.current = '';
+    isAnsweredRef.current = false;
+    isAdvancingRef.current = false;
+    setShowExplanation(false);
+    setTimeLeft(timerSeconds > 0 ? timerSeconds : 0);
     setLocalIndex(0);
     setViewState('enter');
   }, [currentSectionTitle]);
 
   // 1. Reset Timer, Lock when Question Changes
   useEffect(() => {
-    if (timerSeconds > 0) {
-        setTimeLeft(timerSeconds);
-    } else {
-        setTimeLeft(0);
-    }
+    armedQuestionKeyRef.current = '';
     isAnsweredRef.current = false; // Unlock for new question
+    isAdvancingRef.current = false;
     setShowExplanation(false);
-    
-    // Clear any running interval immediately
-    if (timerRef.current) clearInterval(timerRef.current);
+    setTimeLeft(timerSeconds > 0 ? timerSeconds : 0);
 
+    // Clear any running interval or pending advance timer immediately
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+    if (advanceTimerRef.current) {
+      clearTimeout(advanceTimerRef.current);
+      advanceTimerRef.current = null;
+    }
   }, [localIndex, timerSeconds, questions[localIndex]?.id]);
+
+  // Arm the zero-second timeout only after a positive countdown renders for this question.
+  useEffect(() => {
+    if (timerSeconds > 0 && timeLeft > 0 && questions[localIndex]) {
+      armedQuestionKeyRef.current = currentQuestionKey;
+    }
+  }, [timerSeconds, timeLeft, currentQuestionKey, localIndex, questions]);
 
   // 2. Timer Ticking Effect
   useEffect(() => {
@@ -100,7 +143,10 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
     }, 1000);
 
     return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
     };
   }, [localIndex, viewState, questions[localIndex]?.id, timerSeconds]); 
 
@@ -110,10 +156,16 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
     if (timerSeconds === 0) return;
 
     const currentQ = questions[localIndex];
-    if (timeLeft === 0 && !isAnsweredRef.current && currentQ?.type !== 'ESSAY' && (viewState === 'idle' || viewState === 'enter')) {
+    if (
+      timeLeft === 0 &&
+      armedQuestionKeyRef.current === currentQuestionKey &&
+      !isAnsweredRef.current &&
+      currentQ?.type !== 'ESSAY' &&
+      (viewState === 'idle' || viewState === 'enter')
+    ) {
        handleTimeOut();
     }
-  }, [timeLeft, viewState, localIndex, timerSeconds]);
+  }, [timeLeft, viewState, localIndex, timerSeconds, currentQuestionKey]);
 
 
   const handleTimeOut = () => {
@@ -129,11 +181,16 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
     if (isAnsweredRef.current) return;
     
     // 2. Visual State Guard
+    if (viewState === 'feedback' || viewState === 'exit' || viewState === 'gap') return;
     if (viewState !== 'idle' && value !== 'TIMEOUT') return;
 
     // Lock immediately
     isAnsweredRef.current = true;
-    if (timerRef.current) clearInterval(timerRef.current);
+    armedQuestionKeyRef.current = '';
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
     
     // 3. Commit Answer & update Emotional Momentum Streak
     onAnswer(q.id, value);
@@ -149,13 +206,15 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
     // 4. Start Feedback Phase
     setViewState('feedback');
 
-    // Only pause to show the answer explanation when the student answered wrong or timed out.
-    if (!isCorrectAnswer && findMicroeconomicsExplanation(q)) {
+    // Only pause to show the answer explanation when the student actively picked a wrong answer.
+    // On TIMEOUT (no answer before time ran out), show brief feedback and auto-advance cleanly.
+    if (value !== 'TIMEOUT' && !isCorrectAnswer && findMicroeconomicsExplanation(q)) {
       setShowExplanation(true);
       return;
     }
 
-    // 5. Auto Advance Logic (the answer is the only thing that moves forward)
+    // 5. Auto Advance Logic
+    if (advanceTimerRef.current) clearTimeout(advanceTimerRef.current);
     advanceTimerRef.current = setTimeout(() => {
       advanceTimerRef.current = null;
       advanceToNext();
@@ -163,17 +222,32 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
   };
 
   const advanceToNext = () => {
+    if (isAdvancingRef.current) return;
+    isAdvancingRef.current = true;
+    clearTransitionTimers();
+    if (advanceTimerRef.current) {
+      clearTimeout(advanceTimerRef.current);
+      advanceTimerRef.current = null;
+    }
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+    armedQuestionKeyRef.current = '';
+
     // Start Exit Animation
     setViewState('exit');
 
-    setTimeout(() => {
+    scheduleTransition(() => {
       setViewState('gap');
-      setTimeout(() => {
+      scheduleTransition(() => {
           const nextIndex = localIndex + 1;
           if (nextIndex < questions.length) {
+            isAnsweredRef.current = false;
+            setShowExplanation(false);
+            setTimeLeft(timerSeconds > 0 ? timerSeconds : 0);
             setLocalIndex(nextIndex);
-            setViewState('enter'); 
-            setTimeout(() => setViewState('idle'), 250);
+            setViewState('enter');
           } else {
             // CRITICAL FIX: Use the ref to call the latest onNext
             if (onNextRef.current) {
@@ -185,7 +259,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
   };
 
   const continueAfterExplanation = () => {
-    if (!showExplanation || viewState !== 'feedback') return;
+    if (!showExplanation) return;
     setShowExplanation(false);
     advanceToNext();
   };
@@ -202,13 +276,13 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
     advanceToNext();
   };
 
-  // Force idle safety
+  // Force idle safety (only promotes 'enter' -> 'idle', never clobbers 'feedback'/'exit')
   useEffect(() => {
     if (viewState === 'enter') {
-       const t = setTimeout(() => setViewState('idle'), 260);
+       const t = setTimeout(() => setViewState((prev) => (prev === 'enter' ? 'idle' : prev)), 260);
        return () => clearTimeout(t);
     }
-  }, [localIndex]);
+  }, [localIndex, viewState, currentSectionTitle]);
 
   // A restored session (page refresh mid-exam) reopens at the first question
   // that has no answer yet, never an earlier one. If every question in this
@@ -234,9 +308,11 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
   const currentQ = questions[localIndex];
   const showKeyboardHint = useDesktopKeyboard();
 
-  // Clear a pending auto-advance when the paper unmounts.
+  // Clear pending timers when the paper unmounts.
   useEffect(() => () => {
     if (advanceTimerRef.current) clearTimeout(advanceTimerRef.current);
+    if (timerRef.current) clearInterval(timerRef.current);
+    clearTransitionTimers();
   }, []);
 
   // Desktop keyboard: 1-4 / A-D pick an option, 1/2 for صح وغلط, Enter confirms

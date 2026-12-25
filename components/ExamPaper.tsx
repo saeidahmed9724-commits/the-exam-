@@ -827,14 +827,14 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
 
       {showExplanation && explanation && (
         <div
-          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/80 p-4"
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/80 p-4 pt-20 sm:pt-24"
           role="presentation"
         >
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="micro-answer-title"
-            className="w-full max-w-lg max-h-[85vh] overflow-y-auto rounded-[24px] border border-white/20 bg-[#190507] p-5 sm:p-7 shadow-2xl text-right"
+            className="w-full max-w-lg max-h-[calc(100dvh-6.5rem)] overflow-y-auto rounded-[24px] border border-white/20 bg-[#190507] p-5 sm:p-7 shadow-2xl text-right"
             onClick={(event) => event.stopPropagation()}
           >
             <p className="mb-2 text-xs font-black text-[#FF8D8D]">راجع إجابتك على مهلك</p>
@@ -848,10 +848,142 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
               <p className="text-sm font-black text-emerald-300 mb-1">الإجابة الصح{disputedKey ? ' حسب الحل' : ''}</p>
               <p className="text-base sm:text-lg font-black leading-relaxed text-white">{answerToExplain}</p>
             </div>
-            <div className="rounded-2xl border border-white/15 bg-white/[0.06] p-4 mb-6">
-              <p className="text-sm font-black text-[#FF8D8D] mb-2">ليه دي صح؟</p>
-              <p className="text-sm sm:text-base font-semibold leading-[1.9] whitespace-pre-wrap text-[#F4E6E6]">{explanation}</p>
-            </div>
+            {explanationId === 'micro_mcq_45' ? (
+              <div className="space-y-3.5 mb-6">
+                {/* 1. يعني إيه السؤال؟ */}
+                <div className="rounded-2xl border border-white/15 bg-white/[0.06] p-3.5 sm:p-4 space-y-1.5">
+                  <div className="flex items-center gap-2 text-sm font-black text-[#FF8D8D]">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0">
+                      <circle cx="12" cy="12" r="10" />
+                      <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+                      <path d="M12 17h.01" />
+                    </svg>
+                    <span>يعني إيه السؤال؟</span>
+                  </div>
+                  <p className="text-xs sm:text-sm font-semibold leading-[1.85] text-[#F4E6E6]">
+                    يعني الحكومة بتحدد أعلى سعر مسموح للتاجر إنه يبيع بيه السلعة، وممنوع يبيع بأكتر منه.
+                  </p>
+                </div>
+
+                {/* 2. مثال من الحياة */}
+                <div className="rounded-2xl border border-white/15 bg-white/[0.06] p-3.5 sm:p-4 space-y-2.5">
+                  <div className="flex items-center gap-2 text-sm font-black text-[#FF8D8D]">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0">
+                      <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+                      <path d="M3 6h18" />
+                      <path d="M16 10a4 4 0 0 1-8 0" />
+                    </svg>
+                    <span>مثال من الحياة:</span>
+                  </div>
+                  <ul className="space-y-1.5 text-xs sm:text-sm font-semibold text-[#F4E6E6] leading-relaxed">
+                    <li className="flex items-start gap-2">
+                      <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" aria-hidden="true" />
+                      <span>سعر كيلو السكر الطبيعي في السوق: <strong className="text-white">40 جنيه</strong>.</span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-[#FF4B4B] shrink-0" aria-hidden="true" />
+                      <span>الحكومة حددت أقصى سعر للبيع: <strong className="text-white">25 جنيه</strong>.</span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" aria-hidden="true" />
+                      <span>الناس هتطلب سكر أكتر لأنه بقى أرخص.</span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-sky-400 shrink-0" aria-hidden="true" />
+                      <span>المنتجين هيعرضوا سكر أقل لأن مكسبهم قل.</span>
+                    </li>
+                  </ul>
+                </div>
+
+                {/* 3. رسم توضيحي بشريطين أفقيين */}
+                <div className="rounded-2xl border border-white/15 bg-white/[0.06] p-3.5 sm:p-4 space-y-3" aria-label="رسم توضيحي للطلب والعرض والعجز">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-sm font-black text-[#FF8D8D]">
+                      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0">
+                        <line x1="18" x2="18" y1="20" y2="10" />
+                        <line x1="12" x2="12" y1="20" y2="4" />
+                        <line x1="6" x2="6" y1="20" y2="14" />
+                      </svg>
+                      <span>الفرق بين الطلب والعرض:</span>
+                    </div>
+                  </div>
+
+                  {/* Bar 1: Demand 100 kg (Green, 100%) */}
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-xs font-black">
+                      <span className="text-emerald-300">الطلب</span>
+                      <span className="text-white tabular-nums">100 كيلو</span>
+                    </div>
+                    <div className="w-full h-4 rounded-full bg-black/30 p-0.5 overflow-hidden border border-white/10">
+                      <div
+                        className="h-full rounded-full bg-emerald-500 shadow-[0_0_12px_rgba(16,185,129,0.45)]"
+                        style={{ width: '100%' }}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Bar 2: Supply 60 kg (Blue, 60% of first bar) */}
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-xs font-black">
+                      <span className="text-sky-300">العرض</span>
+                      <span className="text-white tabular-nums">60 كيلو</span>
+                    </div>
+                    <div className="w-full h-4 rounded-full bg-black/30 p-0.5 overflow-hidden border border-white/10 flex items-center">
+                      <div
+                        className="h-full rounded-full bg-sky-500 shadow-[0_0_12px_rgba(14,165,233,0.45)]"
+                        style={{ width: '60%' }}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Shortage Callout: 40 kg (Red) */}
+                  <div className="flex items-center justify-between gap-2 rounded-xl border border-red-400/50 bg-red-500/15 px-3 py-2">
+                    <div className="flex items-center gap-1.5 text-xs font-black text-red-300">
+                      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0">
+                        <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+                        <path d="M12 9v4" />
+                        <path d="M12 17h.01" />
+                      </svg>
+                      <span>العجز في السوق</span>
+                    </div>
+                    <span className="text-xs sm:text-sm font-black text-red-300 tabular-nums">40 كيلو</span>
+                  </div>
+                </div>
+
+                {/* 4. ليه الإجابة دي صح؟ */}
+                <div className="rounded-2xl border border-white/15 bg-white/[0.06] p-3.5 sm:p-4 space-y-1.5">
+                  <div className="flex items-center gap-2 text-sm font-black text-[#FF8D8D]">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0">
+                      <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" />
+                      <path d="M9 18h6" />
+                      <path d="M10 22h4" />
+                    </svg>
+                    <span>ليه الإجابة دي صح؟</span>
+                  </div>
+                  <p className="text-xs sm:text-sm font-semibold leading-[1.9] text-[#F4E6E6]">
+                    {explanation}
+                  </p>
+                </div>
+
+                {/* 5. احفظها للامتحان */}
+                <div className="rounded-2xl border border-amber-400/50 bg-amber-950/40 p-3.5 sm:p-4 space-y-1.5">
+                  <div className="flex items-center gap-2 text-xs sm:text-sm font-black text-amber-300">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0">
+                      <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                    </svg>
+                    <span>احفظها للامتحان:</span>
+                  </div>
+                  <p className="text-xs sm:text-sm font-black text-white leading-relaxed">
+                    سعر أقل ← طلب أكتر + عرض أقل ← عجز في السوق.
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="rounded-2xl border border-white/15 bg-white/[0.06] p-4 mb-6">
+                <p className="text-sm font-black text-[#FF8D8D] mb-2">ليه دي صح؟</p>
+                <p className="text-sm sm:text-base font-semibold leading-[1.9] whitespace-pre-wrap text-[#F4E6E6]">{explanation}</p>
+              </div>
+            )}
             <button
               ref={explanationContinueRef}
               type="button"

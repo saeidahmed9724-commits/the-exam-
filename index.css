@@ -518,6 +518,13 @@ html[data-theme="light"] .text-amber-300,
 html[data-theme="light"] .text-amber-400 {
   color: #b45309 !important;
 }
+html[data-theme="light"] .text-sky-300,
+html[data-theme="light"] .text-sky-400 {
+  color: #0369a1 !important;
+}
+html[data-theme="light"] [class*="text-[#FF8D8D]"] {
+  color: #0D7A69 !important;
+}
 
 /* Top Sticky Navigation Header & Announcement Bar (exclude nested modal planner headers) */
 html[data-theme="light"] header:not(.calendar-planner-header) {

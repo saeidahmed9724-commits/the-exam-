@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { Question, UserAnswer } from '../types';
 import { isModalOpen, isTextEntry, useDesktopKeyboard } from '../utils/keyboard';
-import { MICROECONOMICS_EXPLANATIONS } from '../data/microeconomicsExplanations';
+import { findMicroeconomicsExplanation } from '../data/microeconomicsExplanations';
 
 interface ExamPaperProps {
   questions: Question[];
@@ -149,7 +149,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
     setViewState('feedback');
 
     // Let students read the answer and its reason before moving on.
-    if (MICROECONOMICS_EXPLANATIONS[q.id]) {
+    if (findMicroeconomicsExplanation(q)) {
       setShowExplanation(true);
       return;
     }
@@ -305,19 +305,22 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
   
   const isFeedbackPhase = viewState === 'feedback' || viewState === 'exit';
   const currentAnswer = answers.find(a => a.questionId === currentQ.id)?.answer;
-  const explanation = MICROECONOMICS_EXPLANATIONS[currentQ.id];
+  const explanationInfo = findMicroeconomicsExplanation(currentQ);
+  const explanation = explanationInfo?.reason;
+  const explanationId = explanationInfo?.id;
   const keyedAnswer = currentQ.type === 'TF'
     ? (currentQ.correctAnswer === 'true' ? '??' : '???')
     : currentQ.options?.[Number(currentQ.correctAnswer)] ?? currentQ.correctAnswer;
-  const disputedKey = (currentQ.id === 'micro_mcq_9' && currentQ.correctAnswer !== '3')
-    || (currentQ.id === 'micro_mcq_57' && currentQ.correctAnswer !== '2')
-    || (currentQ.id === 'micro_mcq_59' && !keyedAnswer.includes('70'));
+  const canonicalAnswer = explanationInfo?.source.options?.[Number(explanationInfo?.source.correctAnswer)];
+  const disputedKey = explanationId === 'micro_mcq_9'
+    || (explanationId === 'micro_mcq_57' && keyedAnswer !== canonicalAnswer)
+    || (explanationId === 'micro_mcq_59' && !keyedAnswer.includes('70'));
   let answerToExplain = keyedAnswer;
-  if (currentQ.id === 'micro_mcq_9') {
+  if (explanationId === 'micro_mcq_9') {
     answerToExplain = '?? ???? ?????? ???? ??? ???? ??????';
-  } else if (currentQ.id === 'micro_mcq_57') {
-    answerToExplain = currentQ.options?.[2] ?? keyedAnswer;
-  } else if (currentQ.id === 'micro_mcq_59' && !keyedAnswer.includes('70')) {
+  } else if (explanationId === 'micro_mcq_57' && disputedKey) {
+    answerToExplain = canonicalAnswer ?? keyedAnswer;
+  } else if (explanationId === 'micro_mcq_59' && !keyedAnswer.includes('70')) {
     answerToExplain = '????? ?? ??????? ?? (?????????? ???? ???)';
   }
 

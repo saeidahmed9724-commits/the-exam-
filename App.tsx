@@ -9,6 +9,7 @@ import AnimatedBackdrop from './components/AnimatedBackdrop';
 import TiltCard from './components/TiltCard';
 import Glossy3DObject from './components/Glossy3DObject';
 import ThemeLogo from './components/ThemeLogo';
+import { IMPORTANT_MICROECONOMICS_IDS } from './data/importantQuestionIds';
 
 const ExamPaper = React.lazy(() => import('./components/ExamPaper'));
 const ResultCard = React.lazy(() => import('./components/ResultCard'));
@@ -143,7 +144,13 @@ function normalizeQuestionBank(
     (['1', '2', '3'] as Grade[]).forEach((grade) => {
       const list = (bank as any)[grade];
       if (Array.isArray(list)) {
-        out[grade] = list.filter((q: any) => q && typeof q === 'object' && typeof q.id === 'string');
+        out[grade] = list
+          .filter((q: any) => q && typeof q === 'object' && typeof q.id === 'string')
+          .map((q: Question) =>
+            typeof q.isImportant !== 'boolean' && IMPORTANT_MICROECONOMICS_IDS.has(q.id)
+              ? { ...q, isImportant: true }
+              : q
+          );
       }
     });
   }
@@ -289,11 +296,7 @@ const App: React.FC = () => {
       try {
         const parsed = JSON.parse(stored);
         if (parsed && typeof parsed === 'object') {
-          return {
-            '1': Array.isArray(parsed['1']) ? parsed['1'] : [],
-            '2': Array.isArray(parsed['2']) ? parsed['2'] : [],
-            '3': Array.isArray(parsed['3']) ? parsed['3'] : [],
-          };
+          return normalizeQuestionBank(parsed);
         }
       } catch (e) {
         reportClientError('parse_local_questions', e);
@@ -1130,6 +1133,13 @@ const App: React.FC = () => {
     const allMcqs = displayedQuestionPool.filter(q => q.type === 'MCQ');
     const allTfs = displayedQuestionPool.filter(q => q.type === 'TF');
     const allEssays = displayedQuestionPool.filter(q => q.type === 'ESSAY');
+
+    if (mode === 'FULL') {
+      const desiredMcq = Math.ceil(customCount / 2);
+      const desiredTf = Math.floor(customCount / 2);
+      targetMcqCount = Math.min(allMcqs.length, Math.max(desiredMcq, customCount - allTfs.length));
+      targetTfCount = Math.min(allTfs.length, Math.max(desiredTf, customCount - targetMcqCount));
+    }
 
     const selectedMcqs = shuffleArray(allMcqs).slice(0, targetMcqCount);
     const selectedTfs = shuffleArray(allTfs).slice(0, targetTfCount);
@@ -2167,33 +2177,56 @@ const App: React.FC = () => {
                   {/* Filters & Toggles */}
                   {(questionPool.some(q => q.isImportant) || (selectedGrade === '2' && selectedSubject === 'ENGLISH')) && (
                     <div className="red-glass-panel rounded-2xl p-3.5 sm:p-5 space-y-2.5">
-                      {questionPool.some(q => q.isImportant) && (
-                        <div id="important-questions-toggle-card" className="flex items-center justify-between bg-[#6E0508]/35 p-3 sm:p-3.5 rounded-2xl border border-[#FF4B4B]/35">
-                          <div className="text-right pr-1">
-                            <span className="text-white font-black text-xs sm:text-sm flex items-center gap-1.5">
-                              <span className="text-[#FF4B4B]">✦</span>
-                              <span>الأسئلة الهامّة فقط</span>
-                            </span>
-                            <span className="text-[10px] sm:text-[11px] text-[#E8D6D6]/80 block mt-0.5">
-                              تصفية الامتحان للأسئلة المهمة فقط
-                            </span>
-                          </div>
-                          <button
-                            id="important-questions-toggle-btn"
-                            type="button"
-                            onClick={() => setImportantOnly(!importantOnly)}
-                            className={`w-14 h-7 rounded-full transition-colors relative focus:outline-none shrink-0 cursor-pointer ${
-                              importantOnly ? 'bg-[#D90D0D]' : 'bg-[#0D0102] border border-[#FF4B4B]/30'
+                      {questionPool.some(q => q.isImportant) && (() => {
+                        const impQuestions = questionPool.filter(q => q.isImportant);
+                        const impMcqCount = impQuestions.filter(q => q.type === 'MCQ').length;
+                        const impTfCount = impQuestions.filter(q => q.type === 'TF').length;
+                        return (
+                          <div
+                            id="important-questions-toggle-card"
+                            className={`flex items-center justify-between p-3 sm:p-3.5 rounded-2xl border transition-all ${
+                              importantOnly
+                                ? 'bg-[#D90D0D]/25 border-[#FF4B4B] shadow-[0_0_20px_rgba(217,13,13,0.28)]'
+                                : 'bg-[#6E0508]/35 border-[#FF4B4B]/35'
                             }`}
                           >
-                            <span
-                              className={`absolute top-0.5 left-0.5 w-6 h-6 rounded-full bg-[#F4F0F0] shadow-md transition-transform duration-200 ${
-                                importantOnly ? 'translate-x-7' : ''
+                            <div className="text-right pr-1 min-w-0">
+                              <span className="text-white font-black text-xs sm:text-sm flex items-center gap-1.5">
+                                <span className="text-[#FF4B4B]">✦</span>
+                                <span>الأسئلة الهامّة فقط ({impQuestions.length})</span>
+                              </span>
+                              <span className="text-[10px] sm:text-[11px] text-[#E8D6D6]/85 block mt-0.5">
+                                {impMcqCount > 0 || impTfCount > 0
+                                  ? `${impMcqCount} اختيارات · ${impTfCount} صح وغلط${importantOnly ? ' (مفعل الآن)' : ''}`
+                                  : 'تصفية الامتحان للأسئلة المهمة فقط'}
+                              </span>
+                            </div>
+                            <button
+                              id="important-questions-toggle-btn"
+                              type="button"
+                              role="switch"
+                              aria-checked={importantOnly}
+                              aria-label="الأسئلة الهامّة فقط"
+                              onClick={() => {
+                                const next = !importantOnly;
+                                setImportantOnly(next);
+                                if (next && customCount > impQuestions.length && impQuestions.length > 0) {
+                                  setCustomCount(impQuestions.length);
+                                }
+                              }}
+                              className={`w-14 h-7 rounded-full transition-colors relative focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4B4B] shrink-0 cursor-pointer ${
+                                importantOnly ? 'bg-[#D90D0D]' : 'bg-[#0D0102] border border-[#FF4B4B]/30'
                               }`}
-                            />
-                          </button>
-                        </div>
-                      )}
+                            >
+                              <span
+                                className={`absolute top-0.5 left-0.5 w-6 h-6 rounded-full bg-[#F4F0F0] shadow-md transition-transform duration-200 ${
+                                  importantOnly ? 'translate-x-7' : ''
+                                }`}
+                              />
+                            </button>
+                          </div>
+                        );
+                      })()}
 
                       {selectedGrade === '2' && selectedSubject === 'ENGLISH' && (
                         <>
@@ -2244,10 +2277,17 @@ const App: React.FC = () => {
 
                 {/* RIGHT/MAIN: Exam Modes + Resources */}
                 <div className="lg:col-span-7 flex flex-col gap-4 sm:gap-5">
-                  <div className="flex items-center justify-between px-1 animate-pop-spring" style={{ animationDelay: '110ms' }}>
-                    <h3 className="text-lg sm:text-2xl font-black text-white">
-                      اختر <span className="red-glow-underline">نوع الامتحان</span>
-                    </h3>
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-1 animate-pop-spring" style={{ animationDelay: '110ms' }}>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-lg sm:text-2xl font-black text-white">
+                        اختر <span className="red-glow-underline">نوع الامتحان</span>
+                      </h3>
+                      {importantOnly && (
+                        <span className="px-2.5 py-1 rounded-full bg-[#D90D0D] text-white text-[10px] sm:text-xs font-black border border-[#FF4B4B]/60">
+                          ✦ المهم فقط ({displayedQuestionPool.length})
+                        </span>
+                      )}
+                    </div>
                     <span className="text-[11px] sm:text-xs font-bold text-[#E8D6D6]">اضغط للبدء فوراً</span>
                   </div>
 

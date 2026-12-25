@@ -14,6 +14,7 @@ export const MICROECONOMICS_QUESTIONS: Question[] = [
       'نقص كمية التوازن.',
     ],
     correctAnswer: '0',
+    isImportant: true,
   },
   {
     id: 'micro_mcq_2',
@@ -27,6 +28,7 @@ export const MICROECONOMICS_QUESTIONS: Question[] = [
       'زيادة سعر التوازن وانخفاض كمية التوازن.',
     ],
     correctAnswer: '2',
+    isImportant: true,
   },
   {
     id: 'micro_mcq_3',
@@ -53,6 +55,7 @@ export const MICROECONOMICS_QUESTIONS: Question[] = [
       'زيادة سعر التوازن وانخفاض كمية التوازن.',
     ],
     correctAnswer: '3',
+    isImportant: true,
   },
   {
     id: 'micro_mcq_5',
@@ -275,6 +278,7 @@ export const MICROECONOMICS_QUESTIONS: Question[] = [
       'الناتج المتوسط إلى أدناه.',
     ],
     correctAnswer: '1',
+    isImportant: true,
   },
   {
     id: 'micro_mcq_22',
@@ -392,6 +396,7 @@ export const MICROECONOMICS_QUESTIONS: Question[] = [
       'تساوي النسبة بين الأسعار والمنافع الحدية لكل السلع مع إنفاق الدخل بالكامل.',
     ],
     correctAnswer: '1',
+    isImportant: true,
   },
   {
     id: 'micro_mcq_31',
@@ -405,6 +410,7 @@ export const MICROECONOMICS_QUESTIONS: Question[] = [
       'تصل المنفعة الحدية إلى الصفر.',
     ],
     correctAnswer: '3',
+    isImportant: true,
   },
   {
     id: 'micro_mcq_32',
@@ -418,6 +424,7 @@ export const MICROECONOMICS_QUESTIONS: Question[] = [
       'تساوي النسبة بين الأسعار والمنافع الحدية لكل السلع مع إنفاق الدخل بالكامل.',
     ],
     correctAnswer: '1',
+    isImportant: true,
   },
   {
     id: 'micro_mcq_33',
@@ -427,6 +434,7 @@ export const MICROECONOMICS_QUESTIONS: Question[] = [
     text: 'إذا ترتب على ارتفاع سعر سلعة ما بنسبة 20% نقص الكمية المطلوبة منها بنسبة 36% كان الطلب على هذه السلعة:',
     options: ['1.8', '-1.8', '0.588', '-0.588'],
     correctAnswer: '1',
+    isImportant: true,
   },
   {
     id: 'micro_mcq_34',
@@ -436,6 +444,7 @@ export const MICROECONOMICS_QUESTIONS: Question[] = [
     text: 'إذا أدى الانخفاض في سعر إحدى السلع من 10 وحدة نقدية إلى 9 وحدة نقدية إلى زيادة المبيعات الشهرية من 100 وحدة إلى 120 وحدة فتكون المرونة السعرية للطلب:',
     options: ['-2', '2', '-0.5', '0.5'],
     correctAnswer: '0',
+    isImportant: true,
   },
   {
     id: 'micro_mcq_35',
@@ -445,6 +454,7 @@ export const MICROECONOMICS_QUESTIONS: Question[] = [
     text: 'إذا كانت مرونة العرض السعرية لسلعة معينة تساوي 3 فإن ارتفاع السعر بنسبة 10% يؤدي إلى زيادة الكمية المعروضة من السلعة بنسبة:',
     options: ['0.3%', '0.33%', '3%', '30%'],
     correctAnswer: '3',
+    isImportant: true,
   },
   {
     id: 'micro_mcq_36',
@@ -458,6 +468,7 @@ export const MICROECONOMICS_QUESTIONS: Question[] = [
       'عندما تكون التكلفة الحدية عند أقصاها.',
     ],
     correctAnswer: '1',
+    isImportant: true,
   },
   {
     id: 'micro_mcq_37',
@@ -471,6 +482,7 @@ export const MICROECONOMICS_QUESTIONS: Question[] = [
       'عندما تكون التكلفة الحدية عند أقصاها.',
     ],
     correctAnswer: '0',
+    isImportant: true,
   },
   {
     id: 'micro_mcq_38',
@@ -484,6 +496,7 @@ export const MICROECONOMICS_QUESTIONS: Question[] = [
       'لا شيء مما سبق.',
     ],
     correctAnswer: '0',
+    isImportant: true,
   },
   {
     id: 'micro_mcq_39',
@@ -497,6 +510,7 @@ export const MICROECONOMICS_QUESTIONS: Question[] = [
       'لا شيء مما سبق.',
     ],
     correctAnswer: '1',
+    isImportant: true,
   },
   {
     id: 'micro_mcq_40',
@@ -510,6 +524,7 @@ export const MICROECONOMICS_QUESTIONS: Question[] = [
       'لا شيء مما سبق.',
     ],
     correctAnswer: '2',
+    isImportant: true,
   },
   {
     id: 'micro_mcq_41',
@@ -523,6 +538,7 @@ export const MICROECONOMICS_QUESTIONS: Question[] = [
       'أ و ب صحيحتان.',
     ],
     correctAnswer: '3',
+    isImportant: true,
   },
   {
     id: 'micro_mcq_42',
@@ -536,6 +552,7 @@ export const MICROECONOMICS_QUESTIONS: Question[] = [
       'الاحتكار.',
     ],
     correctAnswer: '0',
+    isImportant: true,
   },
   {
     id: 'micro_mcq_43',
@@ -545,6 +562,7 @@ export const MICROECONOMICS_QUESTIONS: Question[] = [
     text: 'عندما كانت الكمية المستهلكة للسلعة تساوي 5 كانت المنفعة الكلية تساوي 220 وعندما كانت الكمية المستهلكة للسلعة تساوي 6 كانت المنفعة الكلية تساوي 140 فإن المنفعة الحدية للوحدة السادسة المستهلكة من السلعة تكون:',
     options: ['80', '-80', '140', '220'],
     correctAnswer: '1',
+    isImportant: true,
   },
   {
     id: 'micro_mcq_44',
@@ -554,6 +572,7 @@ export const MICROECONOMICS_QUESTIONS: Question[] = [
     text: 'إذا كانت الكمية التوازنية في سوق إحدى السلع تساوي 400 وكان السعر التوازني يساوي 40 وحدة نقدية فإن الإنفاق الكلي الذي ينفقه المستهلكون داخل السوق يساوي:',
     options: ['10 وحدات نقدية', '400 وحدة نقدية', '16000 وحدات نقدية', '800 وحدة نقدية'],
     correctAnswer: '2',
+    isImportant: true,
   },
   {
     id: 'micro_mcq_45',
@@ -567,6 +586,7 @@ export const MICROECONOMICS_QUESTIONS: Question[] = [
       'كل ما سبق.',
     ],
     correctAnswer: '0',
+    isImportant: true,
   },
   {
     id: 'micro_mcq_46',
@@ -580,6 +600,7 @@ export const MICROECONOMICS_QUESTIONS: Question[] = [
       'ب و ج صحيحتان.',
     ],
     correctAnswer: '3',
+    isImportant: true,
   },
   {
     id: 'micro_mcq_47',
@@ -593,6 +614,7 @@ export const MICROECONOMICS_QUESTIONS: Question[] = [
       'يؤدي لوجود فائض طلب وتضطر الحكومة إلى توزيع السلعة بالبطاقات.',
     ],
     correctAnswer: '3',
+    isImportant: true,
   },
   {
     id: 'micro_mcq_48',
@@ -606,6 +628,7 @@ export const MICROECONOMICS_QUESTIONS: Question[] = [
       'كل ما سبق.',
     ],
     correctAnswer: '3',
+    isImportant: true,
   },
   {
     id: 'micro_mcq_49',
@@ -619,6 +642,7 @@ export const MICROECONOMICS_QUESTIONS: Question[] = [
       'التحكم في الكمية المباعة ولا يستطيع أبدا التحكم في سعر البيع.',
     ],
     correctAnswer: '1',
+    isImportant: true,
   },
   {
     id: 'micro_mcq_50',
@@ -632,6 +656,7 @@ export const MICROECONOMICS_QUESTIONS: Question[] = [
       'أ ، ب صحيحتان.',
     ],
     correctAnswer: '2',
+    isImportant: true,
   },
   {
     id: 'micro_mcq_51',
@@ -645,6 +670,7 @@ export const MICROECONOMICS_QUESTIONS: Question[] = [
       'كل ما سبق.',
     ],
     correctAnswer: '2',
+    isImportant: true,
   },
   {
     id: 'micro_mcq_52',
@@ -658,6 +684,7 @@ export const MICROECONOMICS_QUESTIONS: Question[] = [
       'كل ما سبق.',
     ],
     correctAnswer: '2',
+    isImportant: true,
   },
   {
     id: 'micro_mcq_53',
@@ -671,6 +698,7 @@ export const MICROECONOMICS_QUESTIONS: Question[] = [
       'كل ما سبق.',
     ],
     correctAnswer: '0',
+    isImportant: true,
   },
   {
     id: 'micro_mcq_54',
@@ -680,6 +708,7 @@ export const MICROECONOMICS_QUESTIONS: Question[] = [
     text: 'إذا كانت الكمية التوازنية في سوق إحدى السلع تساوي 500 وكان السعر التوازني يساوي 100 وحدة نقدية فإن الإيراد المتوسط داخل السوق يساوي:',
     options: ['100 وحدة نقدية', '10000 وحدة نقدية', '5 وحدات نقدية', '50000 وحدة نقدية'],
     correctAnswer: '0',
+    isImportant: true,
   },
   {
     id: 'micro_mcq_55',
@@ -689,6 +718,7 @@ export const MICROECONOMICS_QUESTIONS: Question[] = [
     text: 'إذا ترتب على زيادة عدد العمال من 4 إلى 5 عمال زيادة الناتج الكلي من 85 إلى 100 طنا فإن الناتج الحدي والناتج المتوسط للعامل الخامس يبلغ على الترتيب:',
     options: ['15 و20 طنا', '20 و15 طنا', '20.2 و20 طنا', '20.2 و15 طنا'],
     correctAnswer: '0',
+    isImportant: true,
   },
   {
     id: 'micro_mcq_56',
@@ -703,6 +733,7 @@ export const MICROECONOMICS_QUESTIONS: Question[] = [
       '120 و40 و80 وحدة نقدية',
     ],
     correctAnswer: '3',
+    isImportant: true,
   },
   {
     id: 'micro_mcq_57',
@@ -716,6 +747,7 @@ export const MICROECONOMICS_QUESTIONS: Question[] = [
       'كل ما سبق.',
     ],
     correctAnswer: '2',
+    isImportant: true,
   },
   {
     id: 'micro_mcq_58',
@@ -729,6 +761,7 @@ export const MICROECONOMICS_QUESTIONS: Question[] = [
       'التحكم في الكمية المباعة ولا يستطيع أبدا التحكم في سعر البيع.',
     ],
     correctAnswer: '1',
+    isImportant: true,
   },
   {
     id: 'micro_mcq_59',
@@ -738,6 +771,7 @@ export const MICROECONOMICS_QUESTIONS: Question[] = [
     text: 'إذا كانت دالة الطلب على الصورة كـ ط = 100 – 2 ث، ودالة العرض على الصورة كـ ع = 40 + 2 ث، يساوي كل من سعر وكمية التوازن على الترتيب:',
     options: ['15 و30', '40 و15', '15 و40', '30 و15'],
     correctAnswer: '0',
+    isImportant: true,
   },
   {
     id: 'micro_mcq_60',
@@ -751,6 +785,7 @@ export const MICROECONOMICS_QUESTIONS: Question[] = [
       'عندما تكون التكلفة الحدية عند أقصاها.',
     ],
     correctAnswer: '0',
+    isImportant: true,
   },
   {
     id: 'micro_mcq_61',
@@ -764,6 +799,7 @@ export const MICROECONOMICS_QUESTIONS: Question[] = [
       'لا شيء مما سبق.',
     ],
     correctAnswer: '1',
+    isImportant: true,
   },
   {
     id: 'micro_mcq_62',
@@ -778,6 +814,7 @@ export const MICROECONOMICS_QUESTIONS: Question[] = [
       'أ و ب صحيحتان.',
     ],
     correctAnswer: '0',
+    isImportant: true,
   },
   {
     id: 'micro_mcq_63',
@@ -791,6 +828,7 @@ export const MICROECONOMICS_QUESTIONS: Question[] = [
       'الاحتكار.',
     ],
     correctAnswer: '3',
+    isImportant: true,
   },
   {
     id: 'micro_mcq_64',
@@ -951,23 +989,23 @@ export const MICROECONOMICS_QUESTIONS: Question[] = [
   { id: 'micro_tf_103', type: 'TF', subject: 'MICROECONOMICS', text: 'يحقق المنتج الذي يعمل في المنافسة الكاملة خسائر تستدعي الإغلاق إذا كانت الخسائر أقل من التكاليف الثابتة.', correctAnswer: 'false' },
   { id: 'micro_tf_104', type: 'TF', subject: 'MICROECONOMICS', text: 'يحقق المنتج الذي يعمل في المنافسة الكاملة خسائر تستدعي الإغلاق إذا كانت الخسائر أكبر من التكاليف الثابتة.', correctAnswer: 'true' },
   { id: 'micro_tf_105', type: 'TF', subject: 'MICROECONOMICS', text: 'يحقق المنتج الذي يعمل في المنافسة الكاملة خسائر لا تستدعي الإغلاق إذا كانت الخسائر أقل من التكاليف الكلية.', correctAnswer: 'false', context: 'الصحيح: أقل من التكاليف الثابتة.' },
-  { id: 'micro_tf_106', type: 'TF', subject: 'MICROECONOMICS', text: 'إذا ترتب على انخفاض سعر إحدى السلع من 100 جنيه إلى 90 جنيها، زيادة الكمية المطلوبة منها من 1000 وحدة إلى 1200 وحدة، يكون الطلب على هذه السلعة كبير المرونة.', correctAnswer: 'true', context: 'المرونة = 20% ÷ 10% = 2 (أكبر من 1).' },
-  { id: 'micro_tf_107', type: 'TF', subject: 'MICROECONOMICS', text: 'لابد أن يكون منحنى العرض متكافئ المرونة خطا مستقيما نابعا من نقطة الأصل بزاوية 45°.', correctAnswer: 'false' },
-  { id: 'micro_tf_108', type: 'TF', subject: 'MICROECONOMICS', text: 'إذا كانت التكاليف الكلية تساوي 1000 وحدة نقدية عندما كان حجم الإنتاج 10 وكانت التكاليف الكلية تساوي 50 عند حجم الإنتاج صفر فإن متوسط التكاليف المتغيرة عند حجم الإنتاج 10 يساوي 9.', correctAnswer: 'false', context: 'المتغيرة = 1000 - 50 = 950، المتوسط = 95.' },
-  { id: 'micro_tf_109', type: 'TF', subject: 'MICROECONOMICS', text: 'إذا ترتب على انخفاض سعر سلعة معينة من 100 جنيه إلى 80 جنيه نقص الكمية المعروضة من 1500 وحدة إلى 1100 وحدة فمعنى هذا العرض يكون قليل المرونة.', correctAnswer: 'false', context: 'المرونة ≈ 26.7% ÷ 20% ≈ 1.33 (كبير المرونة).' },
-  { id: 'micro_tf_110', type: 'TF', subject: 'MICROECONOMICS', text: 'في سوق الاحتكار التام يكون الإيراد المتوسط أو السعر أقل من الإيراد الحدي.', correctAnswer: 'false' },
-  { id: 'micro_tf_111', type: 'TF', subject: 'MICROECONOMICS', text: 'تختلف شروط توازن الوحدة الإنتاجية في ظل المنافسة الكاملة عنها في ظل المنافسة الاحتكارية والاحتكار.', correctAnswer: 'false' },
-  { id: 'micro_tf_112', type: 'TF', subject: 'MICROECONOMICS', text: 'يتساوى (أ م) مع (أ ح) للمنتج الذي يعمل في ظروف المنافسة الكاملة عند جميع مستويات الإنتاج.', correctAnswer: 'true' },
-  { id: 'micro_tf_113', type: 'TF', subject: 'MICROECONOMICS', text: 'يكون نصيب الوحدة المنتجة من التكاليف الثابتة متناقص مع زيادة حجم الإنتاج على الرغم من أن التكاليف الثابتة ثابتة مع زيادة حجم الإنتاج.', correctAnswer: 'true' },
-  { id: 'micro_tf_114', type: 'TF', subject: 'MICROECONOMICS', text: 'حدوث زيادة في الطلب مع ثبات العرض تؤدي إلى زيادة كل من سعر وكمية التوازن.', correctAnswer: 'true' },
-  { id: 'micro_tf_115', type: 'TF', subject: 'MICROECONOMICS', text: 'قد تكون التكاليف الحدية في بعض الحالات سالبة مثل الناتج الحدي.', correctAnswer: 'false' },
-  { id: 'micro_tf_116', type: 'TF', subject: 'MICROECONOMICS', text: 'منحنى الطلب الذي يواجه المنتج الذي يعمل في ظروف المنافسة الكاملة يكون أقل مرونة من ذلك الذي يواجه المحتكر.', correctAnswer: 'false' },
-  { id: 'micro_tf_117', type: 'TF', subject: 'MICROECONOMICS', text: 'يؤدي انتقال منحنى عرض السوق من سلعة معينة بصفة عامة إلى ارتفاع السعر التوازني.', correctAnswer: 'false' },
-  { id: 'micro_tf_118', type: 'TF', subject: 'MICROECONOMICS', text: 'ترتبط مرونة الطلب السعرية عكسيا مع ميل منحنى الطلب الخطي سالب الميل.', correctAnswer: 'false' },
-  { id: 'micro_tf_119', type: 'TF', subject: 'MICROECONOMICS', text: 'يزداد الإنفاق الكلي للمستهلك على سلعة معينة إذا ارتفع ثمنها وكان الطلب عليها متكافئ المرونة.', correctAnswer: 'false' },
-  { id: 'micro_tf_120', type: 'TF', subject: 'MICROECONOMICS', text: 'تقل مرونة الطلب السعرية في الفترة الطويلة عنها في الفترة القصيرة.', correctAnswer: 'false' },
-  { id: 'micro_tf_121', type: 'TF', subject: 'MICROECONOMICS', text: 'التكاليف الثابتة لا تدخل في حساب التكاليف الحدية.', correctAnswer: 'true' },
-  { id: 'micro_tf_122', type: 'TF', subject: 'MICROECONOMICS', text: 'ترتبط مرونة العرض طرديا مع السعر.', correctAnswer: 'false' },
+  { id: 'micro_tf_106', type: 'TF', subject: 'MICROECONOMICS', text: 'إذا ترتب على انخفاض سعر إحدى السلع من 100 جنيه إلى 90 جنيها، زيادة الكمية المطلوبة منها من 1000 وحدة إلى 1200 وحدة، يكون الطلب على هذه السلعة كبير المرونة.', correctAnswer: 'true', context: 'المرونة = 20% ÷ 10% = 2 (أكبر من 1).', isImportant: true },
+  { id: 'micro_tf_107', type: 'TF', subject: 'MICROECONOMICS', text: 'لابد أن يكون منحنى العرض متكافئ المرونة خطا مستقيما نابعا من نقطة الأصل بزاوية 45°.', correctAnswer: 'false', isImportant: true },
+  { id: 'micro_tf_108', type: 'TF', subject: 'MICROECONOMICS', text: 'إذا كانت التكاليف الكلية تساوي 1000 وحدة نقدية عندما كان حجم الإنتاج 10 وكانت التكاليف الكلية تساوي 50 عند حجم الإنتاج صفر فإن متوسط التكاليف المتغيرة عند حجم الإنتاج 10 يساوي 9.', correctAnswer: 'false', context: 'المتغيرة = 1000 - 50 = 950، المتوسط = 95.', isImportant: true },
+  { id: 'micro_tf_109', type: 'TF', subject: 'MICROECONOMICS', text: 'إذا ترتب على انخفاض سعر سلعة معينة من 100 جنيه إلى 80 جنيه نقص الكمية المعروضة من 1500 وحدة إلى 1100 وحدة فمعنى هذا العرض يكون قليل المرونة.', correctAnswer: 'false', context: 'المرونة ≈ 26.7% ÷ 20% ≈ 1.33 (كبير المرونة).', isImportant: true },
+  { id: 'micro_tf_110', type: 'TF', subject: 'MICROECONOMICS', text: 'في سوق الاحتكار التام يكون الإيراد المتوسط أو السعر أقل من الإيراد الحدي.', correctAnswer: 'false', isImportant: true },
+  { id: 'micro_tf_111', type: 'TF', subject: 'MICROECONOMICS', text: 'تختلف شروط توازن الوحدة الإنتاجية في ظل المنافسة الكاملة عنها في ظل المنافسة الاحتكارية والاحتكار.', correctAnswer: 'false', isImportant: true },
+  { id: 'micro_tf_112', type: 'TF', subject: 'MICROECONOMICS', text: 'يتساوى (أ م) مع (أ ح) للمنتج الذي يعمل في ظروف المنافسة الكاملة عند جميع مستويات الإنتاج.', correctAnswer: 'true', isImportant: true },
+  { id: 'micro_tf_113', type: 'TF', subject: 'MICROECONOMICS', text: 'يكون نصيب الوحدة المنتجة من التكاليف الثابتة متناقص مع زيادة حجم الإنتاج على الرغم من أن التكاليف الثابتة ثابتة مع زيادة حجم الإنتاج.', correctAnswer: 'true', isImportant: true },
+  { id: 'micro_tf_114', type: 'TF', subject: 'MICROECONOMICS', text: 'حدوث زيادة في الطلب مع ثبات العرض تؤدي إلى زيادة كل من سعر وكمية التوازن.', correctAnswer: 'true', isImportant: true },
+  { id: 'micro_tf_115', type: 'TF', subject: 'MICROECONOMICS', text: 'قد تكون التكاليف الحدية في بعض الحالات سالبة مثل الناتج الحدي.', correctAnswer: 'false', isImportant: true },
+  { id: 'micro_tf_116', type: 'TF', subject: 'MICROECONOMICS', text: 'منحنى الطلب الذي يواجه المنتج الذي يعمل في ظروف المنافسة الكاملة يكون أقل مرونة من ذلك الذي يواجه المحتكر.', correctAnswer: 'false', isImportant: true },
+  { id: 'micro_tf_117', type: 'TF', subject: 'MICROECONOMICS', text: 'يؤدي انتقال منحنى عرض السوق من سلعة معينة بصفة عامة إلى ارتفاع السعر التوازني.', correctAnswer: 'false', isImportant: true },
+  { id: 'micro_tf_118', type: 'TF', subject: 'MICROECONOMICS', text: 'ترتبط مرونة الطلب السعرية عكسيا مع ميل منحنى الطلب الخطي سالب الميل.', correctAnswer: 'false', isImportant: true },
+  { id: 'micro_tf_119', type: 'TF', subject: 'MICROECONOMICS', text: 'يزداد الإنفاق الكلي للمستهلك على سلعة معينة إذا ارتفع ثمنها وكان الطلب عليها متكافئ المرونة.', correctAnswer: 'false', isImportant: true },
+  { id: 'micro_tf_120', type: 'TF', subject: 'MICROECONOMICS', text: 'تقل مرونة الطلب السعرية في الفترة الطويلة عنها في الفترة القصيرة.', correctAnswer: 'false', isImportant: true },
+  { id: 'micro_tf_121', type: 'TF', subject: 'MICROECONOMICS', text: 'التكاليف الثابتة لا تدخل في حساب التكاليف الحدية.', correctAnswer: 'true', isImportant: true },
+  { id: 'micro_tf_122', type: 'TF', subject: 'MICROECONOMICS', text: 'ترتبط مرونة العرض طرديا مع السعر.', correctAnswer: 'false', isImportant: true },
   { id: 'micro_tf_123', type: 'TF', subject: 'MICROECONOMICS', text: 'تظهر السوق السوداء إذا حددت الحكومة حد أقصى للسعر أعلى من سعر التوازن.', correctAnswer: 'false' },
   { id: 'micro_tf_124', type: 'TF', subject: 'MICROECONOMICS', text: 'يمكن استخدام منحنيات السواء للتعبير عن منفعة المستهلك حيث إن كل نقطة على ذلك المنحنى تحقق للمستهلك نفس مستوى الإشباع.', correctAnswer: 'true' },
   { id: 'micro_tf_125', type: 'TF', subject: 'MICROECONOMICS', text: 'يتحقق توازن المستهلك عند أعلى منحنى سواء ممكن في خريطة السواء الخاصة به في ظل الأسعار السائدة في السوق وبغض النظر عن مستوى دخله.', correctAnswer: 'false' },
@@ -983,9 +1021,9 @@ export const MICROECONOMICS_QUESTIONS: Question[] = [
   { id: 'micro_tf_135', type: 'TF', subject: 'MICROECONOMICS', text: 'ترتبط مرونة الطلب السعرية طرديا مع ميل منحنى الطلب الخطي سالب الميل.', correctAnswer: 'true' },
   { id: 'micro_tf_136', type: 'TF', subject: 'MICROECONOMICS', text: 'يزداد الإنفاق الكلي للمستهلك على سلعة معينة إذا ارتفع ثمنها وكان الطلب عليها لا نهائي المرونة.', correctAnswer: 'false' },
   { id: 'micro_tf_137', type: 'TF', subject: 'MICROECONOMICS', text: 'تزداد مرونة الطلب السعرية في الفترة الطويلة عنها في الفترة القصيرة.', correctAnswer: 'true' },
-  { id: 'micro_tf_138', type: 'TF', subject: 'MICROECONOMICS', text: 'التكاليف الثابتة تدخل في حساب التكاليف الحدية.', correctAnswer: 'false' },
-  { id: 'micro_tf_139', type: 'TF', subject: 'MICROECONOMICS', text: 'ترتبط مرونة العرض عكسيا مع السعر.', correctAnswer: 'true' },
-  { id: 'micro_tf_140', type: 'TF', subject: 'MICROECONOMICS', text: 'تظهر السوق السوداء إذا حددت الحكومة حد أقصى للسعر مساوي لسعر التوازن.', correctAnswer: 'false' },
-  { id: 'micro_tf_141', type: 'TF', subject: 'MICROECONOMICS', text: 'يمكن استخدام منحنيات السواء للتعبير عن منفعة المستهلك حيث إن كل نقطة على منحنى سواء مختلف تحقق للمستهلك مستوى إشباع مختلف.', correctAnswer: 'true' },
-  { id: 'micro_tf_142', type: 'TF', subject: 'MICROECONOMICS', text: 'يتحقق توازن المستهلك عند أعلى منحنى سواء ممكن في خريطة السواء الخاصة به في ظل الأسعار السائدة في السوق عند إنفاق دخله بالكامل.', correctAnswer: 'true' },
+  { id: 'micro_tf_138', type: 'TF', subject: 'MICROECONOMICS', text: 'التكاليف الثابتة تدخل في حساب التكاليف الحدية.', correctAnswer: 'false', isImportant: true },
+  { id: 'micro_tf_139', type: 'TF', subject: 'MICROECONOMICS', text: 'ترتبط مرونة العرض عكسيا مع السعر.', correctAnswer: 'true', isImportant: true },
+  { id: 'micro_tf_140', type: 'TF', subject: 'MICROECONOMICS', text: 'تظهر السوق السوداء إذا حددت الحكومة حد أقصى للسعر مساوي لسعر التوازن.', correctAnswer: 'false', isImportant: true },
+  { id: 'micro_tf_141', type: 'TF', subject: 'MICROECONOMICS', text: 'يمكن استخدام منحنيات السواء للتعبير عن منفعة المستهلك حيث إن كل نقطة على منحنى سواء مختلف تحقق للمستهلك مستوى إشباع مختلف.', correctAnswer: 'true', isImportant: true },
+  { id: 'micro_tf_142', type: 'TF', subject: 'MICROECONOMICS', text: 'يتحقق توازن المستهلك عند أعلى منحنى سواء ممكن في خريطة السواء الخاصة به في ظل الأسعار السائدة في السوق عند إنفاق دخله بالكامل.', correctAnswer: 'true', isImportant: true },
 ];

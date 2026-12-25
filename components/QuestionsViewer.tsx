@@ -31,12 +31,14 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
   const [showSolutionModal57, setShowSolutionModal57] = useState<boolean>(false);
   const [showSolutionModal55, setShowSolutionModal55] = useState<boolean>(false);
   const [searchTerm, setSearchTerm] = useState<string>('');
+  const [importantOnlyFilter, setImportantOnlyFilter] = useState<boolean>(false);
   const [page, setPage] = useState<number>(1);
   const PAGE_SIZE = 30;
+  const importantCount = questions.filter((q) => q.isImportant).length;
 
   useEffect(() => {
     setPage(1);
-  }, [activeTab, searchTerm]);
+  }, [activeTab, searchTerm, importantOnlyFilter]);
 
   const normalizeArabicText = (text: string): string => {
     if (!text) return '';
@@ -52,6 +54,8 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
   const filteredQuestions = questions.filter(q => {
     // 1. Filter by tab category
     if (q.type !== activeTab) return false;
+    // 1b. Optional Important-only filter
+    if (importantOnlyFilter && !q.isImportant) return false;
     
     // 2. Filter by search query if present
     if (!searchTerm.trim()) return true;
@@ -144,6 +148,20 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
               }`}
             >
               {subject === 'ENGLISH' ? 'الترجمة' : 'المقالي'}
+            </button>
+          )}
+          {importantCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setImportantOnlyFilter((v) => !v)}
+              aria-pressed={importantOnlyFilter}
+              className={`touch-press flex-none px-3 sm:px-4 py-2.5 rounded-xl font-black text-xs sm:text-sm whitespace-nowrap transition-all cursor-pointer border ${
+                importantOnlyFilter
+                  ? 'bg-[#D90D0D] text-white border-[#FF4B4B] shadow-[0_0_16px_rgba(217,13,13,0.45)]'
+                  : 'bg-[#2A0306]/70 text-[#E8D6D6] border-[#FF4B4B]/25 hover:border-[#FF4B4B]/60 hover:text-white'
+              }`}
+            >
+              ✦ المهم فقط ({importantCount})
             </button>
           )}
         </div>

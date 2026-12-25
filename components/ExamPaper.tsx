@@ -189,6 +189,26 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
     }
   }, [localIndex]);
 
+  // A restored session (page refresh mid-exam) reopens at the first question
+  // that has no answer yet, never an earlier one. If every question in this
+  // section is already answered, the exam moves on to the next section.
+  const didResumeRef = useRef(false);
+  useEffect(() => {
+    if (didResumeRef.current) return;
+    didResumeRef.current = true;
+    const firstUnanswered = questions.findIndex(
+      (q) => !answers.some((a) => a.questionId === q.id)
+    );
+    if (firstUnanswered === -1) {
+      if (onNextRef.current) onNextRef.current();
+      return;
+    }
+    if (firstUnanswered > 0) {
+      setLocalIndex(firstUnanswered);
+      setViewState('enter');
+    }
+  }, [questions, answers]);
+
   // --- RENDER ---
   const currentQ = questions[localIndex];
   const showKeyboardHint = useDesktopKeyboard();

@@ -10,6 +10,7 @@ import {
   Question,
   Subject,
 } from '../types';
+import { hasOrderDependentOptions } from '../utils/questionOptions';
 import {
   getSupabaseCredentials,
   loadAppState,
@@ -106,6 +107,7 @@ export function buildUserDisplayOptions(
 ): { label: string; originalIndex: number }[] {
   if (!question.options || question.options.length === 0) return [];
   const indexed = question.options.map((label, originalIndex) => ({ label, originalIndex }));
+  if (hasOrderDependentOptions(question.options)) return indexed;
   return seededShuffle(indexed, `${roomCode}:${round}:${question.id}:${userProfileKey}`);
 }
 

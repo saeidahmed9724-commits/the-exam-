@@ -10,6 +10,7 @@ import TiltCard from './components/TiltCard';
 import Glossy3DObject from './components/Glossy3DObject';
 import ThemeLogo from './components/ThemeLogo';
 import { isDefaultImportantQuestionId } from './data/importantQuestionIds';
+import { hasOrderDependentOptions } from './utils/questionOptions';
 
 const ExamPaper = React.lazy(() => import('./components/ExamPaper'));
 const ResultCard = React.lazy(() => import('./components/ResultCard'));
@@ -1152,6 +1153,7 @@ const App: React.FC = () => {
 
     const processedMcqs = selectedMcqs.map((q: Question) => {
       if (!q.options || q.options.length === 0) return q;
+      if (hasOrderDependentOptions(q.options)) return q;
       const correctIndex = parseInt(q.correctAnswer);
       const correctText = q.options[correctIndex];
       const shuffledOptions = shuffleArray(q.options);

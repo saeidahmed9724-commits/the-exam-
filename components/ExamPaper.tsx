@@ -81,7 +81,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
     // Clear any running interval immediately
     if (timerRef.current) clearInterval(timerRef.current);
 
-  }, [localIndex, timerSeconds, questions]);
+  }, [localIndex, timerSeconds, questions[localIndex]?.id]);
 
   // 2. Timer Ticking Effect
   useEffect(() => {
@@ -102,7 +102,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
     };
-  }, [localIndex, viewState, questions, timerSeconds]); 
+  }, [localIndex, viewState, questions[localIndex]?.id, timerSeconds]); 
 
   // 3. Timeout Trigger Effect
   useEffect(() => {

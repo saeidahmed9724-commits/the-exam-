@@ -50,12 +50,8 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
   
   // Locks
   const isAnsweredRef = useRef(false);
-  // Reviewing an already-answered question (reached with the keyboard).
-  const reviewModeRef = useRef(false);
-  const answersRef = useRef<UserAnswer[]>(answers);
-  useEffect(() => {
-    answersRef.current = answers;
-  }, [answers]);
+  // Pending auto-advance after an answer (Enter can skip the pause).
+  const advanceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // --- CRITICAL FIX: Keep track of the latest onNext function ---
   const onNextRef = useRef(onNext);
@@ -132,7 +128,6 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
     if (viewState !== 'idle' && value !== 'TIMEOUT') return;
 
     // Lock immediately
-    reviewModeRef.current = false;
     isAnsweredRef.current = true;
     if (timerRef.current) clearInterval(timerRef.current);
     
@@ -149,8 +144,9 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
     // 4. Start Feedback Phase
     setViewState('feedback');
 
-    // 5. Auto Advance Logic
-    setTimeout(() => {
+    // 5. Auto Advance Logic (the answer is the only thing that moves forward)
+    advanceTimerRef.current = setTimeout(() => {
+      advanceTimerRef.current = null;
       advanceToNext();
     }, 1200);
   };
@@ -188,61 +184,43 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
   // Force idle safety
   useEffect(() => {
     if (viewState === 'enter') {
-       const t = setTimeout(() => setViewState(reviewModeRef.current ? 'feedback' : 'idle'), 260);
+       const t = setTimeout(() => setViewState('idle'), 260);
        return () => clearTimeout(t);
     }
   }, [localIndex]);
-
-  // Moving back onto an already-answered question keeps it locked: it opens in
-  // review state so the answer can't be changed after the solution was shown.
-  useEffect(() => {
-    const q = questions[localIndex];
-    if (!q) return;
-    const wasAnswered = answersRef.current.some((a) => a.questionId === q.id);
-    if (wasAnswered) {
-      isAnsweredRef.current = true;
-      reviewModeRef.current = true;
-      setViewState('feedback');
-    } else {
-      reviewModeRef.current = false;
-    }
-  }, [localIndex, questions]);
 
   // --- RENDER ---
   const currentQ = questions[localIndex];
   const showKeyboardHint = useDesktopKeyboard();
 
-  // Keyboard jump between questions (same animation path as auto-advance).
-  const goToQuestion = (target: number) => {
-    if (target < 0) return;
-    if (target >= questions.length) {
-      if (onNextRef.current) onNextRef.current();
-      return;
-    }
-    setViewState('exit');
-    setTimeout(() => {
-      setViewState('gap');
-      setTimeout(() => {
-        setLocalIndex(target);
-        setViewState('enter');
-        setTimeout(() => {
-          setViewState((prev) => (prev === 'enter' ? (reviewModeRef.current ? 'feedback' : 'idle') : prev));
-        }, 250);
-      }, 100);
-    }, 200);
-  };
+  // Clear a pending auto-advance when the paper unmounts.
+  useEffect(() => () => {
+    if (advanceTimerRef.current) clearTimeout(advanceTimerRef.current);
+  }, []);
 
-  // Desktop keyboard: 1-4 / A-D pick an option, arrows move between questions,
-  // Enter confirms and moves on. Ignored while typing and while a popup is open.
+  // Desktop keyboard: 1-4 / A-D pick an option, 1/2 for صح وغلط, Enter confirms
+  // the answer. There is deliberately no way to move between questions here:
+  // answering is the only thing that moves the exam forward.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
       if (isTextEntry(event.target as Element | null)) return;
       if (isModalOpen()) return;
 
+      // Enter right after answering skips the feedback pause (the answer is
+      // already recorded, so this is still the answer moving the exam on).
+      if (event.key === 'Enter') {
+        if (viewState === 'feedback' && advanceTimerRef.current) {
+          event.preventDefault();
+          clearTimeout(advanceTimerRef.current);
+          advanceTimerRef.current = null;
+          advanceToNext();
+        }
+        return;
+      }
+
       const canAnswer = viewState === 'idle' || viewState === 'enter';
-      const canNavigate = canAnswer || (viewState === 'feedback' && reviewModeRef.current);
-      if (!canNavigate) return;
+      if (!canAnswer) return;
 
       const q = questions[localIndex];
       if (!q) return;
@@ -256,44 +234,23 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
         const letter = 'abcd'.indexOf(event.key.toLowerCase());
         if (letter !== -1) optionIndex = letter;
       }
+      if (optionIndex === -1) return;
 
-      if (optionIndex !== -1 && canAnswer) {
-        if (q.type === 'MCQ' && q.options && optionIndex < q.options.length) {
-          event.preventDefault();
-          handleOptionClick(q, optionIndex.toString());
-          return;
-        }
-        if (q.type === 'TF' && optionIndex <= 1) {
-          event.preventDefault();
-          handleOptionClick(q, optionIndex === 0 ? 'true' : 'false');
-          return;
-        }
-        return;
-      }
-
-      if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') {
+      if (q.type === 'MCQ' && q.options && optionIndex < q.options.length) {
         event.preventDefault();
-        goToQuestion(localIndex + 1);
+        handleOptionClick(q, optionIndex.toString());
         return;
       }
-      if (event.key === 'ArrowRight' || event.key === 'ArrowUp') {
+      if (q.type === 'TF' && optionIndex <= 1) {
         event.preventDefault();
-        goToQuestion(localIndex - 1);
-        return;
-      }
-      if (event.key === 'Enter' && canAnswer) {
-        // Enter on a focused option is handled by the button itself; here it
-        // only moves on from a question that already has an answer.
-        if (answersRef.current.some((a) => a.questionId === q.id)) {
-          event.preventDefault();
-          goToQuestion(localIndex + 1);
-        }
+        handleOptionClick(q, optionIndex === 0 ? 'true' : 'false');
       }
     };
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [localIndex, questions, viewState]);
+
   const answeredCount = answers.length;
   const safeTotal = totalQuestionsCount || 1; 
   const progressPercent = Math.min(100, Math.round((answeredCount / safeTotal) * 100));
@@ -484,13 +441,10 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
             )}
             <span className="opacity-50">·</span>
             <span className="inline-flex items-center gap-1">
-              <kbd className="kb-key">←</kbd>
-              <kbd className="kb-key">→</kbd> تنقّل بين الأسئلة
-            </span>
-            <span className="opacity-50">·</span>
-            <span className="inline-flex items-center gap-1">
               <kbd className="kb-key">Enter</kbd> تأكيد
             </span>
+            <span className="opacity-50">·</span>
+            <span className="inline-flex items-center gap-1">مفيش رجوع لسؤال فات</span>
           </div>
         )}
       </header>

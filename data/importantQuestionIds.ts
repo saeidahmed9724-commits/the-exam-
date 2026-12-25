@@ -66,3 +66,10 @@ export const IMPORTANT_MICROECONOMICS_IDS = new Set<string>([
   'micro_tf_141',
   'micro_tf_142',
 ]);
+
+/** Matches both bundled `micro_*` IDs and live Supabase `retake_micro_*` copies. */
+export function isDefaultImportantQuestionId(id: string): boolean {
+  if (!id) return false;
+  return IMPORTANT_MICROECONOMICS_IDS.has(id.replace(/^retake_/, ''));
+}
+

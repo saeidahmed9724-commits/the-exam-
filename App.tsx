@@ -9,7 +9,7 @@ import AnimatedBackdrop from './components/AnimatedBackdrop';
 import TiltCard from './components/TiltCard';
 import Glossy3DObject from './components/Glossy3DObject';
 import ThemeLogo from './components/ThemeLogo';
-import { IMPORTANT_MICROECONOMICS_IDS } from './data/importantQuestionIds';
+import { isDefaultImportantQuestionId } from './data/importantQuestionIds';
 
 const ExamPaper = React.lazy(() => import('./components/ExamPaper'));
 const ResultCard = React.lazy(() => import('./components/ResultCard'));
@@ -147,7 +147,7 @@ function normalizeQuestionBank(
         out[grade] = list
           .filter((q: any) => q && typeof q === 'object' && typeof q.id === 'string')
           .map((q: Question) =>
-            typeof q.isImportant !== 'boolean' && IMPORTANT_MICROECONOMICS_IDS.has(q.id)
+            typeof q.isImportant !== 'boolean' && isDefaultImportantQuestionId(q.id)
               ? { ...q, isImportant: true }
               : q
           );

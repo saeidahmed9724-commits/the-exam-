@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { Question, UserAnswer } from '../types';
 import { isModalOpen, isTextEntry, useDesktopKeyboard } from '../utils/keyboard';
+import { MICROECONOMICS_EXPLANATIONS } from '../data/microeconomicsExplanations';
 
 interface ExamPaperProps {
   questions: Question[];
@@ -23,6 +24,8 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
   // Local state
   const [localIndex, setLocalIndex] = useState(0);
   const [viewState, setViewState] = useState<ViewState>('enter');
+  const [showExplanation, setShowExplanation] = useState(false);
+  const explanationContinueRef = useRef<HTMLButtonElement>(null);
   const [showSolutionModal, setShowSolutionModal] = useState<boolean>(false);
   const [showSolutionModal16, setShowSolutionModal16] = useState<boolean>(false);
   const [showSolutionModal18, setShowSolutionModal18] = useState<boolean>(false);
@@ -73,6 +76,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
         setTimeLeft(0);
     }
     isAnsweredRef.current = false; // Unlock for new question
+    setShowExplanation(false);
     
     // Clear any running interval immediately
     if (timerRef.current) clearInterval(timerRef.current);
@@ -144,6 +148,12 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
     // 4. Start Feedback Phase
     setViewState('feedback');
 
+    // Let students read the answer and its reason before moving on.
+    if (MICROECONOMICS_EXPLANATIONS[q.id]) {
+      setShowExplanation(true);
+      return;
+    }
+
     // 5. Auto Advance Logic (the answer is the only thing that moves forward)
     advanceTimerRef.current = setTimeout(() => {
       advanceTimerRef.current = null;
@@ -172,6 +182,16 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
       }, 100);
     }, 200);
   };
+
+  const continueAfterExplanation = () => {
+    if (!showExplanation || viewState !== 'feedback') return;
+    setShowExplanation(false);
+    advanceToNext();
+  };
+
+  useEffect(() => {
+    if (showExplanation) explanationContinueRef.current?.focus();
+  }, [showExplanation]);
 
   const handleEssayAnswer = (qId: string, value: string) => {
     onAnswer(qId, value);
@@ -285,6 +305,21 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
   
   const isFeedbackPhase = viewState === 'feedback' || viewState === 'exit';
   const currentAnswer = answers.find(a => a.questionId === currentQ.id)?.answer;
+  const explanation = MICROECONOMICS_EXPLANATIONS[currentQ.id];
+  const keyedAnswer = currentQ.type === 'TF'
+    ? (currentQ.correctAnswer === 'true' ? 'صح' : 'غلط')
+    : currentQ.options?.[Number(currentQ.correctAnswer)] ?? currentQ.correctAnswer;
+  const disputedKey = (currentQ.id === 'micro_mcq_9' && currentQ.correctAnswer !== '3')
+    || (currentQ.id === 'micro_mcq_57' && currentQ.correctAnswer !== '2')
+    || (currentQ.id === 'micro_mcq_59' && !keyedAnswer.includes('70'));
+  let answerToExplain = keyedAnswer;
+  if (currentQ.id === 'micro_mcq_9') {
+    answerToExplain = 'لا يوجد اختيار صحيح كما كُتب السؤال';
+  } else if (currentQ.id === 'micro_mcq_57') {
+    answerToExplain = currentQ.options?.[2] ?? keyedAnswer;
+  } else if (currentQ.id === 'micro_mcq_59' && !keyedAnswer.includes('70')) {
+    answerToExplain = 'السعر ١٥ والكمية ٧٠ (الاختيارات فيها خطأ)';
+  }
 
   const getTimerTheme = () => {
     if (timerSeconds === 0) {
@@ -785,6 +820,46 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
           )}
         </div>
       </main>
+
+      {showExplanation && explanation && (
+        <div
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/80 p-4"
+          role="presentation"
+          onClick={continueAfterExplanation}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="micro-answer-title"
+            className="w-full max-w-lg max-h-[85vh] overflow-y-auto rounded-[24px] border border-white/20 bg-[#190507] p-5 sm:p-7 shadow-2xl text-right"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <p className="mb-2 text-xs font-black text-[#FF8D8D]">راجع إجابتك على مهلك</p>
+            <h2 id="micro-answer-title" className="text-xl sm:text-2xl font-black text-white mb-5">الإجابة الصح وليه؟</h2>
+            {disputedKey && (
+              <p className="mb-4 rounded-xl border border-amber-400/50 bg-amber-950/40 p-3 text-sm font-bold leading-relaxed text-amber-100">
+                تنبيه: مفتاح السؤال الحالي مختلف عن الحل الصحيح. التقييم الموجود في الموقع قد يحتسب هذا السؤال على المفتاح القديم.
+              </p>
+            )}
+            <div className="rounded-2xl border border-emerald-400/50 bg-emerald-950/50 p-4 mb-4">
+              <p className="text-sm font-black text-emerald-300 mb-1">الإجابة الصح{disputedKey ? ' حسب الحل' : ''}</p>
+              <p className="text-base sm:text-lg font-black leading-relaxed text-white">{answerToExplain}</p>
+            </div>
+            <div className="rounded-2xl border border-white/15 bg-white/[0.06] p-4 mb-6">
+              <p className="text-sm font-black text-[#FF8D8D] mb-2">ليه دي صح؟</p>
+              <p className="text-sm sm:text-base font-semibold leading-[1.9] whitespace-pre-wrap text-[#F4E6E6]">{explanation}</p>
+            </div>
+            <button
+              ref={explanationContinueRef}
+              type="button"
+              onClick={continueAfterExplanation}
+              className="touch-press main-cta-btn min-h-[48px] w-full rounded-xl px-5 py-3 font-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            >
+              {localIndex + 1 >= questions.length && isLastSection ? 'شوف النتيجة' : 'السؤال التالي'}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Solution Steps Modal for Question 32 */}
       {showSolutionModal && (
@@ -2339,3 +2414,4 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
 };
 
 export default ExamPaper;
+

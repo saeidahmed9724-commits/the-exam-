@@ -7,6 +7,8 @@ interface ResultCardProps {
   result: ExamResult;
   onRestart: () => void;
   onStartMistakesExam: () => void;
+  isMistakesExam?: boolean;
+  mistakesPoolCount?: number;
 }
 
 const SOUNDS = {
@@ -15,10 +17,17 @@ const SOUNDS = {
   COUNTING: "https://res.cloudinary.com/dcj7z3sey/video/upload/v1768331048/Digital_counting_ad3jla.mp3"
 };
 
-const ResultCard: React.FC<ResultCardProps> = ({ result, onRestart, onStartMistakesExam }) => {
+const ResultCard: React.FC<ResultCardProps> = ({
+  result,
+  onRestart,
+  onStartMistakesExam,
+  isMistakesExam = false,
+  mistakesPoolCount = 0,
+}) => {
   const [displayScore, setDisplayScore] = useState(0);
   const [countingDone, setCountingDone] = useState(false);
   const actualPercentage = Math.round((result.totalScore / result.maxScore) * 100) || 0;
+  const retryAllMistakesCount = mistakesPoolCount > 0 ? mistakesPoolCount : result.maxScore;
 
   const countingAudioRef = useRef<HTMLAudioElement | null>(null);
   const resultAudioRef = useRef<HTMLAudioElement | null>(null);
@@ -227,6 +236,11 @@ const ResultCard: React.FC<ResultCardProps> = ({ result, onRestart, onStartMista
           <p className="text-[#E8D6D6] font-medium text-xs sm:text-sm md:text-base max-w-md mt-2 mb-6">
             {mood.msg}
           </p>
+          {isMistakesExam && result.details.wrongCount > 0 && (
+            <div className="mb-5 px-4 py-2.5 rounded-2xl bg-[#2A0306]/85 border border-[#FF4B4B]/40 text-xs sm:text-sm font-bold text-[#E8D6D6] max-w-md">
+              محتاج تجيب <span className="text-white font-black">100%</span> في امتحان الأخطاء — الإعادة هتمتحنك في كل أخطائك ({retryAllMistakesCount} سؤال) مع بعض من جديد.
+            </div>
+          )}
 
           {/* Animated SVG Radial Gauge */}
           <div className="relative w-40 h-40 sm:w-52 sm:h-52 flex items-center justify-center mb-5 sm:mb-6">
@@ -307,7 +321,11 @@ const ResultCard: React.FC<ResultCardProps> = ({ result, onRestart, onStartMista
                   onClick={onStartMistakesExam}
                   className="touch-press main-cta-btn shine-sweep shine-auto py-3.5 sm:py-4 px-3 sm:px-6 text-sm sm:text-lg flex justify-center items-center gap-1.5 sm:gap-2 cursor-pointer"
                 >
-                  <span>امتحن أخطائك</span>
+                  <span>
+                    {isMistakesExam
+                      ? `أعد أخطائك كلها (${retryAllMistakesCount})`
+                      : 'امتحن أخطائك'}
+                  </span>
                   <span>←</span>
                 </button>
                 <button

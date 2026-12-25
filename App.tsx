@@ -352,6 +352,8 @@ const App: React.FC = () => {
   const [userAnswers, setUserAnswers] = useState<UserAnswer[]>([]);
   const [result, setResult] = useState<ExamResult | null>(null);
   const [examMode, setExamMode] = useState<ExamMode | null>(null);
+  const [isMistakesExam, setIsMistakesExam] = useState<boolean>(false);
+  const [mistakesExamPool, setMistakesExamPool] = useState<Question[]>([]);
 
   // Student identity (name + committee number), saved once per device
   const [studentIdentity, setStudentIdentity] = useState<StudentIdentity | null>(() => loadIdentity());
@@ -693,6 +695,8 @@ const App: React.FC = () => {
       setSelectedGrade(saved.selectedGrade ?? null);
       setSelectedSubject(saved.selectedSubject ?? null);
       setExamMode(saved.examMode ?? null);
+      setIsMistakesExam(Boolean(saved.isMistakesExam));
+      setMistakesExamPool(Array.isArray(saved.mistakesExamPool) ? saved.mistakesExamPool : []);
       setExamQuestions(saved.examQuestions);
       setUserAnswers(Array.isArray(saved.userAnswers) ? saved.userAnswers : []);
       if (typeof saved.examStartAt === 'number') {
@@ -722,6 +726,8 @@ const App: React.FC = () => {
           selectedGrade,
           selectedSubject,
           examMode,
+          isMistakesExam,
+          mistakesExamPool,
           examQuestions,
           userAnswers,
           examStartAt: examStartAtRef.current,
@@ -1108,6 +1114,8 @@ const App: React.FC = () => {
   };
 
   const startExam = (mode: ExamMode) => {
+    setIsMistakesExam(false);
+    setMistakesExamPool([]);
     setExamMode(mode);
     let targetMcqCount = 0;
     let targetTfCount = 0;
@@ -1384,18 +1392,29 @@ const App: React.FC = () => {
   };
 
   const handleRestart = () => {
+    setIsMistakesExam(false);
+    setMistakesExamPool([]);
     setStep(AppStep.GRADE_SELECTION);
   };
 
   const startMistakesExam = () => {
-    if (!result?.details.wrongQuestions || result.details.wrongQuestions.length === 0) {
+    const mistakes =
+      isMistakesExam && mistakesExamPool.length > 0
+        ? mistakesExamPool
+        : (result?.details.wrongQuestions || []).map(wq => wq.question);
+
+    if (mistakes.length === 0) {
       alert("لا توجد أخطاء للامتحان بها!");
       return;
     }
 
-    const mistakes = result.details.wrongQuestions.map(wq => wq.question);
-    
-    // Shuffle the mistakes
+    if (!isMistakesExam || mistakesExamPool.length === 0) {
+      setMistakesExamPool(mistakes);
+      setIsMistakesExam(true);
+    }
+
+    // Shuffle all mistakes together; start sections in MCQ -> TF -> ESSAY order
+    // so handleNextSection visits every question type present in the pool.
     const shuffledMistakes = shuffleArray(mistakes);
 
     setExamQuestions(shuffledMistakes);
@@ -1403,9 +1422,8 @@ const App: React.FC = () => {
     setResult(null);
     examStartAtRef.current = Date.now();
     
-    const firstQ = shuffledMistakes[0];
-    if (firstQ.type === 'MCQ') setStep(AppStep.EXAM_MCQ);
-    else if (firstQ.type === 'TF') setStep(AppStep.EXAM_TF);
+    if (shuffledMistakes.some(q => q.type === 'MCQ')) setStep(AppStep.EXAM_MCQ);
+    else if (shuffledMistakes.some(q => q.type === 'TF')) setStep(AppStep.EXAM_TF);
     else setStep(AppStep.EXAM_ESSAY);
   };
 
@@ -2513,6 +2531,8 @@ const App: React.FC = () => {
               } catch {
                 // ignore
               }
+              setIsMistakesExam(false);
+              setMistakesExamPool([]);
               setStep(AppStep.GRADE_SELECTION);
             }}
           />
@@ -2527,6 +2547,8 @@ const App: React.FC = () => {
             result={result}
             onRestart={handleRestart}
             onStartMistakesExam={startMistakesExam}
+            isMistakesExam={isMistakesExam}
+            mistakesPoolCount={mistakesExamPool.length}
           />
         )}
 

@@ -1,5 +1,6 @@
 import { Grade, Question } from '../types';
 import { MICROECONOMICS_QUESTIONS } from './microeconomicsQuestions';
+import { GRADE3_PROJECTS_QUESTIONS } from './grade3ProjectsQuestions';
 
 export const GRADE_QUESTIONS: Record<Grade, Question[]> = {
   '1': [],
@@ -810,7 +811,7 @@ export const GRADE_QUESTIONS: Record<Grade, Question[]> = {
     { id: 'po_tf_55', type: 'TF', text: 'الإنتاجية الكلية تقيس إنتاجية جميع عناصر المدخلات.', correctAnswer: 'true', subject: 'PRODUCTION_OPERATIONS' },
     ...MICROECONOMICS_QUESTIONS
   ],
-  '3': []
+  '3': [...GRADE3_PROJECTS_QUESTIONS]
 };
 
 // Post-process GRADE_QUESTIONS to set isImportant: true for specific Managerial/Financial Accounting questions

@@ -207,7 +207,38 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
         enabled: true,
       },
     ],
-    '3': [],
+    '3': [
+      {
+        id: 'RISK_INSURANCE',
+        grade: '3',
+        branch: 'PROJECTS',
+        term: '1',
+        title: 'التأمين وإدارة المخاطر',
+        desc: 'إدارة المخاطر ومبادئ التأمين وتأمينات الحياة ومسائل الأقساط',
+        badge: '136 سؤال',
+        enabled: true,
+      },
+      {
+        id: 'INVESTMENT_PRINCIPLES',
+        grade: '3',
+        branch: 'PROJECTS',
+        term: '1',
+        title: 'مبادئ الاستثمار',
+        desc: 'تقييم الاستثمارات والعائد والمخاطر وتكلفة رأس المال والمحافظ',
+        badge: '90 سؤال',
+        enabled: true,
+      },
+      {
+        id: 'BUSINESS_ETHICS',
+        grade: '3',
+        branch: 'PROJECTS',
+        term: '1',
+        title: 'أخلاقيات الأعمال والحوكمة',
+        desc: 'الأخلاق المهنية والمسؤولية الاجتماعية والحوكمة ومكافحة الفساد والمدونة',
+        badge: '89 سؤال',
+        enabled: true,
+      },
+    ],
   },
 };
 
@@ -239,6 +270,12 @@ export function mergeSiteSettings(partial?: Partial<SiteSettings> | null): SiteS
     const micro = DEFAULT_SITE_SETTINGS.subjectsSection.items.find((s) => s.id === 'MICROECONOMICS');
     if (!micro) return list;
     return [...list, withGrade2 ? { ...micro, grade: '2' as Grade } : micro];
+  };
+  const ensureGrade3ProjectsSubjects = (list: SubjectSettingItem[]): SubjectSettingItem[] => {
+    const defaults = DEFAULT_SITE_SETTINGS.gradeSubjects?.['3'] || [];
+    const existingIds = new Set(list.map((s) => s.id));
+    const missing = defaults.filter((s) => !existingIds.has(s.id));
+    return missing.length > 0 ? [...list, ...missing] : list;
   };
   const baseSubjects =
     Array.isArray(partial.subjectsSection?.items) && partial.subjectsSection!.items.length > 0
@@ -294,7 +331,9 @@ export function mergeSiteSettings(partial?: Partial<SiteSettings> | null): SiteS
     gradeSubjects: {
       '1': Array.isArray(partial.gradeSubjects?.['1']) ? partial.gradeSubjects!['1'] : [],
       '2': ensureMicroSubject(baseGrade2, true),
-      '3': Array.isArray(partial.gradeSubjects?.['3']) ? partial.gradeSubjects!['3'] : [],
+      '3': ensureGrade3ProjectsSubjects(
+        Array.isArray(partial.gradeSubjects?.['3']) ? partial.gradeSubjects!['3'] : []
+      ),
     },
   };
 }

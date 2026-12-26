@@ -80,6 +80,9 @@ const BUILTIN_SUBJECT_LABELS: Record<string, string> = {
   MIS: 'نظم المعلومات الإدارية',
   FINANCIAL_MANAGEMENT: 'مبادئ الإدارة المالية',
   MICROECONOMICS: 'اقتصاد جزئي',
+  RISK_INSURANCE: 'التأمين وإدارة المخاطر',
+  INVESTMENT_PRINCIPLES: 'مبادئ الاستثمار',
+  BUSINESS_ETHICS: 'أخلاقيات الأعمال والحوكمة',
 };
 
 const GRADE_LABELS: Record<Grade, string> = {

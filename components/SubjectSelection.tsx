@@ -105,6 +105,39 @@ const SUBJECT_CARDS: {
       </svg>
     ),
   },
+  {
+    id: 'RISK_INSURANCE',
+    title: 'التأمين وإدارة المخاطر',
+    desc: 'إدارة المخاطر ومبادئ التأمين وتأمينات الحياة ومسائل الأقساط',
+    badge: '136 سؤال',
+    icon: (
+      <svg viewBox="0 0 24 24" fill="currentColor" className="w-6 h-6 sm:w-7 sm:h-7">
+        <path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-1 14l-3.5-3.5 1.41-1.41L11 12.17l4.59-4.58L17 9l-6 6z" />
+      </svg>
+    ),
+  },
+  {
+    id: 'INVESTMENT_PRINCIPLES',
+    title: 'مبادئ الاستثمار',
+    desc: 'تقييم الاستثمارات والعائد والمخاطر وتكلفة رأس المال والمحافظ',
+    badge: '90 سؤال',
+    icon: (
+      <svg viewBox="0 0 24 24" fill="currentColor" className="w-6 h-6 sm:w-7 sm:h-7">
+        <path d="M16 6l2.29 2.29-4.88 4.88-4-4L2 16.59 3.41 18l6-6 4 4 6.3-6.29L22 12V6h-6z" />
+      </svg>
+    ),
+  },
+  {
+    id: 'BUSINESS_ETHICS',
+    title: 'أخلاقيات الأعمال والحوكمة',
+    desc: 'الأخلاق المهنية والمسؤولية الاجتماعية والحوكمة ومكافحة الفساد والمدونة',
+    badge: '89 سؤال',
+    icon: (
+      <svg viewBox="0 0 24 24" fill="currentColor" className="w-6 h-6 sm:w-7 sm:h-7">
+        <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3zm0 4a2.5 2.5 0 110 5 2.5 2.5 0 010-5zm0 11c-2.67 0-5-1.34-5-2.75 0-1.67 3.33-2.5 5-2.5s5 .83 5 2.5c0 1.41-2.33 2.75-5 2.75z" />
+      </svg>
+    ),
+  },
 ];
 
 const SubjectSelection: React.FC<SubjectSelectionProps> = ({

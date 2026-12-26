@@ -115,6 +115,9 @@ const SUBJECT_NAMES_AR: Record<Subject, string> = {
   'ENGLISH': 'اللغة الانجليزية',
   'PRODUCTION_OPERATIONS': 'إدارة الإنتاج والعمليات',
   'MICROECONOMICS': 'اقتصاد جزئي',
+  'RISK_INSURANCE': 'التأمين وإدارة المخاطر',
+  'INVESTMENT_PRINCIPLES': 'مبادئ الاستثمار',
+  'BUSINESS_ETHICS': 'أخلاقيات الأعمال والحوكمة',
   'LOGISTICS_SCM': 'ادارة لوجيستيات وسلاسل الامداد',
   'COMMERCIAL_LAW': 'قانون التجاري',
   'COST_ACCOUNTING': 'محاسبة التكاليف',
@@ -166,6 +169,14 @@ function seedFromDefaults(
   const seeds = normalizeQuestionBank(defaultBank);
   (['1', '2', '3'] as Grade[]).forEach((grade) => {
     if (base[grade].length === 0) base[grade] = seeds[grade];
+  });
+  // Ensure newly-added Grade 3 Projects subjects are seeded if missing from cached bank
+  const grade3SeedSubjects: Subject[] = ['RISK_INSURANCE', 'INVESTMENT_PRINCIPLES', 'BUSINESS_ETHICS'];
+  grade3SeedSubjects.forEach((subj) => {
+    if (!base['3'].some((q) => q.subject === subj)) {
+      const additions = seeds['3'].filter((q) => q.subject === subj);
+      if (additions.length > 0) base['3'] = [...base['3'], ...additions];
+    }
   });
   return base;
 }
@@ -803,7 +814,11 @@ const App: React.FC = () => {
       if (remoteQuestions && typeof remoteQuestions === 'object') {
         // What is stored in Supabase is the bank, exactly as it is: editing or
         // deleting a question from the admin page must stick after a reload.
-        setAllQuestions(normalizeQuestionBank(remoteQuestions));
+        // Also ensure built-in Grade 3 Projects subjects seed cleanly when missing.
+        const defaults =
+          defaultQuestionsRef.current ?? (await import('./data/defaultQuestions')).GRADE_QUESTIONS;
+        if (cancelled) return;
+        setAllQuestions(seedFromDefaults(remoteQuestions, defaults));
       }
       if (remoteConfig && typeof remoteConfig === 'object') {
         setConfig(remoteConfig);

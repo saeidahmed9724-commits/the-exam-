@@ -25,7 +25,10 @@ export type BuiltInSubject =
   | 'FINANCIAL_ACCOUNTING'
   | 'ENGLISH'
   | 'PRODUCTION_OPERATIONS'
-  | 'MICROECONOMICS';
+  | 'MICROECONOMICS'
+  | 'RISK_INSURANCE'
+  | 'INVESTMENT_PRINCIPLES'
+  | 'BUSINESS_ETHICS';
 export type Subject = BuiltInSubject | (string & {});
 export type QuestionType = 'MCQ' | 'TF' | 'ESSAY';
 export type ExamMode = 'FULL' | 'MCQ' | 'TF' | 'TRANSLATION';

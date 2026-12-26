@@ -4179,9 +4179,924 @@ export const COST_SYSTEMS_QUESTIONS: Question[] = [
   },
 ];
 
+export const MACROECONOMICS_QUESTIONS: Question[] = [
+  {
+    id: 'macro_mcq_1',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'MCQ',
+    text: 'تختص النظرية الاقتصادية الكلية بدراسة:',
+    options: [
+      'سلوك مستهلك واحد.',
+      'عمل الاقتصاد القومي ككل.',
+      'تحديد سعر سلعة واحدة.',
+      'تكاليف إنتاج منشأة منفردة.'
+    ],
+    correctAnswer: '1'
+  },
+  {
+    id: 'macro_mcq_2',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'MCQ',
+    text: 'يعرف الميل الحدي للاستهلاك بأنه:',
+    options: [
+      'التغير في الدخل مقسوماً على التغير في الاستهلاك.',
+      'الاستهلاك مقسوماً على الدخل.',
+      'التغير في الاستهلاك مقسوماً على التغير في الدخل.',
+      'الادخار مقسوماً على الدخل.'
+    ],
+    correctAnswer: '2'
+  },
+  {
+    id: 'macro_mcq_3',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'MCQ',
+    text: 'يتحقق توازن الدخل القومي في نموذج الاقتصاد المغلق الذي يتكون من قطاعين عندما:',
+    options: [
+      'يتساوى الاستهلاك مع الادخار.',
+      'يتساوى الاستثمار مع الاستهلاك.',
+      'يتساوى الادخار مع الاستثمار.',
+      'يتساوى الإنفاق الحكومي مع الضرائب.'
+    ],
+    correctAnswer: '2'
+  },
+  {
+    id: 'macro_mcq_4',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'MCQ',
+    text: 'يؤمن الفكر الاقتصادي الكلاسيكي بضرورة:',
+    options: [
+      'تدخل الدولة بصورة واسعة في النشاط الاقتصادي.',
+      'فاعلية السياسة المالية في جميع الظروف.',
+      'الحياد المالي وتوازن الميزانية.',
+      'زيادة الإنفاق الحكومي باستمرار.'
+    ],
+    correctAnswer: '2'
+  },
+  {
+    id: 'macro_mcq_5',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'MCQ',
+    text: 'يرجع التضخم وفقاً لنظرية دفع النفقة إلى:',
+    options: [
+      'انخفاض أجور العمال.',
+      'زيادة أجور العمال بمعدلات تفوق الزيادة في الإنتاجية.',
+      'انخفاض تكاليف الإنتاج.',
+      'زيادة الإنتاج بمعدلات تفوق الطلب.'
+    ],
+    correctAnswer: '1'
+  },
+  {
+    id: 'macro_mcq_6',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'MCQ',
+    text: 'تنشأ البطالة الاحتكاكية بسبب:',
+    options: [
+      'عدم توافر المعلومات الكافية في سوق العمل.',
+      'عدم ملاءمة مؤهلات المتعطلين لمتطلبات الوظائف.',
+      'الدورات الاقتصادية.',
+      'انخفاض الطلب الكلي فقط.'
+    ],
+    correctAnswer: '0'
+  },
+  {
+    id: 'macro_mcq_7',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'MCQ',
+    text: 'تتكون النظرية الاقتصادية من:',
+    options: [
+      'مجموعة من التعريفات.',
+      'مجموعة من الافتراضات الأساسية.',
+      'مجموعة من الفروض التي توضح العلاقات بين المتغيرات.',
+      'جميع ما سبق.'
+    ],
+    correctAnswer: '3'
+  },
+  {
+    id: 'macro_mcq_8',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'MCQ',
+    text: 'إذا كان الميل الحدي للاستهلاك يساوي 0.8، فإن الميل الحدي للادخار يساوي:',
+    options: ['0.8', '0.4', '0.2', '1.8'],
+    correctAnswer: '2'
+  },
+  {
+    id: 'macro_mcq_9',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'MCQ',
+    text: 'في الاقتصاد المغلق الذي يضم قطاعاً حكومياً، يتحقق التوازن عندما:',
+    options: [
+      'يتساوى الادخار مع الضرائب فقط.',
+      'يتساوى الإنفاق الحكومي مع الاستثمار.',
+      'يتساوى مجموع الإضافات مع مجموع التسربات.',
+      'تتساوى الصادرات مع الواردات.'
+    ],
+    correctAnswer: '2'
+  },
+  {
+    id: 'macro_mcq_10',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'MCQ',
+    text: 'تظهر الفجوة الانكماشية عندما:',
+    options: [
+      'يكون الدخل التوازني أكبر من دخل التوظف الكامل.',
+      'يكون الدخل التوازني أقل من دخل التوظف الكامل.',
+      'يتساوى الدخل التوازني مع دخل التوظف الكامل.',
+      'يزيد الطلب الكلي على المستوى اللازم لتحقيق التوظف الكامل.'
+    ],
+    correctAnswer: '1'
+  },
+  {
+    id: 'macro_mcq_11',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'MCQ',
+    text: 'يعرف التضخم بأنه:',
+    options: [
+      'الارتفاع المؤقت في أسعار بعض السلع.',
+      'الارتفاع المستمر في المستوى العام للأسعار.',
+      'انخفاض القوة الشرائية للنقود فقط دون تغير الأسعار.',
+      'ارتفاع سعر سلعة واحدة خلال فترة محددة.'
+    ],
+    correctAnswer: '1'
+  },
+  {
+    id: 'macro_mcq_12',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'MCQ',
+    text: 'وفقاً للمقياس العلمي للبطالة، تظهر البطالة عندما يكون:',
+    options: [
+      'الناتج الفعلي أكبر من الناتج المحتمل.',
+      'الناتج الفعلي أقل من الناتج المحتمل.',
+      'الناتج الفعلي مساوياً للناتج المحتمل.',
+      'الناتج الفعلي ثابتاً.'
+    ],
+    correctAnswer: '1'
+  },
+  {
+    id: 'macro_mcq_13',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'MCQ',
+    text: 'يهدف النموذج الاقتصادي إلى:',
+    options: [
+      'تفسير سلوك مشكلة اقتصادية محددة والتنبؤ بها.',
+      'إلغاء جميع الافتراضات الاقتصادية.',
+      'دراسة الأسعار فقط.',
+      'تحديد سلوك جميع الأفراد بصورة مؤكدة.'
+    ],
+    correctAnswer: '0'
+  },
+  {
+    id: 'macro_mcq_14',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'MCQ',
+    text: 'إذا كان الميل الحدي للاستهلاك يساوي 0.75، فإن الميل الحدي للادخار يساوي:',
+    options: ['0.75', '0.50', '0.25', '1.25'],
+    correctAnswer: '2'
+  },
+  {
+    id: 'macro_mcq_15',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'MCQ',
+    text: 'في نموذج الاقتصاد المفتوح، يتكون الطلب الكلي من:',
+    options: [
+      'الاستهلاك والاستثمار فقط.',
+      'الاستهلاك والاستثمار والإنفاق الحكومي وصافي الصادرات.',
+      'الادخار والضرائب فقط.',
+      'الصادرات والواردات فقط.'
+    ],
+    correctAnswer: '1'
+  },
+  {
+    id: 'macro_mcq_16',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'MCQ',
+    text: 'يمكن علاج الفجوة الانكماشية عن طريق:',
+    options: [
+      'تخفيض الإنفاق الحكومي.',
+      'زيادة الضرائب.',
+      'زيادة الإنفاق الحكومي.',
+      'تخفيض الطلب الكلي.'
+    ],
+    correctAnswer: '2'
+  },
+  {
+    id: 'macro_mcq_17',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'MCQ',
+    text: 'يعرف التضخم المكبوت بأنه:',
+    options: [
+      'ارتفاع الأسعار بصورة مستمرة دون تدخل.',
+      'فرض مستويات سعرية محددة لمعظم السلع والخدمات.',
+      'ارتفاع أسعار الواردات فقط.',
+      'انخفاض المستوى العام للأسعار.'
+    ],
+    correctAnswer: '1'
+  },
+  {
+    id: 'macro_mcq_18',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'MCQ',
+    text: 'يقصد بالبطالة المقنعة وجود أفراد:',
+    options: [
+      'قادرين على العمل ولا يجدون وظيفة.',
+      'يعملون ولكن إنتاجيتهم تساوي صفراً أو تكون منخفضة للغاية.',
+      'يبحثون عن وظيفة لأول مرة.',
+      'يعملون ساعات إضافية.'
+    ],
+    correctAnswer: '1'
+  },
+  {
+    id: 'macro_mcq_19',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'MCQ',
+    text: 'يطلق على المتغير الذي تتحدد قيمته من داخل النموذج الاقتصادي:',
+    options: [
+      'المتغير الخارجي.',
+      'المتغير الداخلي.',
+      'المتغير المستقل دائماً.',
+      'المتغير غير الاقتصادي.'
+    ],
+    correctAnswer: '1'
+  },
+  {
+    id: 'macro_mcq_20',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'MCQ',
+    text: 'إذا كان الميل الحدي للاستهلاك يساوي 0.8، فإن مضاعف الإضافات في الاقتصاد المغلق يساوي:',
+    options: ['2', '5', '4', '1.25'],
+    correctAnswer: '1',
+    context: 'ملاحظة: الخيار الصحيح (5) كان غير واضح في الأصل.'
+  },
+  {
+    id: 'macro_mcq_21',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'MCQ',
+    text: 'يتحقق توازن الدخل القومي في الاقتصاد المغلق الذي يضم حكومة عندما:',
+    options: [
+      'تتساوى الضرائب مع الاستهلاك.',
+      'يتساوى مجموع الإنفاق الحكومي والاستثمار مع مجموع الادخار والضرائب.',
+      'تتساوى الصادرات مع الواردات.',
+      'يتساوى الاستهلاك مع الضرائب.'
+    ],
+    correctAnswer: '1'
+  },
+  {
+    id: 'macro_mcq_22',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'MCQ',
+    text: 'تتمثل الأدوات الأساسية للسياسة المالية في:',
+    options: [
+      'سعر الفائدة والعرض النقدي.',
+      'الصادرات والواردات.',
+      'الإنفاق الحكومي والضرائب.',
+      'الأجور والأسعار.'
+    ],
+    correctAnswer: '2'
+  },
+  {
+    id: 'macro_mcq_23',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'MCQ',
+    text: 'التضخم الجامح يتميز بأنه:',
+    options: [
+      'ارتفاع محدود ومستقر للأسعار.',
+      'ارتفاع مستمر في المستوى العام للأسعار بمعدلات متزايدة خلال فترة زمنية قصيرة.',
+      'ارتفاع موسمي في أسعار بعض السلع.',
+      'انخفاض تدريجي في الأسعار.'
+    ],
+    correctAnswer: '1'
+  },
+  {
+    id: 'macro_mcq_24',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'MCQ',
+    text: 'تنشأ البطالة الهيكلية بسبب:',
+    options: [
+      'عدم توافر المعلومات في سوق العمل فقط.',
+      'عدم ملاءمة مؤهلات المتعطلين لمتطلبات الوظائف الشاغرة.',
+      'انتقال العامل من وظيفة إلى أخرى.',
+      'التقلبات الموسمية فقط.'
+    ],
+    correctAnswer: '1'
+  },
+  {
+    id: 'macro_mcq_25',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'MCQ',
+    text: 'تزداد فائدة النماذج الاقتصادية كلما تم استخدام:',
+    options: [
+      'التحليل الساكن فقط.',
+      'التحليل الساكن المقارن فقط.',
+      'التحليل الحركي.',
+      'التحليل الوصفي دون علاقات.'
+    ],
+    correctAnswer: '2'
+  },
+  {
+    id: 'macro_mcq_26',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'MCQ',
+    text: 'إذا زاد الدخل من 100 إلى 200، وزاد الاستهلاك من 80 إلى 160، فإن الميل الحدي للاستهلاك يساوي:',
+    options: ['0.2', '0.5', '0.8', '0.4'],
+    correctAnswer: '2'
+  },
+  {
+    id: 'macro_mcq_27',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'MCQ',
+    text: 'إذا زاد الإنفاق الحكومي بمقدار 10 ملايين جنيه، وكان الميل الحدي للاستهلاك 0.8، فإن الزيادة في الدخل التوازني تساوي:',
+    options: [
+      '10 ملايين جنيه.',
+      '20 مليون جنيه.',
+      '40 مليون جنيه.',
+      '50 مليون جنيه.'
+    ],
+    correctAnswer: '3'
+  },
+  {
+    id: 'macro_mcq_28',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'MCQ',
+    text: 'يؤمن الفكر الاقتصادي الكينزي:',
+    options: [
+      'بعدم فاعلية السياسة المالية.',
+      'بضرورة الحياد المالي.',
+      'بفاعلية السياسة المالية.',
+      'بضرورة توازن الميزانية في جميع الظروف.'
+    ],
+    correctAnswer: '2'
+  },
+  {
+    id: 'macro_mcq_29',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'MCQ',
+    text: 'من أهم أسباب التضخم الهيكلي في الدول النامية:',
+    options: [
+      'بطء نمو القطاع الزراعي واختلال علاقات النمو بين القطاعات.',
+      'ارتفاع الأسعار النسبية للمنتجات الزراعية والغذائية.',
+      'ضعف القدرة على الاستيراد بسبب نقص حصيلة الصادرات.',
+      'جميع ما سبق.'
+    ],
+    correctAnswer: '3'
+  },
+  {
+    id: 'macro_mcq_30',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'MCQ',
+    text: 'الأفراد القادرون على العمل والراغبون فيه والباحثون عنه ولا يجدون فرصة عمل في ظل الأجور المتاحة يمثلون:',
+    options: [
+      'البطالة المقنعة.',
+      'البطالة السافرة.',
+      'البطالة الهيكلية بالضرورة.',
+      'البطالة الجزئية.'
+    ],
+    correctAnswer: '1'
+  },
+  {
+    id: 'macro_mcq_31',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'MCQ',
+    text: 'يقصد بالمتغيرات الاقتصادية في صورة أرصدة:',
+    options: [
+      'المتغيرات التي تقاس خلال فترة زمنية.',
+      'المتغيرات التي تقاس عند نقطة زمنية معينة.',
+      'المتغيرات التي لا يمكن قياسها.',
+      'المتغيرات التي تتغير يومياً فقط.'
+    ],
+    correctAnswer: '1'
+  },
+  {
+    id: 'macro_mcq_32',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'MCQ',
+    text: 'إذا كانت دالة الاستهلاك خطية، فإن الميل الحدي للاستهلاك:',
+    options: [
+      'يتغير باستمرار مع تغير الدخل.',
+      'يكون ثابتاً.',
+      'يساوي صفراً دائماً.',
+      'يكون أكبر من الواحد بالضرورة.'
+    ],
+    correctAnswer: '1'
+  },
+  {
+    id: 'macro_mcq_33',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'MCQ',
+    text: 'إذا كان الميل الحدي للاستهلاك يساوي 0.8، وزادت الضرائب الثابتة بمقدار 10 ملايين جنيه، فإن الدخل القومي التوازني:',
+    options: [
+      'يزيد بمقدار 10 ملايين جنيه.',
+      'ينخفض بمقدار 20 مليون جنيه.',
+      'ينخفض بمقدار 40 مليون جنيه.',
+      'يظل ثابتاً.'
+    ],
+    correctAnswer: '2'
+  },
+  {
+    id: 'macro_mcq_34',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'MCQ',
+    text: 'تظهر الفجوة التضخمية عندما:',
+    options: [
+      'يكون الدخل التوازني أقل من دخل التوظف الكامل.',
+      'يكون الدخل التوازني أكبر من دخل التوظف الكامل.',
+      'يكون الطلب الكلي أقل من الناتج عند التوظف الكامل.',
+      'يتساوى الدخل التوازني مع دخل التوظف الكامل.'
+    ],
+    correctAnswer: '1'
+  },
+  {
+    id: 'macro_mcq_35',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'MCQ',
+    text: 'من وسائل علاج التضخم باستخدام السياسة النقدية:',
+    options: [
+      'اتباع سياسة نقدية توسعية.',
+      'تخفيض أسعار الفائدة.',
+      'اتباع سياسة نقدية انكماشية.',
+      'زيادة التوسع في منح الائتمان.'
+    ],
+    correctAnswer: '2'
+  },
+  {
+    id: 'macro_mcq_36',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'MCQ',
+    text: 'تنشأ البطالة الهيكلية في المجتمع نتيجة:',
+    options: [
+      'التغير في هيكل الطلب على المنتجات وما يصاحبه من تغير في احتياجات سوق العمل.',
+      'نقص المعلومات فقط.',
+      'انتقال العامل بين الوظائف.',
+      'البحث عن وظيفة لأول مرة فقط.'
+    ],
+    correctAnswer: '0'
+  },
+  {
+    id: 'macro_mcq_37',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'MCQ',
+    text: 'إذا كانت دالة الواردات تزيد بزيادة الدخل القومي، فإن العلاقة بين الواردات والدخل تكون:',
+    options: ['عكسية.', 'طردية.', 'مستقلة تماماً.', 'ثابتة دائماً.'],
+    correctAnswer: '1'
+  },
+  {
+    id: 'macro_mcq_38',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'MCQ',
+    text: 'يقصد بالاستثمار الإحلالي:',
+    options: [
+      'الاستثمار الذي يخصص لمواجهة إهلاك رأس المال.',
+      'الاستثمار الذي يتحدد بصورة مستقلة عن الدخل.',
+      'الاستثمار الذي يتغير مع سعر الفائدة فقط.',
+      'الاستثمار في الصادرات.'
+    ],
+    correctAnswer: '0'
+  },
+  {
+    id: 'macro_mcq_39',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'MCQ',
+    text: 'إذا زاد كل من الإنفاق الحكومي والضرائب بالمقدار نفسه، فإن الدخل القومي التوازني:',
+    options: [
+      'ينخفض بالمقدار نفسه.',
+      'يزيد بمقدار الزيادة المتساوية.',
+      'يظل ثابتاً.',
+      'يزيد بمقدار مضاعف الإنفاق الحكومي.'
+    ],
+    correctAnswer: '1'
+  },
+  {
+    id: 'macro_mcq_40',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'MCQ',
+    text: 'يمكن علاج الفجوة التضخمية من خلال:',
+    options: [
+      'زيادة الإنفاق الحكومي.',
+      'تخفيض الضرائب.',
+      'تخفيض الإنفاق الحكومي أو زيادة الضرائب.',
+      'زيادة الطلب الكلي.'
+    ],
+    correctAnswer: '2'
+  },
+  {
+    id: 'macro_mcq_41',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'MCQ',
+    text: 'يوصف التضخم بأنه معتدل عندما:',
+    options: [
+      'ترتفع الأسعار بمعدلات محدودة وثابتة خلال فترات زمنية طويلة.',
+      'ترتفع الأسعار بمعدلات متزايدة خلال فترة قصيرة.',
+      'ترتفع أسعار بعض السلع بصورة موسمية.',
+      'ترتفع الأسعار بصورة مفاجئة فقط.'
+    ],
+    correctAnswer: '0'
+  },
+  {
+    id: 'macro_mcq_42',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'MCQ',
+    text: 'تتوقف فترة البطالة الاحتكاكية على:',
+    options: [
+      'مدى توافر المعلومات في سوق العمل.',
+      'تكلفة البحث عن وظيفة.',
+      'العائد المتوقع من الوظيفة.',
+      'جميع ما سبق.'
+    ],
+    correctAnswer: '3'
+  },
+  {
+    id: 'macro_mcq_43',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'MCQ',
+    text: 'إذا كان الاستهلاك يفوق الدخل، فإن ذلك يشير إلى:',
+    options: [
+      'وجود مدخرات موجبة.',
+      'وجود ادخار سالب.',
+      'تساوي الاستهلاك مع الدخل.',
+      'ارتفاع الميل الحدي للادخار بالضرورة.'
+    ],
+    correctAnswer: '1'
+  },
+  {
+    id: 'macro_mcq_44',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'MCQ',
+    text: 'إذا تقاطعت دالة الاستهلاك مع خط 45 درجة، فإن ذلك يعني:',
+    options: [
+      'أن الاستهلاك أكبر من الدخل.',
+      'أن الاستهلاك يساوي الدخل والادخار يساوي صفراً.',
+      'أن الادخار أكبر من الدخل.',
+      'أن الاستثمار يساوي صفراً.'
+    ],
+    correctAnswer: '1'
+  },
+  {
+    id: 'macro_mcq_45',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'MCQ',
+    text: 'إذا زاد رصيد رأس المال في المجتمع، فإن ذلك يشير إلى:',
+    options: [
+      'وجود استثمار صاف موجب.',
+      'وجود استثمار صاف سالب.',
+      'انعدام الاستثمار الإحلالي.',
+      'انخفاض رأس المال.'
+    ],
+    correctAnswer: '0'
+  },
+  {
+    id: 'macro_mcq_46',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'MCQ',
+    text: 'يتحقق عجز ميزانية الحكومة عندما:',
+    options: [
+      'تكون الضرائب أكبر من الإنفاق الحكومي.',
+      'تتساوى الضرائب مع الإنفاق الحكومي.',
+      'تكون الضرائب أقل من الإنفاق الحكومي.',
+      'يتساوى الادخار مع الاستثمار.'
+    ],
+    correctAnswer: '2'
+  },
+  {
+    id: 'macro_mcq_47',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'MCQ',
+    text: 'من الآثار الاقتصادية للتضخم:',
+    options: [
+      'انخفاض معدلات الادخار المحلية.',
+      'ثبات القوة الشرائية للنقود.',
+      'تحسن توزيع الدخل دائماً.',
+      'زيادة الاستقرار الاقتصادي بالضرورة.'
+    ],
+    correctAnswer: '0'
+  },
+  {
+    id: 'macro_mcq_48',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'MCQ',
+    text: 'وفقاً للمفهوم العلمي للبطالة، فإن انخفاض الناتج الفعلي عن الناتج المحتمل يعكس:',
+    options: [
+      'وجود فجوة في الناتج ترتبط بالبطالة.',
+      'تحقق التوظف الكامل.',
+      'زيادة الناتج الفعلي على المحتمل.',
+      'عدم وجود موارد عاطلة.'
+    ],
+    correctAnswer: '0'
+  },
+  {
+    id: 'macro_mcq_49',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'MCQ',
+    text: 'إذا كان معدل نمو العرض النقدي 20% ومعدل نمو الناتج الحقيقي 15%، فإن معدل التضخم الناتج عن الجانب النقدي وفق العلاقة الواردة بالمقرر يساوي:',
+    options: ['35%', '20%', '15%', '5%'],
+    correctAnswer: '3'
+  },
+  {
+    id: 'macro_mcq_50',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'MCQ',
+    text: 'يترتب على التضخم:',
+    options: [
+      'إعادة توزيع الدخل والثروة بين فئات المجتمع.',
+      'ثبات القوة الشرائية لجميع الأفراد.',
+      'اختفاء الاختلالات الاقتصادية.',
+      'زيادة الادخار المحلي بالضرورة.'
+    ],
+    correctAnswer: '0'
+  },
+  {
+    id: 'macro_tf_1',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'TF',
+    text: 'تختص دراسة الاقتصاد الكلي ببحث كيفية عمل الاقتصاد القومي ككل.',
+    correctAnswer: 'true'
+  },
+  {
+    id: 'macro_tf_2',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'TF',
+    text: 'يوجد خط فاصل محدد تماماً بين الاقتصاد الجزئي والاقتصاد الكلي.',
+    correctAnswer: 'false'
+  },
+  {
+    id: 'macro_tf_3',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'TF',
+    text: 'المتغيرات الخارجية تتحدد قيمها من داخل النموذج الاقتصادي.',
+    correctAnswer: 'false'
+  },
+  {
+    id: 'macro_tf_4',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'TF',
+    text: 'الرصيد هو المعدل الذي يتغير به التيار خلال فترة زمنية.',
+    correctAnswer: 'false'
+  },
+  {
+    id: 'macro_tf_5',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'TF',
+    text: 'توجد بعض المتغيرات الاقتصادية التي لا يمكن تصنيفها على أنها أرصدة أو تيارات.',
+    correctAnswer: 'true'
+  },
+  {
+    id: 'macro_tf_6',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'TF',
+    text: 'مجموع الميل المتوسط للاستهلاك والميل المتوسط للادخار يساوي الواحد الصحيح.',
+    correctAnswer: 'true'
+  },
+  {
+    id: 'macro_tf_7',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'TF',
+    text: 'يقيس الميل الحدي للاستهلاك نسبة التغير في الدخل إلى التغير في الاستهلاك.',
+    correctAnswer: 'false'
+  },
+  {
+    id: 'macro_tf_8',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'TF',
+    text: 'إذا كان الاستهلاك يفوق الدخل، فإن ذلك يشير إلى وجود مدخرات موجبة.',
+    correctAnswer: 'false'
+  },
+  {
+    id: 'macro_tf_9',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'TF',
+    text: 'عند نقطة تقاطع دالة الاستهلاك مع خط 45 درجة يكون الادخار مساوياً للصفر.',
+    correctAnswer: 'true'
+  },
+  {
+    id: 'macro_tf_10',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'TF',
+    text: 'يرتبط حجم الاستثمار عكسياً مع سعر الفائدة.',
+    correctAnswer: 'true'
+  },
+  {
+    id: 'macro_tf_11',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'TF',
+    text: 'الاستثمار التلقائي يتغير طردياً مع تغير الدخل.',
+    correctAnswer: 'false'
+  },
+  {
+    id: 'macro_tf_12',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'TF',
+    text: 'الصادرات تكون مستقلة عن الدخل القومي، بينما تكون الواردات دالة طردية في الدخل القومي وفقاً للنموذج الوارد بالمقرر.',
+    correctAnswer: 'true'
+  },
+  {
+    id: 'macro_tf_13',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'TF',
+    text: 'يتحقق توازن الدخل القومي في نموذج القطاعين عندما يتساوى الادخار مع الاستثمار.',
+    correctAnswer: 'true'
+  },
+  {
+    id: 'macro_tf_14',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'TF',
+    text: 'تزيد قيمة مضاعف الإضافات في الاقتصاد المغلق كلما زاد الميل الحدي للاستهلاك.',
+    correctAnswer: 'true'
+  },
+  {
+    id: 'macro_tf_15',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'TF',
+    text: 'قيمة مضاعف الإضافات في الاقتصاد المغلق تكون أكبر من الصفر وأقل من الواحد الصحيح.',
+    correctAnswer: 'false'
+  },
+  {
+    id: 'macro_tf_16',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'TF',
+    text: 'تكون قيمة مضاعف الضريبة الثابتة سالبة.',
+    correctAnswer: 'true'
+  },
+  {
+    id: 'macro_tf_17',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'TF',
+    text: 'لكي يعمل المضاعف، لا بد من وجود موارد عاطلة في المجتمع وفقاً لافتراضات المقرر.',
+    correctAnswer: 'true'
+  },
+  {
+    id: 'macro_tf_18',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'TF',
+    text: 'يكون مضاعف الإنفاق الحكومي أقل في قيمته المطلقة من مضاعف الضريبة الثابتة.',
+    correctAnswer: 'false'
+  },
+  {
+    id: 'macro_tf_19',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'TF',
+    text: 'يؤمن الفكر الاقتصادي الكلاسيكي بضرورة الحياد المالي للحكومة.',
+    correctAnswer: 'true'
+  },
+  {
+    id: 'macro_tf_20',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'TF',
+    text: 'يؤمن الفكر الكينزي بضرورة الالتزام بتوازن الميزانية العامة للدولة في جميع الظروف.',
+    correctAnswer: 'false'
+  },
+  {
+    id: 'macro_tf_21',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'TF',
+    text: 'تتمثل الأدوات الأساسية للسياسة المالية في الإنفاق الحكومي والضرائب.',
+    correctAnswer: 'true'
+  },
+  {
+    id: 'macro_tf_22',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'TF',
+    text: 'يمكن علاج الفجوة الانكماشية عن طريق زيادة الإنفاق الحكومي.',
+    correctAnswer: 'true'
+  },
+  {
+    id: 'macro_tf_23',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'TF',
+    text: 'يمكن علاج الفجوة التضخمية عن طريق زيادة الإنفاق الحكومي أو تخفيض الضرائب.',
+    correctAnswer: 'false'
+  },
+  {
+    id: 'macro_tf_24',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'TF',
+    text: 'التضخم وفقاً للتحليل الكلاسيكي ظاهرة نقدية بحتة.',
+    correctAnswer: 'true'
+  },
+  {
+    id: 'macro_tf_25',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'TF',
+    text: 'التضخم الزاحف لا يختلف عن التضخم الجامح.',
+    correctAnswer: 'false'
+  },
+  {
+    id: 'macro_tf_26',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'TF',
+    text: 'زيادة نسبة الواردات إلى الناتج المحلي للدولة تؤدي إلى زيادة تعرضها للتضخم المستورد.',
+    correctAnswer: 'true'
+  },
+  {
+    id: 'macro_tf_27',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'TF',
+    text: 'يؤدي التضخم إلى اختلال توزيع الدخل والثروة في المجتمع.',
+    correctAnswer: 'true'
+  },
+  {
+    id: 'macro_tf_28',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'TF',
+    text: 'تنشأ البطالة الهيكلية نتيجة عدم ملاءمة مؤهلات المتعطلين لمتطلبات الوظائف الشاغرة.',
+    correctAnswer: 'true'
+  },
+  {
+    id: 'macro_tf_29',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'TF',
+    text: 'تقتصر البطالة المقنعة في الاقتصاد المصري على القطاع الزراعي فقط.',
+    correctAnswer: 'false'
+  },
+  {
+    id: 'macro_tf_30',
+    subject: 'MACROECONOMICS',
+    branch: 'PROJECTS',
+    type: 'TF',
+    text: 'تظهر البطالة وفقاً للمقياس العلمي عندما يكون الناتج الفعلي أقل من الناتج المحتمل.',
+    correctAnswer: 'true'
+  }
+];
+
 export const GRADE3_PROJECTS_QUESTIONS: Question[] = [
   ...RISK_INSURANCE_QUESTIONS,
   ...INVESTMENT_PRINCIPLES_QUESTIONS,
   ...BUSINESS_ETHICS_QUESTIONS,
   ...COST_SYSTEMS_QUESTIONS,
+  ...MACROECONOMICS_QUESTIONS,
 ];

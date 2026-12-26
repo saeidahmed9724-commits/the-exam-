@@ -248,6 +248,16 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
         badge: '100 سؤال',
         enabled: true,
       },
+      {
+        id: 'MACROECONOMICS',
+        grade: '3',
+        branch: 'PROJECTS',
+        term: '1',
+        title: 'مبادئ اقتصاد كلي',
+        desc: 'الطلب الكلي وتوازن الدخل والمضاعف والسياسة المالية والنقدية والتضخم والبطالة',
+        badge: '80 سؤال',
+        enabled: true,
+      },
     ],
   },
 };

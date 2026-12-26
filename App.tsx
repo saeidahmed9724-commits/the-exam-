@@ -119,6 +119,7 @@ const SUBJECT_NAMES_AR: Record<Subject, string> = {
   'INVESTMENT_PRINCIPLES': 'مبادئ الاستثمار',
   'BUSINESS_ETHICS': 'أخلاقيات الأعمال والحوكمة',
   'COST_SYSTEMS': 'نظم التكاليف',
+  'MACROECONOMICS': 'مبادئ اقتصاد كلي',
   'LOGISTICS_SCM': 'ادارة لوجيستيات وسلاسل الامداد',
   'COMMERCIAL_LAW': 'قانون التجاري',
   'COST_ACCOUNTING': 'محاسبة التكاليف',
@@ -177,6 +178,7 @@ function seedFromDefaults(
     'INVESTMENT_PRINCIPLES',
     'BUSINESS_ETHICS',
     'COST_SYSTEMS',
+    'MACROECONOMICS',
   ];
   grade3SeedSubjects.forEach((subj) => {
     if (!base['3'].some((q) => q.subject === subj)) {

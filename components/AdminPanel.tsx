@@ -84,6 +84,7 @@ const BUILTIN_SUBJECT_LABELS: Record<string, string> = {
   INVESTMENT_PRINCIPLES: 'مبادئ الاستثمار',
   BUSINESS_ETHICS: 'أخلاقيات الأعمال والحوكمة',
   COST_SYSTEMS: 'نظم التكاليف',
+  MACROECONOMICS: 'مبادئ اقتصاد كلي',
 };
 
 const GRADE_LABELS: Record<Grade, string> = {

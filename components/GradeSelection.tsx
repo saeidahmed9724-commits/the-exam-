@@ -1,6 +1,11 @@
 import React from 'react';
 import { Grade, SiteSettings } from '../types';
-import { DEFAULT_SITE_SETTINGS } from '../services/siteSettings';
+import {
+  buildGrade3Subtitle,
+  DEFAULT_SITE_SETTINGS,
+  getSubjectsForGrade,
+  isStaleGrade3Subtitle,
+} from '../services/siteSettings';
 import TiltCard from './TiltCard';
 import Glossy3DObject from './Glossy3DObject';
 import ArcQuickLauncher, { ArcLauncherItem } from './ArcQuickLauncher';
@@ -350,6 +355,13 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-5 lg:gap-6 xl:gap-8 text-right" data-kbnav="grid">
             {gradeItems.map((item) => {
               const unlocked = isAvailable(item.grade);
+              const grade3Subjects = item.grade === '3' ? getSubjectsForGrade(siteSettings, '3') : [];
+              const resolvedSubtitle =
+                item.grade === '3' &&
+                grade3Subjects.some((s) => s.enabled) &&
+                isStaleGrade3Subtitle(item.subtitle)
+                  ? buildGrade3Subtitle(grade3Subjects)
+                  : item.subtitle;
               return (
                 <TiltCard
                   key={item.grade}
@@ -383,7 +395,7 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
                       <span>{unlocked ? 'متاح الآن' : 'مغلق حالياً'}</span>
                     </span>
                     <h3 className="grade-card-title text-lg sm:text-xl lg:text-2xl xl:text-[26px] font-black text-white leading-tight">{item.title}</h3>
-                    <p className="grade-card-sub text-xs lg:text-sm text-[#E8D6D6] font-medium leading-relaxed">{item.subtitle}</p>
+                    <p className="grade-card-sub text-xs lg:text-sm text-[#E8D6D6] font-medium leading-relaxed">{resolvedSubtitle}</p>
                   </div>
 
                   {unlocked && (

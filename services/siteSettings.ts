@@ -88,7 +88,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
     items: [
       { grade: '1', title: 'الصف الأول', subtitle: 'بنك أسئلة الفرقة الأولى', enabled: false },
       { grade: '2', title: 'الصف الثاني 25/26', subtitle: '7 مواد كاملة • PDF • شرح فيديو', enabled: true },
-      { grade: '3', title: 'الصف الثالث', subtitle: 'شعبة بنوك • شعبة مشروعات', enabled: true },
+      { grade: '3', title: 'الصف الثالث', subtitle: '5 مواد متاحة • شعبة بنوك ومشروعات', enabled: true },
     ],
   },
   subjectsSection: {
@@ -283,6 +283,32 @@ export function getSubjectsForGrade(
   return list;
 }
 
+/** Detect stale placeholder Grade 3 subtitles left over before subjects were added. */
+export function isStaleGrade3Subtitle(subtitle?: string): boolean {
+  const sub = (subtitle || '').trim();
+  return (
+    !sub ||
+    sub === 'بنك أسئلة الفرقة الثالثة' ||
+    /لم\s*تضاف|لم\s*يتم\s*[اإ]ضافة|لا\s*توجد\s*(?:مواد|أسئلة|اسئلة)/.test(sub)
+  );
+}
+
+/** Build an accurate Grade 3 card subtitle reflecting currently enabled subjects. */
+export function buildGrade3Subtitle(subjects: SubjectSettingItem[]): string {
+  const enabled = subjects.filter((s) => s.enabled);
+  const banks = enabled.filter((s) => (s.branch || 'PROJECTS') === 'BANKS').length;
+  const projects = enabled.filter((s) => (s.branch || 'PROJECTS') === 'PROJECTS').length;
+  const total = banks + projects;
+  if (banks > 0 && projects > 0) {
+    return `شعبة بنوك (${banks}) • شعبة مشروعات (${projects})`;
+  }
+  if (total > 0) {
+    const unit = total >= 3 && total <= 10 ? 'مواد' : 'مادة';
+    return `${total} ${unit} متاحة • شعبة بنوك ومشروعات`;
+  }
+  return 'شعبة بنوك • شعبة مشروعات';
+}
+
 export function mergeSiteSettings(partial?: Partial<SiteSettings> | null): SiteSettings {
   if (!partial || typeof partial !== 'object') return DEFAULT_SITE_SETTINGS;
   const ensureMicroSubject = (list: SubjectSettingItem[], withGrade2: boolean): SubjectSettingItem[] => {
@@ -307,6 +333,10 @@ export function mergeSiteSettings(partial?: Partial<SiteSettings> | null): SiteS
       : Array.isArray(partial.subjectsSection?.items) && partial.subjectsSection!.items.length > 0
         ? partial.subjectsSection!.items.map((s) => ({ ...s, grade: '2' as Grade }))
         : DEFAULT_SITE_SETTINGS.gradeSubjects!['2'];
+  const mergedGrade3 = ensureGrade3ProjectsSubjects(
+    Array.isArray(partial.gradeSubjects?.['3']) ? partial.gradeSubjects!['3'] : []
+  );
+  const hasEnabledGrade3 = mergedGrade3.some((s) => s.enabled);
 
   return {
     topBar: { ...DEFAULT_SITE_SETTINGS.topBar, ...(partial.topBar || {}) },
@@ -336,9 +366,9 @@ export function mergeSiteSettings(partial?: Partial<SiteSettings> | null): SiteS
         Array.isArray(partial.gradesSection?.items) && partial.gradesSection!.items.length > 0
           ? partial.gradesSection!.items.map((item) =>
               item.grade === '3' &&
-              item.subtitle === 'بنك أسئلة الفرقة الثالثة' &&
-              !item.enabled
-                ? { ...item, subtitle: 'شعبة بنوك • شعبة مشروعات', enabled: true }
+              hasEnabledGrade3 &&
+              (isStaleGrade3Subtitle(item.subtitle) || !item.enabled)
+                ? { ...item, subtitle: buildGrade3Subtitle(mergedGrade3), enabled: true }
                 : item
             )
           : DEFAULT_SITE_SETTINGS.gradesSection.items,
@@ -351,9 +381,7 @@ export function mergeSiteSettings(partial?: Partial<SiteSettings> | null): SiteS
     gradeSubjects: {
       '1': Array.isArray(partial.gradeSubjects?.['1']) ? partial.gradeSubjects!['1'] : [],
       '2': ensureMicroSubject(baseGrade2, true),
-      '3': ensureGrade3ProjectsSubjects(
-        Array.isArray(partial.gradeSubjects?.['3']) ? partial.gradeSubjects!['3'] : []
-      ),
+      '3': mergedGrade3,
     },
   };
 }

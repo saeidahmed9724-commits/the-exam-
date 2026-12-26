@@ -138,6 +138,17 @@ const SUBJECT_CARDS: {
       </svg>
     ),
   },
+  {
+    id: 'COST_SYSTEMS',
+    title: 'نظم التكاليف',
+    desc: 'التكاليف المعيارية، العقود والمقاولات، المراحل الإنتاجية، والتكاليف المشتركة',
+    badge: '100 سؤال',
+    icon: (
+      <svg viewBox="0 0 24 24" fill="currentColor" className="w-6 h-6 sm:w-7 sm:h-7">
+        <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-5h2v5zm4 0h-2V7h2v10zm4 0h-2v-7h2v7z" />
+      </svg>
+    ),
+  },
 ];
 
 const SubjectSelection: React.FC<SubjectSelectionProps> = ({

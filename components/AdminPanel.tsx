@@ -83,6 +83,7 @@ const BUILTIN_SUBJECT_LABELS: Record<string, string> = {
   RISK_INSURANCE: 'التأمين وإدارة المخاطر',
   INVESTMENT_PRINCIPLES: 'مبادئ الاستثمار',
   BUSINESS_ETHICS: 'أخلاقيات الأعمال والحوكمة',
+  COST_SYSTEMS: 'نظم التكاليف',
 };
 
 const GRADE_LABELS: Record<Grade, string> = {

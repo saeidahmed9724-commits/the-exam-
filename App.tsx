@@ -118,6 +118,7 @@ const SUBJECT_NAMES_AR: Record<Subject, string> = {
   'RISK_INSURANCE': 'التأمين وإدارة المخاطر',
   'INVESTMENT_PRINCIPLES': 'مبادئ الاستثمار',
   'BUSINESS_ETHICS': 'أخلاقيات الأعمال والحوكمة',
+  'COST_SYSTEMS': 'نظم التكاليف',
   'LOGISTICS_SCM': 'ادارة لوجيستيات وسلاسل الامداد',
   'COMMERCIAL_LAW': 'قانون التجاري',
   'COST_ACCOUNTING': 'محاسبة التكاليف',
@@ -171,7 +172,12 @@ function seedFromDefaults(
     if (base[grade].length === 0) base[grade] = seeds[grade];
   });
   // Ensure newly-added Grade 3 Projects subjects are seeded if missing from cached bank
-  const grade3SeedSubjects: Subject[] = ['RISK_INSURANCE', 'INVESTMENT_PRINCIPLES', 'BUSINESS_ETHICS'];
+  const grade3SeedSubjects: Subject[] = [
+    'RISK_INSURANCE',
+    'INVESTMENT_PRINCIPLES',
+    'BUSINESS_ETHICS',
+    'COST_SYSTEMS',
+  ];
   grade3SeedSubjects.forEach((subj) => {
     if (!base['3'].some((q) => q.subject === subj)) {
       const additions = seeds['3'].filter((q) => q.subject === subj);

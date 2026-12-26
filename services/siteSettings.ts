@@ -238,6 +238,16 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
         badge: '89 سؤال',
         enabled: true,
       },
+      {
+        id: 'COST_SYSTEMS',
+        grade: '3',
+        branch: 'PROJECTS',
+        term: '1',
+        title: 'نظم التكاليف',
+        desc: 'التكاليف المعيارية، العقود والمقاولات، المراحل الإنتاجية، والتكاليف المشتركة',
+        badge: '100 سؤال',
+        enabled: true,
+      },
     ],
   },
 };

@@ -28,7 +28,8 @@ export type BuiltInSubject =
   | 'MICROECONOMICS'
   | 'RISK_INSURANCE'
   | 'INVESTMENT_PRINCIPLES'
-  | 'BUSINESS_ETHICS';
+  | 'BUSINESS_ETHICS'
+  | 'COST_SYSTEMS';
 export type Subject = BuiltInSubject | (string & {});
 export type QuestionType = 'MCQ' | 'TF' | 'ESSAY';
 export type ExamMode = 'FULL' | 'MCQ' | 'TF' | 'TRANSLATION';

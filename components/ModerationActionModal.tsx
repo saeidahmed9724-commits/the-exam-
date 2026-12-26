@@ -90,7 +90,7 @@ const ModerationActionModal: React.FC<ModerationActionModalProps> = ({
               if (errMsg) setErrMsg('');
             }}
             placeholder="مثال: استخدام لغة غير لائقة أو محاولة التحايل على نظام الاختبار..."
-            className="w-full p-3 rounded-xl bg-[#0D0102] border border-[#FF4B4B]/40 text-white placeholder:text-[#E8D6D6]/35 text-xs sm:text-sm focus:outline-none focus:border-[#FF4B4B]"
+            className="w-full p-3 rounded-xl bg-[#0D0102] border border-[#FF4B4B]/40 text-white placeholder:text-[#E8D6D6]/65 text-xs sm:text-sm focus:outline-none focus:border-[#FF4B4B]"
           />
           {errMsg && <p className="text-xs font-bold text-[#FF4B4B]">{errMsg}</p>}
         </div>

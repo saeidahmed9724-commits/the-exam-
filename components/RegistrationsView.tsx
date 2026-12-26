@@ -974,7 +974,7 @@ const RegistrationsView: React.FC<{ accessKey?: string }> = ({ accessKey }) => {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="ابحث باسم الطالب أو رقم اللجنة..."
-                  className="flex-1 px-4 py-2.5 rounded-xl bg-[#0D0102] border border-[#FF4B4B]/35 text-white placeholder:text-[#E8D6D6]/40 text-xs sm:text-sm focus:outline-none focus:border-[#FF4B4B]"
+                  className="flex-1 px-4 py-2.5 rounded-xl bg-[#0D0102] border border-[#FF4B4B]/35 text-white placeholder:text-[#E8D6D6]/65 text-xs sm:text-sm focus:outline-none focus:border-[#FF4B4B]"
                 />
                 <select
                   value={sortField}

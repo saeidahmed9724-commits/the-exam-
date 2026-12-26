@@ -1609,7 +1609,7 @@ const App: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setShowAdminLogin(true)}
-                  className="text-[11px] text-[#E8D6D6]/40 hover:text-white font-bold cursor-pointer"
+                  className="text-[11px] text-[#E8D6D6]/80 hover:text-white font-bold cursor-pointer"
                   title="دخول الإدارة"
                 >
                   ⚙️ دخول الإدارة
@@ -1700,7 +1700,7 @@ const App: React.FC = () => {
       )}
 
       {/* Minimal Translucent Sticky Navigation Bar */}
-      <header className="sticky top-0 z-50 w-full backdrop-blur-xl bg-[#0D0102]/82 border-b border-white/[0.08]">
+      <header className="sticky top-0 z-50 w-full backdrop-blur-xl bg-[#0D0102]/95 border-b border-white/[0.1]">
         <div className="max-w-5xl lg:max-w-7xl mx-auto px-3 sm:px-5 lg:px-8 h-14 lg:h-16 flex items-center justify-between gap-2 sm:gap-4">
           {/* Right (RTL Start): Clean Brand Mark */}
           <button
@@ -1918,11 +1918,11 @@ const App: React.FC = () => {
                 {upcomingCalendarEvents[0].title}
               </span>
               {upcomingCalendarEvents.length > 1 && (
-                <span className="text-[10px] font-bold text-[#E8D6D6]/60 shrink-0">
+                <span className="text-[10px] font-bold text-[#E8D6D6]/80 shrink-0">
                   +{upcomingCalendarEvents.length - 1}
                 </span>
               )}
-              <span className="text-[11px] text-[#E8D6D6]/50 shrink-0">←</span>
+              <span className="text-[11px] text-[#E8D6D6]/80 shrink-0">←</span>
             </button>
           </div>
         )}
@@ -2862,7 +2862,7 @@ const App: React.FC = () => {
                     </div>
                     <p className="text-xs text-[#E8D6D6]/90 leading-relaxed">{n.body}</p>
                     <div className="flex items-center justify-between pt-1">
-                      <span className="text-[10px] text-[#E8D6D6]/50" dir="ltr">
+                      <span className="text-[10px] text-[#E8D6D6]/80" dir="ltr">
                         {new Date(n.createdAt).toLocaleString('ar-EG')}
                       </span>
                       {n.link && (
@@ -3041,7 +3041,7 @@ const App: React.FC = () => {
         <div className="relative z-[45] w-full text-center px-4 pb-5 pt-1">
           <a
             href="/app"
-            className="inline-block text-[11px] font-bold text-[#E8D6D6]/45 hover:text-[#FF4B4B] underline decoration-dotted underline-offset-4"
+            className="inline-block text-[11px] font-bold text-[#E8D6D6]/85 hover:text-[#FF4B4B] underline decoration-dotted underline-offset-4"
           >
             تحميل تطبيق الأندرويد (اختياري)
           </a>

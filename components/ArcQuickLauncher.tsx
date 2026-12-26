@@ -436,9 +436,9 @@ const ArcQuickLauncher: React.FC<ArcQuickLauncherProps> = ({
           if (!isWithinHardCull || !isVisuallyDisplayed) {
             opacity = 0;
           } else if (absOffset > 0.15) {
-            opacity = Math.max(0.55, Math.min(0.85, 0.85 - ((absOffset - 1) * 0.25)));
+            opacity = Math.max(0.74, Math.min(0.92, 0.92 - ((absOffset - 1) * 0.18)));
             if (absOffset < 1) {
-              opacity = 1 - absOffset * 0.15;
+              opacity = 1 - absOffset * 0.1;
             }
           }
 
@@ -526,7 +526,7 @@ const ArcQuickLauncher: React.FC<ArcQuickLauncherProps> = ({
                   <span
                     aria-hidden="true"
                     className={`arc-card-arrow text-xs lg:text-sm font-black transition-transform group-hover:-translate-x-0.5 motion-reduce:transform-none ${
-                      cardVisualActive ? 'text-[#8A0A0A]/80' : 'text-[#D9C2C2] group-hover:text-white'
+                      cardVisualActive ? 'text-[#8A0A0A]' : 'text-[#E8D6D6] group-hover:text-white'
                     }`}
                   >
                     ←
@@ -534,7 +534,7 @@ const ArcQuickLauncher: React.FC<ArcQuickLauncherProps> = ({
                 </div>
                 <p
                   className={`arc-card-sublabel text-[11px] lg:text-xs xl:text-[13px] font-bold truncate ${
-                    cardVisualActive ? 'text-[#6E0508]' : 'text-[#D9C2C2]'
+                    cardVisualActive ? 'text-[#6E0508]' : 'text-[#E8D6D6]'
                   }`}
                 >
                   {item.sublabel}

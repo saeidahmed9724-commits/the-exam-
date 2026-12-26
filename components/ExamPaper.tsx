@@ -725,7 +725,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
               let cardClass =
                 'touch-press group relative w-full p-3.5 sm:p-4 rounded-2xl border flex items-center justify-between gap-3 transition-colors duration-200 select-none min-h-[60px] text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4B4B] ';
               let badgeClass =
-                'w-10 h-10 rounded-xl flex items-center justify-center font-black text-sm shrink-0 transition-colors border ';
+                'exam-opt-badge w-10 h-10 rounded-xl flex items-center justify-center font-black text-sm shrink-0 transition-colors border ';
               let statusBadge: React.ReactNode = null;
 
               if (viewState === 'idle' || viewState === 'enter') {
@@ -736,10 +736,10 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
               } else if (isFeedbackPhase) {
                 if (isSelected && isCorrect) {
                   cardClass +=
-                    'bg-emerald-950/90 border-emerald-400 text-white z-10 shadow-[0_8px_24px_rgba(16,185,129,0.28)]';
-                  badgeClass += 'bg-emerald-400 border-emerald-200 text-[#031F15]';
+                    'exam-opt-correct bg-emerald-950/90 border-emerald-400 text-white z-10 shadow-[0_8px_24px_rgba(16,185,129,0.28)]';
+                  badgeClass += 'bg-emerald-700 border-emerald-300 text-white';
                   statusBadge = (
-                    <span className="px-2.5 py-1 rounded-full bg-emerald-500/25 border border-emerald-300/60 text-emerald-100 text-xs font-black inline-flex items-center gap-1 shrink-0">
+                    <span className="exam-opt-status px-2.5 py-1 rounded-full bg-emerald-700 border border-emerald-300/70 text-white text-xs font-black inline-flex items-center gap-1 shrink-0">
                       <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                         <polyline points="20 6 9 17 4 12" />
                       </svg>
@@ -748,10 +748,10 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
                   );
                 } else if (isSelected && !isCorrect) {
                   cardClass +=
-                    'bg-[#3D060B] border-[#FF4B4B] text-white animate-shake motion-reduce:animate-none z-10 shadow-[0_8px_24px_rgba(255,75,75,0.3)]';
-                  badgeClass += 'bg-[#FF4B4B] border-[#FF7070] text-white';
+                    'exam-opt-wrong bg-[#3D060B] border-[#FF4B4B] text-white animate-shake motion-reduce:animate-none z-10 shadow-[0_8px_24px_rgba(255,75,75,0.3)]';
+                  badgeClass += 'bg-[#B91C1C] border-[#FF7070] text-white';
                   statusBadge = (
-                    <span className="px-2.5 py-1 rounded-full bg-[#FF4B4B]/25 border border-[#FF4B4B]/70 text-[#FFE0E0] text-xs font-black inline-flex items-center gap-1 shrink-0">
+                    <span className="exam-opt-status px-2.5 py-1 rounded-full bg-[#B91C1C]/90 border border-[#FF7070]/80 text-white text-xs font-black inline-flex items-center gap-1 shrink-0">
                       <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                         <line x1="18" y1="6" x2="6" y2="18" />
                         <line x1="6" y1="6" x2="18" y2="18" />
@@ -760,10 +760,10 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
                     </span>
                   );
                 } else if (isCorrect) {
-                  cardClass += 'bg-emerald-950/55 border-emerald-400/80 text-emerald-50';
-                  badgeClass += 'bg-emerald-400/85 border-emerald-200 text-[#031F15]';
+                  cardClass += 'exam-opt-correct bg-emerald-950/75 border-emerald-400/80 text-white';
+                  badgeClass += 'bg-emerald-700 border-emerald-300 text-white';
                   statusBadge = (
-                    <span className="px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-300/50 text-emerald-100 text-xs font-black inline-flex items-center gap-1 shrink-0">
+                    <span className="exam-opt-status px-2.5 py-1 rounded-full bg-emerald-700 border border-emerald-300/65 text-white text-xs font-black inline-flex items-center gap-1 shrink-0">
                       <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                         <polyline points="20 6 9 17 4 12" />
                       </svg>
@@ -771,8 +771,8 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
                     </span>
                   );
                 } else {
-                  cardClass += 'opacity-40 border-white/[0.06] bg-[#120204]/70 text-[#D9C2C2]';
-                  badgeClass += 'bg-white/[0.04] border-white/[0.08] text-[#D9C2C2]';
+                  cardClass += 'exam-opt-dimmed opacity-85 border-white/[0.08] bg-[#120204]/80 text-[#E8D6D6]';
+                  badgeClass += 'bg-white/[0.08] border-white/[0.12] text-[#E8D6D6]';
                 }
               }
 
@@ -805,7 +805,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
                 let btnClass =
                   'touch-press group relative min-h-[124px] py-6 sm:py-7 px-4 rounded-[22px] border font-black text-lg sm:text-2xl flex flex-col items-center justify-center gap-3 transition-colors duration-200 select-none cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4B4B] ';
                 let iconWell =
-                  'w-12 h-12 rounded-2xl flex items-center justify-center border transition-colors ';
+                  'exam-opt-badge w-12 h-12 rounded-2xl flex items-center justify-center border transition-colors ';
 
                 if (viewState === 'idle' || viewState === 'enter') {
                   btnClass +=
@@ -817,18 +817,18 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
                 } else if (isFeedbackPhase) {
                   if (isSelected && isCorrect) {
                     btnClass +=
-                      'bg-emerald-950/90 border-emerald-400 text-emerald-50 shadow-[0_10px_30px_rgba(16,185,129,0.3)]';
-                    iconWell += 'bg-emerald-400 border-emerald-200 text-[#031F15]';
+                      'exam-opt-correct bg-emerald-950/90 border-emerald-400 text-white shadow-[0_10px_30px_rgba(16,185,129,0.3)]';
+                    iconWell += 'bg-emerald-700 border-emerald-300 text-white';
                   } else if (isSelected && !isCorrect) {
                     btnClass +=
-                      'bg-[#3D060B] border-[#FF4B4B] text-white animate-shake motion-reduce:animate-none shadow-[0_10px_30px_rgba(255,75,75,0.32)]';
-                    iconWell += 'bg-[#FF4B4B] border-[#FF7070] text-white';
+                      'exam-opt-wrong bg-[#3D060B] border-[#FF4B4B] text-white animate-shake motion-reduce:animate-none shadow-[0_10px_30px_rgba(255,75,75,0.32)]';
+                    iconWell += 'bg-[#B91C1C] border-[#FF7070] text-white';
                   } else if (isCorrect) {
-                    btnClass += 'bg-emerald-950/55 border-emerald-400/80 text-emerald-100';
-                    iconWell += 'bg-emerald-400/85 border-emerald-200 text-[#031F15]';
+                    btnClass += 'exam-opt-correct bg-emerald-950/75 border-emerald-400/80 text-white';
+                    iconWell += 'bg-emerald-700 border-emerald-300 text-white';
                   } else {
-                    btnClass += 'opacity-35 border-white/[0.06] bg-[#120204]/70 text-[#D9C2C2]';
-                    iconWell += 'bg-white/[0.04] border-white/[0.08] text-[#D9C2C2]';
+                    btnClass += 'exam-opt-dimmed opacity-85 border-white/[0.08] bg-[#120204]/80 text-[#E8D6D6]';
+                    iconWell += 'bg-white/[0.08] border-white/[0.12] text-[#E8D6D6]';
                   }
                 }
 

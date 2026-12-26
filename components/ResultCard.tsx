@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { ExamResult } from '../types';
 import ConfettiBurst from './ConfettiBurst';
 import Glossy3DObject from './Glossy3DObject';
@@ -140,81 +141,83 @@ const ResultCard: React.FC<ResultCardProps> = ({
       />
 
       {/* Mistakes Modal (Mobile Bottom Sheet / Desktop Modal) */}
-      {showMistakes && (
-        <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[#0D0102]/90 backdrop-blur-md animate-fade-in">
-          <div className="red-glass-panel holo-border rounded-t-2xl sm:rounded-2xl w-full max-w-2xl max-h-[88dvh] sm:max-h-[85vh] overflow-hidden flex flex-col shadow-2xl animate-sheet-up sm:animate-card-3d-in pb-safe sm:pb-0">
-            <div className="sm:hidden flex justify-center pt-2.5 pb-1 bg-[#2A0306]/90">
-              <span className="w-12 h-1.5 rounded-full bg-[#FF4B4B]/45" />
-            </div>
-            <div className="p-4 sm:p-6 border-b border-[#FF4B4B]/25 flex justify-between items-center bg-[#2A0306]/90">
-              <h3 className="text-lg sm:text-2xl font-black text-white flex items-center gap-2.5">
-                <span className="text-[#FF4B4B]">✦</span>
-                <span>أخطاء وقعت فيها ({result.details.wrongCount})</span>
-              </h3>
-              <button
-                onClick={() => setShowMistakes(false)}
-                className="touch-press p-2 sm:p-2.5 bg-[#0D0102]/70 hover:bg-[#D90D0D] border border-[#FF4B4B]/30 rounded-2xl text-white transition-all cursor-pointer"
-              >
-                ✕
-              </button>
-            </div>
+      {showMistakes &&
+        createPortal(
+          <div className="fixed inset-0 z-[120] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[#0D0102]/90 backdrop-blur-md animate-fade-in">
+            <div className="red-glass-panel holo-border rounded-t-2xl sm:rounded-2xl w-full max-w-2xl max-h-[88dvh] sm:max-h-[85vh] overflow-hidden flex flex-col shadow-2xl animate-sheet-up sm:animate-card-3d-in pb-safe sm:pb-0">
+              <div className="sm:hidden flex justify-center pt-2.5 pb-1 bg-[#2A0306]/90">
+                <span className="w-12 h-1.5 rounded-full bg-[#FF4B4B]/45" />
+              </div>
+              <div className="p-4 sm:p-6 border-b border-[#FF4B4B]/25 flex justify-between items-center bg-[#2A0306]/90">
+                <h3 className="text-lg sm:text-2xl font-black text-white flex items-center gap-2.5">
+                  <span className="text-[#FF4B4B]">✦</span>
+                  <span>أخطاء وقعت فيها ({result.details.wrongCount})</span>
+                </h3>
+                <button
+                  onClick={() => setShowMistakes(false)}
+                  className="touch-press p-2 sm:p-2.5 bg-[#0D0102]/70 hover:bg-[#D90D0D] border border-[#FF4B4B]/30 rounded-2xl text-white transition-all cursor-pointer"
+                >
+                  ✕
+                </button>
+              </div>
 
-            <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-3.5 sm:space-y-4 text-right custom-scrollbar">
-              {result.details.wrongQuestions && result.details.wrongQuestions.length > 0 ? (
-                result.details.wrongQuestions.map((wq, idx) => (
-                  <div key={idx} className="bg-[#2A0306]/65 rounded-2xl p-4 sm:p-5 border border-[#FF4B4B]/25">
-                    <div className="flex gap-3 mb-3 items-start">
-                      <span className="bg-[#F4F0F0] text-[#8A0A0A] w-7 h-7 sm:w-8 sm:h-8 rounded-xl flex items-center justify-center font-black shrink-0 text-xs sm:text-sm">
-                        {idx + 1}
-                      </span>
-                      <p className="text-sm sm:text-base text-white font-bold leading-relaxed">{wq.question.text}</p>
-                    </div>
-
-                    <div className="grid gap-2 sm:gap-2.5 pr-9 sm:pr-11">
-                      <div className="flex items-center gap-2 text-[#FF4B4B] font-bold bg-[#0D0102]/75 p-2.5 sm:p-3 rounded-xl border border-[#FF4B4B]/35 text-xs sm:text-sm">
-                        <span>✕ إجابتك:</span>
-                        <span>
-                          {wq.userAnswer === 'TIMEOUT'
-                            ? 'انتهى الوقت'
-                            : !wq.userAnswer
-                              ? 'لم يتم الإجابة'
-                              : wq.question.type === 'TF'
-                                ? (wq.userAnswer === 'true' ? 'صح' : 'خطأ')
-                                : (wq.question.options ? wq.question.options[parseInt(wq.userAnswer)] : wq.userAnswer)}
+              <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-3.5 sm:space-y-4 text-right custom-scrollbar">
+                {result.details.wrongQuestions && result.details.wrongQuestions.length > 0 ? (
+                  result.details.wrongQuestions.map((wq, idx) => (
+                    <div key={idx} className="bg-[#2A0306]/65 rounded-2xl p-4 sm:p-5 border border-[#FF4B4B]/25">
+                      <div className="flex gap-3 mb-3 items-start">
+                        <span className="bg-[#F4F0F0] text-[#8A0A0A] w-7 h-7 sm:w-8 sm:h-8 rounded-xl flex items-center justify-center font-black shrink-0 text-xs sm:text-sm">
+                          {idx + 1}
                         </span>
+                        <p className="text-sm sm:text-base text-white font-bold leading-relaxed">{wq.question.text}</p>
                       </div>
-                      <div className="flex items-center gap-2 text-[#8A0A0A] font-black bg-[#F4F0F0] p-2.5 sm:p-3 rounded-xl text-xs sm:text-sm">
-                        <span>✓ الصح:</span>
-                        <span>
-                          {wq.question.type === 'TF'
-                            ? (wq.question.correctAnswer === 'true' ? 'صح' : 'خطأ')
-                            : (wq.question.options ? wq.question.options[parseInt(wq.question.correctAnswer)] : wq.question.correctAnswer)}
-                        </span>
+
+                      <div className="grid gap-2 sm:gap-2.5 pr-9 sm:pr-11">
+                        <div className="flex items-center gap-2 text-[#FF4B4B] font-bold bg-[#0D0102]/75 p-2.5 sm:p-3 rounded-xl border border-[#FF4B4B]/35 text-xs sm:text-sm">
+                          <span>✕ إجابتك:</span>
+                          <span>
+                            {wq.userAnswer === 'TIMEOUT'
+                              ? 'انتهى الوقت'
+                              : !wq.userAnswer
+                                ? 'لم يتم الإجابة'
+                                : wq.question.type === 'TF'
+                                  ? (wq.userAnswer === 'true' ? 'صح' : 'خطأ')
+                                  : (wq.question.options ? wq.question.options[parseInt(wq.userAnswer)] : wq.userAnswer)}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2 text-[#8A0A0A] font-black bg-[#F4F0F0] p-2.5 sm:p-3 rounded-xl text-xs sm:text-sm">
+                          <span>✓ الصح:</span>
+                          <span>
+                            {wq.question.type === 'TF'
+                              ? (wq.question.correctAnswer === 'true' ? 'صح' : 'خطأ')
+                              : (wq.question.options ? wq.question.options[parseInt(wq.question.correctAnswer)] : wq.question.correctAnswer)}
+                          </span>
+                        </div>
                       </div>
                     </div>
+                  ))
+                ) : (
+                  <div className="text-center py-12">
+                    <div className="w-20 h-20 mx-auto mb-3">
+                      <Glossy3DObject type="trophy" className="w-full h-full" />
+                    </div>
+                    <p className="text-xl font-black text-white">ماشاء الله.. مفيش أي أخطاء!</p>
                   </div>
-                ))
-              ) : (
-                <div className="text-center py-12">
-                  <div className="w-20 h-20 mx-auto mb-3">
-                    <Glossy3DObject type="trophy" className="w-full h-full" />
-                  </div>
-                  <p className="text-xl font-black text-white">ماشاء الله.. مفيش أي أخطاء!</p>
-                </div>
-              )}
-            </div>
+                )}
+              </div>
 
-            <div className="p-3.5 sm:p-4 border-t border-[#FF4B4B]/20 bg-[#2A0306]/90">
-              <button
-                onClick={() => setShowMistakes(false)}
-                className="touch-press main-cta-btn shine-sweep w-full py-3.5 text-base sm:text-lg cursor-pointer"
-              >
-                تمام، فهمت
-              </button>
+              <div className="p-3.5 sm:p-4 border-t border-[#FF4B4B]/20 bg-[#2A0306]/90">
+                <button
+                  onClick={() => setShowMistakes(false)}
+                  className="touch-press main-cta-btn shine-sweep w-full py-3.5 text-base sm:text-lg cursor-pointer"
+                >
+                  تمام، فهمت
+                </button>
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
 
       {/* Main Result Card */}
       <div className="red-glass-panel holo-border rounded-2xl p-5 sm:p-8 md:p-10 relative overflow-hidden">

@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import ThemeLogo from './ThemeLogo';
 
 interface InfoModalProps {
@@ -13,8 +14,8 @@ const FEATURES = [
 ];
 
 const InfoModal: React.FC<InfoModalProps> = ({ onClose }) => {
-  return (
-    <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4">
+  return createPortal(
+    <div className="fixed inset-0 z-[120] flex items-end sm:items-center justify-center p-0 sm:p-4">
       <div
         className="absolute inset-0 bg-[#0D0102]/90 backdrop-blur-md transition-opacity animate-fade-in"
         onClick={onClose}
@@ -91,7 +92,8 @@ const InfoModal: React.FC<InfoModalProps> = ({ onClose }) => {
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 

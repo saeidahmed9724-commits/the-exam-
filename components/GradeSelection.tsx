@@ -359,7 +359,7 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
                   className={`grade-card-tile touch-press rounded-2xl lg:rounded-3xl p-5 sm:p-6 lg:p-7 xl:p-8 flex sm:flex-col items-center sm:items-center justify-between sm:justify-between gap-3 lg:gap-5 sm:min-h-[190px] lg:min-h-[230px] text-right sm:text-center transition-all ${
                     unlocked
                       ? 'grade-card-unlocked glass-card holo-border glass-card-hover shine-sweep shine-auto cursor-pointer'
-                      : 'grade-card-locked bg-[#2A0306]/35 border border-[#FF4B4B]/15 opacity-55 cursor-not-allowed'
+                      : 'grade-card-locked bg-[#2A0306]/55 border border-[#FF4B4B]/20 opacity-90 cursor-not-allowed'
                   }`}
                 >
                   <div className="flex flex-col sm:items-center gap-1 lg:gap-2">
@@ -367,7 +367,7 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
                       className={`grade-card-status inline-flex items-center gap-1.5 self-start sm:self-center px-2.5 lg:px-3.5 py-0.5 lg:py-1 rounded-full text-[10px] lg:text-xs font-black border mb-1 ${
                         unlocked
                           ? 'bg-[#D90D0D]/30 border-[#FF4B4B]/60 text-white'
-                          : 'bg-[#2A0306] border-[#FF4B4B]/20 text-[#E8D6D6]/70'
+                          : 'bg-[#1D0407] border-[#FF4B4B]/30 text-[#E8D6D6]'
                       }`}
                     >
                       {unlocked ? (
@@ -383,7 +383,7 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
                       <span>{unlocked ? 'متاح الآن' : 'مغلق حالياً'}</span>
                     </span>
                     <h3 className="grade-card-title text-lg sm:text-xl lg:text-2xl xl:text-[26px] font-black text-white leading-tight">{item.title}</h3>
-                    <p className="grade-card-sub text-xs lg:text-sm text-[#E8D6D6]/85 font-medium leading-relaxed">{item.subtitle}</p>
+                    <p className="grade-card-sub text-xs lg:text-sm text-[#E8D6D6] font-medium leading-relaxed">{item.subtitle}</p>
                   </div>
 
                   {unlocked && (

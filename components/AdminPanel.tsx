@@ -924,7 +924,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
   );
 
   const inputClass =
-    'w-full p-2.5 sm:p-3 bg-[#0D0102] border border-[#FF4B4B]/30 text-white rounded-xl focus:outline-none focus:border-[#FF4B4B] placeholder:text-[#E8D6D6]/35 text-sm';
+    'w-full p-2.5 sm:p-3 bg-[#0D0102] border border-[#FF4B4B]/30 text-white rounded-xl focus:outline-none focus:border-[#FF4B4B] placeholder:text-[#E8D6D6]/65 text-sm';
 
   return (
     <div className="w-full max-w-4xl mx-auto red-glass-panel holo-border rounded-2xl p-4 sm:p-6 overflow-y-auto max-h-[86dvh] text-right dir-rtl">

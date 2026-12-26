@@ -487,54 +487,80 @@ html[data-theme="light"] .custom-scrollbar::-webkit-scrollbar-thumb:hover {
 
 /* Global Typography on Light Mint / White Cards */
 html[data-theme="light"] .text-white {
-  color: #072B25;
+  color: #072B25 !important;
 }
-/* Dark vs Mint-Light surface contrast helpers */
+/* Dark vs Mint-Light surface contrast helpers (all >= 5.5:1 on white, >= 5.5:1 on #A6F0E4) */
 html[data-theme="light"] [class*="text-[#E8D6D6]"],
 html[data-theme="light"] [class*="text-[#F4E6E6]"],
 html[data-theme="light"] [class*="text-[#D9C2C2]"],
-html[data-theme="light"] [class*="text-[#C9B0B0]"] {
-  color: #16564B !important;
+html[data-theme="light"] [class*="text-[#C9B0B0]"],
+html[data-theme="light"] [class*="text-[#F4F0F0]"],
+html[data-theme="light"] [class*="text-[#FBF7F1]"],
+html[data-theme="light"] [class*="text-[#B89B9B]"] {
+  color: #0F4C42 !important;
 }
 html[data-theme="light"] [class*="text-[#FF4B4B]"],
+html[data-theme="light"] [class*="text-[#FF6B6B]"],
+html[data-theme="light"] [class*="text-[#FF8D8D]"],
 html[data-theme="light"] [class*="text-[#FFD6D6]"],
 html[data-theme="light"] [class*="text-[#8A0A0A]"],
 html[data-theme="light"] [class*="text-[#6E0508]"] {
-  color: #0D7A69 !important;
+  color: #095F51 !important;
+}
+html[data-theme="light"] .text-slate-100,
+html[data-theme="light"] .text-slate-200,
+html[data-theme="light"] .text-slate-300 {
+  color: #0B352E !important;
+}
+html[data-theme="light"] .text-slate-400,
+html[data-theme="light"] .text-slate-500 {
+  color: #16564B !important;
 }
 html[data-theme="light"] *:focus-visible {
-  --tw-ring-color: rgba(20, 150, 130, 0.72) !important;
-  outline-color: #149682 !important;
+  --tw-ring-color: rgba(13, 112, 96, 0.78) !important;
+  outline-color: #0D7060 !important;
 }
+html[data-theme="light"] .text-emerald-50,
+html[data-theme="light"] .text-emerald-100,
+html[data-theme="light"] .text-emerald-200,
 html[data-theme="light"] .text-emerald-300,
-html[data-theme="light"] .text-emerald-400 {
-  color: #047857 !important;
+html[data-theme="light"] .text-emerald-400,
+html[data-theme="light"] .text-teal-400 {
+  color: #065F46 !important;
 }
+html[data-theme="light"] .text-red-100,
+html[data-theme="light"] .text-red-200,
 html[data-theme="light"] .text-red-300,
-html[data-theme="light"] .text-red-400 {
-  color: #b91c1c !important;
+html[data-theme="light"] .text-red-400,
+html[data-theme="light"] [class*="text-[#FFE0E0]"] {
+  color: #991B1B !important;
 }
+html[data-theme="light"] .text-amber-100,
+html[data-theme="light"] .text-amber-200,
 html[data-theme="light"] .text-amber-300,
 html[data-theme="light"] .text-amber-400 {
-  color: #b45309 !important;
+  color: #92400E !important;
 }
+html[data-theme="light"] .text-sky-100,
+html[data-theme="light"] .text-sky-200,
 html[data-theme="light"] .text-sky-300,
 html[data-theme="light"] .text-sky-400 {
-  color: #0369a1 !important;
+  color: #075985 !important;
 }
-html[data-theme="light"] [class*="text-[#FF8D8D]"] {
-  color: #0D7A69 !important;
+html[data-theme="light"] select option {
+  background-color: #FFFFFF !important;
+  color: #072B25 !important;
 }
 
 /* Top Sticky Navigation Header & Announcement Bar (exclude nested modal planner headers) */
 html[data-theme="light"] header:not(.calendar-planner-header) {
-  background-color: rgba(214, 253, 246, 0.8) !important;
-  border-bottom-color: rgba(7, 43, 37, 0.14) !important;
-  box-shadow: 0 8px 28px rgba(10, 92, 78, 0.08);
+  background-color: rgba(232, 254, 250, 0.94) !important;
+  border-bottom-color: rgba(7, 43, 37, 0.16) !important;
+  box-shadow: 0 8px 28px rgba(10, 92, 78, 0.1);
 }
 html[data-theme="light"] header.calendar-planner-header {
-  background: linear-gradient(180deg, #169C88 0%, #0E6E5F 100%) !important;
-  border-bottom-color: rgba(7, 56, 48, 0.28) !important;
+  background: linear-gradient(180deg, #0D7060 0%, #084D42 100%) !important;
+  border-bottom-color: rgba(7, 56, 48, 0.32) !important;
   color: #FFFFFF !important;
 }
 html[data-theme="light"] header.calendar-planner-header .text-white,
@@ -542,13 +568,13 @@ html[data-theme="light"] header.calendar-planner-header [class*="text-[#F5E6E6]"
   color: #FFFFFF !important;
 }
 html[data-theme="light"] header.calendar-planner-header [class*="bg-[#2A0306]"] {
-  background: rgba(255, 255, 255, 0.2) !important;
+  background: rgba(7, 50, 43, 0.35) !important;
   color: #FFFFFF !important;
-  border-color: rgba(255, 255, 255, 0.35) !important;
+  border-color: rgba(255, 255, 255, 0.42) !important;
 }
 html[data-theme="light"] header.calendar-planner-header [class*="bg-[#FBF7F1]"] {
   background: #FFFFFF !important;
-  color: #0D6E5F !important;
+  color: #07463C !important;
 }
 html[data-theme="light"] #sticky-whatsapp-bar {
   background: rgba(232, 254, 250, 0.92) !important;
@@ -587,33 +613,89 @@ html[data-theme="light"] :is(
   [class^="bg-[#2B070B]"], [class*=" bg-[#2B070B]"],
   [class^="bg-[#3D060B]"], [class*=" bg-[#3D060B]"],
   [class^="bg-[#6E0508]"], [class*=" bg-[#6E0508]"],
+  [class^="bg-[#102a45]"], [class*=" bg-[#102a45]"],
   [class*="from-[#2A0306]"]
-):not(.fixed):not(#sticky-whatsapp-bar):not(.calendar-planner-header):not(.glass-card):not(.red-glass-panel):not(.glass-panel) {
-  background: rgba(255, 255, 255, 0.94) !important;
+):not(.fixed):not(#sticky-whatsapp-bar):not(.calendar-planner-header):not(.glass-card):not(.red-glass-panel):not(.glass-panel):not(.exam-opt-wrong):not(.exam-opt-correct) {
+  background: rgba(255, 255, 255, 0.96) !important;
   color: #072B25 !important;
-  border-color: rgba(15, 118, 102, 0.22) !important;
-  box-shadow: 0 10px 28px rgba(10, 92, 78, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+  border-color: rgba(15, 118, 102, 0.26) !important;
+  box-shadow: 0 10px 28px rgba(10, 92, 78, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+}
+html[data-theme="light"] :is([class*="bg-black/30"], [class*="bg-black/40"], [class*="bg-black/50"]):not(.fixed) {
+  background: #EEF8F5 !important;
+  color: #072B25 !important;
+  border-color: rgba(13, 110, 95, 0.25) !important;
 }
 /* Placeholder text inside inputs on light cards */
 html[data-theme="light"] input::placeholder,
 html[data-theme="light"] textarea::placeholder {
-  color: rgba(22, 86, 75, 0.55) !important;
+  color: #36695F !important;
 }
 /* Dark tinted status badges (e.g. bg-emerald-950/50, bg-amber-950/80, bg-red-950) */
-html[data-theme="light"] :is([class^="bg-emerald-950"], [class*=" bg-emerald-950"]) {
-  background: #E0FAF5 !important;
-  border-color: rgba(20, 150, 130, 0.35) !important;
-  color: #047857 !important;
+html[data-theme="light"] :is([class^="bg-emerald-950"], [class*=" bg-emerald-950"], [class*="bg-emerald-500/"]) {
+  background: #DCFCE7 !important;
+  border-color: rgba(4, 120, 87, 0.45) !important;
+  color: #064E3B !important;
 }
-html[data-theme="light"] :is([class^="bg-amber-950"], [class*=" bg-amber-950"]) {
+html[data-theme="light"] :is([class^="bg-emerald-950"], [class*=" bg-emerald-950"], [class*="bg-emerald-500/"]) :is(.text-white, .text-emerald-50, .text-emerald-100, .text-emerald-200, .text-emerald-300, .text-emerald-400) {
+  color: #064E3B !important;
+}
+html[data-theme="light"] :is([class^="bg-amber-950"], [class*=" bg-amber-950"], [class*="bg-amber-500/"]) {
   background: #FEF3C7 !important;
-  border-color: rgba(217, 119, 6, 0.4) !important;
-  color: #B45309 !important;
+  border-color: rgba(180, 83, 9, 0.45) !important;
+  color: #78350F !important;
 }
-html[data-theme="light"] :is([class^="bg-red-950"], [class*=" bg-red-950"]) {
+html[data-theme="light"] :is([class^="bg-amber-950"], [class*=" bg-amber-950"], [class*="bg-amber-500/"]) :is(.text-white, .text-amber-100, .text-amber-200, .text-amber-300, .text-amber-400) {
+  color: #78350F !important;
+}
+html[data-theme="light"] :is([class^="bg-red-950"], [class*=" bg-red-950"], [class*="bg-red-500/"]) {
   background: #FEE2E2 !important;
-  border-color: rgba(220, 38, 38, 0.35) !important;
-  color: #B91C1C !important;
+  border-color: rgba(185, 28, 28, 0.42) !important;
+  color: #7F1D1D !important;
+}
+html[data-theme="light"] :is([class^="bg-red-950"], [class*=" bg-red-950"], [class*="bg-red-500/"]) :is(.text-white, .text-red-100, .text-red-200, .text-red-300, .text-red-400) {
+  color: #7F1D1D !important;
+}
+/* Explicit ExamPaper feedback semantic styling in Light Mode (preserves true Crimson vs Emerald contrast) */
+html[data-theme="light"] .exam-opt-correct {
+  background: #D1FAE5 !important;
+  border-color: #059669 !important;
+  color: #064E3B !important;
+}
+html[data-theme="light"] .exam-opt-correct .exam-opt-badge {
+  background: #047857 !important;
+  border-color: #065F46 !important;
+  color: #FFFFFF !important;
+}
+html[data-theme="light"] .exam-opt-correct .exam-opt-status {
+  background: #047857 !important;
+  border-color: #065F46 !important;
+  color: #FFFFFF !important;
+}
+html[data-theme="light"] .exam-opt-wrong {
+  background: #FEE2E2 !important;
+  border-color: #DC2626 !important;
+  color: #7F1D1D !important;
+}
+html[data-theme="light"] .exam-opt-wrong .exam-opt-badge {
+  background: #B91C1C !important;
+  border-color: #991B1B !important;
+  color: #FFFFFF !important;
+}
+html[data-theme="light"] .exam-opt-wrong .exam-opt-status {
+  background: #B91C1C !important;
+  border-color: #991B1B !important;
+  color: #FFFFFF !important;
+}
+html[data-theme="light"] .exam-opt-dimmed {
+  background: #F4F8F7 !important;
+  border-color: rgba(7, 43, 37, 0.16) !important;
+  color: #164940 !important;
+}
+html[data-theme="light"] .exam-opt-dimmed .exam-opt-badge {
+  background: #E2EFEA !important;
+  border-color: rgba(7, 43, 37, 0.2) !important;
+  color: #0E3D35 !important;
 }
 
 /* Subtle Ghost Pills on Light Mint Background */
@@ -632,13 +714,13 @@ html[data-theme="light"] [class*="border-[#D90D0D]"] {
   border-color: rgba(20, 150, 130, 0.38) !important;
 }
 
-/* Design System Showcase Panel: Vibrant Emerald Teal Card on Mint Background */
+/* Design System Showcase Panel: High-Contrast Emerald Teal Card on Mint Background (>= 5.5:1 AA) */
 html[data-theme="light"] .red-glass-panel {
-  background: linear-gradient(155deg, rgba(20, 154, 133, 0.96) 0%, rgba(16, 126, 109, 0.97) 58%, rgba(36, 189, 162, 0.92) 100%) !important;
+  background: linear-gradient(155deg, #0D7060 0%, #0A5B4E 58%, #07463C 100%) !important;
   border: 1px solid rgba(255, 255, 255, 0.55) !important;
   box-shadow:
     0 24px 56px rgba(10, 88, 76, 0.25),
-    inset 0 1px 0 rgba(255, 255, 255, 0.45) !important;
+    inset 0 1px 0 rgba(255, 255, 255, 0.4) !important;
   color: #FFFFFF !important;
 }
 html[data-theme="light"] .red-glass-panel .text-white {
@@ -648,24 +730,24 @@ html[data-theme="light"] .red-glass-panel [class*="text-[#E8D6D6]"],
 html[data-theme="light"] .red-glass-panel [class*="text-[#F4E6E6]"],
 html[data-theme="light"] .red-glass-panel [class*="text-[#D9C2C2]"],
 html[data-theme="light"] .red-glass-panel [class*="text-[#C9B0B0]"] {
-  color: #DCFFF8 !important;
+  color: #E6FFF9 !important;
 }
 html[data-theme="light"] .red-glass-panel .text-emerald-300,
 html[data-theme="light"] .red-glass-panel .text-emerald-400 {
-  color: #D1FAE5 !important;
+  color: #E0FFF6 !important;
 }
 html[data-theme="light"] .red-glass-panel [class*="text-[#FF4B4B]"],
 html[data-theme="light"] .red-glass-panel [class*="text-[#FFD6D6]"] {
   color: #FFFFFF !important;
 }
 html[data-theme="light"] .red-glass-panel [class*="border-white/"] {
-  border-color: rgba(255, 255, 255, 0.3) !important;
+  border-color: rgba(255, 255, 255, 0.34) !important;
 }
 html[data-theme="light"] .red-glass-panel [class*="bg-white/["],
 html[data-theme="light"] .red-glass-panel .bg-white\/5,
 html[data-theme="light"] .red-glass-panel .bg-white\/10 {
-  background-color: rgba(255, 255, 255, 0.2) !important;
-  border-color: rgba(255, 255, 255, 0.35) !important;
+  background-color: rgba(6, 46, 39, 0.32) !important;
+  border-color: rgba(255, 255, 255, 0.38) !important;
   color: #FFFFFF !important;
 }
 /* Nested white/light surfaces inside .red-glass-panel (InfoModal cards/header/footer, Profile cards, ResultCard, inputs): High-Contrast Dark Ink! */
@@ -676,7 +758,7 @@ html[data-theme="light"] .red-glass-panel :is(
   [class^="bg-[#6E0508]"], [class*=" bg-[#6E0508]"],
   [class^="bg-[#24060A]"], [class*=" bg-[#24060A]"],
   [class*="from-[#2A0306]"]
-):not(.grade-card-tile) :is(h1, h2, h3, h4, h5, p, span, div, label, input, textarea, select, .text-white) {
+):not(.grade-card-tile) :is(h1, h2, h3, h4, h5, p, span, div, label, input, textarea, select, option, .text-white) {
   color: #072B25 !important;
 }
 html[data-theme="light"] .red-glass-panel :is(
@@ -687,7 +769,7 @@ html[data-theme="light"] .red-glass-panel :is(
   [class^="bg-[#24060A]"], [class*=" bg-[#24060A]"],
   [class*="from-[#2A0306]"]
 ):not(.grade-card-tile) :is([class*="text-[#E8D6D6]"], [class*="text-[#D9C2C2]"], [class*="text-[#C9B0B0]"]) {
-  color: #16564B !important;
+  color: #0F4C42 !important;
 }
 html[data-theme="light"] .red-glass-panel :is(
   [class^="bg-[#2A0306]"], [class*=" bg-[#2A0306]"],
@@ -696,67 +778,67 @@ html[data-theme="light"] .red-glass-panel :is(
   [class^="bg-[#6E0508]"], [class*=" bg-[#6E0508]"],
   [class*="from-[#2A0306]"]
 ):not(.grade-card-tile) [class*="text-[#FF4B4B]"] {
-  color: #0D7A69 !important;
+  color: #095F51 !important;
 }
 html[data-theme="light"] .red-glass-panel :is(
   [class^="bg-[#2A0306]"], [class*=" bg-[#2A0306]"],
   [class^="bg-[#160305]"], [class*=" bg-[#160305]"]
 ):not(.grade-card-tile) :is(.text-emerald-300, .text-emerald-400) {
-  color: #047857 !important;
+  color: #065F46 !important;
 }
 html[data-theme="light"] .red-glass-panel :is(
   [class^="bg-[#2A0306]"], [class*=" bg-[#2A0306]"],
   [class^="bg-[#160305]"], [class*=" bg-[#160305]"]
 ):not(.grade-card-tile) :is(.text-red-300, .text-red-400) {
-  color: #B91C1C !important;
+  color: #991B1B !important;
 }
 /* Nested solid buttons/pills inside white sections recover white text cleanly */
 html[data-theme="light"] .red-glass-panel :is([class^="bg-[#D90D0D]"], [class*=" bg-[#D90D0D]"]):not([class*="/"]) {
-  background: linear-gradient(135deg, #169C88 0%, #0E6E5F 100%) !important;
+  background: linear-gradient(135deg, #0D7060 0%, #084D42 100%) !important;
   color: #FFFFFF !important;
 }
 html[data-theme="light"] .red-glass-panel :is([class^="bg-[#D90D0D]"], [class*=" bg-[#D90D0D]"]):not([class*="/"]) * {
   color: #FFFFFF !important;
 }
 html[data-theme="light"] .red-glass-panel [class*="bg-emerald-950"] {
-  background: #E0FAF5 !important;
-  border-color: rgba(20, 150, 130, 0.38) !important;
-  color: #047857 !important;
+  background: #DCFCE7 !important;
+  border-color: rgba(4, 120, 87, 0.42) !important;
+  color: #064E3B !important;
 }
 html[data-theme="light"] .red-glass-panel [class*="bg-[#D90D0D]/"] {
   background: #E0FAF5 !important;
-  border-color: rgba(20, 150, 130, 0.35) !important;
-  color: #0D7A69 !important;
+  border-color: rgba(13, 110, 95, 0.35) !important;
+  color: #095F51 !important;
 }
 /* Clear white pills inside .red-glass-panel white cards like "أعلى نتيجة" */
 html[data-theme="light"] .red-glass-panel [class*="bg-[#F4F0F0]"] {
   background: #E0FAF5 !important;
-  color: #0D7A69 !important;
+  color: #084D42 !important;
 }
 
 /* Modal / Inner Sheets (.glass-panel): Crisp Elevated White for clean reading */
 html[data-theme="light"] .glass-panel {
-  background: rgba(255, 255, 255, 0.94) !important;
-  border: 1px solid rgba(15, 118, 102, 0.22) !important;
+  background: rgba(255, 255, 255, 0.96) !important;
+  border: 1px solid rgba(15, 118, 102, 0.25) !important;
   box-shadow:
     0 22px 54px rgba(10, 88, 76, 0.18),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+    inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
   color: #072B25 !important;
 }
 
-/* Standalone Glass Cards (SubjectSelection on Mint Background): Emerald Showcase Cards */
+/* Standalone Glass Cards (SubjectSelection on Mint Background): High-Contrast Emerald Showcase Cards (>= 5.8:1) */
 html[data-theme="light"] .glass-card {
-  background: linear-gradient(155deg, rgba(20, 154, 133, 0.96) 0%, rgba(14, 114, 98, 0.97) 100%) !important;
+  background: linear-gradient(155deg, #0D7060 0%, #084D42 100%) !important;
   border: 1px solid rgba(255, 255, 255, 0.55) !important;
   box-shadow:
-    0 18px 42px rgba(10, 88, 76, 0.22),
-    inset 0 1px 0 rgba(255, 255, 255, 0.45) !important;
+    0 18px 42px rgba(10, 88, 76, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.38) !important;
   color: #FFFFFF !important;
 }
 html[data-theme="light"] .glass-card:hover {
   border-color: #FFFFFF !important;
   box-shadow:
-    0 24px 52px rgba(10, 88, 76, 0.3),
+    0 24px 52px rgba(10, 88, 76, 0.32),
     0 0 24px rgba(255, 255, 255, 0.45) !important;
 }
 html[data-theme="light"] .glass-card .text-white {
@@ -764,12 +846,12 @@ html[data-theme="light"] .glass-card .text-white {
 }
 html[data-theme="light"] .glass-card [class*="text-[#E8D6D6]"],
 html[data-theme="light"] .glass-card [class*="text-[#D9C2C2]"] {
-  color: #D7FFF7 !important;
+  color: #E6FFF9 !important;
 }
 html[data-theme="light"] .glass-card [class*="bg-[#2A0306]"],
 html[data-theme="light"] .glass-card [class*="bg-white/["] {
-  background: rgba(255, 255, 255, 0.2) !important;
-  border-color: rgba(255, 255, 255, 0.38) !important;
+  background: rgba(6, 46, 39, 0.36) !important;
+  border-color: rgba(255, 255, 255, 0.42) !important;
   color: #FFFFFF !important;
 }
 html[data-theme="light"] .glass-card [class*="text-[#FF4B4B]"] {
@@ -777,20 +859,21 @@ html[data-theme="light"] .glass-card [class*="text-[#FF4B4B]"] {
 }
 html[data-theme="light"] .glass-card [class*="bg-[#F4F0F0]"] {
   background-color: #FFFFFF !important;
-  color: #0D6E5F !important;
+  color: #084D42 !important;
   box-shadow: 0 8px 20px rgba(7, 56, 48, 0.22) !important;
 }
 
 /* Grade Cards nested inside Emerald .red-glass-panel: Pure Crisp White Tiles */
 html[data-theme="light"] .red-glass-panel .grade-card-tile.grade-card-unlocked {
-  background: rgba(255, 255, 255, 0.95) !important;
+  background: rgba(255, 255, 255, 0.96) !important;
   border: 1px solid rgba(255, 255, 255, 1) !important;
-  box-shadow: 0 18px 40px rgba(7, 56, 48, 0.22) !important;
+  box-shadow: 0 18px 40px rgba(7, 56, 48, 0.24) !important;
   color: #072B25 !important;
 }
 html[data-theme="light"] .red-glass-panel .grade-card-tile.grade-card-locked {
-  background: rgba(255, 255, 255, 0.46) !important;
-  border: 1px solid rgba(255, 255, 255, 0.42) !important;
+  opacity: 1 !important;
+  background: rgba(235, 252, 248, 0.9) !important;
+  border: 1px solid rgba(255, 255, 255, 0.72) !important;
   color: #072B25 !important;
 }
 html[data-theme="light"] .red-glass-panel .grade-card-tile .grade-card-title {
@@ -798,122 +881,128 @@ html[data-theme="light"] .red-glass-panel .grade-card-tile .grade-card-title {
 }
 html[data-theme="light"] .red-glass-panel .grade-card-tile .grade-card-sub,
 html[data-theme="light"] .red-glass-panel .grade-card-tile .grade-card-cta-label {
-  color: #16564B !important;
+  color: #0F4C42 !important;
 }
 html[data-theme="light"] .red-glass-panel .grade-card-tile.grade-card-unlocked .grade-card-status {
-  background: #E0FAF5 !important;
-  border-color: rgba(20, 150, 130, 0.35) !important;
-  color: #0D7A69 !important;
+  background: #DCFCE7 !important;
+  border-color: rgba(4, 120, 87, 0.4) !important;
+  color: #065F46 !important;
 }
 html[data-theme="light"] .red-glass-panel .grade-card-tile.grade-card-locked .grade-card-status {
-  background: rgba(255, 255, 255, 0.65) !important;
-  border-color: rgba(7, 43, 37, 0.16) !important;
-  color: #185B50 !important;
+  background: #D1F2EB !important;
+  border-color: rgba(7, 43, 37, 0.22) !important;
+  color: #084D42 !important;
 }
 html[data-theme="light"] .red-glass-panel .grade-card-tile .grade-card-arrow {
-  background: #149682 !important;
+  background: #0B6355 !important;
   color: #FFFFFF !important;
-  box-shadow: 0 8px 20px rgba(20, 150, 130, 0.35) !important;
+  box-shadow: 0 8px 20px rgba(11, 99, 85, 0.35) !important;
 }
 
 /* Inverted Semi-Circle ArcQuickLauncher Light Mode */
 html[data-theme="light"] .arc-card-idle {
-  background: rgba(255, 255, 255, 0.86) !important;
-  border-color: rgba(15, 118, 102, 0.2) !important;
-  box-shadow: 0 12px 28px rgba(10, 92, 78, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
-  color: #072B25 !important;
+  background: #FFFFFF !important;
+  border-color: rgba(11, 99, 85, 0.24) !important;
+  box-shadow: 0 12px 28px rgba(10, 92, 78, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+  color: #041E1A !important;
 }
 html[data-theme="light"] .arc-card-idle:hover {
   background: #FFFFFF !important;
-  border-color: rgba(20, 150, 130, 0.5) !important;
+  border-color: rgba(11, 99, 85, 0.55) !important;
 }
 html[data-theme="light"] .arc-card-idle .arc-card-icon {
   background: #D4FBF2 !important;
-  color: #0A7867 !important;
-  border-color: rgba(14, 143, 123, 0.32) !important;
+  color: #084D42 !important;
+  border-color: rgba(11, 99, 85, 0.35) !important;
 }
 html[data-theme="light"] .arc-card-idle:hover .arc-card-icon {
-  background: #149682 !important;
+  background: #0B6355 !important;
   color: #FFFFFF !important;
 }
 html[data-theme="light"] .arc-card-idle .arc-card-title {
-  color: #072B25 !important;
+  color: #041E1A !important;
 }
 html[data-theme="light"] .arc-card-idle .arc-card-sublabel,
 html[data-theme="light"] .arc-card-idle .arc-card-arrow {
-  color: #1A5C51 !important;
+  color: #084239 !important;
 }
 html[data-theme="light"] .arc-card-idle .arc-card-badge {
-  background: #E2FBF6 !important;
-  color: #0D6E5F !important;
-  border-color: rgba(20, 150, 130, 0.22) !important;
+  background: #DFF9F2 !important;
+  color: #07463C !important;
+  border-color: rgba(11, 99, 85, 0.28) !important;
 }
 
-/* Active Centered Arc Card: Vibrant Emerald Showcase */
+/* Active Centered Arc Card: High-Contrast Emerald Showcase (>= 5.5:1 AA) */
 html[data-theme="light"] .arc-card-active {
-  background: linear-gradient(155deg, #169C88 0%, #24BFA3 55%, #0F7767 100%) !important;
+  background: linear-gradient(155deg, #0E7565 0%, #0B6153 55%, #07493F 100%) !important;
   border-color: rgba(255, 255, 255, 0.85) !important;
-  box-shadow: 0 22px 46px rgba(10, 92, 78, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.5) !important;
+  box-shadow: 0 22px 46px rgba(10, 92, 78, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.45) !important;
   color: #FFFFFF !important;
 }
 html[data-theme="light"] .arc-card-active .arc-card-icon {
   background: #FFFFFF !important;
-  color: #0D7364 !important;
-  box-shadow: 0 8px 18px rgba(7, 56, 48, 0.2) !important;
+  color: #084D42 !important;
+  box-shadow: 0 8px 18px rgba(7, 56, 48, 0.22) !important;
 }
 html[data-theme="light"] .arc-card-active .arc-card-title,
 html[data-theme="light"] .arc-card-active .arc-card-arrow {
   color: #FFFFFF !important;
 }
 html[data-theme="light"] .arc-card-active .arc-card-sublabel {
-  color: #DCFFF8 !important;
+  color: #E6FFF9 !important;
 }
-html[data-theme="light"] .arc-card-active .arc-card-badge {
-  background: rgba(255, 255, 255, 0.22) !important;
-  color: #FFFFFF !important;
-  border: 1px solid rgba(255, 255, 255, 0.45) !important;
+html[data-theme="light"] .arc-card-active .arc-card-badge,
+html[data-theme="light"] .arc-card-active .arc-card-badge[class*="bg-[#8A0A0A]/"] {
+  background: #FFFFFF !important;
+  color: #07463C !important;
+  border: 1px solid rgba(255, 255, 255, 0.92) !important;
 }
 
 /* Main Off-White CTA Button: Pure White + Deep Pine Text */
 html[data-theme="light"] .main-cta-btn {
   background: #FFFFFF !important;
-  color: #0B352E !important;
-  border: 1px solid rgba(255, 255, 255, 0.95) !important;
+  color: #072B25 !important;
+  border: 1px solid rgba(11, 99, 85, 0.24) !important;
   box-shadow:
-    0 12px 32px rgba(7, 56, 48, 0.26),
-    0 0 22px rgba(124, 235, 135, 0.32) !important;
+    0 12px 32px rgba(7, 56, 48, 0.24),
+    0 0 22px rgba(124, 235, 135, 0.28) !important;
 }
 html[data-theme="light"] .main-cta-btn:hover:not(:disabled) {
   background: #F4FFFC !important;
   box-shadow:
-    0 16px 38px rgba(7, 56, 48, 0.32),
-    0 0 28px rgba(124, 235, 135, 0.45) !important;
+    0 16px 38px rgba(7, 56, 48, 0.3),
+    0 0 28px rgba(124, 235, 135, 0.42) !important;
 }
 
 /* Primary Solid Emerald Buttons & Crimson Accent Surfaces (match actual bg-, never hover:bg-) */
 html[data-theme="light"] .neon-glow-btn-primary,
-html[data-theme="light"] :is([class^="bg-[#D90D0D]"], [class*=" bg-[#D90D0D]"], [class^="bg-[#8A0A0A]"], [class*=" bg-[#8A0A0A]"]):not([class*="bg-[#D90D0D]/"]):not([class*="bg-[#8A0A0A]/"]) {
-  background: linear-gradient(135deg, #169C88 0%, #0E6E5F 100%) !important;
+html[data-theme="light"] :is([class^="bg-[#D90D0D]"], [class*=" bg-[#D90D0D]"], [class^="bg-[#8A0A0A]"], [class*=" bg-[#8A0A0A]"]):not([class*="bg-[#D90D0D]/"]):not([class*="bg-[#8A0A0A]/"]):not(.exam-opt-wrong):not(.exam-opt-badge) {
+  background: linear-gradient(135deg, #0D7060 0%, #084D42 100%) !important;
   color: #FFFFFF !important;
   border-color: rgba(255, 255, 255, 0.45) !important;
   box-shadow: 0 10px 24px rgba(13, 110, 95, 0.28) !important;
 }
 html[data-theme="light"] :is([class*="hover:bg-[#D90D0D]"], [class*="hover:bg-[#6E0508]"]):hover {
-  background: linear-gradient(135deg, #169C88 0%, #0E6E5F 100%) !important;
+  background: linear-gradient(135deg, #0D7060 0%, #084D42 100%) !important;
   color: #FFFFFF !important;
   border-color: rgba(255, 255, 255, 0.5) !important;
 }
-html[data-theme="light"] :is([class*="bg-[#D90D0D]/"], [class*="bg-[#8A0A0A]/"]) {
-  background-color: rgba(20, 150, 130, 0.14) !important;
-  color: #0C6B5C !important;
-  border-color: rgba(20, 150, 130, 0.32) !important;
+html[data-theme="light"] :is([class*="bg-[#D90D0D]/"], [class*="bg-[#8A0A0A]/"]):not(.arc-card-badge):not(.exam-opt-status) {
+  background-color: rgba(13, 112, 96, 0.14) !important;
+  color: #084D42 !important;
+  border-color: rgba(13, 112, 96, 0.36) !important;
+}
+html[data-theme="light"] :is(.red-glass-panel, .glass-card) :is([class*="bg-[#D90D0D]/"], [class*="bg-[#8A0A0A]/"]):not(.arc-card-badge):not(.exam-opt-status) {
+  background-color: #E0FAF5 !important;
+  color: #064E3B !important;
+  border-color: rgba(255, 255, 255, 0.72) !important;
 }
 /* Dark gradient progress bars & mobile sticky bottom bar in Light mode */
 html[data-theme="light"] :is([class*="from-[#D90D0D]"], [class*="from-[#8A0A0A]"], [class*="from-[#FF4B4B]"]) {
-  background: linear-gradient(90deg, #0D7A69 0%, #24BFA3 100%) !important;
+  background: linear-gradient(90deg, #095F51 0%, #0D7060 100%) !important;
 }
 html[data-theme="light"] [class*="via-[#FF4B4B]/"] {
-  background: linear-gradient(90deg, transparent, rgba(20, 150, 130, 0.7), transparent) !important;
+  background: linear-gradient(90deg, transparent, rgba(13, 112, 96, 0.72), transparent) !important;
 }
 html[data-theme="light"] [class*="from-[#0D0102]"][class*="fixed"] {
   background: linear-gradient(to top, rgba(166, 240, 228, 0.98), rgba(166, 240, 228, 0.86), transparent) !important;
@@ -922,10 +1011,7 @@ html[data-theme="light"] .neon-glow-btn-primary .text-white,
 html[data-theme="light"] :is([class^="bg-[#D90D0D]"], [class*=" bg-[#D90D0D]"], [class^="bg-[#8A0A0A]"], [class*=" bg-[#8A0A0A]"]):not([class*="bg-[#D90D0D]/"]):not([class*="bg-[#8A0A0A]/"]) :is(.text-white, [class*="text-[#FBF7F1]"], span) {
   color: #FFFFFF !important;
 }
-html[data-theme="light"] [class*="bg-emerald"] .text-white,
-html[data-theme="light"] [class*="bg-green"] .text-white,
-html[data-theme="light"] [class*="bg-amber"] .text-white,
-html[data-theme="light"] [class*="bg-red"] .text-white {
+html[data-theme="light"] :is([class*="bg-emerald-6"], [class*="bg-emerald-7"], [class*="bg-emerald-8"], [class*="bg-emerald-9"]:not([class*="bg-emerald-950"]), [class*="bg-green-6"], [class*="bg-green-7"], [class*="bg-amber-6"], [class*="bg-amber-7"], [class*="bg-red-6"], [class*="bg-red-7"]) .text-white {
   color: #FFFFFF !important;
 }
 

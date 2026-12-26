@@ -9,7 +9,12 @@ interface QuestionsViewerProps {
 }
 
 const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, grade, subject }) => {
-  const [activeTab, setActiveTab] = useState<QuestionType>(grade === '3' ? 'TF' : 'MCQ');
+  const hasMcq = questions.some((q) => q.type === 'MCQ');
+  const hasTf = questions.some((q) => q.type === 'TF');
+  const hasEssay = questions.some((q) => q.type === 'ESSAY');
+  const [activeTab, setActiveTab] = useState<QuestionType>(() =>
+    hasMcq ? 'MCQ' : hasTf ? 'TF' : 'ESSAY'
+  );
   const [showSolutionModal, setShowSolutionModal] = useState<boolean>(false);
   const [showSolutionModal16, setShowSolutionModal16] = useState<boolean>(false);
   const [showSolutionModal18, setShowSolutionModal18] = useState<boolean>(false);
@@ -116,35 +121,37 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
       {/* Filter Tabs + Search Row */}
       <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 sm:gap-4">
         <div className="flex w-full md:w-auto bg-[#2A0306]/85 p-1.5 rounded-2xl border border-[#FF4B4B]/30 backdrop-blur-md shadow-lg">
-          {grade !== '3' && (
+          {(hasMcq || (!hasTf && !hasEssay)) && (
             <button
               onClick={() => setActiveTab('MCQ')}
               className={`touch-press flex-1 md:flex-none px-2.5 sm:px-6 py-2.5 rounded-xl font-black text-xs sm:text-sm whitespace-nowrap transition-all cursor-pointer ${
                 activeTab === 'MCQ' 
                 ? 'bg-[#F4F0F0] text-[#8A0A0A] shadow-[0_0_16px_rgba(255,75,75,0.4)]' 
-                : 'text-[#E8D6D6]/75 hover:text-white'
+                : 'text-[#E8D6D6] hover:text-white'
               }`}
             >
               الاختيارات (MCQ)
             </button>
           )}
-          <button
-            onClick={() => setActiveTab('TF')}
-            className={`touch-press flex-1 md:flex-none px-2.5 sm:px-6 py-2.5 rounded-xl font-black text-xs sm:text-sm whitespace-nowrap transition-all cursor-pointer ${
-              activeTab === 'TF' 
-              ? 'bg-[#F4F0F0] text-[#8A0A0A] shadow-[0_0_16px_rgba(255,75,75,0.4)]' 
-              : 'text-[#E8D6D6]/75 hover:text-white'
-            }`}
-          >
-            صح و غلط (T/F)
-          </button>
-          {questions.some(q => q.type === 'ESSAY') && (
+          {(hasTf || (!hasMcq && !hasEssay)) && (
+            <button
+              onClick={() => setActiveTab('TF')}
+              className={`touch-press flex-1 md:flex-none px-2.5 sm:px-6 py-2.5 rounded-xl font-black text-xs sm:text-sm whitespace-nowrap transition-all cursor-pointer ${
+                activeTab === 'TF' 
+                ? 'bg-[#F4F0F0] text-[#8A0A0A] shadow-[0_0_16px_rgba(255,75,75,0.4)]' 
+                : 'text-[#E8D6D6] hover:text-white'
+              }`}
+            >
+              صح و غلط (T/F)
+            </button>
+          )}
+          {hasEssay && (
             <button
               onClick={() => setActiveTab('ESSAY')}
               className={`touch-press flex-1 md:flex-none px-2.5 sm:px-6 py-2.5 rounded-xl font-black text-xs sm:text-sm whitespace-nowrap transition-all cursor-pointer ${
                 activeTab === 'ESSAY' 
                 ? 'bg-[#F4F0F0] text-[#8A0A0A] shadow-[0_0_16px_rgba(255,75,75,0.4)]' 
-                : 'text-[#E8D6D6]/75 hover:text-white'
+                : 'text-[#E8D6D6] hover:text-white'
               }`}
             >
               {subject === 'ENGLISH' ? 'الترجمة' : 'المقالي'}
@@ -178,7 +185,7 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="ابحث بكلمة من السؤال أو الخيارات..."
-            className="w-full bg-[#2A0306]/85 border border-[#FF4B4B]/30 rounded-2xl py-3 pr-12 pl-11 text-white placeholder-[#E8D6D6]/45 focus:outline-none focus:border-[#FF4B4B] focus:ring-2 focus:ring-[#FF4B4B]/20 text-right font-medium transition-all duration-300 shadow-lg text-sm"
+            className="w-full bg-[#2A0306]/85 border border-[#FF4B4B]/30 rounded-2xl py-3 pr-12 pl-11 text-white placeholder-[#E8D6D6]/70 focus:outline-none focus:border-[#FF4B4B] focus:ring-2 focus:ring-[#FF4B4B]/20 text-right font-medium transition-all duration-300 shadow-lg text-sm"
           />
           {searchTerm && (
             <button

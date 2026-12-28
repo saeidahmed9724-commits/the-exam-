@@ -22,6 +22,7 @@ import {
   unbanStudent,
 } from '../services/moderationService';
 import { fetchAllGeneralVisitors } from '../services/visitorLogService';
+import { fetchSiteRatings, SiteRatingsPayload } from '../services/ratingService';
 import { supabaseEnabled } from '../services/supabaseService';
 import {
   ChallengeLeaderboardRow,
@@ -114,6 +115,7 @@ const RegistrationsView: React.FC<{ accessKey?: string }> = ({ accessKey }) => {
   const [challengesByKey, setChallengesByKey] = useState<Record<string, ChallengeLeaderboardRow>>({});
   const [moderationByKey, setModerationByKey] = useState<Record<string, StudentModerationRecord>>({});
   const [generalVisitors, setGeneralVisitors] = useState<GeneralVisitorRecord[]>([]);
+  const [siteRatings, setSiteRatings] = useState<SiteRatingsPayload | null>(null);
   const [activeTab, setActiveTab] = useState<'students' | 'visitors'>('students');
   const [updatedAt, setUpdatedAt] = useState<string>('');
   const [deletingKey, setDeletingKey] = useState<string>('');
@@ -157,11 +159,12 @@ const RegistrationsView: React.FC<{ accessKey?: string }> = ({ accessKey }) => {
         payload = res.data ?? null;
       }
 
-      const [profilesList, leaderboard, modMap, visitorsList] = await Promise.all([
+      const [profilesList, leaderboard, modMap, visitorsList, ratingsPayload] = await Promise.all([
         fetchAllStudentProfilesForAdmin().catch(() => [] as StudentProfileData[]),
         fetchChallengeLeaderboard().catch(() => [] as ChallengeLeaderboardRow[]),
         fetchAllModerationRecords().catch(() => ({} as Record<string, StudentModerationRecord>)),
         fetchAllGeneralVisitors().catch(() => [] as GeneralVisitorRecord[]),
+        fetchSiteRatings(accessKey).then((r) => r.data ?? null).catch(() => null as SiteRatingsPayload | null),
       ]);
 
       if (!mounted.current) return;
@@ -191,6 +194,7 @@ const RegistrationsView: React.FC<{ accessKey?: string }> = ({ accessKey }) => {
       setChallengesByKey(cMap);
       setModerationByKey(modMap);
       setGeneralVisitors(visitorsList);
+      setSiteRatings(ratingsPayload ?? null);
       setBusy(false);
       setUpdatedAt(
         new Date().toLocaleTimeString('ar-EG', {
@@ -794,6 +798,100 @@ const RegistrationsView: React.FC<{ accessKey?: string }> = ({ accessKey }) => {
                 </div>
                 <div className="text-[11px] font-bold text-[#E8D6D6]/80">شاركو في تحديات</div>
               </div>
+            </section>
+
+            {/* Student ratings (one rating per student, sent after an exam) */}
+            <section className="red-glass-panel holo-border rounded-2xl p-4 sm:p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm sm:text-base font-black text-white flex items-center gap-1.5">
+                  <span>⭐</span>
+                  <span>تقييم الطلاب للموقع</span>
+                </h2>
+                <span className="text-[10px] sm:text-xs font-bold text-[#E8D6D6]/70">
+                  {siteRatings && siteRatings.total > 0
+                    ? `${siteRatings.total} طالب قيّموا الموقع`
+                    : 'لسه محدش قيّم'}
+                </span>
+              </div>
+
+              {!siteRatings || siteRatings.total === 0 ? (
+                <p className="text-xs font-bold text-[#E8D6D6]/70">
+                  أول ما الطلبة تقيّم بعد الامتحان، التقييمات والآراء هتظهر هنا.
+                </p>
+              ) : (
+                <>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div className="bg-[#2A0306]/60 border border-[#FF4B4B]/25 rounded-xl p-4 text-center space-y-1">
+                      <div className="text-3xl sm:text-4xl font-black text-white">
+                        {siteRatings.avg === null ? '—' : siteRatings.avg.toFixed(1)}
+                        <span className="text-sm font-bold text-[#E8D6D6]/60"> / 5</span>
+                      </div>
+                      <div className="text-lg text-[#FF4B4B] tracking-wide" dir="ltr">
+                        {'★'.repeat(Math.round(siteRatings.avg ?? 0))}
+                        <span className="text-[#E8D6D6]/25">
+                          {'★'.repeat(5 - Math.round(siteRatings.avg ?? 0))}
+                        </span>
+                      </div>
+                      <div className="text-[11px] font-bold text-[#E8D6D6]/75">متوسط التقييم</div>
+                    </div>
+
+                    <div className="bg-[#2A0306]/60 border border-[#FF4B4B]/25 rounded-xl p-4 space-y-1.5">
+                      {[5, 4, 3, 2, 1].map((starValue) => {
+                        const row = siteRatings.distribution.find((d) => Number(d.stars) === starValue);
+                        const count = row ? Number(row.count) : 0;
+                        const width = siteRatings.total > 0 ? Math.round((count * 100) / siteRatings.total) : 0;
+                        return (
+                          <div key={starValue} className="flex items-center gap-2">
+                            <span className="text-[11px] font-black text-[#E8D6D6] w-8 shrink-0">
+                              {starValue} ★
+                            </span>
+                            <div className="flex-1 h-2.5 bg-[#0D0102] rounded-full overflow-hidden border border-[#FF4B4B]/20">
+                              <div
+                                className="h-full bg-gradient-to-r from-[#8A0A0A] to-[#FF4B4B] rounded-full"
+                                style={{ width: `${width}%` }}
+                              />
+                            </div>
+                            <span className="text-[10px] font-bold text-[#E8D6D6]/70 w-6 text-left shrink-0">
+                              {count}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="space-y-2 max-h-72 overflow-y-auto custom-scrollbar pl-1">
+                    {siteRatings.ratings.filter((r) => (r.comment || '').trim()).length === 0 ? (
+                      <p className="text-xs font-bold text-[#E8D6D6]/60">
+                        مفيش تعليقات مكتوبة لحد دلوقتي، بس فيه تقييمات بالنجوم.
+                      </p>
+                    ) : (
+                      siteRatings.ratings
+                        .filter((r) => (r.comment || '').trim())
+                        .map((r, idx) => (
+                          <div
+                            key={`${r.name}-${r.created_at}-${idx}`}
+                            className="bg-[#2A0306]/60 border border-[#FF4B4B]/20 rounded-xl p-3"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-black text-white truncate">
+                                {r.name}
+                                <span className="text-[#E8D6D6]/60 font-bold"> · لجنة {r.committee}</span>
+                              </span>
+                              <span className="text-xs text-[#FF4B4B] shrink-0" dir="ltr">
+                                {'★'.repeat(Number(r.stars) || 0)}
+                              </span>
+                            </div>
+                            <p className="text-[11px] sm:text-xs text-[#E8D6D6]/85 mt-1 whitespace-pre-wrap break-words">
+                              {r.comment}
+                            </p>
+                            <p className="text-[10px] text-[#E8D6D6]/50 mt-1">{fmtDate(r.created_at)}</p>
+                          </div>
+                        ))
+                    )}
+                  </div>
+                </>
+              )}
             </section>
 
             {/* Quick Insights: Top Students + Top Practiced Subjects */}

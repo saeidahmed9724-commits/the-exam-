@@ -22,6 +22,7 @@ const StudentProfileView = React.lazy(() => import('./components/StudentProfileV
 const ChallengeHub = React.lazy(() => import('./components/ChallengeHub'));
 const CalendarModal = React.lazy(() => import('./components/CalendarModal'));
 const QuizAnswersView = React.lazy(() => import('./components/QuizAnswersView'));
+const SiteRating = React.lazy(() => import('./components/SiteRating'));
 import { loadIdentity, saveIdentity, recordSignin, StudentBranchChoice, StudentIdentity } from './services/registrationService';
 import { logActivity, resumeActivity } from './services/activityService';
 
@@ -2566,13 +2567,18 @@ const App: React.FC = () => {
         )}
 
         {step === AppStep.RESULT && result && (
-          <ResultCard
-            result={result}
-            onRestart={handleRestart}
-            onStartMistakesExam={startMistakesExam}
-            isMistakesExam={isMistakesExam}
-            mistakesPoolCount={mistakesExamPool.length}
-          />
+          <>
+            <ResultCard
+              result={result}
+              onRestart={handleRestart}
+              onStartMistakesExam={startMistakesExam}
+              isMistakesExam={isMistakesExam}
+              mistakesPoolCount={mistakesExamPool.length}
+            />
+            <Suspense fallback={null}>
+              <SiteRating studentId={studentIdentity?.id ?? null} />
+            </Suspense>
+          </>
         )}
 
         {step === AppStep.VIEW_QUESTIONS && (

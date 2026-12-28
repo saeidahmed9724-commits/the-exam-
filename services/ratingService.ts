@@ -1,11 +1,10 @@
 import { supabase } from './supabaseService';
 
-/** How long a student goes without being asked again after rating. */
-export const RATING_COOLDOWN_DAYS = 30;
-const COOLDOWN_MS = RATING_COOLDOWN_DAYS * 24 * 60 * 60 * 1000;
+/** Ask again after this many finished exams since the last rating. */
+export const EXAMS_PER_ASK = 10;
 
-/** Local copy so a student who just rated never sees the ask again on this device. */
-const LOCAL_RATED_KEY = 'exam_site_rating_v1';
+const COUNTER_KEY = 'exam_site_rating_exams_v1';
+const RATED_KEY = 'exam_site_rating_v1';
 
 export interface SiteRatingItem {
   name: string;
@@ -23,61 +22,56 @@ export interface SiteRatingsPayload {
   ratings: SiteRatingItem[];
 }
 
-function isCoolingDown(sinceIso: string | null | undefined): boolean {
-  if (!sinceIso) return false;
-  const ts = new Date(sinceIso).getTime();
-  if (Number.isNaN(ts)) return false;
-  return Date.now() - ts < COOLDOWN_MS;
-}
-
-/** The stars saved on this device, or null when there is none. */
-export function loadLocalRating(): { stars: number; at: string } | null {
+function readNumber(key: string): number {
   try {
-    const raw = localStorage.getItem(LOCAL_RATED_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    const stars = Number(parsed?.stars);
-    if (!Number.isFinite(stars) || stars < 1 || stars > 5) return null;
-    return { stars, at: typeof parsed?.at === 'string' ? parsed.at : '' };
+    const raw = localStorage.getItem(key);
+    const n = Number(raw);
+    return Number.isFinite(n) && n > 0 ? n : 0;
   } catch {
-    return null;
+    return 0;
   }
 }
 
-/** True while the local rating is still inside its 30-day window. */
-export function localRatingCoolingDown(): boolean {
-  const local = loadLocalRating();
-  return Boolean(local && isCoolingDown(local.at));
+/** Counts one finished exam and returns the running total since the last rating. */
+export function bumpExamCounter(): number {
+  const next = readNumber(COUNTER_KEY) + 1;
+  try {
+    localStorage.setItem(COUNTER_KEY, String(next));
+  } catch {
+    /* ignore */
+  }
+  return next;
 }
 
-export function saveLocalRating(stars: number): void {
+export function resetExamCounter(): void {
   try {
-    localStorage.setItem(LOCAL_RATED_KEY, JSON.stringify({ stars, at: new Date().toISOString() }));
+    localStorage.setItem(COUNTER_KEY, '0');
   } catch {
     /* ignore */
   }
 }
 
-/**
- * Server truth: has this student rated recently? `due` is true when they either
- * never rated or their last rating is older than 30 days, so the ask may show.
- */
-export async function fetchMyRating(
-  studentId: string | null | undefined
-): Promise<{ rated: boolean; due: boolean; stars?: number }> {
-  if (!supabase || !studentId) return { rated: false, due: false };
+export function examsSinceRating(): number {
+  return readNumber(COUNTER_KEY);
+}
+
+export function saveLocalRating(stars: number): void {
+  try {
+    localStorage.setItem(RATED_KEY, JSON.stringify({ stars, at: new Date().toISOString() }));
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Server side of the rating: who rated, and the aggregate for the dashboard. */
+export async function hasRated(studentId: string | null | undefined): Promise<boolean> {
+  if (!supabase || !studentId) return false;
   try {
     const { data, error } = await supabase.rpc('my_site_rating', { p_student_id: studentId });
-    if (error) {
-      console.warn('my_site_rating failed', error.message);
-      return { rated: false, due: false };
-    }
-    const payload = (data ?? {}) as { rated?: boolean; stars?: number; updated_at?: string };
-    const rated = Boolean(payload.rated);
-    return { rated, due: !rated || !isCoolingDown(payload.updated_at), stars: payload.stars };
-  } catch (e) {
-    console.warn('my_site_rating error', e);
-    return { rated: false, due: false };
+    if (error) return false;
+    return Boolean((data as { rated?: boolean } | null)?.rated);
+  } catch {
+    return false;
   }
 }
 
@@ -86,10 +80,10 @@ export async function submitSiteRating(
   stars: number,
   comment: string
 ): Promise<{ ok: boolean; error?: string }> {
-  if (!supabase) return { ok: false, error: 'قاعدة البيانات مش متظبطة' };
-  if (!studentId) return { ok: false, error: 'مش عارفين مين الطالب، اعمل تحديث للصفحة وجرب تاني' };
+  if (!supabase) return { ok: false, error: '\u0642\u0627\u0639\u062f\u0629 \u0627\u0644\u0628\u064a\u0627\u0646\u0627\u062a \u0645\u0634 \u0645\u062a\u0638\u0628\u0637\u0629' };
+  if (!studentId) return { ok: false, error: '\u0645\u0634 \u0639\u0627\u0631\u0641\u064a\u0646 \u0645\u064a\u0646 \u0627\u0644\u0637\u0627\u0644\u0628\u060c \u0627\u0639\u0645\u0644 \u062a\u062d\u062f\u064a\u062b \u0644\u0644\u0635\u0641\u062d\u0629 \u0648\u062c\u0631\u0628 \u062a\u0627\u0646\u064a' };
   if (!Number.isFinite(stars) || stars < 1 || stars > 5) {
-    return { ok: false, error: 'اختار عدد النجوم الأول' };
+    return { ok: false, error: '\u0627\u062e\u062a\u0627\u0631 \u0639\u062f\u062f \u0627\u0644\u0646\u062c\u0648\u0645 \u0627\u0644\u0623\u0648\u0644' };
   }
   try {
     const { error } = await supabase.rpc('submit_site_rating', {
@@ -100,15 +94,16 @@ export async function submitSiteRating(
     if (error) {
       const msg = error.message || '';
       if (msg.includes('unknown_student')) {
-        return { ok: false, error: 'مش لاقيين حسابك، اعمل تحديث للصفحة وجرب تاني' };
+        return { ok: false, error: '\u0645\u0634 \u0644\u0627\u0642\u064a\u064a\u0646 \u062d\u0633\u0627\u0628\u0643\u060c \u0627\u0639\u0645\u0644 \u062a\u062d\u062f\u064a\u062b \u0644\u0644\u0635\u0641\u062d\u0629 \u0648\u062c\u0631\u0628 \u062a\u0627\u0646\u064a' };
       }
-      return { ok: false, error: 'التقييم مترحلش، جرب تاني' };
+      return { ok: false, error: '\u0627\u0644\u062a\u0642\u064a\u064a\u0645 \u0645\u062a\u0631\u062d\u0644\u0634\u060c \u062c\u0631\u0628 \u062a\u0627\u0646\u064a' };
     }
     saveLocalRating(Math.round(stars));
+    resetExamCounter();
     return { ok: true };
   } catch (e) {
     console.warn('submit_site_rating error', e);
-    return { ok: false, error: 'التقييم مترحلش، جرب تاني' };
+    return { ok: false, error: '\u0627\u0644\u062a\u0642\u064a\u064a\u0645 \u0645\u062a\u0631\u062d\u0644\u0634\u060c \u062c\u0631\u0628 \u062a\u0627\u0646\u064a' };
   }
 }
 
@@ -116,12 +111,12 @@ export async function submitSiteRating(
 export async function fetchSiteRatings(
   key: string
 ): Promise<{ data?: SiteRatingsPayload; error?: string }> {
-  if (!supabase) return { error: 'قاعدة البيانات مش متظبطة' };
+  if (!supabase) return { error: '\u0642\u0627\u0639\u062f\u0629 \u0627\u0644\u0628\u064a\u0627\u0646\u0627\u062a \u0645\u0634 \u0645\u062a\u0638\u0628\u0637\u0629' };
   try {
     const { data, error } = await supabase.rpc('admin_ratings', { p_key: key });
     if (error) {
       const msg = error.message || '';
-      if (msg.includes('unauthorized')) return { error: 'الرابط مش صح' };
+      if (msg.includes('unauthorized')) return { error: '\u0627\u0644\u0631\u0627\u0628\u0637 \u0645\u0634 \u0635\u062d' };
       return { error: msg };
     }
     const payload = (data ?? {}) as Partial<SiteRatingsPayload>;
@@ -135,6 +130,6 @@ export async function fetchSiteRatings(
     };
   } catch (e) {
     console.warn('admin_ratings error', e);
-    return { error: 'مش عارفين نجيب التقييمات دلوقتي' };
+    return { error: '\u0645\u0634 \u0639\u0627\u0631\u0641\u064a\u0646 \u0646\u062c\u064a\u0628 \u0627\u0644\u062a\u0642\u064a\u064a\u0645\u0627\u062a \u062f\u0644\u0648\u0642\u062a\u064a' };
   }
 }

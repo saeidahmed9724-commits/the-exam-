@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { fetchMyRating, localRatingCoolingDown, submitSiteRating } from '../services/ratingService';
+import { EXAMS_PER_ASK, bumpExamCounter, submitSiteRating } from '../services/ratingService';
 
 interface SiteRatingProps {
   studentId?: string | null;
@@ -9,8 +9,8 @@ interface SiteRatingProps {
 const STAR_LABELS = ['وحش', 'مش حلو', 'عادي', 'حلو', 'ممتاز'];
 
 /**
- * Asks the student to rate the site, at most once every 30 days. After a rating
- * the ask disappears: the device keeps the rating date and the server row does too.
+ * Asks the student to rate the site after every 10 finished exams since their last
+ * rating. The server counts the exams, so it holds across devices and cache clears.
  */
 const SiteRating: React.FC<SiteRatingProps> = ({ studentId, className = '' }) => {
   const [checked, setChecked] = useState(false);
@@ -23,33 +23,15 @@ const SiteRating: React.FC<SiteRatingProps> = ({ studentId, className = '' }) =>
   const [error, setError] = useState('');
 
   useEffect(() => {
-    let alive = true;
-
-    if (localRatingCoolingDown()) {
-      setChecked(true);
-      setVisible(false);
-      return () => {
-        alive = false;
-      };
-    }
-
     if (!studentId) {
       setChecked(true);
       setVisible(false);
-      return () => {
-        alive = false;
-      };
+      return;
     }
-
-    void fetchMyRating(studentId).then((res) => {
-      if (!alive) return;
-      setChecked(true);
-      setVisible(res.due);
-    });
-
-    return () => {
-      alive = false;
-    };
+    // One finished exam counted here; the ask opens when the running total hits 10.
+    const finished = bumpExamCounter();
+    setChecked(true);
+    setVisible(finished >= EXAMS_PER_ASK);
   }, [studentId]);
 
   if (!checked) return null;
@@ -90,7 +72,7 @@ const SiteRating: React.FC<SiteRatingProps> = ({ studentId, className = '' }) =>
     >
       <div className="flex items-center justify-between gap-2 mb-1">
         <h3 className="text-base sm:text-lg font-black text-white">قيّم الموقع</h3>
-        <span className="text-[10px] font-bold text-[#E8D6D6]/60">مرة كل شهر</span>
+        <span className="text-[10px] font-bold text-[#E8D6D6]/60">كل ١٠ امتحانات</span>
       </div>
       <p className="text-[11px] sm:text-xs font-bold text-[#E8D6D6]/75 mb-3">
         إيه رأيك في الموقع؟ رأيك بيساعدنا نحسّن الأسئلة والمذكرات.

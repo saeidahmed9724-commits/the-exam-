@@ -1,0 +1,459 @@
+import React, { useEffect, useState } from 'react';
+import { formatDurationAr } from '../services/profileService';
+import StudentActivityTrail from './StudentActivityTrail';
+import {
+  EnrichedStudent,
+  fmtDate,
+  IconBan,
+  IconClose,
+  IconTrash,
+  IconUnlock,
+  IconWarning,
+  MODE_LABELS,
+  pct,
+} from './registrationsShared';
+
+export type StudentModalTab = 'overview' | 'history' | 'telemetry';
+
+interface Props {
+  student: EnrichedStudent;
+  initialTab?: StudentModalTab;
+  accessKey?: string;
+  deleting: boolean;
+  onWarn: (student: EnrichedStudent) => void;
+  onBan: (student: EnrichedStudent) => void;
+  onUnban: (student: EnrichedStudent) => void;
+  onDelete: (student: EnrichedStudent) => void;
+  onClose: () => void;
+}
+
+/**
+ * Tabbed student inspection modal using progressive disclosure so admins
+ * can review performance, activity trail, and telemetry without endless scrolling.
+ */
+const RegistrationsStudentModal: React.FC<Props> = ({
+  student,
+  initialTab = 'overview',
+  accessKey,
+  deleting,
+  onWarn,
+  onBan,
+  onUnban,
+  onDelete,
+  onClose,
+}) => {
+  const [tab, setTab] = useState<StudentModalTab>(initialTab);
+
+  useEffect(() => {
+    setTab(initialTab);
+  }, [initialTab, student.profileKey]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
+
+  const { row, profile, stats, challenge, moderation } = student;
+  const effExams = Math.max(row.exams || 0, stats?.totalExams || 0);
+  const effAvg = row.avg_pct ?? (stats && stats.totalExams > 0 ? stats.avgScorePct : null);
+  const warnCount = moderation?.warnings?.length || 0;
+
+  return (
+    <div
+      className="fixed inset-0 z-[120] bg-[#0D0102]/90 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="student-modal-title"
+    >
+      <div
+        className="w-full max-w-2xl red-glass-panel holo-border rounded-t-2xl sm:rounded-2xl max-h-[90dvh] flex flex-col overflow-hidden animate-sheet-up sm:animate-card-3d-in"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Sticky Header */}
+        <div className="p-4 sm:p-5 border-b border-[#FF4B4B]/20 space-y-3 shrink-0">
+          <div className="sm:hidden w-12 h-1.5 rounded-full bg-[#FF4B4B]/45 mx-auto" />
+
+          <div className="flex items-start justify-between gap-3">
+            <div className="space-y-1 min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2
+                  id="student-modal-title"
+                  className="text-lg sm:text-xl font-black text-white truncate"
+                >
+                  {row.name}
+                </h2>
+                <span className="px-2.5 py-0.5 rounded-lg bg-[#0D0102]/75 border border-[#FF4B4B]/30 text-xs font-black text-white">
+                  لجنة #{row.committee}
+                </span>
+                {moderation?.isBanned && (
+                  <span className="px-2 py-0.5 rounded-full bg-[#D90D0D] text-white text-[10px] font-black">
+                    محظور
+                  </span>
+                )}
+                {!moderation?.isBanned && warnCount > 0 && (
+                  <span className="px-2 py-0.5 rounded-full bg-amber-950/80 border border-amber-500/45 text-amber-300 text-[10px] font-black">
+                    {warnCount} تحذير
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#E8D6D6]/75 font-bold">
+                <span>أول دخول: {fmtDate(row.first_seen)}</span>
+                <span>·</span>
+                <span>آخر ظهور: {fmtDate(row.last_seen)}</span>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="إغلاق نافذة الطالب"
+              className="p-2 rounded-xl bg-[#0D0102]/70 border border-[#FF4B4B]/30 text-[#FF4B4B] hover:text-white cursor-pointer shrink-0"
+            >
+              <IconClose className="size-4" />
+            </button>
+          </div>
+
+          {/* Modal Sub-Tabs */}
+          <div className="flex items-center gap-1.5 bg-[#0D0102]/65 p-1 rounded-xl border border-[#FF4B4B]/20">
+            {(
+              [
+                { id: 'overview', label: 'نظرة عامة والأداء' },
+                { id: 'history', label: 'المحاولات والخطوات' },
+                { id: 'telemetry', label: 'الجهاز والشبكة' },
+              ] as { id: StudentModalTab; label: string }[]
+            ).map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setTab(t.id)}
+                className={`flex-1 py-2 px-2.5 rounded-lg text-xs font-black cursor-pointer transition-colors ${
+                  tab === t.id
+                    ? 'bg-[#F4F0F0] text-[#8A0A0A]'
+                    : 'text-[#E8D6D6]/85 hover:text-white'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Scrollable Modal Body */}
+        <div className="p-4 sm:p-5 overflow-y-auto custom-scrollbar space-y-4 flex-1">
+          {tab === 'overview' && (
+            <>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div className="p-3 rounded-xl bg-[#0D0102]/70 border border-[#FF4B4B]/20 text-center">
+                  <div className="text-xl font-black text-white tabular-nums">{row.visits}</div>
+                  <div className="text-[11px] text-[#E8D6D6]/75">مرات الدخول</div>
+                </div>
+                <div className="p-3 rounded-xl bg-[#0D0102]/70 border border-[#FF4B4B]/20 text-center">
+                  <div className="text-xl font-black text-[#FF4B4B] tabular-nums">
+                    {pct(effAvg)}
+                  </div>
+                  <div className="text-[11px] text-[#E8D6D6]/75">متوسط ({effExams} امتحان)</div>
+                </div>
+                <div className="p-3 rounded-xl bg-[#0D0102]/70 border border-[#FF4B4B]/20 text-center">
+                  <div className="text-xl font-black text-emerald-400 tabular-nums">
+                    {stats?.overallAccuracyPct ?? 0}%
+                  </div>
+                  <div className="text-[11px] text-[#E8D6D6]/75">
+                    ✓ {stats?.totalCorrect ?? 0} / ✕ {stats?.totalWrong ?? 0}
+                  </div>
+                </div>
+                <div className="p-3 rounded-xl bg-[#0D0102]/70 border border-[#FF4B4B]/20 text-center">
+                  <div className="text-xl font-black text-white tabular-nums">
+                    {stats ? formatDurationAr(stats.totalDurationSeconds) : '—'}
+                  </div>
+                  <div className="text-[11px] text-[#E8D6D6]/75">إجمالي وقت الحل</div>
+                </div>
+              </div>
+
+              {challenge && challenge.matches > 0 && (
+                <div className="p-3.5 rounded-xl bg-[#0D0102]/70 border border-amber-500/35 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="font-black text-amber-300">إحصائيات التحديات المباشرة</span>
+                  <div className="flex flex-wrap gap-3 font-bold text-white tabular-nums">
+                    <span>مباريات: {challenge.matches}</span>
+                    <span>فوز: {challenge.wins}</span>
+                    <span>نسبة الفوز: {challenge.winRate}%</span>
+                    <span>سلسلة: {challenge.currentStreak}</span>
+                  </div>
+                </div>
+              )}
+
+              {stats && stats.subjects.length > 0 && (
+                <div className="space-y-2">
+                  <h3 className="text-xs sm:text-sm font-black text-white">
+                    أداء المواد ({stats.subjects.length})
+                  </h3>
+                  <div className="space-y-2">
+                    {stats.subjects.map((sub) => (
+                      <div
+                        key={sub.subjectKey}
+                        className="p-3 rounded-xl bg-[#0D0102]/70 border border-[#FF4B4B]/20 flex flex-wrap items-center justify-between gap-2"
+                      >
+                        <div>
+                          <div className="text-xs sm:text-sm font-black text-white">
+                            {sub.subjectTitle}
+                          </div>
+                          <div className="text-[11px] text-[#E8D6D6]/70">
+                            {sub.gradeTitle} · {sub.examsCount} امتحان ·{' '}
+                            {formatDurationAr(sub.durationSeconds)}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 text-xs font-black tabular-nums">
+                          <span className="text-emerald-400">✓{sub.correctCount}</span>
+                          <span className="text-[#FF4B4B]">✕{sub.wrongCount}</span>
+                          <span className="px-2.5 py-0.5 rounded-lg bg-[#F4F0F0] text-[#8A0A0A]">
+                            أفضل {sub.bestPct}%
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {(moderation?.isBanned || warnCount > 0) && (
+                <div className="space-y-2 p-3.5 rounded-xl bg-[#0D0102]/70 border border-[#FF4B4B]/35">
+                  <h3 className="text-xs sm:text-sm font-black text-white">سجل التحذيرات والحظر</h3>
+                  {moderation?.isBanned && (
+                    <div className="p-3 rounded-xl bg-[#D90D0D]/20 border border-[#FF4B4B]/50 space-y-1">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-black text-white">
+                          الطالب محظور حالياً من الموقع
+                        </span>
+                        {moderation.bannedAt && (
+                          <span className="text-[10px] text-[#E8D6D6]/75">
+                            {fmtDate(moderation.bannedAt)}
+                          </span>
+                        )}
+                      </div>
+                      {moderation.banReason && (
+                        <p className="text-xs text-[#F4F0F0] font-bold">
+                          السبب: {moderation.banReason}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                  {(moderation?.warnings || []).map((w) => (
+                    <div
+                      key={w.id}
+                      className="p-2.5 rounded-xl bg-[#2A0306]/50 border border-amber-500/35 flex flex-wrap items-center justify-between gap-2 text-xs"
+                    >
+                      <div className="space-y-0.5 min-w-0">
+                        <div className="font-bold text-amber-200">{w.reason}</div>
+                        <div className="text-[10px] text-[#E8D6D6]/60">{fmtDate(w.createdAt)}</div>
+                      </div>
+                      <span
+                        className={`px-2 py-0.5 rounded-lg text-[10px] font-black shrink-0 ${
+                          w.acknowledgedAt
+                            ? 'bg-emerald-950/70 border border-emerald-500/40 text-emerald-300'
+                            : 'bg-amber-950/60 border border-amber-500/35 text-amber-300'
+                        }`}
+                      >
+                        {w.acknowledgedAt ? 'قرأه الطالب' : 'بانتظار القراءة'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+
+          {tab === 'history' && (
+            <>
+              <div className="space-y-2">
+                <h3 className="text-xs sm:text-sm font-black text-white">سجل المحاولات التفصيلي</h3>
+                {!profile || profile.attempts.length === 0 ? (
+                  <p className="text-xs text-[#E8D6D6]/65 py-4 text-center bg-[#0D0102]/55 rounded-xl border border-[#FF4B4B]/15">
+                    لا توجد محاولات مفصّلة مزامَنة لهذا الطالب حتى الآن.
+                  </p>
+                ) : (
+                  <div className="space-y-2 max-h-60 overflow-y-auto custom-scrollbar pr-1">
+                    {profile.attempts.slice(0, 20).map((att) => (
+                      <div
+                        key={att.id}
+                        className="p-3 rounded-xl bg-[#0D0102]/70 border border-[#FF4B4B]/20 flex flex-wrap items-center justify-between gap-2 text-xs"
+                      >
+                        <div className="space-y-0.5">
+                          <div className="font-black text-white">
+                            {att.subjectTitle}{' '}
+                            <span className="text-[10px] text-[#FF4B4B]">
+                              ({att.mode ? MODE_LABELS[att.mode] || att.mode : 'امتحان'})
+                            </span>
+                          </div>
+                          <div className="text-[10px] text-[#E8D6D6]/70">
+                            {fmtDate(att.createdAt)} · {formatDurationAr(att.durationSeconds)} · ✓
+                            {att.correctCount} / ✕{att.wrongCount}
+                          </div>
+                        </div>
+                        <span
+                          className={`px-2.5 py-1 rounded-lg text-xs font-black tabular-nums ${
+                            att.isPassed
+                              ? 'bg-emerald-950/70 border border-emerald-500/40 text-emerald-300'
+                              : 'bg-[#2A0306] border border-[#FF4B4B]/40 text-[#FF4B4B]'
+                          }`}
+                        >
+                          {Math.round(att.percentage)}%
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {accessKey && (
+                <StudentActivityTrail
+                  accessKey={accessKey}
+                  name={row.name}
+                  committee={row.committee}
+                />
+              )}
+            </>
+          )}
+
+          {tab === 'telemetry' && (
+            <div className="space-y-3 text-xs">
+              <div className="p-3.5 rounded-xl bg-[#0D0102]/70 border border-[#FF4B4B]/25 flex flex-wrap items-center justify-between gap-2">
+                <span className="font-black text-white">عنوان IP الحالي</span>
+                {profile?.telemetry?.ip ? (
+                  <span
+                    className="px-2.5 py-1 rounded-lg bg-[#2A0306] border border-[#FF4B4B]/35 font-mono text-[#FF4B4B] font-bold"
+                    dir="ltr"
+                  >
+                    {profile.telemetry.ip}
+                  </span>
+                ) : (
+                  <span className="text-[11px] text-[#E8D6D6]/75">
+                    سيُسجَّل تلقائياً عند أول دخول جديد
+                  </span>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px]">
+                <div className="p-3 rounded-xl bg-[#0D0102]/65 border border-[#FF4B4B]/15">
+                  <span className="text-[#E8D6D6]/60 block mb-0.5">الجهاز المسجل</span>
+                  <span className="font-bold text-white">
+                    {profile?.telemetry?.deviceLabel || profile?.deviceLabel || 'مسجل قبل التحديث'}
+                  </span>
+                </div>
+                <div className="p-3 rounded-xl bg-[#0D0102]/65 border border-[#FF4B4B]/15">
+                  <span className="text-[#E8D6D6]/60 block mb-0.5">الموقع التقريبي</span>
+                  <span className="font-bold text-white">
+                    {[
+                      profile?.telemetry?.city,
+                      profile?.telemetry?.region,
+                      profile?.telemetry?.country,
+                    ]
+                      .filter(Boolean)
+                      .join('، ') || 'بانتظار دخول جديد'}
+                  </span>
+                </div>
+                <div className="p-3 rounded-xl bg-[#0D0102]/65 border border-[#FF4B4B]/15">
+                  <span className="text-[#E8D6D6]/60 block mb-0.5">النظام والمتصفح</span>
+                  <span className="font-bold text-white">
+                    {profile?.telemetry?.os || '—'} · {profile?.telemetry?.browser || '—'}
+                  </span>
+                </div>
+                <div className="p-3 rounded-xl bg-[#0D0102]/65 border border-[#FF4B4B]/15">
+                  <span className="text-[#E8D6D6]/60 block mb-0.5">الشاشة والشبكة</span>
+                  <span className="font-bold text-white">
+                    {profile?.telemetry?.screen || '—'}
+                    {profile?.telemetry?.networkType ? ` · ${profile.telemetry.networkType}` : ''}
+                  </span>
+                </div>
+                <div className="p-3 rounded-xl bg-[#0D0102]/65 border border-[#FF4B4B]/15">
+                  <span className="text-[#E8D6D6]/60 block mb-0.5">اللغة والتوقيت</span>
+                  <span className="font-bold text-white">
+                    {profile?.telemetry?.language || '—'} · {profile?.telemetry?.timezone || '—'}
+                  </span>
+                </div>
+                <div className="p-3 rounded-xl bg-[#0D0102]/65 border border-[#FF4B4B]/15">
+                  <span className="text-[#E8D6D6]/60 block mb-0.5">مصدر الدخول</span>
+                  <span className="font-bold text-white">
+                    {profile?.telemetry?.referrer || '—'}
+                  </span>
+                </div>
+              </div>
+
+              {profile?.ipHistory && profile.ipHistory.length > 1 && (
+                <div className="p-3 rounded-xl bg-[#0D0102]/65 border border-[#FF4B4B]/15 space-y-2">
+                  <span className="text-[11px] font-bold text-[#E8D6D6]/75 block">
+                    عناوين IP سابقة
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {profile.ipHistory.map((ip) => (
+                      <span
+                        key={ip}
+                        className="px-2 py-0.5 rounded bg-[#2A0306] border border-[#FF4B4B]/20 font-mono text-[11px] text-white"
+                        dir="ltr"
+                      >
+                        {ip}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Sticky Footer Actions */}
+        <div className="p-4 sm:px-5 border-t border-[#FF4B4B]/20 flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => onWarn(student)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-950/70 border border-amber-500/45 text-amber-200 hover:bg-amber-900/70 text-xs font-black cursor-pointer"
+            >
+              <IconWarning className="size-3.5" />
+              تحذير
+            </button>
+            {moderation?.isBanned ? (
+              <button
+                type="button"
+                onClick={() => onUnban(student)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-950/75 border border-emerald-500/50 text-emerald-300 text-xs font-black cursor-pointer"
+              >
+                <IconUnlock className="size-3.5" />
+                فك الحظر
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => onBan(student)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#D90D0D] hover:bg-[#FF4B4B] text-white text-xs font-black cursor-pointer"
+              >
+                <IconBan className="size-3.5" />
+                حظر
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => onDelete(student)}
+              disabled={deleting}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#0D0102] border border-[#FF4B4B]/40 text-[#FF4B4B] hover:text-white text-xs font-black cursor-pointer disabled:opacity-50"
+            >
+              <IconTrash className="size-3.5" />
+              {deleting ? 'جاري الحذف...' : 'حذف'}
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="touch-press main-cta-btn px-5 py-2 text-xs font-black"
+          >
+            إغلاق
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default RegistrationsStudentModal;

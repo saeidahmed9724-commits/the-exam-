@@ -1,0 +1,256 @@
+import React, { useMemo, useState } from 'react';
+import { formatDurationAr } from '../services/profileService';
+import {
+  CommitteeStat,
+  EnrichedStudent,
+  IconArrowLeft,
+  IconSearch,
+  pct,
+  RegistrationsSummary,
+} from './registrationsShared';
+
+interface Props {
+  summary: RegistrationsSummary;
+  totalStudents: number;
+  totalSignins: number;
+  unlinkedResults: number;
+  committeeStats: CommitteeStat[];
+  activeCommittee: string | null;
+  onSelectCommittee: (committee: string) => void;
+  onInspectStudent: (student: EnrichedStudent) => void;
+}
+
+/**
+ * Dedicated Analytics & Committees workspace tab so insights and the
+ * committee grid never crowd the primary students table.
+ */
+const RegistrationsAnalyticsTab: React.FC<Props> = ({
+  summary,
+  totalStudents,
+  totalSignins,
+  unlinkedResults,
+  committeeStats,
+  activeCommittee,
+  onSelectCommittee,
+  onInspectStudent,
+}) => {
+  const [committeeQuery, setCommitteeQuery] = useState('');
+
+  const filteredCommittees = useMemo(() => {
+    const q = committeeQuery.trim().toLowerCase();
+    if (!q) return committeeStats;
+    return committeeStats.filter((c) => c.committee.toLowerCase().includes(q));
+  }, [committeeStats, committeeQuery]);
+
+  const maxCommitteeCount = useMemo(
+    () => Math.max(1, ...committeeStats.map((c) => c.count)),
+    [committeeStats]
+  );
+
+  return (
+    <div className="space-y-4">
+      {/* Secondary Executive Metrics */}
+      <section className="red-glass-panel rounded-2xl p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+          <div>
+            <h2 className="text-sm sm:text-base font-black text-white">ملخص المؤشرات العامة</h2>
+            <p className="text-[11px] text-[#E8D6D6]/70">
+              مؤشرات التفاعل الإجمالية ونسبة النجاح وزمن الحل المسجّل
+            </p>
+          </div>
+          {unlinkedResults > 0 && (
+            <span className="px-2.5 py-1 rounded-xl bg-[#0D0102]/70 border border-[#FF4B4B]/25 text-[11px] font-bold text-[#E8D6D6]">
+              +{unlinkedResults} نتيجة عامة غير مربوطة بطالب
+            </span>
+          )}
+        </div>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="p-3.5 rounded-xl bg-[#0D0102]/70 border border-[#FF4B4B]/20 space-y-1">
+            <div className="text-[11px] font-bold text-[#E8D6D6]/75">إجمالي مرات الدخول</div>
+            <div className="text-2xl font-black text-white tabular-nums">{totalSignins}</div>
+          </div>
+          <div className="p-3.5 rounded-xl bg-[#0D0102]/70 border border-[#FF4B4B]/20 space-y-1">
+            <div className="text-[11px] font-bold text-[#E8D6D6]/75">نسبة النجاح</div>
+            <div className="text-2xl font-black text-emerald-400 tabular-nums">
+              {summary.passRatePct}%
+            </div>
+          </div>
+          <div className="p-3.5 rounded-xl bg-[#0D0102]/70 border border-[#FF4B4B]/20 space-y-1">
+            <div className="text-[11px] font-bold text-[#E8D6D6]/75">إجمالي وقت الحل</div>
+            <div className="text-xl sm:text-2xl font-black text-white tabular-nums">
+              {formatDurationAr(summary.totalDuration)}
+            </div>
+          </div>
+          <div className="p-3.5 rounded-xl bg-[#0D0102]/70 border border-[#FF4B4B]/20 space-y-1">
+            <div className="text-[11px] font-bold text-[#E8D6D6]/75">لاعبو التحديات</div>
+            <div className="text-2xl font-black text-amber-300 tabular-nums">
+              {summary.challengers}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Top Performers & Most Practiced Subjects */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <section className="red-glass-panel rounded-2xl p-4 sm:p-5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm sm:text-base font-black text-white">أعلى الطلاب أداءً</h2>
+            <span className="text-[11px] text-[#E8D6D6]/65 font-bold">اضغط لعرض الملف</span>
+          </div>
+
+          {summary.topStudents.length === 0 ? (
+            <div className="p-6 rounded-xl bg-[#0D0102]/55 border border-[#FF4B4B]/15 text-center text-xs text-[#E8D6D6]/70">
+              لا توجد امتحانات محلولة لتحديد المتفوقين بعد.
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {summary.topStudents.map((item, idx) => (
+                <button
+                  key={item.profileKey}
+                  type="button"
+                  onClick={() => onInspectStudent(item)}
+                  className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-[#0D0102]/70 hover:bg-[#2A0306]/85 border border-[#FF4B4B]/20 text-right cursor-pointer transition-colors"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="size-7 rounded-lg bg-[#2A0306] border border-[#FF4B4B]/30 text-xs font-black text-white flex items-center justify-center shrink-0 tabular-nums">
+                      #{idx + 1}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="text-xs sm:text-sm font-black text-white truncate">
+                        {item.row.name}
+                      </div>
+                      <div className="text-[11px] text-[#E8D6D6]/70">
+                        لجنة #{item.row.committee} · {Math.max(item.row.exams, item.stats?.totalExams || 0)} امتحان
+                      </div>
+                    </div>
+                  </div>
+                  <span className="px-2.5 py-1 rounded-lg bg-[#F4F0F0] text-[#8A0A0A] text-xs font-black shrink-0 tabular-nums">
+                    {pct(item.row.avg_pct ?? item.stats?.avgScorePct)}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="red-glass-panel rounded-2xl p-4 sm:p-5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm sm:text-base font-black text-white">أكثر المواد امتحاناً</h2>
+            <span className="text-[11px] text-[#E8D6D6]/65 font-bold">حسب عدد المحاولات</span>
+          </div>
+
+          {summary.topSubjects.length === 0 ? (
+            <div className="p-6 rounded-xl bg-[#0D0102]/55 border border-[#FF4B4B]/15 text-center text-xs text-[#E8D6D6]/70">
+              لا توجد محاولات مزامَنة للمواد حتى الآن.
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {summary.topSubjects.map((sub) => {
+                const avg = Math.round(sub.pctSum / Math.max(1, sub.attempts));
+                return (
+                  <div
+                    key={`${sub.gradeTitle}-${sub.title}`}
+                    className="p-3 rounded-xl bg-[#0D0102]/70 border border-[#FF4B4B]/20 space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="text-xs sm:text-sm font-black text-white truncate">
+                          {sub.title}
+                        </div>
+                        <div className="text-[10px] text-[#E8D6D6]/65">{sub.gradeTitle}</div>
+                      </div>
+                      <div className="text-left shrink-0">
+                        <span className="text-xs font-black text-[#FF4B4B] tabular-nums">{avg}%</span>
+                        <span className="block text-[10px] text-[#E8D6D6]/70">
+                          {sub.attempts} محاولة
+                        </span>
+                      </div>
+                    </div>
+                    <div className="h-1.5 w-full rounded-full bg-[#2A0306] overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-l from-[#FF4B4B] to-[#D90D0D]"
+                        style={{ width: `${Math.min(100, Math.max(4, avg))}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* Committees Breakdown */}
+      <section className="red-glass-panel rounded-2xl p-4 sm:p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm sm:text-base font-black text-white">
+              توزيع الطلاب على اللجان ({committeeStats.length} لجنة)
+            </h2>
+            <p className="text-[11px] text-[#E8D6D6]/70">
+              اضغط على أي لجنة لفتح جدول طلابها مباشرة
+            </p>
+          </div>
+          {committeeStats.length > 6 && (
+            <div className="relative w-full sm:w-64">
+              <IconSearch className="size-4 text-[#E8D6D6]/60 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="search"
+                value={committeeQuery}
+                onChange={(e) => setCommitteeQuery(e.target.value)}
+                placeholder="ابحث برقم اللجنة..."
+                className="w-full pr-9 pl-3 py-2 rounded-xl bg-[#0D0102] border border-[#FF4B4B]/30 text-white placeholder:text-[#E8D6D6]/55 text-xs focus:outline-none focus:border-[#FF4B4B]"
+              />
+            </div>
+          )}
+        </div>
+
+        {filteredCommittees.length === 0 ? (
+          <div className="p-6 rounded-xl bg-[#0D0102]/55 border border-[#FF4B4B]/15 text-center text-xs text-[#E8D6D6]/70">
+            لا توجد لجان مطابقة للبحث.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5">
+            {filteredCommittees.map((c) => {
+              const sharePct = totalStudents > 0 ? Math.round((c.count / totalStudents) * 100) : 0;
+              const barPct = Math.round((c.count / maxCommitteeCount) * 100);
+              const isSelected = activeCommittee === c.committee;
+              return (
+                <button
+                  key={c.committee}
+                  type="button"
+                  onClick={() => onSelectCommittee(c.committee)}
+                  className={`p-3.5 rounded-xl border text-right cursor-pointer transition-all space-y-2 ${
+                    isSelected
+                      ? 'bg-[#2A0306] border-[#FF4B4B] ring-1 ring-[#FF4B4B]/50'
+                      : 'bg-[#0D0102]/70 hover:bg-[#2A0306]/75 border-[#FF4B4B]/20 hover:border-[#FF4B4B]/55'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-black text-white">لجنة #{c.committee}</span>
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#FF4B4B]">
+                      عرض
+                      <IconArrowLeft className="size-3.5" />
+                    </span>
+                  </div>
+                  <div className="flex items-baseline justify-between text-xs">
+                    <span className="font-black text-white tabular-nums">{c.count} طالب</span>
+                    <span className="text-[11px] text-[#E8D6D6]/65 tabular-nums">{sharePct}%</span>
+                  </div>
+                  <div className="h-1.5 w-full rounded-full bg-[#2A0306] overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-[#FF4B4B]"
+                      style={{ width: `${Math.max(8, barPct)}%` }}
+                    />
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+};
+
+export default RegistrationsAnalyticsTab;

@@ -1,7 +1,8 @@
 import { ExamAttemptRecord, StudentProfileData } from '../types';
-import { deleteAppState, loadAppState, saveAppState, supabase, supabaseEnabled } from './supabaseService';
+import { loadAppState, saveAppState, supabase, supabaseEnabled } from './supabaseService';
 import { StudentIdentity } from './registrationService';
 import { collectFullTelemetry } from './visitorLogService';
+import { detectDevice, detectDeviceLabelSync } from './deviceInfo';
 
 const LOCAL_PROFILE_KEY = 'exam_student_profile_v1';
 const PROFILE_PREFIX = 'student_profile::';
@@ -76,14 +77,13 @@ export function buildProfileKey(name: string, committee: string): string {
   return `${cleanComm}_${hex.slice(0, 64)}`;
 }
 
-function detectDeviceLabel(): string {
-  if (typeof navigator === 'undefined') return 'غير معروف';
-  const ua = navigator.userAgent || '';
-  if (/android/i.test(ua)) return isAndroidNativeApp() ? '📱 تطبيق الأندرويد' : '📱 موبايل أندرويد';
-  if (/iphone|ipad|ipod/i.test(ua)) return '📱 آيفون / آيباد';
-  if (/windows/i.test(ua)) return '💻 كمبيوتر (Windows)';
-  if (/macintosh|mac os/i.test(ua)) return '💻 ماك (Mac)';
-  return '🌐 متصفح';
+async function detectDeviceLabel(): Promise<string> {
+  try {
+    const info = await detectDevice();
+    return info.label || detectDeviceLabelSync();
+  } catch {
+    return detectDeviceLabelSync();
+  }
 }
 
 function createEmptyProfile(identity: StudentIdentity): StudentProfileData {
@@ -98,7 +98,7 @@ function createEmptyProfile(identity: StudentIdentity): StudentProfileData {
     visits: 1,
     firstSeen: now,
     lastSeen: now,
-    deviceLabel: detectDeviceLabel(),
+    deviceLabel: detectDeviceLabelSync(),
     usedAndroidBrowser: fromAndroidBrowser,
     attempts: [],
   };
@@ -189,7 +189,7 @@ export async function syncStudentProfileOnEntry(
     ? [telemetry.ip, ...prevIps.filter((x) => x !== telemetry.ip)].slice(0, 6)
     : prevIps;
 
-  const currentDevice = detectDeviceLabel();
+  const currentDevice = await detectDeviceLabel();
   if (bumpVisit) {
     profile = {
       ...profile,
@@ -265,7 +265,7 @@ export async function updateProfileIdentity(
         ? targetRemote.firstSeen
         : oldProfile.firstSeen,
     lastSeen: now,
-    deviceLabel: detectDeviceLabel(),
+    deviceLabel: await detectDeviceLabel(),
     attempts: mergeAttempts(oldProfile.attempts || [], targetRemote?.attempts || []),
   };
 
@@ -452,7 +452,7 @@ export async function deleteStudentProfileForAdmin(profileKey: string): Promise<
 
   if (supabaseEnabled && supabase) {
     try {
-      await deleteAppState(`${PROFILE_PREFIX}${profileKey}`);
+      await supabase.from('app_state').delete().eq('key', `${PROFILE_PREFIX}${profileKey}`);
     } catch (e) {
       console.warn('Delete profile failed', e);
     }

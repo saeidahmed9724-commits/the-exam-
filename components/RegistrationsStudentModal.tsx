@@ -339,7 +339,7 @@ const RegistrationsStudentModal: React.FC<Props> = ({
                 <div className="p-3 rounded-xl bg-[#0D0102]/65 border border-[#FF4B4B]/15">
                   <span className="text-[#E8D6D6]/60 block mb-0.5">الجهاز المسجل</span>
                   <span className="font-bold text-white">
-                    {profile?.telemetry?.deviceLabel || profile?.deviceLabel || 'مسجل قبل التحديث'}
+                    {profile?.deviceLabel || profile?.telemetry?.deviceLabel || 'مسجل قبل التحديث'}
                   </span>
                 </div>
                 <div className="p-3 rounded-xl bg-[#0D0102]/65 border border-[#FF4B4B]/15">

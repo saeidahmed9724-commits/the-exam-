@@ -1043,7 +1043,11 @@ const RegistrationsView: React.FC<{ accessKey?: string }> = ({ accessKey }) => {
                                     لجنة #{row.committee}
                                   </button>
                                   {profile?.deviceLabel && (
-                                    <span className="truncate max-w-[140px]">
+                                    <span
+                                      className="truncate max-w-[140px]"
+                                      dir="ltr"
+                                      title={profile.deviceLabel}
+                                    >
                                       {profile.deviceLabel}
                                     </span>
                                   )}

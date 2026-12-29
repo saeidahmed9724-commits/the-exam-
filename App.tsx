@@ -191,6 +191,7 @@ function seedFromDefaults(
   const grade3V2Migrations: { subject: Subject; prefix: string }[] = [
     { subject: 'RISK_INSURANCE', prefix: 'risk_v3_mcq_' },
     { subject: 'INVESTMENT_PRINCIPLES', prefix: 'inv_v2_' },
+    { subject: 'COST_SYSTEMS', prefix: 'cost_v2_' },
   ];
   grade3V2Migrations.forEach(({ subject, prefix }) => {
     const hasV2 = base['3'].some((q) => q.subject === subject && q.id.startsWith(prefix));

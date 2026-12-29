@@ -187,6 +187,19 @@ function seedFromDefaults(
       if (additions.length > 0) base['3'] = [...base['3'], ...additions];
     }
   });
+  // Replace legacy RISK_INSURANCE bank once with the updated v2 bank
+  const hasV2Risk = base['3'].some(
+    (q) => q.subject === 'RISK_INSURANCE' && q.id.startsWith('risk_v2_')
+  );
+  if (!hasV2Risk) {
+    const v2Risk = seeds['3'].filter((q) => q.subject === 'RISK_INSURANCE');
+    if (v2Risk.length > 0) {
+      base['3'] = [
+        ...base['3'].filter((q) => q.subject !== 'RISK_INSURANCE'),
+        ...v2Risk,
+      ];
+    }
+  }
   return base;
 }
 

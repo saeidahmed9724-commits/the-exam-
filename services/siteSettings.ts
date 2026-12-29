@@ -215,7 +215,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
         term: '1',
         title: 'التأمين وإدارة المخاطر',
         desc: 'إدارة المخاطر ومبادئ التأمين وتأمينات الحياة ومسائل الأقساط',
-        badge: '136 سؤال',
+        badge: '135 سؤال',
         enabled: true,
       },
       {
@@ -319,9 +319,14 @@ export function mergeSiteSettings(partial?: Partial<SiteSettings> | null): SiteS
   };
   const ensureGrade3ProjectsSubjects = (list: SubjectSettingItem[]): SubjectSettingItem[] => {
     const defaults = DEFAULT_SITE_SETTINGS.gradeSubjects?.['3'] || [];
-    const existingIds = new Set(list.map((s) => s.id));
+    const normalized = list.map((s) =>
+      s.id === 'RISK_INSURANCE' && s.badge === '136 سؤال'
+        ? { ...s, badge: '135 سؤال' }
+        : s
+    );
+    const existingIds = new Set(normalized.map((s) => s.id));
     const missing = defaults.filter((s) => !existingIds.has(s.id));
-    return missing.length > 0 ? [...list, ...missing] : list;
+    return missing.length > 0 ? [...normalized, ...missing] : normalized;
   };
   const baseSubjects =
     Array.isArray(partial.subjectsSection?.items) && partial.subjectsSection!.items.length > 0

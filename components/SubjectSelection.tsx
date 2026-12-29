@@ -109,7 +109,7 @@ const SUBJECT_CARDS: {
     id: 'RISK_INSURANCE',
     title: 'التأمين وإدارة المخاطر',
     desc: 'إدارة المخاطر ومبادئ التأمين وتأمينات الحياة ومسائل الأقساط',
-    badge: '136 سؤال',
+    badge: '135 سؤال',
     icon: (
       <svg viewBox="0 0 24 24" fill="currentColor" className="w-6 h-6 sm:w-7 sm:h-7">
         <path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-1 14l-3.5-3.5 1.41-1.41L11 12.17l4.59-4.58L17 9l-6 6z" />

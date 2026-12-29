@@ -187,6 +187,42 @@ function lookupName(modelCode: string): string {
   return nameTable[noSuffix] || '';
 }
 
+/**
+ * iPhone screen table: CSS viewport (portrait) + devicePixelRatio -> the models
+ * that share it. iOS Safari never reports the hardware model, so the model is
+ * inferred from the screen and always shown as approximate (تقريبي).
+ * Sizes: Apple tech specs / viewport.al iPhone viewport guide, updated Dec 2026.
+ */
+const IPHONE_SCREENS: { w: number; h: number; dpr: number; models: string }[] = [
+  { w: 320, h: 568, dpr: 2, models: 'iPhone 5/5s/5c/SE 1' },
+  { w: 375, h: 667, dpr: 2, models: 'iPhone 6/6s/7/8/SE 2/SE 3' },
+  { w: 375, h: 812, dpr: 3, models: 'iPhone X/XS/11 Pro/12 mini/13 mini' },
+  { w: 390, h: 844, dpr: 3, models: 'iPhone 12/12 Pro/13/13 Pro/14/16e/17e' },
+  { w: 393, h: 852, dpr: 3, models: 'iPhone 14 Pro/15/15 Pro/16' },
+  { w: 402, h: 874, dpr: 3, models: 'iPhone 16 Pro/17/17 Pro/18 Pro' },
+  { w: 414, h: 896, dpr: 2, models: 'iPhone XR/11' },
+  { w: 414, h: 896, dpr: 3, models: 'iPhone XS Max/11 Pro Max' },
+  { w: 420, h: 912, dpr: 3, models: 'iPhone Air' },
+  { w: 428, h: 926, dpr: 3, models: 'iPhone 12 Pro Max/13 Pro Max/14 Plus' },
+  { w: 430, h: 932, dpr: 3, models: 'iPhone 14 Pro Max/15 Plus/15 Pro Max/16 Plus' },
+  { w: 440, h: 956, dpr: 3, models: 'iPhone 16 Pro Max/17 Pro Max/18 Pro Max' },
+];
+
+/** Best-guess iPhone model from the screen, e.g. "iPhone 14 Pro/15/15 Pro/16 (تقريبي)". */
+function iphoneModelLabel(): string {
+  if (typeof window === 'undefined' || !window.screen) return '';
+  const screenW = Math.round(window.screen.width || 0);
+  const screenH = Math.round(window.screen.height || 0);
+  if (!screenW || !screenH) return '';
+  const w = Math.min(screenW, screenH);
+  const h = Math.max(screenW, screenH);
+  const dpr = Math.round((window.devicePixelRatio || 1) * 100) / 100;
+  const sameSize = IPHONE_SCREENS.filter((entry) => entry.w === w && entry.h === h);
+  const exact = sameSize.find((entry) => Math.abs(entry.dpr - dpr) < 0.15);
+  const match = exact || sameSize[0];
+  return match ? `${match.models} (تقريبي)` : '';
+}
+
 function buildLabel(
   kind: DeviceKind,
   brand: string,
@@ -196,7 +232,9 @@ function buildLabel(
   isIpad: boolean
 ): string {
   if (brand === 'Apple' && (kind === 'ios' || isIpad)) {
-    return `${isIpad ? 'iPad' : 'iPhone'} · ${os}`;
+    if (isIpad) return `iPad · ${os}`;
+    const approxModel = iphoneModelLabel();
+    return approxModel ? `${approxModel} · ${os}` : `iPhone · ${os}`;
   }
   if (kind === 'android' || kind === 'tablet') {
     const known = lookupName(modelCode);

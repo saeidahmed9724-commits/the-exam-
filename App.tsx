@@ -187,19 +187,23 @@ function seedFromDefaults(
       if (additions.length > 0) base['3'] = [...base['3'], ...additions];
     }
   });
-  // Replace legacy RISK_INSURANCE bank once with the updated v2 bank
-  const hasV2Risk = base['3'].some(
-    (q) => q.subject === 'RISK_INSURANCE' && q.id.startsWith('risk_v2_')
-  );
-  if (!hasV2Risk) {
-    const v2Risk = seeds['3'].filter((q) => q.subject === 'RISK_INSURANCE');
-    if (v2Risk.length > 0) {
-      base['3'] = [
-        ...base['3'].filter((q) => q.subject !== 'RISK_INSURANCE'),
-        ...v2Risk,
-      ];
+  // Replace legacy Grade 3 Projects banks once with updated v2 banks
+  const grade3V2Migrations: { subject: Subject; prefix: string }[] = [
+    { subject: 'RISK_INSURANCE', prefix: 'risk_v2_' },
+    { subject: 'INVESTMENT_PRINCIPLES', prefix: 'inv_v2_' },
+  ];
+  grade3V2Migrations.forEach(({ subject, prefix }) => {
+    const hasV2 = base['3'].some((q) => q.subject === subject && q.id.startsWith(prefix));
+    if (!hasV2) {
+      const v2Items = seeds['3'].filter((q) => q.subject === subject);
+      if (v2Items.length > 0) {
+        base['3'] = [
+          ...base['3'].filter((q) => q.subject !== subject),
+          ...v2Items,
+        ];
+      }
     }
-  }
+  });
   return base;
 }
 

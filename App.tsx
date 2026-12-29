@@ -190,7 +190,7 @@ function seedFromDefaults(
   // Replace legacy Grade 3 Projects banks once with updated banks
   const grade3V2Migrations: { subject: Subject; prefix: string }[] = [
     { subject: 'RISK_INSURANCE', prefix: 'risk_v3_mcq_' },
-    { subject: 'INVESTMENT_PRINCIPLES', prefix: 'inv_v2_' },
+    { subject: 'INVESTMENT_PRINCIPLES', prefix: 'inv_v3_' },
     { subject: 'COST_SYSTEMS', prefix: 'cost_v2_' },
   ];
   grade3V2Migrations.forEach(({ subject, prefix }) => {

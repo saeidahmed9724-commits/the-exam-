@@ -23,6 +23,7 @@ const ChallengeHub = React.lazy(() => import('./components/ChallengeHub'));
 const CalendarModal = React.lazy(() => import('./components/CalendarModal'));
 const QuizAnswersView = React.lazy(() => import('./components/QuizAnswersView'));
 const SiteRating = React.lazy(() => import('./components/SiteRating'));
+const RatingPrompt = React.lazy(() => import('./components/RatingPrompt'));
 import { loadIdentity, saveIdentity, recordSignin, StudentBranchChoice, StudentIdentity } from './services/registrationService';
 import { logActivity, resumeActivity } from './services/activityService';
 
@@ -1733,6 +1734,12 @@ const App: React.FC = () => {
           onSave={handleEditStudentIdentity}
           onCancel={() => setShowEditIdentity(false)}
         />
+      )}
+
+      {!isAndroidBrowserBlocked && studentIdentity?.id && !isExamActiveStep && step !== AppStep.ADMIN && !studentModeration?.isBanned && !unackedWarning && (
+        <Suspense fallback={null}>
+          <RatingPrompt studentId={studentIdentity.id} />
+        </Suspense>
       )}
 
       {showInfoModal && (

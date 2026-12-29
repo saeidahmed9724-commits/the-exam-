@@ -187,9 +187,9 @@ function seedFromDefaults(
       if (additions.length > 0) base['3'] = [...base['3'], ...additions];
     }
   });
-  // Replace legacy Grade 3 Projects banks once with updated v2 banks
+  // Replace legacy Grade 3 Projects banks once with updated banks
   const grade3V2Migrations: { subject: Subject; prefix: string }[] = [
-    { subject: 'RISK_INSURANCE', prefix: 'risk_v2_' },
+    { subject: 'RISK_INSURANCE', prefix: 'risk_v3_mcq_' },
     { subject: 'INVESTMENT_PRINCIPLES', prefix: 'inv_v2_' },
   ];
   grade3V2Migrations.forEach(({ subject, prefix }) => {

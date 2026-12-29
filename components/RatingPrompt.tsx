@@ -12,11 +12,15 @@ import { submitSiteRating } from '../services/ratingService';
  *   - first visit  -> ask straight away
  *   - after a rating -> ask again after 2 days, then 3, then 4, then 5, and 5 days
  *     for every rating after that
- *   - closed without rating -> ask again on the next visit (never twice in one session)
+ *   - closed without rating -> ask again on the next page load, and on every page
+ *     load after that until a rating is actually sent
  */
 const STORE_KEY = 'exam_rating_prompt_v1';
-const SESSION_HIDE_KEY = 'exam_rating_prompt_hidden_v1';
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** The site opens its own channel notice ~3s after load, so wait for it first. */
+const OPEN_DELAY_MS = 3600;
+const RETRY_MS = 1000;
+const MAX_RETRIES = 90;
 
 const STAR_LABELS = ['وحش', 'مش حلو', 'عادي', 'حلو', 'ممتاز'];
 
@@ -55,20 +59,12 @@ export function daysUntilNextAsk(submits: number): number {
   return Math.min(Math.max(submits, 0) + 1, 5);
 }
 
-function hiddenThisSession(): boolean {
-  try {
-    return sessionStorage.getItem(SESSION_HIDE_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-function hideThisSession(): void {
-  try {
-    sessionStorage.setItem(SESSION_HIDE_KEY, '1');
-  } catch {
-    /* ignore */
-  }
+/** True while another modal owns the screen (site notice, ban gate, warning...). */
+function blockedByOtherModal(): boolean {
+  if (document.getElementById('whatsapp-popup-overlay')) return true;
+  if (document.getElementById('student-ban-lockout')) return true;
+  const dialogs = Array.from(document.querySelectorAll('[role="dialog"]'));
+  return dialogs.some((element) => !element.hasAttribute('data-rating-prompt'));
 }
 
 interface RatingPromptProps {
@@ -86,11 +82,21 @@ const RatingPrompt: React.FC<RatingPromptProps> = ({ studentId }) => {
 
   useEffect(() => {
     if (!studentId) return;
-    if (hiddenThisSession()) return;
     const store = readStore();
     if (store.nextAt && Date.now() < store.nextAt) return;
-    // Small delay so the site paints first and the popup does not flash over it.
-    const timer = window.setTimeout(() => setOpen(true), 800);
+    let retries = 0;
+    let timer = 0;
+    const attempt = () => {
+      // Never stack on top of the site's own notice or a warning modal.
+      if (blockedByOtherModal() && retries < MAX_RETRIES) {
+        retries += 1;
+        timer = window.setTimeout(attempt, RETRY_MS);
+        return;
+      }
+      if (blockedByOtherModal()) return;
+      setOpen(true);
+    };
+    timer = window.setTimeout(attempt, OPEN_DELAY_MS);
     return () => window.clearTimeout(timer);
   }, [studentId]);
 
@@ -104,7 +110,6 @@ const RatingPrompt: React.FC<RatingPromptProps> = ({ studentId }) => {
   }, [open]);
 
   function close() {
-    hideThisSession();
     setOpen(false);
   }
 
@@ -132,12 +137,12 @@ const RatingPrompt: React.FC<RatingPromptProps> = ({ studentId }) => {
 
   if (!open) return null;
 
-  const shown = hovered || stars;
 
   return (
     <div
       className="fixed inset-0 z-[190] flex items-end sm:items-center justify-center bg-[#0D0102]/80 backdrop-blur-sm px-3 pb-3 sm:p-4 animate-fade-in"
       dir="rtl"
+      data-rating-prompt="1"
       role="dialog"
       aria-modal="true"
       aria-labelledby="rating-prompt-title"
@@ -173,9 +178,11 @@ const RatingPrompt: React.FC<RatingPromptProps> = ({ studentId }) => {
           </div>
         ) : (
           <>
-            <div className="flex items-center justify-center gap-1.5 mt-4 mb-1" dir="ltr">
+            <div className="flex items-center justify-center gap-1 mt-4 mb-1" dir="ltr">
               {[1, 2, 3, 4, 5].map((value) => {
-                const active = value <= shown;
+                // The chosen rating stays filled; hover only previews a higher one.
+                const filled = value <= stars;
+                const preview = !filled && value <= hovered;
                 return (
                   <button
                     key={value}
@@ -187,10 +194,12 @@ const RatingPrompt: React.FC<RatingPromptProps> = ({ studentId }) => {
                     onBlur={() => setHovered(0)}
                     aria-label={`${value} من 5`}
                     aria-pressed={stars === value}
-                    className={`touch-press text-4xl sm:text-5xl leading-none px-0.5 cursor-pointer transition-transform ${
-                      active
-                        ? 'text-[#FF4B4B] scale-105 drop-shadow-[0_0_10px_rgba(255,75,75,0.55)]'
-                        : 'text-[#E8D6D6]/25'
+                    className={`touch-press text-4xl sm:text-5xl leading-none px-1 py-1 cursor-pointer transition-all duration-150 ${
+                      filled
+                        ? 'text-[#FF4B4B] scale-110 drop-shadow-[0_0_12px_rgba(255,75,75,0.75)]'
+                        : preview
+                          ? 'text-[#FF4B4B]/55 scale-105'
+                          : 'text-[#E8D6D6]/25 scale-100'
                     }`}
                   >
                     ★
@@ -198,8 +207,16 @@ const RatingPrompt: React.FC<RatingPromptProps> = ({ studentId }) => {
                 );
               })}
             </div>
-            <p className="text-center text-[11px] font-black text-[#E8D6D6] h-4 mb-3">
-              {shown ? STAR_LABELS[shown - 1] : 'دوس على النجوم'}
+            <p
+              className={`text-center text-[12px] font-black h-5 mb-3 transition-colors ${
+                stars > 0 ? 'text-[#FF4B4B]' : 'text-[#E8D6D6]'
+              }`}
+            >
+              {stars > 0
+                ? `${STAR_LABELS[stars - 1]} · ${stars} من 5`
+                : hovered > 0
+                  ? `${STAR_LABELS[hovered - 1]} · ${hovered} من 5`
+                  : 'دوس على النجوم'}
             </p>
 
             <textarea

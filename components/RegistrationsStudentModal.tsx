@@ -13,6 +13,11 @@ import {
   MODE_LABELS,
   pct,
 } from './registrationsShared';
+import {
+  formatIdentityFixRemaining,
+  getActiveIdentityFix,
+  isStudentBlocked,
+} from '../services/moderationService';
 
 export type StudentModalTab = 'overview' | 'history' | 'mistakes' | 'telemetry';
 
@@ -61,6 +66,8 @@ const RegistrationsStudentModal: React.FC<Props> = ({
   const effExams = Math.max(row.exams || 0, stats?.totalExams || 0);
   const effAvg = row.avg_pct ?? (stats && stats.totalExams > 0 ? stats.avgScorePct : null);
   const warnCount = moderation?.warnings?.length || 0;
+  const blocked = isStudentBlocked(moderation);
+  const activeFix = getActiveIdentityFix(moderation);
 
   return (
     <div
@@ -95,7 +102,17 @@ const RegistrationsStudentModal: React.FC<Props> = ({
                     محظور
                   </span>
                 )}
-                {!moderation?.isBanned && warnCount > 0 && (
+                {!moderation?.isBanned && blocked && (
+                  <span className="px-2 py-0.5 rounded-full bg-[#D90D0D] text-white text-[10px] font-black">
+                    موقوف
+                  </span>
+                )}
+                {!blocked && activeFix && (
+                  <span className="px-2 py-0.5 rounded-full bg-amber-950/80 border border-amber-500/45 text-amber-300 text-[10px] font-black">
+                    تصحيح بيانات · {formatIdentityFixRemaining(activeFix)}
+                  </span>
+                )}
+                {!blocked && !activeFix && warnCount > 0 && (
                   <span className="px-2 py-0.5 rounded-full bg-amber-950/80 border border-amber-500/45 text-amber-300 text-[10px] font-black">
                     {warnCount} تحذير
                   </span>
@@ -477,7 +494,7 @@ const RegistrationsStudentModal: React.FC<Props> = ({
               <IconWarning className="size-3.5" />
               تحذير
             </button>
-            {moderation?.isBanned ? (
+            {blocked ? (
               <button
                 type="button"
                 onClick={() => onUnban(student)}

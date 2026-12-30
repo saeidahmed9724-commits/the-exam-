@@ -1,13 +1,16 @@
 import React, { useState } from 'react';
 
 interface ModerationActionModalProps {
-  mode: 'warn' | 'ban';
+  mode: 'warn' | 'ban' | 'identity_fix';
   studentName: string;
   committee: string;
   busy?: boolean;
   onConfirm: (reason: string) => void;
   onClose: () => void;
 }
+
+export const DEFAULT_IDENTITY_FIX_REASON =
+  'الاسم أو رقم اللجنة المسجل على الموقع غير صحيح. عدّل بياناتك من البروفايل ← تعديل بياناتك خلال يومين من الآن، وإلا هيتوقف حسابك تلقائياً.';
 
 const PRESET_REASONS = [
   'مخالفة قواعد الامتحان والتدريب',
@@ -24,10 +27,21 @@ const ModerationActionModal: React.FC<ModerationActionModalProps> = ({
   onConfirm,
   onClose,
 }) => {
-  const [reason, setReason] = useState('');
+  const [reason, setReason] = useState(mode === 'identity_fix' ? DEFAULT_IDENTITY_FIX_REASON : '');
   const [errMsg, setErrMsg] = useState('');
 
   const isBan = mode === 'ban';
+  const isFix = mode === 'identity_fix';
+  const title = isBan
+    ? 'حظر الطالب من الموقع'
+    : isFix
+    ? 'تحذير تصحيح البيانات (يومين)'
+    : 'إرسال تحذير بالحظر النهائي';
+  const explain = isBan
+    ? 'سيتم منع هذا الطالب من فتح أي امتحان أو صفحة في الموقع فوراً، وستظهر له شاشة الحظر بالسبب المكتوب أدناه.'
+    : isFix
+    ? 'سيظهر للطالب تحذير عند فتح الموقع إن اسمه أو رقم لجنته غلط، ومهلة يومين يعدّلهم من «تعديل بياناتك». لو عدّلهم التحذير بيتشال لوحده، ولو ماعدلش هيتوقف حسابه تلقائياً.'
+    : 'سيظهر تحذير رسمي ملفت للطالب عند فتح الموقع يوضح له السبب ويطلب منه تأكيد قراءته والالتزام قبل المتابعة.';
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -56,7 +70,7 @@ const ModerationActionModal: React.FC<ModerationActionModalProps> = ({
           <div className="space-y-1">
             <h3 className="text-base sm:text-lg font-black text-white flex items-center gap-2">
               <span>{isBan ? '🚫' : '⚠️'}</span>
-              <span>{isBan ? 'حظر الطالب من الموقع' : 'إرسال تحذير بالحظر النهائي'}</span>
+              <span>{title}</span>
             </h3>
             <p className="text-xs text-[#E8D6D6]/80 font-bold">
               الطالب: <span className="text-white">{studentName}</span> · لجنة #{committee}
@@ -72,14 +86,16 @@ const ModerationActionModal: React.FC<ModerationActionModalProps> = ({
         </div>
 
         <p className="text-xs text-[#E8D6D6]/85 leading-relaxed bg-[#2A0306]/55 border border-[#FF4B4B]/20 rounded-xl p-3">
-          {isBan
-            ? 'سيتم منع هذا الطالب من فتح أي امتحان أو صفحة في الموقع فوراً، وستظهر له شاشة الحظر بالسبب المكتوب أدناه.'
-            : 'سيظهر تحذير رسمي ملفت للطالب عند فتح الموقع يوضح له السبب ويطلب منه تأكيد قراءته والالتزام قبل المتابعة.'}
+          {explain}
         </p>
 
         <div className="space-y-2">
           <label className="block text-xs font-black text-white">
-            {isBan ? 'سبب الحظر (يظهر للطالب):' : 'سبب التحذير بالحظر (يظهر للطالب):'}
+            {isBan
+              ? 'سبب الحظر (يظهر للطالب):'
+              : isFix
+              ? 'نص التحذير (يظهر للطالب):'
+              : 'سبب التحذير بالحظر (يظهر للطالب):'}
           </label>
           <textarea
             rows={3}
@@ -95,7 +111,7 @@ const ModerationActionModal: React.FC<ModerationActionModalProps> = ({
           {errMsg && <p className="text-xs font-bold text-[#FF4B4B]">{errMsg}</p>}
         </div>
 
-        <div className="space-y-1.5">
+        <div className={`space-y-1.5 ${isFix ? 'hidden' : ''}`}>
           <span className="block text-[11px] font-bold text-[#E8D6D6]/70">أسباب جاهزة سريعة:</span>
           <div className="flex flex-wrap gap-1.5">
             {PRESET_REASONS.map((preset) => (
@@ -128,6 +144,8 @@ const ModerationActionModal: React.FC<ModerationActionModalProps> = ({
               ? 'جاري التنفيذ...'
               : isBan
               ? '🚫 تأكيد حظر الطالب ←'
+              : isFix
+              ? '⚠️ إرسال التحذير (مهلة يومين) ←'
               : '⚠️ إرسال التحذير الآن ←'}
           </button>
           <button

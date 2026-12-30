@@ -17,6 +17,10 @@ import { fetchChallengeLeaderboard } from '../services/challengeService';
 import {
   banStudent,
   fetchAllModerationRecords,
+  formatIdentityFixRemaining,
+  getActiveIdentityFix,
+  isStudentBlocked,
+  sendIdentityFixWarning,
   sendStudentBanWarning,
   unbanStudent,
 } from '../services/moderationService';
@@ -92,7 +96,7 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
   const [deletingKey, setDeletingKey] = useState<string>('');
   const [openMenuKey, setOpenMenuKey] = useState<string | null>(null);
   const [modModal, setModModal] = useState<{
-    mode: 'warn' | 'ban';
+    mode: 'warn' | 'ban' | 'identity_fix';
     student: EnrichedStudent;
   } | null>(null);
   const [modBusy, setModBusy] = useState(false);
@@ -397,6 +401,12 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
               committee: target.row.committee,
               reason,
             })
+          : modModal.mode === 'identity_fix'
+          ? await sendIdentityFixWarning({
+              name: target.row.name,
+              committee: target.row.committee,
+              reason,
+            })
           : await sendStudentBanWarning({
               name: target.row.name,
               committee: target.row.committee,
@@ -412,6 +422,8 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
       flashModToast(
         modModal.mode === 'ban'
           ? `تم حظر الطالب "${target.row.name}" من الموقع`
+          : modModal.mode === 'identity_fix'
+          ? `تم إرسال تحذير تصحيح البيانات إلى "${target.row.name}" — المهلة يومين`
           : `تم إرسال تحذير بالحظر إلى "${target.row.name}"`
       );
       setModModal(null);
@@ -593,7 +605,7 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
       if (filterPreset === 'untested') return effExams === 0;
       if (filterPreset === 'challengers') return Boolean(challenge && challenge.matches > 0);
       if (filterPreset === 'moderated') {
-        return Boolean(moderation?.isBanned || (moderation?.warnings?.length || 0) > 0);
+        return Boolean(isStudentBlocked(moderation) || (moderation?.warnings?.length || 0) > 0);
       }
       return true;
     });
@@ -1136,6 +1148,8 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
                         const tier = getActivityTier(row.last_seen);
                         const isDeleting = deletingKey === profileKey;
                         const warnCount = moderation?.warnings?.length || 0;
+                        const blocked = isStudentBlocked(moderation);
+                        const activeFix = getActiveIdentityFix(moderation);
                         const effExams = Math.max(row.exams || 0, stats?.totalExams || 0);
                         const effAvg =
                           row.avg_pct ?? (stats && stats.totalExams > 0 ? stats.avgScorePct : null);
@@ -1145,7 +1159,7 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
                           <div
                             key={profileKey}
                             className={`red-glass-panel rounded-2xl p-4 space-y-3 ${
-                              moderation?.isBanned ? 'border-[#D90D0D]/80' : ''
+                              blocked ? 'border-[#D90D0D]/80' : ''
                             }`}
                           >
                             <div className="flex items-start justify-between gap-2">
@@ -1163,7 +1177,17 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
                                       محظور
                                     </span>
                                   )}
-                                  {!moderation?.isBanned && warnCount > 0 && (
+                                  {!moderation?.isBanned && blocked && (
+                                    <span className="px-2 py-0.5 rounded-full bg-[#D90D0D] text-white text-[10px] font-black">
+                                      موقوف
+                                    </span>
+                                  )}
+                                  {!blocked && activeFix && (
+                                    <span className="px-2 py-0.5 rounded-full bg-amber-950/80 border border-amber-500/45 text-amber-300 text-[10px] font-black">
+                                      تصحيح بيانات · {formatIdentityFixRemaining(activeFix)}
+                                    </span>
+                                  )}
+                                  {!blocked && !activeFix && warnCount > 0 && (
                                     <span className="px-2 py-0.5 rounded-full bg-amber-950/80 border border-amber-500/45 text-amber-300 text-[10px] font-black">
                                       {warnCount} تحذير
                                     </span>
@@ -1275,7 +1299,19 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
                                       <IconWarning className="size-3.5" />
                                       إرسال تحذير
                                     </button>
-                                    {moderation?.isBanned ? (
+                                    <button
+                                      type="button"
+                                      role="menuitem"
+                                      onClick={() => {
+                                        setOpenMenuKey(null);
+                                        setModModal({ mode: 'identity_fix', student: item });
+                                      }}
+                                      className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-amber-200 hover:bg-[#2A0306] font-bold text-right cursor-pointer"
+                                    >
+                                      <IconWarning className="size-3.5" />
+                                      تصحيح بيانات (يومين)
+                                    </button>
+                                    {blocked ? (
                                       <button
                                         type="button"
                                         role="menuitem"
@@ -1340,6 +1376,8 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
                               const tier = getActivityTier(row.last_seen);
                               const isDeleting = deletingKey === profileKey;
                               const warnCount = moderation?.warnings?.length || 0;
+                              const blocked = isStudentBlocked(moderation);
+                              const activeFix = getActiveIdentityFix(moderation);
                               const effExams = Math.max(row.exams || 0, stats?.totalExams || 0);
                               const effAvg =
                                 row.avg_pct ??
@@ -1357,7 +1395,7 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
                                 <tr
                                   key={profileKey}
                                   className={`border-t border-[#FF4B4B]/12 hover:bg-[#0D0102]/45 transition-colors ${
-                                    moderation?.isBanned ? 'bg-[#D90D0D]/10' : ''
+                                    blocked ? 'bg-[#D90D0D]/10' : ''
                                   }`}
                                 >
                                   <td className="p-3.5">
@@ -1374,7 +1412,17 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
                                           محظور
                                         </span>
                                       )}
-                                      {!moderation?.isBanned && warnCount > 0 && (
+                                      {!moderation?.isBanned && blocked && (
+                                        <span className="px-2 py-0.5 rounded-full bg-[#D90D0D] text-white text-[10px] font-black">
+                                          موقوف
+                                        </span>
+                                      )}
+                                      {!blocked && activeFix && (
+                                        <span className="px-2 py-0.5 rounded-full bg-amber-950/80 border border-amber-500/45 text-amber-300 text-[10px] font-black">
+                                          تصحيح بيانات · {formatIdentityFixRemaining(activeFix)}
+                                        </span>
+                                      )}
+                                      {!blocked && !activeFix && warnCount > 0 && (
                                         <span className="px-2 py-0.5 rounded-full bg-amber-950/80 border border-amber-500/45 text-amber-300 text-[10px] font-black">
                                           {warnCount} تحذير
                                         </span>
@@ -1518,7 +1566,19 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
                                               <IconWarning className="size-3.5" />
                                               إرسال تحذير
                                             </button>
-                                            {moderation?.isBanned ? (
+                                            <button
+                                              type="button"
+                                              role="menuitem"
+                                              onClick={() => {
+                                                setOpenMenuKey(null);
+                                                setModModal({ mode: 'identity_fix', student: item });
+                                              }}
+                                              className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-amber-200 hover:bg-[#2A0306] font-bold text-right cursor-pointer"
+                                            >
+                                              <IconWarning className="size-3.5" />
+                                              تصحيح بيانات (يومين)
+                                            </button>
+                                            {blocked ? (
                                               <button
                                                 type="button"
                                                 role="menuitem"

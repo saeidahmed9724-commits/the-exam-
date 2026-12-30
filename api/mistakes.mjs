@@ -31,16 +31,25 @@ export default async function handler(req, res) {
   const headers = { apikey: service, Authorization: 'Bearer ' + service };
   try {
     if (input.action === 'list') {
+      const offset = input.offset === undefined ? 0 : Number(input.offset);
+      if (!Number.isInteger(offset) || offset < 0 || offset > MAX_EVENTS) {
+        return res.status(400).json({ error: 'invalid_offset' });
+      }
+      const pageSize = 200;
       const endpoint = url + '/rest/v1/student_mistake_events?select=event_id,ciphertext,iv' +
-        '&vault_id=eq.' + id + '&order=created_at.asc&limit=' + (MAX_EVENTS + 1);
+        '&vault_id=eq.' + id + '&order=created_at.asc,event_id.asc' +
+        '&offset=' + offset + '&limit=' + pageSize;
       const r = await fetch(endpoint, { headers, signal: AbortSignal.timeout(12000) });
       if (!r.ok) return res.status(503).json({ error: 'storage_unavailable' });
       const rows = await r.json();
-      if (!Array.isArray(rows) || rows.length > MAX_EVENTS) {
+      if (!Array.isArray(rows)) return res.status(503).json({ error: 'storage_unavailable' });
+      const hasMore = rows.length === pageSize;
+      if (hasMore && offset + rows.length >= MAX_EVENTS) {
         return res.status(409).json({ error: 'vault_event_limit_reached' });
       }
       return res.status(200).json({
-        events: rows.map(row => ({ eventId: row.event_id, ciphertext: row.ciphertext, iv: row.iv }))
+        events: rows.map(row => ({ eventId: row.event_id, ciphertext: row.ciphertext, iv: row.iv })),
+        nextOffset: hasMore ? offset + rows.length : null
       });
     }
     if (input.action === 'append') {

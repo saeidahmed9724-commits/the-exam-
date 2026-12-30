@@ -26,9 +26,11 @@ import { supabaseEnabled } from '../services/supabaseService';
 import {
   ChallengeLeaderboardRow,
   GeneralVisitorRecord,
+  SiteSettings,
   StudentModerationRecord,
   StudentProfileData,
 } from '../types';
+import { DEFAULT_SITE_SETTINGS } from '../services/siteSettings';
 import AnimatedBackdrop from './AnimatedBackdrop';
 import ModerationActionModal from './ModerationActionModal';
 import RegistrationsAnalyticsTab from './RegistrationsAnalyticsTab';
@@ -72,7 +74,10 @@ type SortField = 'last_seen' | 'visits' | 'avg_pct' | 'exams' | 'duration';
  * Organized executive analytics & student management console
  * (#registrations/<key>) with progressive disclosure across 3 workspaces.
  */
-const RegistrationsView: React.FC<{ accessKey?: string }> = ({ accessKey }) => {
+const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSettings }> = ({
+  accessKey,
+  siteSettings,
+}) => {
   const [busy, setBusy] = useState(Boolean(accessKey));
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
@@ -306,6 +311,67 @@ const RegistrationsView: React.FC<{ accessKey?: string }> = ({ accessKey }) => {
 
     return list;
   }, [data?.students, profilesByKey, challengesByKey, moderationByKey]);
+
+  /**
+   * Track (شعبة) statistic for the third year: بنوك vs مشروعات.
+   * The source is what the site itself recorded per student — the track they picked
+   * on the entry screen (saved in their profile) and, for students who entered
+   * before that was stored, the third-year subjects they actually opened. Nothing
+   * is inferred from the committee number: committees are shared by both tracks.
+   */
+  const trackStats = useMemo(() => {
+    const branchBySubject = new Map<string, 'BANKS' | 'PROJECTS'>();
+    const subjectList =
+      siteSettings?.gradeSubjects?.['3'] ?? DEFAULT_SITE_SETTINGS.gradeSubjects?.['3'] ?? [];
+    subjectList.forEach((s) => {
+      if (s && s.branch) branchBySubject.set(String(s.id), s.branch);
+    });
+
+    let banks = 0;
+    let projects = 0;
+    let other = 0;
+    let unset = 0;
+    let picked = 0;
+    let fromUsage = 0;
+
+    enrichedStudents.forEach((item) => {
+      const chosen = item.profile?.branch ?? null;
+      if (chosen === 'BANKS' || chosen === 'PROJECTS') {
+        if (chosen === 'BANKS') banks += 1;
+        else projects += 1;
+        picked += 1;
+        return;
+      }
+      if (chosen === 'OTHER') {
+        other += 1;
+        picked += 1;
+        return;
+      }
+
+      const subjects = new Set<string>();
+      (item.profile?.attempts ?? []).forEach((a) => {
+        if (String(a.grade) === '3' && a.subject) subjects.add(String(a.subject));
+      });
+      let sawBanks = false;
+      let sawProjects = false;
+      subjects.forEach((s) => {
+        const b = branchBySubject.get(s);
+        if (b === 'BANKS') sawBanks = true;
+        if (b === 'PROJECTS') sawProjects = true;
+      });
+      if (sawBanks && !sawProjects) {
+        banks += 1;
+        fromUsage += 1;
+      } else if (sawProjects && !sawBanks) {
+        projects += 1;
+        fromUsage += 1;
+      } else {
+        unset += 1;
+      }
+    });
+
+    return { banks, projects, other, unset, picked, fromUsage };
+  }, [enrichedStudents, siteSettings]);
 
   const committeeStats: CommitteeStat[] = useMemo(() => {
     const counts = new Map<string, number>();
@@ -780,6 +846,79 @@ const RegistrationsView: React.FC<{ accessKey?: string }> = ({ accessKey }) => {
             </nav>
           )}
         </div>
+
+        {/* Track (شعبة) statistic — visible the moment the admin page opens */}
+        {!busy && data && (
+          <section
+            aria-label="إحصائية الشعب"
+            className="red-glass-panel holo-border rounded-2xl p-4 sm:p-5 space-y-3"
+          >
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="text-sm sm:text-base font-black text-white">
+                إحصائية الشعب — تالتة بنوك ومشروعات
+              </h2>
+              <span className="text-[11px] font-bold text-[#E8D6D6]/70">
+                إجمالي الطلاب{' '}
+                <span className="text-white font-black tabular-nums">{totalStudentsCount}</span>
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+              <div className="rounded-xl border border-amber-500/40 bg-amber-950/25 p-3">
+                <div className="text-[11px] font-bold text-amber-200/85">🏦 شعبة بنوك</div>
+                <div className="text-2xl sm:text-3xl font-black text-amber-300 tabular-nums leading-tight">
+                  {trackStats.banks}
+                </div>
+              </div>
+              <div className="rounded-xl border border-sky-500/40 bg-sky-950/25 p-3">
+                <div className="text-[11px] font-bold text-sky-200/85">🏭 شعبة مشروعات</div>
+                <div className="text-2xl sm:text-3xl font-black text-sky-300 tabular-nums leading-tight">
+                  {trackStats.projects}
+                </div>
+              </div>
+              <div className="rounded-xl border border-[#FF4B4B]/25 bg-[#0D0102]/70 p-3">
+                <div className="text-[11px] font-bold text-[#E8D6D6]/75">📚 صف آخر</div>
+                <div className="text-2xl sm:text-3xl font-black text-[#E8D6D6] tabular-nums leading-tight">
+                  {trackStats.other}
+                </div>
+              </div>
+              <div className="rounded-xl border border-dashed border-[#FF4B4B]/35 bg-[#0D0102]/40 p-3">
+                <div className="text-[11px] font-bold text-[#E8D6D6]/60">❔ لسه محددش</div>
+                <div className="text-2xl sm:text-3xl font-black text-[#E8D6D6]/70 tabular-nums leading-tight">
+                  {trackStats.unset}
+                </div>
+              </div>
+            </div>
+
+            <div
+              className="h-2.5 w-full rounded-full overflow-hidden bg-[#0D0102] border border-[#FF4B4B]/20 flex"
+              dir="ltr"
+            >
+              {(() => {
+                const total = Math.max(1, totalStudentsCount);
+                const parts = [
+                  { n: trackStats.banks, cls: 'bg-amber-400' },
+                  { n: trackStats.projects, cls: 'bg-sky-400' },
+                  { n: trackStats.other, cls: 'bg-[#E8D6D6]/45' },
+                  { n: trackStats.unset, cls: 'bg-[#FF4B4B]/35' },
+                ];
+                return parts.map((p, i) => (
+                  <span
+                    key={i}
+                    className={p.cls}
+                    style={{ width: `${(p.n / total) * 100}%` }}
+                  />
+                ));
+              })()}
+            </div>
+
+            <p className="text-[10.5px] font-bold text-[#E8D6D6]/65 leading-relaxed">
+              الرقم من الشعبة اللي الطالب اختارها في شاشة الدخول، أو من مواد تالتة اللي فتحها فعلاً
+              لو مدخلهاش. اللي لسه مفتحش مواد تالتة بيتحسب «لسه محددش» وبيتحدّث لوحده أول ما يفتح
+              الموقع.
+            </p>
+          </section>
+        )}
 
         {/* Loading State */}
         {busy && (

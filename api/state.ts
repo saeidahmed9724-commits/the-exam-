@@ -18,6 +18,7 @@ const MAX_VALUE_BYTES = 4_000_000; // Vercel request body limit is ~4.5 MB
 const RESERVED_PREFIXES = ['webpush:']; // push subscriptions are managed by /api/push-subscribe only
 
 const REPORT_PREFIX = 'question_report::';
+const REPORT_REVIEW_PREFIX = 'question_report_review::';
 const MAX_REPORTS = 2000;
 const REPORT_RATE_LIMIT = 40; // reports per IP per hour
 const REPORT_RATE_WINDOW_MS = 60 * 60 * 1000;
@@ -37,7 +38,10 @@ const DeleteSchema = z.object({
 
 const ListReportsSchema = z.object({
   action: z.literal('list_reports'),
-  token: z.string().min(10).max(256),
+  token: z.string().min(10).max(256).optional(),
+  // The private registrations link carries this key; it authenticates the same
+  // report tools without asking for the admin passcode again.
+  accessKey: z.string().min(8).max(200).optional(),
 });
 
 const ReportSchema = z.object({
@@ -66,10 +70,27 @@ const ReportSchema = z.object({
 
 const ClearReportsSchema = z.object({
   action: z.literal('clear_question_reports'),
-  token: z.string().min(10).max(256),
+  token: z.string().min(10).max(256).optional(),
+  accessKey: z.string().min(8).max(200).optional(),
   // The question being fixed, plus any ids it used to have (a merged card may
   // have been two split rows before).
   questionIds: z.array(z.string().min(1).max(120)).min(1).max(20),
+});
+
+const SetReportReviewSchema = z.object({
+  action: z.literal('set_report_review'),
+  token: z.string().min(10).max(256).optional(),
+  accessKey: z.string().min(8).max(200).optional(),
+  // The stored app_state key of each report, as list_reports hands it back.
+  reportIds: z.array(z.string().min(1).max(300)).min(1).max(200),
+  reviewed: z.boolean(),
+});
+
+const DeleteReportSchema = z.object({
+  action: z.literal('delete_report'),
+  token: z.string().min(10).max(256).optional(),
+  accessKey: z.string().min(8).max(200).optional(),
+  reportId: z.string().min(1).max(300),
 });
 
 const RequestSchema = z.discriminatedUnion('action', [
@@ -78,6 +99,8 @@ const RequestSchema = z.discriminatedUnion('action', [
   ListReportsSchema,
   ReportSchema,
   ClearReportsSchema,
+  SetReportReviewSchema,
+  DeleteReportSchema,
 ]);
 
 function hash(value: string): string {
@@ -170,6 +193,36 @@ async function saveQuestionReport(req: any, res: any, body: z.infer<typeof Repor
   return res.status(200).json({ ok: true, duplicate: Boolean(existing) });
 }
 
+function timingSafeText(a: string, b: string): boolean {
+  const x = Buffer.from(a, 'utf8');
+  const y = Buffer.from(b, 'utf8');
+  return x.length === y.length && crypto.timingSafeEqual(x, y);
+}
+
+/**
+ * The private registrations link carries the dashboard key. It is the same
+ * unguessable secret public.admin_registrations() checks, so the reports tools
+ * can be opened from that link without asking for the admin passcode again.
+ */
+async function registrationsKeyOk(candidate: string | undefined): Promise<boolean> {
+  if (!candidate) return false;
+  const response = await restRequest('private_config?select=value&key=eq.registrations_key', {
+    method: 'GET',
+  });
+  if (!response.ok) return false;
+  const rows = (await response.json().catch(() => [])) as Array<{ value?: string }>;
+  const stored = Array.isArray(rows) && rows.length ? String(rows[0]?.value || '') : '';
+  return Boolean(stored) && timingSafeText(stored, candidate);
+}
+
+async function reportsAuthorized(body: { token?: string; accessKey?: string }): Promise<boolean> {
+  if (body.token && verifyAdminToken(body.token)) return true;
+  if (!body.accessKey) return false;
+  const ok = await registrationsKeyOk(body.accessKey);
+  if (!ok) await new Promise((resolve) => setTimeout(resolve, 500));
+  return ok;
+}
+
 async function clearQuestionReports(res: any, questionIds: string[]) {
   const pattern = encodeURIComponent(`${REPORT_PREFIX}*`);
   const response = await restRequest(
@@ -195,9 +248,55 @@ async function clearQuestionReports(res: any, questionIds: string[]) {
   let deleted = 0;
   for (const key of keys) {
     const del = await restRequest(`app_state?key=eq.${encodeURIComponent(key)}`, { method: 'DELETE' });
-    if (del.ok) deleted += 1;
+    if (del.ok) {
+      deleted += 1;
+      // The «اتُراجع» mark belongs to the report: drop it with the report.
+      await restRequest(`app_state?key=eq.${encodeURIComponent(REPORT_REVIEW_PREFIX + key)}`, {
+        method: 'DELETE',
+      });
+    }
   }
   return res.status(200).json({ ok: true, deleted });
+}
+
+/** Deletes one report by its exact stored key (no id matching involved). */
+async function deleteOneReport(res: any, reportId: string) {
+  if (!reportId.startsWith(REPORT_PREFIX)) {
+    return res.status(400).json({ ok: false, error: 'بلاغ غير معروف' });
+  }
+  const del = await restRequest(`app_state?key=eq.${encodeURIComponent(reportId)}`, { method: 'DELETE' });
+  if (!del.ok) {
+    return res.status(502).json({ ok: false, error: 'فشل الحذف' });
+  }
+  await restRequest(`app_state?key=eq.${encodeURIComponent(REPORT_REVIEW_PREFIX + reportId)}`, {
+    method: 'DELETE',
+  });
+  return res.status(200).json({ ok: true, deleted: 1 });
+}
+
+/** Sets or clears the «اتُراجع» mark on the given reports. */
+async function setReportReview(res: any, reportIds: string[], reviewed: boolean) {
+  const ids = reportIds.filter((id) => id.startsWith(REPORT_PREFIX)).slice(0, 200);
+  if (!ids.length) return res.status(400).json({ ok: false, error: 'بلاغ غير معروف' });
+  const now = new Date().toISOString();
+  let updated = 0;
+  for (const id of ids) {
+    const reviewKey = REPORT_REVIEW_PREFIX + id;
+    if (reviewed) {
+      const saved = await restRequest('app_state?on_conflict=key', {
+        method: 'POST',
+        prefer: 'resolution=merge-duplicates,return=minimal',
+        body: { key: reviewKey, value: { reportId: id, reviewedAt: now }, updated_at: now },
+      });
+      if (saved.ok) updated += 1;
+    } else {
+      const removed = await restRequest(`app_state?key=eq.${encodeURIComponent(reviewKey)}`, {
+        method: 'DELETE',
+      });
+      if (removed.ok) updated += 1;
+    }
+  }
+  return res.status(200).json({ ok: true, updated });
 }
 
 async function listQuestionReports(res: any) {
@@ -210,9 +309,30 @@ async function listQuestionReports(res: any) {
     return res.status(502).json({ ok: false, error: 'تعذر تحميل البلاغات' });
   }
   const rows = (await response.json()) as Array<{ key?: string; value?: any }>;
+
+  // Which reports he has already looked at («اتُراجع»).
+  const reviewedKeys = new Set<string>();
+  const reviewRes = await restRequest(
+    `app_state?select=key&key=like.${encodeURIComponent(`${REPORT_REVIEW_PREFIX}*`)}&limit=5000`,
+    { method: 'GET' }
+  );
+  if (reviewRes.ok) {
+    const marks = (await reviewRes.json().catch(() => [])) as Array<{ key?: string }>;
+    for (const mark of Array.isArray(marks) ? marks : []) {
+      const key = String(mark?.key || '');
+      if (key.startsWith(REPORT_REVIEW_PREFIX)) {
+        reviewedKeys.add(key.slice(REPORT_REVIEW_PREFIX.length));
+      }
+    }
+  }
+
   const reports = rows
-    .map((row) => row?.value)
-    .filter((value) => value && typeof value === 'object')
+    .filter((row) => row?.value && typeof row.value === 'object')
+    .map((row) => ({
+      ...row.value,
+      reportId: String(row.key || ''),
+      reviewed: reviewedKeys.has(String(row.key || '')),
+    }))
     .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
   return res.status(200).json({ ok: true, generatedAt: new Date().toISOString(), reports });
 }
@@ -245,26 +365,45 @@ export default async function handler(req: any, res: any) {
     }
   }
 
+  // Question reports live on the private registrations dashboard: the link's own
+  // key authorises them, so no second passcode is needed there. The admin panel
+  // keeps working with its session token.
+  const isReportAction =
+    parsed.data.action === 'list_reports' ||
+    parsed.data.action === 'clear_question_reports' ||
+    parsed.data.action === 'set_report_review' ||
+    parsed.data.action === 'delete_report';
+
+  if (isReportAction) {
+    const body = parsed.data as {
+      action: string;
+      token?: string;
+      accessKey?: string;
+      questionIds?: string[];
+      reportIds?: string[];
+      reviewed?: boolean;
+      reportId?: string;
+    };
+    if (!(await reportsAuthorized(body))) {
+      return res.status(401).json({ ok: false, error: 'محتاج تفتح الصفحة من رابط الإدارة' });
+    }
+    try {
+      if (body.action === 'list_reports') return await listQuestionReports(res);
+      if (body.action === 'clear_question_reports') {
+        return await clearQuestionReports(res, body.questionIds || []);
+      }
+      if (body.action === 'set_report_review') {
+        return await setReportReview(res, body.reportIds || [], Boolean(body.reviewed));
+      }
+      return await deleteOneReport(res, String(body.reportId || ''));
+    } catch (e) {
+      console.error('[state] reports error', e);
+      return res.status(502).json({ ok: false, error: 'تعذر الاتصال بقاعدة البيانات' });
+    }
+  }
+
   if (!verifyAdminToken(parsed.data.token)) {
     return res.status(401).json({ ok: false, error: 'انتهت جلسة الإدارة، سجل دخول مرة أخرى' });
-  }
-
-  if (parsed.data.action === 'list_reports') {
-    try {
-      return await listQuestionReports(res);
-    } catch (e) {
-      console.error('[state] list reports error', e);
-      return res.status(502).json({ ok: false, error: 'تعذر الاتصال بقاعدة البيانات' });
-    }
-  }
-
-  if (parsed.data.action === 'clear_question_reports') {
-    try {
-      return await clearQuestionReports(res, parsed.data.questionIds);
-    } catch (e) {
-      console.error('[state] clear reports error', e);
-      return res.status(502).json({ ok: false, error: 'تعذر الاتصال بقاعدة البيانات' });
-    }
   }
 
   const { key } = parsed.data;

@@ -1,6 +1,7 @@
 import { ClientTelemetryInfo, GeneralVisitorRecord } from '../types';
 import { loadAppState, saveAppState, supabaseEnabled } from './supabaseService';
 import { StudentIdentity } from './registrationService';
+import { isTestName } from './testIdentity';
 
 export const VISITOR_LOG_KEY = 'visitor_telemetry_log_v1';
 const LOCAL_VISITOR_ID_KEY = 'exam_visitor_uuid_v1';
@@ -195,6 +196,8 @@ export async function recordGeneralVisitorEntry(
   identity: StudentIdentity | null,
   bumpVisit: boolean
 ): Promise<ClientTelemetryInfo> {
+  // Test accounts are left out of the visitor log as well.
+  if (isTestName(identity?.name)) return collectFullTelemetry();
   const visitorId = getOrCreateVisitorId();
   const telemetry = await collectFullTelemetry();
   const now = new Date().toISOString();

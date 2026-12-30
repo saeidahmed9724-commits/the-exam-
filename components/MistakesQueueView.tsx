@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { AdaptiveMistakeState, Question, QuestionType } from '../types';
+import { hasParts, QuestionPartsReadOnly } from './QuestionParts';
 import {
   formatRemainingMistakesLabel,
   getActiveMistakes,
@@ -102,12 +103,13 @@ const MistakesQueueView: React.FC<MistakesQueueViewProps> = ({
           type: item.type,
           subject: item.subject ?? fromBank?.subject,
           options: item.options && item.options.length ? item.options : fromBank?.options,
+          parts: fromBank?.parts,
           correctAnswer: item.correctAnswer ?? fromBank?.correctAnswer ?? '',
           context: fromBank?.context,
           media: fromBank?.media,
         } as Question;
       })
-      .filter((q) => q.type === 'ESSAY' || (q.correctAnswer !== '' && (q.type !== 'MCQ' || (q.options || []).length > 0)));
+      .filter((q) => q.type === 'ESSAY' || (q.correctAnswer !== '' && (q.type !== 'MCQ' || (q.options || []).length > 0 || hasParts(q))));
     if (questions.length === 0) {
       alert('مش قادرين نجهز الأسئلة دي للمراجعة دلوقتي. جرّب امتحان جديد.');
       return;
@@ -299,10 +301,14 @@ const MistakesQueueView: React.FC<MistakesQueueViewProps> = ({
                 </div>
 
                 <p className="text-sm sm:text-base font-bold text-white leading-relaxed whitespace-pre-wrap">
-                  {item.text}
+                  {item.text || fromBank?.context}
                 </p>
 
-                {item.type === 'MCQ' && options && options.length > 0 && (
+                {item.type === 'MCQ' && fromBank && hasParts(fromBank) && (
+                  <QuestionPartsReadOnly question={fromBank} answer={lastAnswer} showKey compact />
+                )}
+
+                {item.type === 'MCQ' && !(fromBank && hasParts(fromBank)) && options && options.length > 0 && (
                   <ul className="grid gap-1.5">
                     {options.map((opt, i) => {
                       const isCorrect = correctAnswer !== undefined && String(i) === String(correctAnswer);

@@ -1,6 +1,7 @@
 import React from 'react';
 import { ExamMode, StudentProfileData } from '../types';
 import { computeProfileStats, formatDurationAr } from '../services/profileService';
+import { earnedBadges, improvement, totalPoints } from '../services/learningService';
 import { formatRemainingMistakesLabel, getActiveMistakes } from '../services/adaptiveMistakesService';
 import Glossy3DObject from './Glossy3DObject';
 import ThemeLogo from './ThemeLogo';
@@ -31,6 +32,22 @@ const StudentProfileView: React.FC<StudentProfileViewProps> = ({
 }) => {
   const stats = computeProfileStats(profile);
   const activeMistakesCount = getActiveMistakes(profile.adaptiveMistakes).length;
+  const points = totalPoints(profile.attempts);
+  const overallProgress = improvement(profile.attempts);
+  const badges = earnedBadges(profile.attempts);
+  // First vs latest score per subject, so the student sees the change.
+  const subjectProgress = new Map<string, { first: number; last: number; count: number }>();
+  [...profile.attempts]
+    .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))
+    .forEach((a) => {
+      const key = `${a.grade}::${a.subject || a.subjectTitle}`;
+      const cur = subjectProgress.get(key);
+      if (!cur) subjectProgress.set(key, { first: a.percentage, last: a.percentage, count: 1 });
+      else {
+        cur.last = a.percentage;
+        cur.count += 1;
+      }
+    });
 
   return (
     <div className="w-full max-w-4xl mx-auto flex flex-col gap-5 sm:gap-7 py-2 sm:py-4 px-1 sm:px-2 pb-safe text-right">
@@ -77,7 +94,7 @@ const StudentProfileView: React.FC<StudentProfileViewProps> = ({
                 onClick={onOpenMistakesQueue}
                 className="touch-press px-3.5 py-2.5 rounded-2xl bg-[#2A0306]/90 hover:bg-[#6E0508] border border-[#FF4B4B]/40 text-white text-xs sm:text-sm font-black cursor-pointer transition-colors flex items-center gap-1.5"
               >
-                <span>أسئلة بتغلطها</span>
+                <span>أخطائي</span>
                 <span className="px-2 py-0.5 rounded-full bg-[#D90D0D]/40 text-[11px] font-black">
                   {formatRemainingMistakesLabel(activeMistakesCount)}
                 </span>
@@ -110,6 +127,38 @@ const StudentProfileView: React.FC<StudentProfileViewProps> = ({
             </button>
           </div>
         </div>
+      </section>
+
+      {/* Rewards: points, badges, progress */}
+      <section className="red-glass-panel rounded-2xl p-4 sm:p-6 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#FF4B4B]/20 pb-3">
+          <div>
+            <h2 className="text-base sm:text-xl font-black text-white">🏆 نقاطي وشاراتي</h2>
+            <p className="text-xs text-[#E8D6D6]/75">
+              {overallProgress === null
+                ? 'حل امتحانين علشان يظهر تطورك'
+                : `تغيّر مستواك من أول امتحان: ${overallProgress > 0 ? '+' : ''}${overallProgress} نقطة مئوية`}
+            </p>
+          </div>
+          <div className="text-left">
+            <div className="text-2xl sm:text-3xl font-black text-[#FF4B4B] tabular-nums">{points} XP</div>
+            <div className="text-[11px] font-bold text-[#E8D6D6]/70">مجموع نقاطك</div>
+          </div>
+        </div>
+        {badges.length === 0 ? (
+          <p className="text-xs text-[#E8D6D6]/70">لسه مفيش شارات — أول امتحان هيفتح لك أول شارة.</p>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {badges.map((b) => (
+              <span
+                key={b}
+                className="rounded-full bg-[#401319] border border-[#FF4B4B]/35 px-3 py-1.5 text-white text-[11px] sm:text-xs font-black"
+              >
+                {b}
+              </span>
+            ))}
+          </div>
+        )}
       </section>
 
       {/* 4 Summary Stat Tiles */}
@@ -210,6 +259,20 @@ const StudentProfileView: React.FC<StudentProfileViewProps> = ({
                   </span>
                 </div>
 
+                {(() => {
+                  const prog = subjectProgress.get(subj.subjectKey);
+                  if (!prog || prog.count < 2) return null;
+                  const delta = Math.round(prog.last - prog.first);
+                  return (
+                    <div className="text-[11px] font-bold text-[#E8D6D6]/85">
+                      أول مرة {Math.round(prog.first)}% → آخر مرة {Math.round(prog.last)}%{' '}
+                      <span className={delta > 0 ? 'text-emerald-300 font-black' : delta < 0 ? 'text-[#FF4B4B] font-black' : 'text-white font-black'}>
+                        ({delta > 0 ? '+' : ''}{delta})
+                      </span>
+                    </div>
+                  );
+                })()}
+
                 {/* Accuracy bar */}
                 <div className="w-full h-2 rounded-full bg-[#0D0102] overflow-hidden border border-[#FF4B4B]/20">
                   <div
@@ -266,7 +329,9 @@ const StudentProfileView: React.FC<StudentProfileViewProps> = ({
                       {att.isPassed ? 'ناجح ✓' : 'يحتاج مراجعة'}
                     </span>
                     <span className="text-[11px] px-2 py-0.5 rounded-lg bg-[#0D0102]/75 border border-[#FF4B4B]/20 text-[#E8D6D6] font-bold">
-                      {MODE_LABELS[att.mode] || att.mode}
+                      {att.subjectTitle.includes('امتحان سريع')
+                        ? '⚡ امتحان سريع'
+                        : MODE_LABELS[att.mode] || att.mode}
                     </span>
                     <span className="text-[11px] text-[#E8D6D6]/65" dir="ltr">
                       {new Date(att.createdAt).toLocaleString('ar-EG')}

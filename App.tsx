@@ -296,6 +296,48 @@ function switchTheme(
   window.setTimeout(() => onFallbackEnd?.(), 520);
 }
 
+/**
+ * Asks a student whose track was never recorded to pick their شعبة once.
+ * Blocking on purpose: the admin track statistic can only count what students tell it.
+ */
+const TrackPrompt: React.FC<{ onPick: (branch: StudentBranchChoice) => void }> = ({ onPick }) => (
+  <div
+    className="fixed inset-0 z-[160] flex items-end sm:items-center justify-center p-0 sm:p-4"
+    dir="rtl"
+  >
+    <div className="absolute inset-0 bg-[#0D0102]/92 backdrop-blur-lg animate-fade-in" />
+    <div className="red-glass-panel holo-border rounded-t-2xl sm:rounded-2xl shadow-2xl w-full max-w-md relative overflow-hidden animate-sheet-up sm:animate-card-3d-in p-5 sm:p-6 space-y-4">
+      <div className="text-center space-y-1.5">
+        <h3 className="text-lg sm:text-xl font-black text-white">اختار شعبتك</h3>
+        <p className="text-xs font-bold text-[#E8D6D6]/75 leading-relaxed">
+          محتاجين نعرف شعبتك عشان نظبطلك المواد والكويزات والمواعيد اللي تخصك.
+        </p>
+      </div>
+      <div className="space-y-2">
+        {(
+          [
+            { id: 'BANKS', label: '🏦 شعبة بنوك' },
+            { id: 'PROJECTS', label: '🏭 مشروعات' },
+            { id: 'OTHER', label: '📚 صف آخر' },
+          ] as { id: StudentBranchChoice; label: string }[]
+        ).map((opt) => (
+          <button
+            key={opt.id}
+            type="button"
+            onClick={() => onPick(opt.id)}
+            className="touch-press w-full py-3.5 rounded-2xl bg-[#2A0306]/70 hover:bg-[#2A0306] border border-[#FF4B4B]/35 hover:border-[#FF4B4B]/70 text-white text-sm font-black cursor-pointer transition-all"
+          >
+            {opt.label}
+          </button>
+        ))}
+      </div>
+      <p className="text-[10.5px] font-bold text-[#E8D6D6]/55 text-center leading-relaxed">
+        تقدر تغيّرها بعدين من تعديل بياناتك.
+      </p>
+    </div>
+  </div>
+);
+
 const App: React.FC = () => {
   // --- STATE ---
   const [theme, setTheme] = useState<ThemeName>(() => {
@@ -581,6 +623,16 @@ const App: React.FC = () => {
     const myKey = buildProfileKey(studentIdentity.name, studentIdentity.committee);
     const updated = await acknowledgeStudentWarning(myKey, warningId);
     if (updated) setStudentModeration(updated);
+  };
+
+  /** Student picked their شعبة from the one-time prompt: keep it on the device and on the server. */
+  const handlePickTrack = (branch: StudentBranchChoice) => {
+    if (!studentIdentity) return;
+    const nextIdentity: StudentIdentity = { ...studentIdentity, branch };
+    saveIdentity(nextIdentity);
+    setStudentIdentity(nextIdentity);
+    setSelectedBranch(branch === 'BANKS' || branch === 'PROJECTS' ? branch : null);
+    void syncStudentProfileOnEntry(nextIdentity, false).then((prof) => setStudentProfile(prof));
   };
 
   const handleSelectStudentBranch = (branch: StudentBranchChoice) => {
@@ -1817,6 +1869,15 @@ const App: React.FC = () => {
           </div>
         </div>
       )}
+
+      {!isAndroidBrowserBlocked &&
+        studentIdentity &&
+        !studentIdentity.branch &&
+        !showEditIdentity &&
+        !studentModeration?.isBanned &&
+        !unackedWarning &&
+        !showWhatsAppPopup &&
+        step === AppStep.GRADE_SELECTION && <TrackPrompt onPick={handlePickTrack} />}
 
       {!isAndroidBrowserBlocked && !studentIdentity && (
         <StudentIdentityGate

@@ -1535,6 +1535,7 @@ const App: React.FC = () => {
     setResult(finalResult);
     void saveExamResult(finalResult, {
       studentId: studentIdentity?.id ?? null,
+      studentName: studentIdentity?.name ?? null,
       grade: selectedGrade,
       subject: selectedSubject,
       mode: examMode

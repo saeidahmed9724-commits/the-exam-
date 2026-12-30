@@ -131,6 +131,9 @@ export function pickChallengeQuestions(params: {
       }
     }
     if (params.lessonFilter === 'IMPORTANT' && !q.isImportant) return false;
+    // Multi-statement questions have per-statement choices; the challenge card
+    // only renders a flat option list, so keep them out of challenges.
+    if (Array.isArray(q.parts) && q.parts.length > 0) return false;
     return true;
   });
 

@@ -7,7 +7,9 @@ export default async function handler(req: any, res: any) {
   if (!url || !key) return res.status(503).json({ error: 'stats_unavailable' });
   const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric',month:'2-digit',day:'2-digit' }).format(new Date());
   // Count unique students in Cairo's calendar day; only disclose aggregate distributions.
-  const start = new Date(date + 'T00:00:00+02:00').toISOString();
+  const offsetName = new Intl.DateTimeFormat('en-US',{timeZone:'Africa/Cairo',timeZoneName:'shortOffset'}).formatToParts(new Date()).find(p=>p.type==='timeZoneName')?.value||'GMT+2';
+  const offsetHours = Number(offsetName.match(/GMT([+-]\\d+)/)?.[1]||2);
+  const start = new Date(Date.parse(date+'T00:00:00Z')-offsetHours*3600000).toISOString();
   const end = new Date(new Date(start).getTime()+86400000).toISOString();
   try {
     const params = new URLSearchParams({ select:'student_id,grade,subject,total_score,max_score,created_at', created_at:`gte.${start}`, order:'created_at.desc', limit:'1000' });
@@ -18,12 +20,17 @@ export default async function handler(req: any, res: any) {
     const rows:any[] = await r.json();
     const unique = new Set(rows.map(x=>x.student_id).filter(Boolean));
     const buckets:Record<string,{total:number;bins:number[]}> = {};
+    const seen = new Set<string>();
+    // Rows are ordered newest first: count each student only once per grade/subject.
     for(const row of rows){
-      if(!row.grade || !row.subject || !Number.isFinite(Number(row.max_score)) || Number(row.max_score)<=0)continue;
+      if(!row.student_id || !row.grade || !row.subject || !Number.isFinite(Number(row.max_score)) || Number(row.max_score)<=0)continue;
       const group = String(row.grade)+':'+String(row.subject);
-      const b=buckets[group] || (buckets[group]={total:0,bins:[0,0,0,0,0]});
+      const membership = group+':'+String(row.student_id);
+      if(seen.has(membership))continue;
+      seen.add(membership);
+      const bucket=buckets[group] || (buckets[group]={total:0,bins:[0,0,0,0,0]});
       const pct=Math.max(0,Math.min(100,Number(row.total_score)/Number(row.max_score)*100));
-      b.bins[Math.min(4,Math.floor(pct/20))]++;b.total++;
+      bucket.bins[Math.min(4,Math.floor(pct/20))]++;bucket.total++;
     }
     // Suppress small groups to avoid reidentification.
     const distribution = Object.fromEntries(Object.entries(buckets).filter(([,v])=>v.total>=5));

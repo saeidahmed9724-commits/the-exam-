@@ -1,5 +1,6 @@
 import { supabase } from './supabaseService';
 import { loadIdentity, StudentIdentity } from './registrationService';
+import { isTestName } from './testIdentity';
 
 /**
  * Per-student activity trail.
@@ -124,7 +125,10 @@ async function flushPending(studentId: string): Promise<void> {
  * the UI, and queues the event if the student id is not known yet.
  */
 export function logActivity(event: ActivityInput, identity?: StudentIdentity | null): void {
-  const studentId = identity?.id ?? loadIdentity()?.id ?? null;
+  const who = identity ?? loadIdentity();
+  // Test accounts are not traced at all (no rows, no queued retries).
+  if (isTestName(who?.name)) return;
+  const studentId = who?.id ?? loadIdentity()?.id ?? null;
   if (!studentId) {
     pushPending(event);
     return;
@@ -143,7 +147,9 @@ export function logActivity(event: ActivityInput, identity?: StudentIdentity | n
  * "فتح الموقع" before register_signin returns). Call it once the id arrives.
  */
 export function resumeActivity(identity?: StudentIdentity | null): void {
-  const studentId = identity?.id ?? loadIdentity()?.id ?? null;
+  const who = identity ?? loadIdentity();
+  if (isTestName(who?.name)) return;
+  const studentId = who?.id ?? loadIdentity()?.id ?? null;
   if (!studentId || flushing) return;
   flushing = true;
   void flushPending(studentId).finally(() => {

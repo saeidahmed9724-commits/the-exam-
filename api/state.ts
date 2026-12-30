@@ -1,14 +1,26 @@
+import crypto from 'node:crypto';
 import { z } from 'zod';
 import { readAuthConfig, verifyAdminToken, serviceEnv, restRequest } from './_lib/adminAuth.js';
 
-// Admin-only writes to public.app_state.
-// The browser's public (anon) key can no longer write these keys (see
-// supabase/001_lockdown_app_state.sql); writes arrive here with an admin session
-// token and are performed with the service role key, which never leaves the server.
+// Writes to public.app_state.
+//
+// Two kinds of callers share this endpoint:
+//  - admin actions ('set' / 'delete' / 'list_reports') arrive with an admin
+//    session token, because the browser's public key can no longer write these
+//    keys (see supabase/001_lockdown_app_state.sql);
+//  - 'report_question' is the one public write: a student reporting a wrong
+//    question mid-exam has no admin session. Its key is built here, so one
+//    student can only ever have one row per question.
+// Everything runs with the service role key, which never leaves the server.
 
 const KEY_RE = /^[A-Za-z0-9_:.\-]{1,200}$/;
 const MAX_VALUE_BYTES = 4_000_000; // Vercel request body limit is ~4.5 MB
 const RESERVED_PREFIXES = ['webpush:']; // push subscriptions are managed by /api/push-subscribe only
+
+const REPORT_PREFIX = 'question_report::';
+const MAX_REPORTS = 2000;
+const REPORT_RATE_LIMIT = 40; // reports per IP per hour
+const REPORT_RATE_WINDOW_MS = 60 * 60 * 1000;
 
 const SetSchema = z.object({
   action: z.literal('set'),
@@ -23,7 +35,141 @@ const DeleteSchema = z.object({
   key: z.string().regex(KEY_RE),
 });
 
-const RequestSchema = z.discriminatedUnion('action', [SetSchema, DeleteSchema]);
+const ListReportsSchema = z.object({
+  action: z.literal('list_reports'),
+  token: z.string().min(10).max(256),
+});
+
+const ReportSchema = z.object({
+  action: z.literal('report_question'),
+  questionId: z.string().min(1).max(120),
+  questionText: z.string().min(1).max(4000),
+  questionType: z.string().max(20).optional(),
+  options: z.array(z.string().max(600)).max(8).optional(),
+  correctAnswer: z.string().max(600).optional(),
+  grade: z.string().max(8).optional(),
+  subject: z.string().max(80).optional(),
+  subjectTitle: z.string().max(160).optional(),
+  track: z.string().max(40).optional(),
+  section: z.string().max(80).optional(),
+  reason: z.enum(['answer', 'unclear', 'incomplete', 'other']).optional(),
+  note: z.string().max(1000).optional(),
+  student: z.object({
+    id: z.string().max(80).optional().nullable(),
+    name: z.string().min(1).max(80),
+    committee: z.string().min(1).max(20),
+  }),
+});
+
+const RequestSchema = z.discriminatedUnion('action', [
+  SetSchema,
+  DeleteSchema,
+  ListReportsSchema,
+  ReportSchema,
+]);
+
+function hash(value: string): string {
+  return crypto.createHash('sha256').update(value).digest('hex').slice(0, 24);
+}
+
+function clean(value: string | undefined | null, max: number): string {
+  if (!value) return '';
+  return String(value).replace(/\s+/g, ' ').trim().slice(0, max);
+}
+
+const reportHits = new Map<string, { count: number; resetAt: number }>();
+
+function reportOverLimit(ip: string): boolean {
+  const now = Date.now();
+  const entry = reportHits.get(ip);
+  if (!entry || now > entry.resetAt) {
+    reportHits.set(ip, { count: 1, resetAt: now + REPORT_RATE_WINDOW_MS });
+    if (reportHits.size > 5000) reportHits.clear();
+    return false;
+  }
+  entry.count += 1;
+  return entry.count > REPORT_RATE_LIMIT;
+}
+
+function clientIp(req: any): string {
+  const forwarded = req.headers?.['x-forwarded-for'];
+  const first = Array.isArray(forwarded) ? forwarded[0] : String(forwarded || '');
+  return first.split(',')[0].trim() || 'unknown';
+}
+
+async function saveQuestionReport(req: any, res: any, body: z.infer<typeof ReportSchema>) {
+  if (reportOverLimit(clientIp(req))) {
+    return res.status(429).json({ ok: false, error: 'بلاغات كتير في وقت قصير، جرّب بعد شوية' });
+  }
+
+  const questionKey = hash(`${clean(body.grade, 8)}|${clean(body.subject, 80)}|${body.questionId}`);
+  const studentKey = hash(
+    body.student.id
+      ? `id:${body.student.id}`
+      : `nm:${clean(body.student.name, 80)}|${clean(body.student.committee, 20)}`
+  );
+  const key = `${REPORT_PREFIX}${questionKey}::${studentKey}`;
+  const now = new Date().toISOString();
+
+  const existingRes = await restRequest(`app_state?select=value&key=eq.${encodeURIComponent(key)}`, {
+    method: 'GET',
+  });
+  let existing: any = null;
+  if (existingRes.ok) {
+    const rows = (await existingRes.json()) as Array<{ value?: any }>;
+    existing = Array.isArray(rows) && rows.length ? rows[0].value ?? null : null;
+  }
+
+  const value = {
+    questionKey,
+    questionId: body.questionId,
+    questionText: clean(body.questionText, 4000),
+    questionType: clean(body.questionType, 20),
+    options: (body.options || []).map((option) => String(option).slice(0, 600)),
+    correctAnswer: clean(body.correctAnswer, 600),
+    grade: clean(body.grade, 8),
+    subject: clean(body.subject, 80),
+    subjectTitle: clean(body.subjectTitle, 160),
+    track: clean(body.track, 40),
+    section: clean(body.section, 80),
+    reason: body.reason || 'other',
+    note: clean(body.note, 1000),
+    studentId: body.student.id ? String(body.student.id).slice(0, 80) : '',
+    studentName: clean(body.student.name, 80),
+    studentCommittee: clean(body.student.committee, 20),
+    createdAt: existing?.createdAt || now,
+    updatedAt: now,
+    reportCount: Number(existing?.reportCount || 0) + 1,
+  };
+
+  const saved = await restRequest('app_state?on_conflict=key', {
+    method: 'POST',
+    prefer: 'resolution=merge-duplicates,return=minimal',
+    body: { key, value, updated_at: now },
+  });
+  if (!saved.ok) {
+    console.error('[state] report save failed', saved.status, (await saved.text().catch(() => '')).slice(0, 200));
+    return res.status(502).json({ ok: false, error: 'فشل حفظ البلاغ' });
+  }
+  return res.status(200).json({ ok: true, duplicate: Boolean(existing) });
+}
+
+async function listQuestionReports(res: any) {
+  const pattern = encodeURIComponent(`${REPORT_PREFIX}*`);
+  const response = await restRequest(
+    `app_state?select=key,value&key=like.${pattern}&limit=${MAX_REPORTS}&order=updated_at.desc`,
+    { method: 'GET' }
+  );
+  if (!response.ok) {
+    return res.status(502).json({ ok: false, error: 'تعذر تحميل البلاغات' });
+  }
+  const rows = (await response.json()) as Array<{ key?: string; value?: any }>;
+  const reports = rows
+    .map((row) => row?.value)
+    .filter((value) => value && typeof value === 'object')
+    .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+  return res.status(200).json({ ok: true, generatedAt: new Date().toISOString(), reports });
+}
 
 export default async function handler(req: any, res: any) {
   res.setHeader('Cache-Control', 'no-store');
@@ -42,8 +188,28 @@ export default async function handler(req: any, res: any) {
   if (!parsed.success) {
     return res.status(400).json({ ok: false, error: 'طلب غير صالح' });
   }
+
+  // The one public action: a student reporting a wrong question.
+  if (parsed.data.action === 'report_question') {
+    try {
+      return await saveQuestionReport(req, res, parsed.data);
+    } catch (e) {
+      console.error('[state] report error', e);
+      return res.status(502).json({ ok: false, error: 'تعذر الاتصال بقاعدة البيانات' });
+    }
+  }
+
   if (!verifyAdminToken(parsed.data.token)) {
     return res.status(401).json({ ok: false, error: 'انتهت جلسة الإدارة، سجل دخول مرة أخرى' });
+  }
+
+  if (parsed.data.action === 'list_reports') {
+    try {
+      return await listQuestionReports(res);
+    } catch (e) {
+      console.error('[state] list reports error', e);
+      return res.status(502).json({ ok: false, error: 'تعذر الاتصال بقاعدة البيانات' });
+    }
   }
 
   const { key } = parsed.data;

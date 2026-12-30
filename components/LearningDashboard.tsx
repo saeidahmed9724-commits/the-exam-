@@ -6,7 +6,7 @@ interface Props {
   profileKey: string;
   attempts: ExamAttemptRecord[];
   onBack: () => void;
-  onPractice: (questions: Question[]) => void;
+  onPractice: (questions: Question[], grade: string, subject: string) => void;
 }
 export default function LearningDashboard({ profileKey, attempts, onBack, onPractice }: Props) {
   const [rows, setRows] = useState(() => getMistakes(profileKey));
@@ -16,8 +16,10 @@ export default function LearningDashboard({ profileKey, attempts, onBack, onPrac
   const pts = attempts.reduce((total,a) => total + pointsForAttempt(a), 0);
   const delta = improvement(attempts);
   const startPractice = () => {
-    const questions = visible.map(r => r.question);
-    if (questions.length) onPractice(questions);
+    const first=visible[0];
+    if(!first)return;
+    const questions=visible.filter(r=>r.grade===first.grade && r.subject===first.subject).map(r=>r.question);
+    if (questions.length) onPractice(questions,first.grade,first.subject);
   };
   return <section dir="rtl" className="w-full max-w-4xl mx-auto p-3 sm:p-6 space-y-5 text-white">
     <div className="flex flex-wrap justify-between items-center gap-2">
@@ -35,7 +37,7 @@ export default function LearningDashboard({ profileKey, attempts, onBack, onPrac
         <button onClick={()=>setTab('all')} className={`rounded-xl px-4 py-2 ${tab==='all'?'bg-[#D90D0D]':'bg-[#2A0306]'}`}>كل أخطائي</button>
         <button onClick={()=>setTab('top')} className={`rounded-xl px-4 py-2 ${tab==='top'?'bg-[#D90D0D]':'bg-[#2A0306]'}`}>الأكثر غلطًا (10)</button>
       </div>
-      <button disabled={!visible.length} onClick={startPractice} className="main-cta-btn rounded-xl px-5 py-2 font-black disabled:opacity-40">ابدأ مراجعة الأخطاء ←</button>
+      <button disabled={!visible.length} onClick={startPractice} className="main-cta-btn rounded-xl px-5 py-2 font-black disabled:opacity-40">راجع أسئلة المادة ←</button>
     </div>
     {!visible.length && <p className="rounded-2xl bg-[#2A0306] p-6 text-center">لسه مفيش أخطاء محفوظة على الجهاز ده. حل امتحان علشان تبدأ المراجعة.</p>}
     <div className="space-y-3">{visible.map((entry,idx)=><article key={entry.id} className="rounded-2xl bg-[#2A0306]/70 border border-[#FF4B4B]/30 p-4 space-y-2">

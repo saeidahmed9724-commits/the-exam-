@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { ExamResult, ExamMode, Grade, Subject } from '../types';
 import { getSavedAdminToken, clearSavedAdminToken } from './adminAuthService';
+import { isTestName } from './testIdentity';
 
 // Values come from Vite env (set in Vercel project settings):
 //   VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY
@@ -108,6 +109,8 @@ export async function deleteAppState(key: string): Promise<boolean> {
 
 export interface ResultMeta {
   studentId?: string | null;
+  /** Used only to keep our own test sessions out of the results log. */
+  studentName?: string | null;
   grade?: Grade | null;
   subject?: Subject | null;
   mode?: ExamMode | null;
@@ -162,6 +165,8 @@ export async function flushPendingExamResults(): Promise<void> {
 
 export async function saveExamResult(result: ExamResult, meta: ResultMeta = {}): Promise<void> {
   if (!supabase) return;
+  // A test account's paper is graded on screen and then dropped, never stored.
+  if (isTestName(meta.studentName)) return;
   const row: Record<string, unknown> = {
     student_id: meta.studentId ?? null,
     grade: meta.grade ?? null,

@@ -119,7 +119,9 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
   onEditIdentity,
   onOpenChallenge,
   onOpenQuizAnswers,
-  onOpenMostMissed,
+  onOpenMostMissed = () => {
+    if (typeof window !== 'undefined') window.location.hash = 'most-missed';
+  },
   onOpenCalendar,
   upcomingEventsCount = 0,
   quizzesCount = 0,

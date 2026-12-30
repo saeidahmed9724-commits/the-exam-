@@ -13,13 +13,14 @@ interface ExamPaperProps {
   isLastSection: boolean;
   totalQuestionsCount: number;
   timerSeconds: number; // New prop for configurable timer
+  blindMode?: boolean;
 }
 
 // Visual State Machine Phases
 type ViewState = 'enter' | 'idle' | 'feedback' | 'exit' | 'gap';
 
 const ExamPaper: React.FC<ExamPaperProps> = ({ 
-  questions, currentSectionTitle, answers, onAnswer, onNext, onExit, isLastSection, totalQuestionsCount, timerSeconds
+  questions, currentSectionTitle, answers, onAnswer, onNext, onExit, isLastSection, totalQuestionsCount, timerSeconds, blindMode = false
 }) => {
   // Local state
   const [localIndex, setLocalIndex] = useState(0);
@@ -195,7 +196,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
     // 3. Commit Answer & update Emotional Momentum Streak
     onAnswer(q.id, value);
     const isCorrectAnswer = q.type !== 'ESSAY' && value.trim() === q.correctAnswer.trim();
-    if (q.type !== 'ESSAY') {
+    if (!blindMode && q.type !== 'ESSAY') {
       if (isCorrectAnswer) {
         setStreak(prev => prev + 1);
       } else {
@@ -206,19 +207,19 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
     // 4. Start Feedback Phase
     setViewState('feedback');
 
-    // Only pause to show the answer explanation when the student actively picked a wrong answer.
-    // On TIMEOUT (no answer before time ran out), show brief feedback and auto-advance cleanly.
-    if (value !== 'TIMEOUT' && !isCorrectAnswer && findMicroeconomicsExplanation(q)) {
+    // Only pause to show the answer explanation when the student actively picked a wrong answer
+    // (never in blind mode, where correctness & explanations are withheld until submission).
+    if (!blindMode && value !== 'TIMEOUT' && !isCorrectAnswer && findMicroeconomicsExplanation(q)) {
       setShowExplanation(true);
       return;
     }
 
-    // 5. Auto Advance Logic
+    // 5. Auto Advance Logic (faster neutral advance in blind mode)
     if (advanceTimerRef.current) clearTimeout(advanceTimerRef.current);
     advanceTimerRef.current = setTimeout(() => {
       advanceTimerRef.current = null;
       advanceToNext();
-    }, 1200);
+    }, blindMode ? 280 : 1200);
   };
 
   const advanceToNext = () => {
@@ -495,7 +496,12 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
 
           {/* Streak Pill + Countdown Ring */}
           <div className="flex items-center gap-2 shrink-0">
-            {streak >= 2 && (
+            {blindMode && (
+              <span className="inline-flex min-h-[34px] items-center gap-1.5 px-2.5 rounded-full bg-white/[0.08] border border-white/20 text-[#E8D6D6] text-[11px] font-black">
+                وضع أعمى
+              </span>
+            )}
+            {!blindMode && streak >= 2 && (
               <span className="hidden sm:inline-flex min-h-[38px] items-center gap-1.5 px-3 rounded-full bg-[#F4F0F0] text-[#8A0A0A] text-xs font-black tabular-nums shadow-sm">
                 <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                   <path d="M12.7 2.3a1 1 0 0 0-1.5.7c-.2 2.2-1.2 3.8-2.8 5.2C6.8 9.6 5.5 11.4 5.5 14a6.5 6.5 0 0 0 13 0c0-3.2-1.8-5.9-3.7-8.2-.7-.8-1.4-2.1-2.1-3.5Zm-.7 15.7a2.5 2.5 0 0 1-2.5-2.5c0-1.1.6-2 1.5-2.8.6-.5 1.1-1.1 1.4-1.8.8 1.1 2.1 2.6 2.1 4.6a2.5 2.5 0 0 1-2.5 2.5Z" />
@@ -689,8 +695,8 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
             {currentQ.text}
           </h3>
 
-          {/* Unified Step-by-Step Solution Modal Trigger */}
-          {openCurrentSolutionModal && (
+          {/* Unified Step-by-Step Solution Modal Trigger (hidden in blind mode) */}
+          {!blindMode && openCurrentSolutionModal && (
             <div className="pt-2 flex justify-center relative z-10">
               <button
                 type="button"
@@ -734,7 +740,16 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
                 badgeClass +=
                   'bg-white/[0.08] border-white/[0.14] text-[#F4E6E6] group-hover:bg-[#F4F0F0] group-hover:text-[#8A0A0A] group-hover:border-white';
               } else if (isFeedbackPhase) {
-                if (isSelected && isCorrect) {
+                if (blindMode) {
+                  if (isSelected) {
+                    cardClass +=
+                      'bg-white/[0.12] border-white/60 text-white z-10';
+                    badgeClass += 'bg-[#F4F0F0] border-white text-[#8A0A0A]';
+                  } else {
+                    cardClass += 'opacity-80 border-white/[0.08] bg-[#120204]/80 text-[#E8D6D6]';
+                    badgeClass += 'bg-white/[0.08] border-white/[0.12] text-[#E8D6D6]';
+                  }
+                } else if (isSelected && isCorrect) {
                   cardClass +=
                     'exam-opt-correct bg-emerald-950/90 border-emerald-400 text-white z-10 shadow-[0_8px_24px_rgba(16,185,129,0.28)]';
                   badgeClass += 'bg-emerald-700 border-emerald-300 text-white';
@@ -815,7 +830,15 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
                       ? 'bg-white/[0.08] border-white/[0.14] text-emerald-400 group-hover:bg-emerald-500/20 group-hover:border-emerald-400/60'
                       : 'bg-white/[0.08] border-white/[0.14] text-[#FF4B4B] group-hover:bg-[#D90D0D]/25 group-hover:border-[#FF4B4B]/60';
                 } else if (isFeedbackPhase) {
-                  if (isSelected && isCorrect) {
+                  if (blindMode) {
+                    if (isSelected) {
+                      btnClass += 'bg-white/[0.12] border-white/60 text-white';
+                      iconWell += 'bg-[#F4F0F0] border-white text-[#8A0A0A]';
+                    } else {
+                      btnClass += 'opacity-80 border-white/[0.08] bg-[#120204]/80 text-[#E8D6D6]';
+                      iconWell += 'bg-white/[0.08] border-white/[0.12] text-[#E8D6D6]';
+                    }
+                  } else if (isSelected && isCorrect) {
                     btnClass +=
                       'exam-opt-correct bg-emerald-950/90 border-emerald-400 text-white shadow-[0_10px_30px_rgba(16,185,129,0.3)]';
                     iconWell += 'bg-emerald-700 border-emerald-300 text-white';

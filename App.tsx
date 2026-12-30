@@ -333,6 +333,7 @@ const App: React.FC = () => {
   const [includeCancelledQuestions, setIncludeCancelledQuestions] = useState<boolean>(false);
   const [includeEssayQuestions, setIncludeEssayQuestions] = useState<boolean>(true);
   const [importantOnly, setImportantOnly] = useState<boolean>(false);
+  const [blindMode, setBlindMode] = useState<boolean>(false);
 
   // Load cached questions synchronously, then asynchronously merge lazily-loaded default bank & IndexedDB cache
   const questionsDirtyRef = useRef(false);
@@ -743,6 +744,7 @@ const App: React.FC = () => {
       setExamMode(saved.examMode ?? null);
       setIsMistakesExam(Boolean(saved.isMistakesExam));
       setMistakesExamPool(Array.isArray(saved.mistakesExamPool) ? saved.mistakesExamPool : []);
+      setBlindMode(Boolean(saved.blindMode));
       setExamQuestions(saved.examQuestions);
       setUserAnswers(Array.isArray(saved.userAnswers) ? saved.userAnswers : []);
       if (typeof saved.examStartAt === 'number') {
@@ -774,6 +776,7 @@ const App: React.FC = () => {
           examMode,
           isMistakesExam,
           mistakesExamPool,
+          blindMode,
           examQuestions,
           userAnswers,
           examStartAt: examStartAtRef.current,
@@ -2279,8 +2282,44 @@ const App: React.FC = () => {
                   </div>
 
                   {/* Filters & Toggles */}
-                  {(questionPool.some(q => q.isImportant) || (selectedGrade === '2' && selectedSubject === 'ENGLISH')) && (
-                    <div className="red-glass-panel rounded-2xl p-3.5 sm:p-5 space-y-2.5">
+                  <div className="red-glass-panel rounded-2xl p-3.5 sm:p-5 space-y-2.5">
+                    <div
+                      id="blind-mode-toggle-card"
+                      className={`flex items-center justify-between p-3 sm:p-3.5 rounded-2xl border transition-all ${
+                        blindMode
+                          ? 'bg-[#D90D0D]/25 border-[#FF4B4B] shadow-[0_0_20px_rgba(217,13,13,0.28)]'
+                          : 'bg-[#2A0306]/70 border-[#FF4B4B]/25'
+                      }`}
+                    >
+                      <div className="text-right pr-1 min-w-0">
+                        <span className="text-white font-black text-xs sm:text-sm flex items-center gap-1.5">
+                          <span>وضع الاختبار الأعمى</span>
+                        </span>
+                        <span className="text-[10px] sm:text-[11px] text-[#E8D6D6]/85 block mt-0.5">
+                          بدون إظهار صح أو غلط أو مؤثرات أثناء الحل — النتيجة والتصحيح بعد التسليم فقط
+                        </span>
+                      </div>
+                      <button
+                        id="blind-mode-toggle-btn"
+                        type="button"
+                        role="switch"
+                        aria-checked={blindMode}
+                        aria-label="وضع الاختبار الأعمى"
+                        onClick={() => setBlindMode((prev) => !prev)}
+                        className={`w-14 h-7 rounded-full transition-colors relative focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4B4B] shrink-0 cursor-pointer ${
+                          blindMode ? 'bg-[#D90D0D]' : 'bg-[#0D0102] border border-[#FF4B4B]/30'
+                        }`}
+                      >
+                        <span
+                          className={`absolute top-0.5 left-0.5 w-6 h-6 rounded-full bg-[#F4F0F0] shadow-md transition-transform duration-200 ${
+                            blindMode ? 'translate-x-7' : ''
+                          }`}
+                        />
+                      </button>
+                    </div>
+
+                    {(questionPool.some(q => q.isImportant) || (selectedGrade === '2' && selectedSubject === 'ENGLISH')) && (
+                      <>
                       {questionPool.some(q => q.isImportant) && (() => {
                         const impQuestions = questionPool.filter(q => q.isImportant);
                         const impMcqCount = impQuestions.filter(q => q.type === 'MCQ').length;
@@ -2375,8 +2414,9 @@ const App: React.FC = () => {
                           </div>
                         </>
                       )}
-                    </div>
-                  )}
+                      </>
+                    )}
+                  </div>
                 </div>
 
                 {/* RIGHT/MAIN: Exam Modes + Resources */}
@@ -2609,6 +2649,7 @@ const App: React.FC = () => {
             isLastSection={isLastSection}
             totalQuestionsCount={examQuestions.length}
             timerSeconds={config.questionTimer}
+            blindMode={blindMode}
             onExit={() => {
               try {
                 localStorage.removeItem(SOLO_EXAM_SESSION_KEY);

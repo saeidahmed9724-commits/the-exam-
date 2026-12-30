@@ -52,12 +52,7 @@ import {
 import { StudentModerationRecord } from '../types';
 import StudentProfileView from './StudentProfileView';
 import ModerationActionModal from './ModerationActionModal';
-import {
-  clearQuestionReports,
-  fetchQuestionReports,
-  QuestionReportRow,
-  reportReasonLabel,
-} from '../services/questionReportService';
+import { clearQuestionReports } from '../services/questionReportService';
 import { getSavedAdminToken } from '../services/adminAuthService';
 
 interface AdminPanelProps {
@@ -78,7 +73,7 @@ interface AdminPanelProps {
   onClose: () => void;
 }
 
-type AdminTab = 'notifications' | 'reports' | 'calendar' | 'quizzes' | 'subjects' | 'profiles' | 'site' | 'add' | 'list' | 'config' | 'audit';
+type AdminTab = 'notifications' | 'calendar' | 'quizzes' | 'subjects' | 'profiles' | 'site' | 'add' | 'list' | 'config' | 'audit';
 
 const BUILTIN_SUBJECT_LABELS: Record<string, string> = {
   PRODUCTION_OPERATIONS: 'إدارة الإنتاج والعمليات',
@@ -735,7 +730,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
       void recordAdminAuditLog('QUESTION_UPDATED', questionData.id, `تعديل سؤال (${questionData.id}) في الصف ${targetGrade}`);
       flashToast(saved.recovered ? 'تم حفظ التعديل مع تعديلات كانت معلقة ✅' : 'تم تعديل السؤال وحفظه بنجاح ✅');
       // The question was just fixed, so the students' reports about it are done.
-      const cleared = await clearQuestionReports(getSavedAdminToken(), [questionData.id]);
+      const cleared = await clearQuestionReports({ token: getSavedAdminToken() }, [questionData.id]);
       if (cleared.ok && cleared.deleted > 0) {
         setQuestionReports((prev) => prev.filter((r) => r.questionId !== questionData.id));
         flashToast(`تم تعديل السؤال وحفظه ✅ — واتشال ${cleared.deleted} بلاغ عنه`);
@@ -848,98 +843,6 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
       void loadAuditLogs();
     }
   }, [activeTab]);
-
-  // ======================== QUESTION REPORTS («السؤال ده غلط؟») ========================
-  const [questionReports, setQuestionReports] = useState<QuestionReportRow[]>([]);
-  const [reportsLoading, setReportsLoading] = useState(false);
-  const [reportsError, setReportsError] = useState<string | null>(null);
-  const [reportSort, setReportSort] = useState<'newest' | 'worst'>('newest');
-  const [confirmClearKey, setConfirmClearKey] = useState<string | null>(null);
-
-  const loadQuestionReports = async () => {
-    setReportsLoading(true);
-    setReportsError(null);
-    const result = await fetchQuestionReports(getSavedAdminToken());
-    if (result.ok) {
-      setQuestionReports(result.reports);
-    } else {
-      setReportsError(result.error || 'تعذر تحميل البلاغات');
-    }
-    setReportsLoading(false);
-  };
-
-  useEffect(() => {
-    if (activeTab === 'reports') {
-      void loadQuestionReports();
-    }
-  }, [activeTab]);
-
-  /** One entry per question, carrying every student who reported it. */
-  const reportGroups = useMemo(() => {
-    const groups = new Map<
-      string,
-      {
-        key: string;
-        questionId: string;
-        questionText: string;
-        grade: string;
-        subjectTitle: string;
-        count: number;
-        lastAt: string;
-        reports: QuestionReportRow[];
-      }
-    >();
-    for (const report of questionReports) {
-      const key = `${report.grade || ''}|${report.subject || ''}|${report.questionId}`;
-      const current = groups.get(key);
-      if (current) {
-        current.count += 1;
-        current.reports.push(report);
-        if (String(report.updatedAt) > String(current.lastAt)) current.lastAt = report.updatedAt;
-      } else {
-        groups.set(key, {
-          key,
-          questionId: report.questionId,
-          questionText: report.questionText || report.context || '',
-          grade: report.grade || '',
-          subjectTitle: report.subjectTitle || report.subject || '',
-          count: 1,
-          lastAt: report.updatedAt,
-          reports: [report],
-        });
-      }
-    }
-    const list = Array.from(groups.values());
-    for (const group of list) {
-      group.reports.sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
-    }
-    list.sort((a, b) =>
-      reportSort === 'worst'
-        ? b.count - a.count || String(b.lastAt).localeCompare(String(a.lastAt))
-        : String(b.lastAt).localeCompare(String(a.lastAt))
-    );
-    return list;
-  }, [questionReports, reportSort]);
-
-  const clearReportGroup = async (group: { questionId: string; count: number }) => {
-    const result = await clearQuestionReports(getSavedAdminToken(), [group.questionId]);
-    if (!result.ok) {
-      flashToast('مقدرناش نمسح البلاغات — جرّب تاني');
-      return;
-    }
-    flashToast(`اتشال ${result.deleted} بلاغ`);
-    void loadQuestionReports();
-  };
-
-  const openReportedQuestion = (group: { questionId: string; grade: string }) => {
-    const grade: Grade = group.grade === '2' || group.grade === '3' ? (group.grade as Grade) : '1';
-    const found = (allQuestions[grade] || []).find((q) => q.id === group.questionId);
-    if (!found) {
-      flashToast('السؤال ده مش موجود في البنك دلوقتي — يمكن اتحذف أو اتعدل');
-      return;
-    }
-    handleEditClick(found, grade);
-  };
 
   // ======================== STUDENT PROFILES (ADMIN ONLY) ========================
   const [studentProfiles, setStudentProfiles] = useState<StudentProfileData[]>([]);
@@ -1092,7 +995,6 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
         {(
           [
             { id: 'notifications', label: `🔔 الإشعارات (${notifications.length})` },
-            { id: 'reports', label: `🚩 بلاغات الأسئلة${questionReports.length ? ` (${questionReports.length})` : ''}` },
             { id: 'calendar', label: `📅 الكالندر (${calendarEvents.length})` },
             { id: 'quizzes', label: `📝 إجابات الكويزات (${quizzes.length})` },
             { id: 'subjects', label: '📚 المواد والشُعب (PDF/فيديو)' },
@@ -3665,138 +3567,6 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
           )}
         </div>
       )}
-      {/* ================= TAB: QUESTION REPORTS («السؤال ده غلط؟») ================= */}
-      {activeTab === 'reports' && (
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 bg-[#2A0306]/55 border border-[#FF4B4B]/25 rounded-2xl p-4">
-            <div>
-              <h3 className="text-base sm:text-lg font-black text-white">🚩 بلاغات الأسئلة</h3>
-              <p className="text-xs text-[#E8D6D6]/75">
-                كل بلاغ بيوصل من الطلاب وهو بيمتحن، من زر «السؤال ده غلط؟» تحت السؤال. الاسم واللجنة والملاحظة والوقت
-                مسجلين مع كل بلاغ.
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setReportSort(reportSort === 'newest' ? 'worst' : 'newest')}
-                className="px-3.5 py-2 rounded-xl bg-[#0D0102] border border-[#FF4B4B]/40 text-xs font-black text-white cursor-pointer"
-              >
-                {reportSort === 'newest' ? '⇅ الترتيب: الأحدث أولاً' : '⇅ الترتيب: الأكثر بلاغاً'}
-              </button>
-              <button
-                type="button"
-                onClick={() => void loadQuestionReports()}
-                className="px-3.5 py-2 rounded-xl bg-[#0D0102] border border-[#FF4B4B]/40 text-xs font-black text-white cursor-pointer"
-              >
-                🔄 تحديث
-              </button>
-            </div>
-          </div>
-
-          {reportsLoading ? (
-            <p className="text-xs text-[#E8D6D6]/70 py-8 text-center">جاري تحميل البلاغات...</p>
-          ) : reportsError ? (
-            <div className="py-8 text-center space-y-3">
-              <p className="text-xs font-bold text-[#FF8D8D]">{reportsError}</p>
-              <button
-                type="button"
-                onClick={() => void loadQuestionReports()}
-                className="px-4 py-2 rounded-xl bg-[#D90D0D] text-white text-xs font-black cursor-pointer"
-              >
-                حاول تاني
-              </button>
-            </div>
-          ) : reportGroups.length === 0 ? (
-            <p className="text-xs text-[#E8D6D6]/60 py-8 text-center bg-[#2A0306]/30 rounded-2xl border border-[#FF4B4B]/15">
-              مفيش بلاغات لحد دلوقتي.
-            </p>
-          ) : (
-            <div className="space-y-2.5 max-h-[55vh] overflow-y-auto custom-scrollbar pr-1">
-              {reportGroups.map((group) => (
-                <div
-                  key={group.key}
-                  className="bg-[#2A0306]/45 border border-[#FF4B4B]/20 rounded-2xl p-3.5 space-y-2.5"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="px-2 py-0.5 rounded-lg bg-[#D90D0D]/30 border border-[#FF4B4B]/40 text-[10px] font-black text-white">
-                          {group.count} بلاغ
-                        </span>
-                        {group.subjectTitle && (
-                          <span className="text-[11px] font-black text-[#E8D6D6]">{group.subjectTitle}</span>
-                        )}
-                        {group.grade && (
-                          <span className="text-[10px] font-bold text-[#E8D6D6]/70">
-                            {GRADE_LABELS[group.grade as Grade] || ''}
-                          </span>
-                        )}
-                        <span className="text-[10px] font-mono text-[#E8D6D6]/50" dir="ltr">
-                          {group.questionId}
-                        </span>
-                      </div>
-                      <p className="text-xs sm:text-sm font-bold text-white leading-relaxed line-clamp-3">
-                        {group.questionText}
-                      </p>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => openReportedQuestion(group)}
-                        className="touch-press px-3 py-2 rounded-xl bg-[#F4F0F0] text-[#8A0A0A] text-xs font-black cursor-pointer"
-                      >
-                        ✏️ افتح السؤال
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (confirmClearKey === group.key) {
-                            setConfirmClearKey(null);
-                            void clearReportGroup(group);
-                            return;
-                          }
-                          setConfirmClearKey(group.key);
-                        }}
-                        className={`touch-press px-2.5 py-2 rounded-xl border text-xs font-black cursor-pointer ${
-                          confirmClearKey === group.key
-                            ? 'bg-[#D90D0D] border-[#FF4B4B] text-white'
-                            : 'bg-[#0D0102] border-[#FF4B4B]/40 text-[#E8D6D6]'
-                        }`}
-                        title="امسح بلاغات السؤال ده"
-                      >
-                        {confirmClearKey === group.key ? 'تأكيد المسح؟' : '🗑️'}
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="space-y-1.5 border-t border-[#FF4B4B]/15 pt-2">
-                    {group.reports.map((report) => (
-                      <div
-                        key={`${report.studentId || report.studentName}-${report.updatedAt}`}
-                        className="text-[11px] text-[#E8D6D6]/85 flex flex-wrap items-baseline gap-x-2 gap-y-1"
-                      >
-                        <span className="font-black text-white">{report.studentName}</span>
-                        <span className="text-[#E8D6D6]/60">لجنة {report.studentCommittee}</span>
-                        <span className="px-1.5 py-0.5 rounded bg-[#0D0102] border border-[#FF4B4B]/25 text-[10px] font-bold">
-                          {reportReasonLabel(report.reason)}
-                        </span>
-                        <span className="text-[10px] text-[#E8D6D6]/55 font-mono" dir="ltr">
-                          {new Date(report.updatedAt).toLocaleString('ar-EG')}
-                        </span>
-                        {report.note && (
-                          <span className="w-full text-[#F4E6E6] whitespace-pre-wrap">«{report.note}»</span>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
       {modModal && (
         <ModerationActionModal
           mode={modModal.mode}

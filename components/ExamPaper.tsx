@@ -3,6 +3,7 @@ import { Question, UserAnswer } from '../types';
 import { isModalOpen, isTextEntry, useDesktopKeyboard } from '../utils/keyboard';
 import { findMicroeconomicsExplanation } from '../data/microeconomicsExplanations';
 import { REPORT_REASONS, ReportReason, sendQuestionReport } from '../services/questionReportService';
+import { hasParts, isPartsAnswerCorrect } from './QuestionParts';
 
 interface ExamPaperProps {
   questions: Question[];
@@ -53,6 +54,11 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [streak, setStreak] = useState(0);
 
+  // Multi-statement questions (one numbered مذكرة question with statements
+  // I / II / III, each with its own choices): the picks live here until the
+  // student confirms, then they are committed as one answer "1|3".
+  const [partPicks, setPartPicks] = useState<Record<number, string>>({});
+
   // «السؤال ده غلط؟» sheet. Purely additive: it never touches the answer,
   // the progress or the order of questions, and the clock waits while it is open.
   const [reportOpen, setReportOpen] = useState(false);
@@ -86,6 +92,12 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
 
   const currentQuestionKey = `${currentSectionTitle}:${localIndex}:${questions[localIndex]?.id ?? ''}`;
 
+  // A multi-statement question is still ONE question, but it carries two to four
+  // statements with their own choices, so it gets the same clock per statement
+  // instead of one clock for the whole card.
+  const currentPartsCount = hasParts(questions[localIndex]) ? questions[localIndex].parts!.length : 1;
+  const questionSeconds = timerSeconds > 0 ? timerSeconds * currentPartsCount : 0;
+
   // --- CRITICAL FIX: Keep track of the latest onNext function ---
   const onNextRef = useRef(onNext);
   useEffect(() => {
@@ -107,10 +119,10 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
     isAnsweredRef.current = false;
     isAdvancingRef.current = false;
     setShowExplanation(false);
-    setTimeLeft(timerSeconds > 0 ? timerSeconds : 0);
+    setTimeLeft(questionSeconds > 0 ? questionSeconds : 0);
     setLocalIndex(0);
     setViewState('enter');
-  }, [currentSectionTitle]);
+  }, [currentSectionTitle, questionSeconds]);
 
   // 1. Reset Timer, Lock when Question Changes
   useEffect(() => {
@@ -124,7 +136,8 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
     setReportReason(null);
     setReportError('');
     setReportBusy(false);
-    setTimeLeft(timerSeconds > 0 ? timerSeconds : 0);
+    setPartPicks({});
+    setTimeLeft(questionSeconds > 0 ? questionSeconds : 0);
 
     // Clear any running interval or pending advance timer immediately
     if (timerRef.current) {
@@ -135,19 +148,19 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
       clearTimeout(advanceTimerRef.current);
       advanceTimerRef.current = null;
     }
-  }, [localIndex, timerSeconds, questions[localIndex]?.id]);
+  }, [localIndex, timerSeconds, questionSeconds, questions[localIndex]?.id]);
 
   // Arm the zero-second timeout only after a positive countdown renders for this question.
   useEffect(() => {
-    if (timerSeconds > 0 && timeLeft > 0 && questions[localIndex]) {
+    if (questionSeconds > 0 && timeLeft > 0 && questions[localIndex]) {
       armedQuestionKeyRef.current = currentQuestionKey;
     }
-  }, [timerSeconds, timeLeft, currentQuestionKey, localIndex, questions]);
+  }, [questionSeconds, timeLeft, currentQuestionKey, localIndex, questions]);
 
   // 2. Timer Ticking Effect
   useEffect(() => {
-    // Disable ticking if timerSeconds is 0
-    if (timerSeconds === 0) return;
+    // Disable ticking if the card has no clock
+    if (questionSeconds === 0) return;
 
     // The student is reading the report sheet, not answering: hold the clock.
     if (reportOpen) return;
@@ -169,12 +182,12 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
         timerRef.current = null;
       }
     };
-  }, [localIndex, viewState, questions[localIndex]?.id, timerSeconds, reportOpen]); 
+  }, [localIndex, viewState, questions[localIndex]?.id, questionSeconds, reportOpen]); 
 
   // 3. Timeout Trigger Effect
   useEffect(() => {
-    // Disable timeout if timerSeconds is 0
-    if (timerSeconds === 0) return;
+    // Disable timeout if the card has no clock
+    if (questionSeconds === 0) return;
 
     const currentQ = questions[localIndex];
     if (
@@ -186,7 +199,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
     ) {
        handleTimeOut();
     }
-  }, [timeLeft, viewState, localIndex, timerSeconds, currentQuestionKey]);
+  }, [timeLeft, viewState, localIndex, questionSeconds, currentQuestionKey]);
 
 
   const handleTimeOut = () => {
@@ -242,6 +255,41 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
     }, blindMode ? 280 : 1200);
   };
 
+  const pickPart = (partIndex: number, value: string) => {
+    if (isAnsweredRef.current) return;
+    if (viewState === 'feedback' || viewState === 'exit' || viewState === 'gap') return;
+    if (viewState !== 'idle' && viewState !== 'enter') return;
+    setPartPicks((prev) => ({ ...prev, [partIndex]: value }));
+  };
+
+  const submitParts = (q: Question) => {
+    if (!q.parts || q.parts.length === 0) return;
+    if (isAnsweredRef.current) return;
+    if (viewState === 'feedback' || viewState === 'exit' || viewState === 'gap') return;
+    if (viewState !== 'idle' && viewState !== 'enter') return;
+    const combined = q.parts.map((_, i) => partPicks[i] ?? '').join('|');
+    if (q.parts.some((_, i) => partPicks[i] === undefined)) return;
+
+    isAnsweredRef.current = true;
+    armedQuestionKeyRef.current = '';
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+
+    onAnswer(q.id, combined);
+    if (!blindMode) {
+      setStreak((prev) => (isPartsAnswerCorrect(q, combined) ? prev + 1 : 0));
+    }
+
+    setViewState('feedback');
+    if (advanceTimerRef.current) clearTimeout(advanceTimerRef.current);
+    advanceTimerRef.current = setTimeout(() => {
+      advanceTimerRef.current = null;
+      advanceToNext();
+    }, blindMode ? 280 : 2600);
+  };
+
   const advanceToNext = () => {
     if (isAdvancingRef.current) return;
     isAdvancingRef.current = true;
@@ -266,7 +314,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
           if (nextIndex < questions.length) {
             isAnsweredRef.current = false;
             setShowExplanation(false);
-            setTimeLeft(timerSeconds > 0 ? timerSeconds : 0);
+            setTimeLeft(questionSeconds > 0 ? questionSeconds : 0);
             setLocalIndex(nextIndex);
             setViewState('enter');
           } else {
@@ -372,6 +420,12 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
           clearTimeout(advanceTimerRef.current);
           advanceTimerRef.current = null;
           advanceToNext();
+        } else if (viewState === 'idle' || viewState === 'enter') {
+          const pending = questions[localIndex];
+          if (pending && hasParts(pending) && pending.parts!.every((_, i) => partPicks[i] !== undefined)) {
+            event.preventDefault();
+            submitParts(pending);
+          }
         }
         return;
       }
@@ -393,6 +447,16 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
       }
       if (optionIndex === -1) return;
 
+      if (q.type === 'MCQ' && hasParts(q)) {
+        const parts = q.parts!;
+        const firstOpen = parts.findIndex((_, i) => partPicks[i] === undefined);
+        const target = firstOpen === -1 ? parts.length - 1 : firstOpen;
+        if (optionIndex < parts[target].options.length) {
+          event.preventDefault();
+          pickPart(target, optionIndex.toString());
+        }
+        return;
+      }
       if (q.type === 'MCQ' && q.options && optionIndex < q.options.length) {
         event.preventDefault();
         handleOptionClick(q, optionIndex.toString());
@@ -406,7 +470,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [localIndex, questions, viewState]);
+  }, [localIndex, questions, viewState, partPicks]);
 
   const answeredCount = answers.length;
   const safeTotal = totalQuestionsCount || 1; 
@@ -422,6 +486,8 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
   
   const isFeedbackPhase = viewState === 'feedback' || viewState === 'exit';
   const currentAnswer = answers.find(a => a.questionId === currentQ.id)?.answer;
+  const parts = hasParts(currentQ) ? currentQ.parts! : null;
+  const allPartsPicked = Boolean(parts && parts.every((_, i) => partPicks[i] !== undefined));
   const explanationInfo = findMicroeconomicsExplanation(currentQ);
   const explanation = explanationInfo?.reason;
   const explanationId = explanationInfo?.id;
@@ -442,14 +508,14 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
   }
 
   const getTimerTheme = () => {
-    if (timerSeconds === 0) {
+    if (questionSeconds === 0) {
       return {
         stroke: '#E8D6D6',
         text: 'text-[#E8D6D6]',
         ringBg: 'border-white/10 bg-[#160305]',
       };
     }
-    const quarterTime = Math.max(5, Math.floor(timerSeconds / 4));
+    const quarterTime = Math.max(5, Math.floor(questionSeconds / 4));
     if (timeLeft > quarterTime) {
       return {
         stroke: '#FF4B4B',
@@ -467,7 +533,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
   const timerTheme = getTimerTheme();
   const timerRadius = 15;
   const timerCircumference = 2 * Math.PI * timerRadius;
-  const timerFraction = timerSeconds > 0 ? Math.max(0, timeLeft / timerSeconds) : 1;
+  const timerFraction = questionSeconds > 0 ? Math.max(0, timeLeft / questionSeconds) : 1;
   const timerDashOffset = timerCircumference * (1 - timerFraction);
 
   const solutionModalOpeners: Record<string, () => void> = {
@@ -553,7 +619,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
               <div
                 className={`min-h-[42px] px-3 rounded-full border inline-flex items-center gap-2 transition-colors ${timerTheme.ringBg}`}
                 title="الوقت المتبقي للسؤال"
-                aria-label={timerSeconds === 0 ? 'وقت مفتوح' : `الوقت المتبقي ${timeLeft} ثانية`}
+                aria-label={questionSeconds === 0 ? 'وقت مفتوح' : `الوقت المتبقي ${timeLeft} ثانية`}
               >
                 <svg className="w-6 h-6 -rotate-90 shrink-0" viewBox="0 0 36 36" aria-hidden="true">
                   <circle
@@ -578,7 +644,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
                   />
                 </svg>
                 <span className={`text-xs sm:text-sm font-black tabular-nums ${timerTheme.text}`}>
-                  {timerSeconds === 0 ? 'مفتوح' : `${timeLeft}ث`}
+                  {questionSeconds === 0 ? 'مفتوح' : `${timeLeft}ث`}
                 </span>
               </div>
             )}
@@ -786,8 +852,119 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
 
         {/* --- OPTIONS (Accessible SelectionCards with Crisp Semantic States) --- */}
         <div className="flex flex-col gap-2.5 sm:gap-3 relative">
+          {/* Multi-statement MCQ: one numbered question, statements I / II / III */}
+          {currentQ.type === 'MCQ' && parts && (
+            <div className="flex flex-col gap-3 sm:gap-3.5">
+              {parts.map((part, partIndex) => {
+                const picked = partPicks[partIndex];
+                const partKey = String(part.correctAnswer);
+                return (
+                  <div
+                    key={`${part.label}-${partIndex}`}
+                    className="rounded-2xl border border-white/[0.1] bg-[#120204]/70 p-3 sm:p-3.5 space-y-2.5"
+                  >
+                    <div className="flex items-start gap-2">
+                      <span className="shrink-0 mt-0.5 inline-flex h-7 min-w-7 items-center justify-center rounded-lg bg-[#D90D0D]/30 border border-[#FF4B4B]/50 px-1.5 text-[11px] font-black text-white tabular-nums">
+                        {part.label}
+                      </span>
+                      <p className="text-sm sm:text-base font-black text-white leading-relaxed whitespace-pre-wrap">
+                        {part.text}
+                      </p>
+                    </div>
+                    <div className="flex flex-col gap-2">
+                      {part.options.map((optText, optIdx) => {
+                        const valStr = optIdx.toString();
+                        const isSelected = picked === valStr;
+                        const isCorrect = valStr === partKey;
+                        const letters = ['أ', 'ب', 'ج', 'د', 'هـ', 'و'];
+                        const letter = letters[optIdx] || String(optIdx + 1);
+
+                        let cardClass =
+                          'touch-press group relative w-full p-3 sm:p-3.5 rounded-2xl border flex items-center justify-between gap-3 transition-colors duration-200 select-none min-h-[54px] text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4B4B] ';
+                        let badgeClass =
+                          'exam-opt-badge w-9 h-9 rounded-xl flex items-center justify-center font-black text-sm shrink-0 transition-colors border ';
+                        let statusBadge: React.ReactNode = null;
+
+                        if (viewState === 'idle' || viewState === 'enter') {
+                          cardClass += isSelected
+                            ? 'bg-[#2A070B] border-[#FF4B4B]/70 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_6px_18px_rgba(0,0,0,0.4)]'
+                            : 'bg-[#180406] border-white/[0.12] hover:bg-[#24060A] hover:border-[#FF4B4B]/60 cursor-pointer text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_6px_18px_rgba(0,0,0,0.4)]';
+                          badgeClass += isSelected
+                            ? 'bg-[#F4F0F0] border-white text-[#8A0A0A]'
+                            : 'bg-white/[0.08] border-white/[0.14] text-[#F4E6E6] group-hover:bg-[#F4F0F0] group-hover:text-[#8A0A0A] group-hover:border-white';
+                        } else if (isFeedbackPhase) {
+                          if (blindMode) {
+                            cardClass += isSelected
+                              ? 'bg-white/[0.12] border-white/60 text-white z-10'
+                              : 'opacity-80 border-white/[0.08] bg-[#120204]/80 text-[#E8D6D6]';
+                            badgeClass += isSelected
+                              ? 'bg-[#F4F0F0] border-white text-[#8A0A0A]'
+                              : 'bg-white/[0.08] border-white/[0.12] text-[#E8D6D6]';
+                          } else if (isSelected && isCorrect) {
+                            cardClass += 'exam-opt-correct bg-emerald-950/90 border-emerald-400 text-white z-10';
+                            badgeClass += 'bg-emerald-700 border-emerald-300 text-white';
+                            statusBadge = (
+                              <span className="exam-opt-status px-2.5 py-1 rounded-full bg-emerald-700 border border-emerald-300/70 text-white text-xs font-black shrink-0">صح</span>
+                            );
+                          } else if (isSelected && !isCorrect) {
+                            cardClass += 'exam-opt-wrong bg-[#3D060B] border-[#FF4B4B] text-white animate-shake motion-reduce:animate-none z-10';
+                            badgeClass += 'bg-[#B91C1C] border-[#FF7070] text-white';
+                            statusBadge = (
+                              <span className="exam-opt-status px-2.5 py-1 rounded-full bg-[#B91C1C]/90 border border-[#FF7070]/80 text-white text-xs font-black shrink-0">خطأ</span>
+                            );
+                          } else if (isCorrect) {
+                            cardClass += 'exam-opt-correct bg-emerald-950/75 border-emerald-400/80 text-white';
+                            badgeClass += 'bg-emerald-700 border-emerald-300 text-white';
+                            statusBadge = (
+                              <span className="exam-opt-status px-2.5 py-1 rounded-full bg-emerald-700 border border-emerald-300/65 text-white text-xs font-black shrink-0">الصح</span>
+                            );
+                          } else {
+                            cardClass += 'exam-opt-dimmed opacity-85 border-white/[0.08] bg-[#120204]/80 text-[#E8D6D6]';
+                            badgeClass += 'bg-white/[0.08] border-white/[0.12] text-[#E8D6D6]';
+                          }
+                        }
+
+                        return (
+                          <button
+                            key={valStr}
+                            type="button"
+                            disabled={isFeedbackPhase}
+                            aria-pressed={isSelected}
+                            className={cardClass}
+                            onClick={() => pickPart(partIndex, valStr)}
+                          >
+                            <div className="flex items-center gap-3 flex-1 min-w-0">
+                              <span className={badgeClass}>{letter}</span>
+                              <span className="text-sm sm:text-base font-bold leading-snug">{optText}</span>
+                            </div>
+                            {statusBadge}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+
+              {!isFeedbackPhase && (
+                <button
+                  type="button"
+                  onClick={() => submitParts(currentQ)}
+                  disabled={!allPartsPicked}
+                  className={`touch-press w-full min-h-[52px] rounded-2xl px-5 py-3 text-sm sm:text-base font-black transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4B4B] ${
+                    allPartsPicked
+                      ? 'main-cta-btn shine-sweep text-white cursor-pointer'
+                      : 'bg-white/[0.06] border border-white/[0.12] text-[#D9C2C2]/55 cursor-not-allowed'
+                  }`}
+                >
+                  {allPartsPicked ? 'تأكيد الإجابة' : `اختار إجابة لكل عبارة (${parts.length})`}
+                </button>
+              )}
+            </div>
+          )}
+
           {/* MCQ Options */}
-          {currentQ.type === 'MCQ' &&
+          {currentQ.type === 'MCQ' && !parts &&
             currentQ.options?.map((optText, optIdx) => {
               const valStr = optIdx.toString();
               const isSelected = currentAnswer === valStr;

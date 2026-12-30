@@ -115,6 +115,12 @@ import {
   MODERATION_PREFIX,
 } from './services/moderationService';
 import { idbGetJson, idbSetJson, reportClientError } from './services/resilienceService';
+import {
+  dismissQuestionFixNotice,
+  fetchQuestionFixNotices,
+  noticeGradeLabel,
+  QuestionFixNotice,
+} from './services/questionNoticeService';
 import { loadAppState, saveAppState, saveExamResult, supabase, supabaseEnabled, getSupabaseCredentials } from './services/supabaseService';
 import { DEFAULT_SITE_SETTINGS, getSubjectsForGrade, mergeSiteSettings } from './services/siteSettings';
 import { communityGroupUrl } from './services/communityLinks';
@@ -674,6 +680,39 @@ const App: React.FC = () => {
       void handleAcknowledgeWarning(activeIdentityFix.id);
     }
     if (openEditor) setShowEditIdentity(true);
+  };
+
+  // «السؤال اللي بلّغت عنه اتعدّل»: waiting for the student on their own device,
+  // keyed to the name + committee they reported under. Stays until they dismiss it.
+  const [questionFixNotices, setQuestionFixNotices] = React.useState<QuestionFixNotice[]>([]);
+  const noticeName = studentIdentity?.name || '';
+  const noticeCommittee = studentIdentity?.committee || '';
+  React.useEffect(() => {
+    if (!noticeName || !noticeCommittee || isRegistrationsRoute) {
+      setQuestionFixNotices([]);
+      return;
+    }
+    let cancelled = false;
+    const load = () => {
+      void fetchQuestionFixNotices({ name: noticeName, committee: noticeCommittee }).then(
+        (list) => {
+          if (!cancelled) setQuestionFixNotices(list);
+        }
+      );
+    };
+    load();
+    window.addEventListener('focus', load);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('focus', load);
+    };
+  }, [noticeName, noticeCommittee, isRegistrationsRoute]);
+
+  const activeQuestionFixNotice = questionFixNotices[0] || null;
+  const handleDismissQuestionFixNotice = (noticeId: string) => {
+    if (!noticeName || !noticeCommittee) return;
+    setQuestionFixNotices((prev) => prev.filter((notice) => notice.noticeId !== noticeId));
+    void dismissQuestionFixNotice({ name: noticeName, committee: noticeCommittee }, noticeId);
   };
 
   /** Student picked their شعبة from the one-time prompt: keep it on the device and on the server. */
@@ -1836,6 +1875,58 @@ const App: React.FC = () => {
                 className="touch-press shrink-0 px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-[#2A0306] text-[11px] font-black cursor-pointer"
               >
                 تعديل بياناتي ←
+              </button>
+            </div>
+          </div>
+        )}
+
+      {/* «السؤال اللي بلّغت عنه اتعدّل»: he fixed a question this student reported */}
+      {!isAndroidBrowserBlocked &&
+        studentIdentity &&
+        activeQuestionFixNotice &&
+        !studentBlocked &&
+        step !== AppStep.ADMIN && (
+          <div
+            id="question-fix-notice"
+            dir="rtl"
+            className="relative z-[60] w-full bg-emerald-950/95 border-b border-emerald-400/55 shadow-[0_4px_18px_rgba(0,0,0,0.45)]"
+          >
+            <div className="max-w-5xl lg:max-w-7xl mx-auto px-3 sm:px-5 lg:px-8 py-2.5 flex flex-wrap items-center gap-2 text-right">
+              <span className="text-base shrink-0">✅</span>
+              <div className="flex-1 min-w-[190px] text-right space-y-0.5">
+                <p className="text-[11px] sm:text-xs font-black text-emerald-100 leading-snug">
+                  السؤال اللي بلّغت عنه اتعدّل
+                  {activeQuestionFixNotice.subjectTitle ? (
+                    <>
+                      {' '}
+                      في {activeQuestionFixNotice.subjectTitle}
+                    </>
+                  ) : null}
+                  {noticeGradeLabel(activeQuestionFixNotice.grade) ? (
+                    <span className="text-emerald-300/80">
+                      {' '}
+                      — {noticeGradeLabel(activeQuestionFixNotice.grade)}
+                    </span>
+                  ) : null}
+                  {questionFixNotices.length > 1 ? (
+                    <span className="text-emerald-300/80">
+                      {' '}
+                      (+{questionFixNotices.length - 1} بلاغ تاني اتعدّل)
+                    </span>
+                  ) : null}
+                </p>
+                {activeQuestionFixNotice.questionQuote && (
+                  <p className="text-[10px] sm:text-[11px] font-bold text-emerald-200/80 leading-snug">
+                    «{activeQuestionFixNotice.questionQuote}»
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => handleDismissQuestionFixNotice(activeQuestionFixNotice.noticeId)}
+                className="touch-press shrink-0 px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#052E1A] text-[11px] font-black cursor-pointer"
+              >
+                تمام، شكراً 👍
               </button>
             </div>
           </div>

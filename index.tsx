@@ -16,6 +16,7 @@ import { initMotion } from './utils/motion';
 import { installKeyboardSupport } from './utils/keyboard';
 
 const MostMissedView = React.lazy(() => import('./components/MostMissedView'));
+const RatingPrompt = React.lazy(() => import('./components/RatingPrompt'));
 
 const readHashPath = (): string =>
   typeof window === 'undefined' ? '' : window.location.hash.replace(/^#/, '').split('?')[0];
@@ -54,7 +55,18 @@ const Root: React.FC = () => {
     );
   }
 
-  return <App />;
+  const adminEntry = typeof window !== 'undefined' && /[?&]admin=1/.test(window.location.search);
+
+  return (
+    <>
+      <App />
+      {!adminEntry && (
+        <Suspense fallback={null}>
+          <RatingPrompt />
+        </Suspense>
+      )}
+    </>
+  );
 };
 
 const rootElement = document.getElementById('root');

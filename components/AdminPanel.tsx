@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import ThemeLogo from './ThemeLogo';
+import { QuestionPartsReadOnly } from './QuestionParts';
 import {
   QuestionSaveResult,
   AcademicTerm,
@@ -685,6 +686,11 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
       ? (allQuestions[editingOriginGrade] || []).find((q) => q.id === editingId)
       : undefined;
 
+    // A multi-statement question (parts) keeps its own per-statement choices and
+    // answers; the flat options editor below does not describe it, so never let
+    // saving from that form overwrite them.
+    const keepsParts = Boolean(existingQuestion?.parts && existingQuestion.parts.length);
+
     const questionData: Question = {
       ...(existingQuestion || {}),
       id: editingId ? editingId : `custom_${Date.now()}`,
@@ -692,8 +698,12 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
       type: newQType,
       subject: resolvedSubject,
       ...(targetGrade === '3' ? { branch: resolvedSubjectObj?.branch || targetBranch } : {}),
-      correctAnswer: newQCorrect,
-      options: newQType === 'MCQ' ? newQOptions.map((o) => sanitizePlainText(o, 500)) : undefined,
+      correctAnswer: keepsParts ? existingQuestion!.correctAnswer : newQCorrect,
+      options: keepsParts
+        ? existingQuestion!.options
+        : newQType === 'MCQ'
+          ? newQOptions.map((o) => sanitizePlainText(o, 500))
+          : undefined,
       modelAnswer: newQType === 'ESSAY' ? sanitizePlainText(newQModelAnswer, 2000) : undefined,
       isImportant: newQImportant || undefined,
       media: mediaType !== 'none' && mediaUrl ? { type: mediaType, url: mediaUrl } : undefined,
@@ -3160,7 +3170,24 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
             />
           </div>
 
-          {newQType === 'MCQ' && (
+          {newQType === 'MCQ' && (() => {
+            const editingQuestion = editingId
+              ? (allQuestions[editingOriginGrade] || []).find((q) => q.id === editingId)
+              : undefined;
+            return Boolean(editingQuestion?.parts && editingQuestion.parts.length);
+          })() && (
+            <div className="space-y-2 rounded-xl border border-[#FF4B4B]/30 bg-[#2A0306]/60 p-3">
+              <p className="text-xs font-black text-white">
+                السؤال ده فيه أكتر من عبارة (I / II …) وكل عبارة ليها اختياراتها وإجابتها — بتتعدل من البنك نفسه، والفورم ده مش بيغيّرها.
+              </p>
+              {(() => {
+                const editingQuestion = (allQuestions[editingOriginGrade] || []).find((q) => q.id === editingId);
+                return editingQuestion ? <QuestionPartsReadOnly question={editingQuestion} showKey compact /> : null;
+              })()}
+            </div>
+          )}
+
+          {newQType === 'MCQ' && !(editingId && ((allQuestions[editingOriginGrade] || []).find((q) => q.id === editingId)?.parts || []).length) && (
             <div className="space-y-2">
               <label className="block text-xs font-bold text-[#E8D6D6]">
                 الاختيارات (حدّد الدائرة بجانب الإجابة الصحيحة)

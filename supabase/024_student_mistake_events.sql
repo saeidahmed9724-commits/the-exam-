@@ -16,4 +16,5 @@ create index if not exists student_mistake_events_created
   on public.student_mistake_events(vault_id, created_at, event_id);
 alter table public.student_mistake_events enable row level security;
 revoke all on public.student_mistake_events from public, anon, authenticated;
+grant select, insert on public.student_mistake_events to service_role;
 -- Deliberately no RLS allow policies. /api/mistakes uses service role only.

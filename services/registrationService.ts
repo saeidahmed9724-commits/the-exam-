@@ -1,5 +1,6 @@
 import { Grade3Branch } from '../types';
 import { supabase } from './supabaseService';
+import { isTestName } from './testIdentity';
 
 export type StudentBranchChoice = Grade3Branch | 'OTHER';
 
@@ -58,6 +59,8 @@ export function saveIdentity(identity: StudentIdentity): void {
  */
 export async function recordSignin(identity: StudentIdentity): Promise<string | null> {
   if (!supabase) return null;
+  // Our own test sessions still work on the device, but they never enter the log.
+  if (isTestName(identity.name)) return null;
   try {
     const { data, error } = await supabase.rpc('register_signin', {
       p_name: identity.name,

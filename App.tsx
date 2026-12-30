@@ -320,6 +320,8 @@ const App: React.FC = () => {
   const [todayStudents, setTodayStudents] = useState<number | null>(null);
   const [scoreDistribution, setScoreDistribution] = useState<Record<string, { total: number; bins: number[] }>>({});
   const [statsDay, setStatsDay] = useState('');
+  const [todayTruncated, setTodayTruncated] = useState(false);
+  const [historyTruncated, setHistoryTruncated] = useState(false);
   const [selectedGrade, setSelectedGrade] = useState<Grade | null>(null);
   const [selectedBranch, setSelectedBranch] = useState<Grade3Branch | null>(() => {
     const saved = loadIdentity();
@@ -698,7 +700,7 @@ const App: React.FC = () => {
         const r=await fetch('/api/exam-stats');
         if(!r.ok) return;
         const data=await r.json();
-        if(live){setTodayStudents(Number.isFinite(data.studentsToday)?data.studentsToday:null);setScoreDistribution(data.distribution||{});setStatsDay(String(data.day||''));}
+        if(live){setTodayStudents(Number.isFinite(data.studentsToday)?data.studentsToday:null);setScoreDistribution(data.distribution||{});setStatsDay(String(data.day||''));setTodayTruncated(Boolean(data.todayTruncated));setHistoryTruncated(Boolean(data.historyTruncated));}
       }catch{/* unavailable: never fake counts */}
     };
     void sync();
@@ -2083,6 +2085,8 @@ const App: React.FC = () => {
             nextExam={calendarEvents.filter(e=>e.category==='exam' && new Date(e.date+'T'+(e.time||'00:00')+':00').getTime()>Date.now()).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))[0]||null}
             scoreDistribution={scoreDistribution}
             statsDay={statsDay}
+            todayTruncated={todayTruncated}
+            historyTruncated={historyTruncated}
             attempts={studentProfile?.attempts||[]}
             upcomingEventsCount={upcomingCalendarEvents.length}
             quizzesCount={quizzes.length}

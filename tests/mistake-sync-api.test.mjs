@@ -52,7 +52,7 @@ test('vault listing uses hashed key, private service role and paginated reads', 
   globalThis.fetch = async (url, options) => {
     seen.push({ url:String(url), options });
     const offset = Number(new URL(url).searchParams.get('offset'));
-    const count = offset === 0 ? 200 : 3;
+    const count = offset === 0 ? 201 : 3;
     return { ok:true, json:async()=>Array.from({length:count},(_,i)=>({event_id:'fake-'+(offset+i),ciphertext:'cipher',iv:'nonce'})) };
   };
   const first = res();

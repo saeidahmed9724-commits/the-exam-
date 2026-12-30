@@ -672,7 +672,15 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
         : undefined;
     const resolvedSubject = resolvedSubjectObj?.id;
 
+    // Keep every field the form below does not expose (context/case data, explanation, ...).
+    // Editing a question used to rebuild it from this list only, which silently dropped
+    // `context` from the bank and left case-study questions showing just their sub-question.
+    const existingQuestion = editingId
+      ? (allQuestions[editingOriginGrade] || []).find((q) => q.id === editingId)
+      : undefined;
+
     const questionData: Question = {
+      ...(existingQuestion || {}),
       id: editingId ? editingId : `custom_${Date.now()}`,
       text: sanitizePlainText(newQText, 2000),
       type: newQType,

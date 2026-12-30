@@ -3,6 +3,7 @@ import { ExamMode, StudentProfileData } from '../types';
 import { computeProfileStats, formatDurationAr } from '../services/profileService';
 import Glossy3DObject from './Glossy3DObject';
 import ThemeLogo from './ThemeLogo';
+import { earnedBadges, improvement, pointsForAttempt } from '../services/learningService';
 
 interface StudentProfileViewProps {
   profile: StudentProfileData;
@@ -10,6 +11,7 @@ interface StudentProfileViewProps {
   onStartExam?: () => void;
   onEditIdentity?: () => void;
   isAdminInspect?: boolean;
+  onOpenLearning?: () => void;
 }
 
 const MODE_LABELS: Record<ExamMode, string> = {
@@ -25,8 +27,11 @@ const StudentProfileView: React.FC<StudentProfileViewProps> = ({
   onStartExam,
   onEditIdentity,
   isAdminInspect = false,
+  onOpenLearning,
 }) => {
   const stats = computeProfileStats(profile);
+  const points = profile.attempts.reduce((n,a)=>n+pointsForAttempt(a),0);
+  const progress = improvement(profile.attempts);
 
   return (
     <div className="w-full max-w-4xl mx-auto flex flex-col gap-5 sm:gap-7 py-2 sm:py-4 px-1 sm:px-2 pb-safe text-right">
@@ -96,6 +101,13 @@ const StudentProfileView: React.FC<StudentProfileViewProps> = ({
         </div>
       </section>
 
+      {!isAdminInspect && <section className="rounded-2xl bg-[#2A0306]/70 border border-[#FF4B4B]/25 p-4 space-y-3">
+        <div className="flex flex-wrap justify-between items-center gap-2">
+          <div><h2 className="text-white text-lg font-black">🏆 مكافآت المذاكرة</h2><p className="text-xs text-[#E8D6D6]">{points} نقطة XP · {progress === null ? 'حل امتحانين علشان يظهر تطورك' : 'تغير مستواك: ' + (progress>0?'+':'') + progress + ' نقطة مئوية'}</p></div>
+          {onOpenLearning && <button onClick={onOpenLearning} className="main-cta-btn px-4 py-2 text-sm font-black rounded-xl">📚 أخطائي والأكثر غلطًا</button>}
+        </div>
+        <div className="flex gap-2 flex-wrap">{earnedBadges(profile.attempts).map(b=><span key={b} className="rounded-full bg-[#401319] border border-[#FF4B4B]/30 px-3 py-1.5 text-white text-xs font-black">{b}</span>)}</div>
+      </section>}
       {/* 4 Summary Stat Tiles */}
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <div className="red-glass-panel rounded-2xl p-4 sm:p-5 space-y-1.5">

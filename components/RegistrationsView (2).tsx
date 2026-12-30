@@ -1,0 +1,1802 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import ThemeLogo from './ThemeLogo';
+import { getSavedAdminToken, loginAdminServer } from '../services/adminAuthService';
+import {
+  deleteStudent,
+  fetchRegistrations,
+  RegistrationsPayload,
+  RegistrationStudent,
+} from '../services/registrationService';
+import {
+  buildProfileKey,
+  computeProfileStats,
+  deleteStudentProfileForAdmin,
+  fetchAllStudentProfilesForAdmin,
+  formatDurationAr,
+} from '../services/profileService';
+import { fetchChallengeLeaderboard } from '../services/challengeService';
+import {
+  banStudent,
+  fetchAllModerationRecords,
+  formatIdentityFixRemaining,
+  getActiveIdentityFix,
+  isStudentBlocked,
+  sendIdentityFixWarning,
+  sendStudentBanWarning,
+  unbanStudent,
+} from '../services/moderationService';
+import { fetchAllGeneralVisitors } from '../services/visitorLogService';
+import { fetchSiteRatings, SiteRatingsPayload } from '../services/ratingService';
+import { supabaseEnabled } from '../services/supabaseService';
+import {
+  ChallengeLeaderboardRow,
+  GeneralVisitorRecord,
+  SiteSettings,
+  StudentModerationRecord,
+  StudentProfileData,
+} from '../types';
+import { DEFAULT_SITE_SETTINGS } from '../services/siteSettings';
+import AnimatedBackdrop from './AnimatedBackdrop';
+import ModerationActionModal from './ModerationActionModal';
+import RegistrationsAnalyticsTab from './RegistrationsAnalyticsTab';
+import RegistrationsRatingsTab from './RegistrationsRatingsTab';
+import RegistrationsVisitorsTab from './RegistrationsVisitorsTab';
+import RegistrationsStudentModal, { StudentModalTab } from './RegistrationsStudentModal';
+import {
+  CommitteeStat,
+  EnrichedStudent,
+  fmtDate,
+  formatRelativeAr,
+  getActivityTier,
+  IconArrowLeft,
+  IconBan,
+  IconChart,
+  IconClose,
+  IconDownload,
+  IconEye,
+  IconGlobe,
+  IconMoreHorizontal,
+  IconRefresh,
+  IconSearch,
+  IconStar,
+  IconTrail,
+  IconTrash,
+  IconUnlock,
+  IconUsers,
+  IconWarning,
+  pct,
+  RegistrationsSummary,
+} from './registrationsShared';
+
+const REFRESH_MS = 30000;
+const PAGE_SIZE = 25;
+
+type MainTab = 'students' | 'analytics' | 'ratings' | 'visitors';
+type FilterPreset = 'all' | 'active24h' | 'top' | 'tested' | 'untested' | 'challengers' | 'moderated';
+type SortField = 'last_seen' | 'visits' | 'avg_pct' | 'exams' | 'duration';
+
+/**
+ * Organized executive analytics & student management console
+ * (#registrations/<key>) with progressive disclosure across 3 workspaces.
+ */
+const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSettings }> = ({
+  accessKey,
+  siteSettings,
+}) => {
+  const [busy, setBusy] = useState(Boolean(accessKey));
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState('');
+  const [data, setData] = useState<RegistrationsPayload | null>(null);
+  const [profilesByKey, setProfilesByKey] = useState<Record<string, StudentProfileData>>({});
+  const [challengesByKey, setChallengesByKey] = useState<Record<string, ChallengeLeaderboardRow>>({});
+  const [moderationByKey, setModerationByKey] = useState<Record<string, StudentModerationRecord>>({});
+  const [generalVisitors, setGeneralVisitors] = useState<GeneralVisitorRecord[]>([]);
+  const [siteRatings, setSiteRatings] = useState<SiteRatingsPayload | null>(null);
+  const [mainTab, setMainTab] = useState<MainTab>('students');
+  const [updatedAt, setUpdatedAt] = useState<string>('');
+  const [deletingKey, setDeletingKey] = useState<string>('');
+  const [openMenuKey, setOpenMenuKey] = useState<string | null>(null);
+  const [modModal, setModModal] = useState<{
+    mode: 'warn' | 'ban' | 'identity_fix';
+    student: EnrichedStudent;
+  } | null>(null);
+  const [modBusy, setModBusy] = useState(false);
+  const [actionToast, setActionToast] = useState<string | null>(null);
+
+  const [searchQuery, setSearchQuery] = useState('');
+  const [filterPreset, setFilterPreset] = useState<FilterPreset>('all');
+  const [sortField, setSortField] = useState<SortField>('last_seen');
+  const [page, setPage] = useState(1);
+  const [committeeFilter, setCommitteeFilter] = useState<string | null>(null);
+
+  const [inspectState, setInspectState] = useState<{
+    student: EnrichedStudent;
+    tab: StudentModalTab;
+  } | null>(null);
+
+  const mounted = useRef(true);
+
+  const flashModToast = (msg: string) => {
+    setActionToast(msg);
+    setTimeout(() => setActionToast((prev) => (prev === msg ? null : prev)), 3500);
+  };
+
+  const load = useCallback(
+    async (showSpinner: boolean) => {
+      if (!accessKey) return;
+      if (showSpinner) setBusy(true);
+      else setRefreshing(true);
+
+      let payload: RegistrationsPayload | null = null;
+      if (supabaseEnabled) {
+        const res = await fetchRegistrations(accessKey);
+        if (!mounted.current) return;
+        if (res.error) {
+          setBusy(false);
+          setRefreshing(false);
+          setError(res.error);
+          return;
+        }
+        payload = res.data ?? null;
+      }
+
+      const [profilesList, leaderboard, modMap, visitorsList, ratingsPayload] = await Promise.all([
+        fetchAllStudentProfilesForAdmin().catch(() => [] as StudentProfileData[]),
+        fetchChallengeLeaderboard().catch(() => [] as ChallengeLeaderboardRow[]),
+        fetchAllModerationRecords().catch(() => ({} as Record<string, StudentModerationRecord>)),
+        fetchAllGeneralVisitors().catch(() => [] as GeneralVisitorRecord[]),
+        fetchSiteRatings(accessKey)
+          .then((r) => r.data ?? null)
+          .catch(() => null as SiteRatingsPayload | null),
+      ]);
+
+      if (!mounted.current) return;
+
+      if (!supabaseEnabled) {
+        payload = {
+          total_students: profilesList.length,
+          total_signins: profilesList.reduce((acc, p) => acc + (p.visits || 1), 0),
+          unlinked_results: 0,
+          students: [],
+        };
+      }
+
+      const pMap: Record<string, StudentProfileData> = {};
+      profilesList.forEach((p) => {
+        if (p?.key) pMap[p.key] = p;
+      });
+
+      const cMap: Record<string, ChallengeLeaderboardRow> = {};
+      leaderboard.forEach((row) => {
+        if (row?.profileKey) cMap[row.profileKey] = row;
+      });
+
+      setError('');
+      setData(payload);
+      setProfilesByKey(pMap);
+      setChallengesByKey(cMap);
+      setModerationByKey(modMap);
+      setGeneralVisitors(visitorsList);
+      setSiteRatings(ratingsPayload ?? null);
+      setBusy(false);
+      setRefreshing(false);
+      setUpdatedAt(
+        new Date().toLocaleTimeString('ar-EG', {
+          hour: '2-digit',
+          minute: '2-digit',
+        })
+      );
+    },
+    [accessKey]
+  );
+
+  useEffect(() => {
+    mounted.current = true;
+    if (!accessKey) {
+      setError('الرابط غير مكتمل');
+      setBusy(false);
+      return;
+    }
+    void load(true);
+    const timer = setInterval(() => {
+      if (!document.hidden) void load(false);
+    }, REFRESH_MS);
+    return () => {
+      mounted.current = false;
+      clearInterval(timer);
+    };
+  }, [accessKey, load]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [searchQuery, filterPreset, sortField, committeeFilter]);
+
+  useEffect(() => {
+    if (!openMenuKey) return;
+    const handleOutside = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('[data-row-menu]')) return;
+      setOpenMenuKey(null);
+    };
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenMenuKey(null);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    window.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      window.removeEventListener('keydown', handleEscape);
+    };
+  }, [openMenuKey]);
+
+  const openInspector = (student: EnrichedStudent, tab: StudentModalTab = 'overview') => {
+    setOpenMenuKey(null);
+    setInspectState({ student, tab });
+  };
+
+  const remove = async (item: EnrichedStudent) => {
+    setOpenMenuKey(null);
+    const s = item.row;
+    const ok = window.confirm(
+      `متأكد إنك عايز تمسح "${s.name}" (لجنة ${s.committee}) وكل نتايجه وبروفايله وخطواته؟`
+    );
+    if (!ok || !accessKey) return;
+    setDeletingKey(item.profileKey);
+    const res = await deleteStudent(accessKey, s.name, s.committee, item.profileKey);
+    await deleteStudentProfileForAdmin(item.profileKey);
+    if (!mounted.current) return;
+    setDeletingKey('');
+    if (res.error) {
+      setError(res.error);
+      return;
+    }
+    const removed = res.removed;
+    const parts = removed
+      ? [
+          removed.students ? 'السجل' : '',
+          removed.results ? `${removed.results} نتيجة` : '',
+          removed.activity ? `${removed.activity} خطوة` : '',
+          removed.profiles ? 'البروفايل' : '',
+          removed.visitors ? 'سجل الزيارة' : '',
+          removed.challenges ? 'سجل التحدي' : '',
+        ].filter(Boolean)
+      : [];
+    flashModToast(
+      parts.length
+        ? `اتمسح ${s.name}: ${parts.join(' + ')}`
+        : `اتمسح ${s.name} — مفيش بيانات تانية كانت متبقية`
+    );
+    if (inspectState?.student.profileKey === item.profileKey) {
+      setInspectState(null);
+    }
+    await load(false);
+  };
+
+  const enrichedStudents: EnrichedStudent[] = useMemo(() => {
+    const base = data?.students ?? [];
+    const seenKeys = new Set<string>();
+    const list: EnrichedStudent[] = base.map((row) => {
+      const pKey = buildProfileKey(row.name, row.committee);
+      seenKeys.add(pKey);
+      const prof = profilesByKey[pKey] ?? null;
+      const stats = prof ? computeProfileStats(prof) : null;
+      const challenge = challengesByKey[pKey] ?? null;
+      const moderation = moderationByKey[pKey] ?? null;
+      return { row, profileKey: pKey, profile: prof, stats, challenge, moderation };
+    });
+
+    (Object.values(profilesByKey) as StudentProfileData[]).forEach((prof) => {
+      if (seenKeys.has(prof.key)) return;
+      const stats = computeProfileStats(prof);
+      const syntheticRow: RegistrationStudent = {
+        name: prof.name,
+        committee: prof.committee,
+        visits: prof.visits || 1,
+        first_seen: prof.firstSeen,
+        last_seen: prof.lastSeen,
+        exams: stats.totalExams,
+        avg_pct: stats.totalExams > 0 ? stats.avgScorePct : null,
+        best_pct:
+          stats.totalExams > 0 && stats.subjects.length > 0
+            ? Math.max(...stats.subjects.map((sub) => sub.bestPct))
+            : null,
+        last_pct: prof.attempts?.[0] ? Math.round(prof.attempts[0].percentage) : null,
+        passed: stats.passedExams,
+        last_exam_at: prof.attempts?.[0]?.createdAt ?? null,
+      };
+      list.push({
+        row: syntheticRow,
+        profileKey: prof.key,
+        profile: prof,
+        stats,
+        challenge: challengesByKey[prof.key] ?? null,
+        moderation: moderationByKey[prof.key] ?? null,
+      });
+    });
+
+    return list;
+  }, [data?.students, profilesByKey, challengesByKey, moderationByKey]);
+
+  /**
+   * Track (شعبة) statistic for the third year: بنوك vs مشروعات.
+   * The source is what the site itself recorded per student — the track they picked
+   * on the entry screen (saved in their profile) and, for students who entered
+   * before that was stored, the third-year subjects they actually opened. Nothing
+   * is inferred from the committee number: committees are shared by both tracks.
+   */
+  const trackStats = useMemo(() => {
+    const branchBySubject = new Map<string, 'BANKS' | 'PROJECTS'>();
+    const subjectList =
+      siteSettings?.gradeSubjects?.['3'] ?? DEFAULT_SITE_SETTINGS.gradeSubjects?.['3'] ?? [];
+    subjectList.forEach((s) => {
+      if (s && s.branch) branchBySubject.set(String(s.id), s.branch);
+    });
+
+    let banks = 0;
+    let projects = 0;
+    let other = 0;
+    let unset = 0;
+    let picked = 0;
+    let fromUsage = 0;
+
+    enrichedStudents.forEach((item) => {
+      const chosen = item.profile?.branch ?? null;
+      if (chosen === 'BANKS' || chosen === 'PROJECTS') {
+        if (chosen === 'BANKS') banks += 1;
+        else projects += 1;
+        picked += 1;
+        return;
+      }
+      if (chosen === 'OTHER') {
+        other += 1;
+        picked += 1;
+        return;
+      }
+
+      const subjects = new Set<string>();
+      (item.profile?.attempts ?? []).forEach((a) => {
+        if (String(a.grade) === '3' && a.subject) subjects.add(String(a.subject));
+      });
+      let sawBanks = false;
+      let sawProjects = false;
+      subjects.forEach((s) => {
+        const b = branchBySubject.get(s);
+        if (b === 'BANKS') sawBanks = true;
+        if (b === 'PROJECTS') sawProjects = true;
+      });
+      if (sawBanks && !sawProjects) {
+        banks += 1;
+        fromUsage += 1;
+      } else if (sawProjects && !sawBanks) {
+        projects += 1;
+        fromUsage += 1;
+      } else {
+        unset += 1;
+      }
+    });
+
+    return { banks, projects, other, unset, picked, fromUsage };
+  }, [enrichedStudents, siteSettings]);
+
+  const committeeStats: CommitteeStat[] = useMemo(() => {
+    const counts = new Map<string, number>();
+    enrichedStudents.forEach((item) => {
+      const key = (item.row.committee || '').trim();
+      if (!key) return;
+      counts.set(key, (counts.get(key) || 0) + 1);
+    });
+    return Array.from(counts.entries())
+      .map(([committee, count]) => ({ committee, count }))
+      .sort((a, b) => b.count - a.count || a.committee.localeCompare(b.committee));
+  }, [enrichedStudents]);
+
+  // Moderation rows (student_moderation::) can only be written with an admin session, so
+  // from the private registrations link alone the write would fail silently. Ask for the
+  // admin passcode once, then run the action.
+  const [authPrompt, setAuthPrompt] = useState<boolean>(false);
+  const [authPass, setAuthPass] = useState<string>('');
+  const [authBusy, setAuthBusy] = useState<boolean>(false);
+  const [authErr, setAuthErr] = useState<string>('');
+  const [pendingAction, setPendingAction] = useState<null | (() => Promise<void>)>(null);
+
+  const runWithAdminAuth = (action: () => Promise<void>) => {
+    if (getSavedAdminToken()) {
+      void action();
+      return;
+    }
+    setPendingAction(() => action);
+    setAuthPass('');
+    setAuthErr('');
+    setAuthPrompt(true);
+  };
+
+  const submitAdminPasscode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const pass = authPass.trim();
+    if (!pass) {
+      setAuthErr('اكتب كلمة سر الإدارة');
+      return;
+    }
+    setAuthBusy(true);
+    setAuthErr('');
+    const res = await loginAdminServer(pass);
+    setAuthBusy(false);
+    if (!res.ok) {
+      setAuthErr(res.error || 'كلمة المرور خاطئة');
+      return;
+    }
+    const action = pendingAction;
+    setPendingAction(null);
+    setAuthPrompt(false);
+    setAuthPass('');
+    if (action) await action();
+  };
+
+  const handleConfirmModeration = async (reason: string) => {
+    if (!modModal) return;
+    setModBusy(true);
+    try {
+      const target = modModal.student;
+      const updatedRec =
+        modModal.mode === 'ban'
+          ? await banStudent({
+              name: target.row.name,
+              committee: target.row.committee,
+              reason,
+            })
+          : modModal.mode === 'identity_fix'
+          ? await sendIdentityFixWarning({
+              name: target.row.name,
+              committee: target.row.committee,
+              reason,
+            })
+          : await sendStudentBanWarning({
+              name: target.row.name,
+              committee: target.row.committee,
+              reason,
+            });
+      setModerationByKey((prev) => ({ ...prev, [updatedRec.profileKey]: updatedRec }));
+      if (inspectState?.student.profileKey === updatedRec.profileKey) {
+        setInspectState({
+          ...inspectState,
+          student: { ...inspectState.student, moderation: updatedRec },
+        });
+      }
+      flashModToast(
+        modModal.mode === 'ban'
+          ? `تم حظر الطالب "${target.row.name}" من الموقع`
+          : modModal.mode === 'identity_fix'
+          ? `تم إرسال تحذير تصحيح البيانات إلى "${target.row.name}" — المهلة يومين`
+          : `تم إرسال تحذير بالحظر إلى "${target.row.name}"`
+      );
+      setModModal(null);
+    } finally {
+      setModBusy(false);
+    }
+  };
+
+  const runUnban = async (item: EnrichedStudent) => {
+    setOpenMenuKey(null);
+    if (!window.confirm(`هل تريد إلغاء حظر "${item.row.name}" (لجنة #${item.row.committee})؟`)) {
+      return;
+    }
+    const updatedRec = await unbanStudent({
+      name: item.row.name,
+      committee: item.row.committee,
+    });
+    setModerationByKey((prev) => ({ ...prev, [updatedRec.profileKey]: updatedRec }));
+    if (inspectState?.student.profileKey === updatedRec.profileKey) {
+      setInspectState({
+        ...inspectState,
+        student: { ...inspectState.student, moderation: updatedRec },
+      });
+    }
+    flashModToast(`تم فك الحظر عن "${item.row.name}" بنجاح`);
+  };
+
+  const handleUnban = (item: EnrichedStudent) => {
+    runWithAdminAuth(async () => {
+      await runUnban(item);
+    });
+  };
+
+  const summary: RegistrationsSummary = useMemo(() => {
+    const now = Date.now();
+    let active24h = 0;
+    let totalExamsSolved = 0;
+    let totalPassed = 0;
+    let totalDuration = 0;
+    let avgAccumulator = 0;
+    let avgCount = 0;
+    let challengers = 0;
+    const subjectAgg = new Map<
+      string,
+      { title: string; gradeTitle: string; attempts: number; pctSum: number }
+    >();
+
+    enrichedStudents.forEach(({ row, stats, challenge, profile }) => {
+      const lastTs = new Date(row.last_seen).getTime();
+      if (!Number.isNaN(lastTs) && now - lastTs <= 24 * 60 * 60 * 1000) {
+        active24h += 1;
+      }
+      const examCnt = Math.max(row.exams || 0, stats?.totalExams || 0);
+      totalExamsSolved += examCnt;
+      totalPassed += Math.max(row.passed || 0, stats?.passedExams || 0);
+      totalDuration += stats?.totalDurationSeconds || 0;
+      const effAvg = row.avg_pct ?? (stats && stats.totalExams > 0 ? stats.avgScorePct : null);
+      if (effAvg !== null && effAvg !== undefined) {
+        avgAccumulator += effAvg;
+        avgCount += 1;
+      }
+      if (challenge && challenge.matches > 0) {
+        challengers += 1;
+      }
+      (profile?.attempts || []).forEach((att) => {
+        const sKey = `${att.grade}::${att.subjectTitle}`;
+        const prev = subjectAgg.get(sKey);
+        if (!prev) {
+          subjectAgg.set(sKey, {
+            title: att.subjectTitle,
+            gradeTitle: att.gradeTitle,
+            attempts: 1,
+            pctSum: att.percentage || 0,
+          });
+        } else {
+          prev.attempts += 1;
+          prev.pctSum += att.percentage || 0;
+        }
+      });
+    });
+
+    const topSubjects = Array.from(subjectAgg.values())
+      .sort((a, b) => b.attempts - a.attempts)
+      .slice(0, 6);
+
+    const topStudents = [...enrichedStudents]
+      .filter((e) => (e.row.exams || e.stats?.totalExams || 0) > 0)
+      .sort((a, b) => {
+        const av = a.row.avg_pct ?? a.stats?.avgScorePct ?? 0;
+        const bv = b.row.avg_pct ?? b.stats?.avgScorePct ?? 0;
+        if (bv !== av) return bv - av;
+        return (b.row.exams || 0) - (a.row.exams || 0);
+      })
+      .slice(0, 5);
+
+    return {
+      active24h,
+      totalExamsSolved,
+      passRatePct:
+        totalExamsSolved > 0 ? Math.round((totalPassed / totalExamsSolved) * 100) : 0,
+      overallAvgPct: avgCount > 0 ? Math.round(avgAccumulator / avgCount) : 0,
+      totalDuration,
+      challengers,
+      topSubjects,
+      topStudents,
+    };
+  }, [enrichedStudents]);
+
+  const mergedVisitorsList = useMemo<GeneralVisitorRecord[]>(() => {
+    const byIdentity = new Map<string, GeneralVisitorRecord>();
+    const extras: GeneralVisitorRecord[] = [];
+
+    generalVisitors.forEach((v) => {
+      const idKey =
+        v.studentName && v.studentCommittee
+          ? buildProfileKey(v.studentName, v.studentCommittee)
+          : '';
+      if (idKey) {
+        const prev = byIdentity.get(idKey);
+        if (!prev || new Date(v.lastSeen).getTime() >= new Date(prev.lastSeen).getTime()) {
+          byIdentity.set(idKey, v);
+        }
+      } else {
+        extras.push(v);
+      }
+    });
+
+    enrichedStudents.forEach(({ row, profileKey, profile }) => {
+      const existing = byIdentity.get(profileKey);
+      if (existing) {
+        byIdentity.set(profileKey, {
+          ...existing,
+          visits: Math.max(existing.visits || 0, row.visits || 0),
+          firstSeen:
+            row.first_seen && row.first_seen < existing.firstSeen ? row.first_seen : existing.firstSeen,
+          lastSeen:
+            row.last_seen && row.last_seen > existing.lastSeen ? row.last_seen : existing.lastSeen,
+        });
+        return;
+      }
+      byIdentity.set(profileKey, {
+        visitorId: `student_${profileKey}`,
+        studentName: row.name,
+        studentCommittee: row.committee,
+        visits: Math.max(row.visits || 1, profile?.visits || 1),
+        firstSeen: row.first_seen || profile?.firstSeen || row.last_seen,
+        lastSeen: row.last_seen || profile?.lastSeen || row.first_seen,
+        telemetry: profile?.telemetry || {
+          deviceLabel: profile?.deviceLabel || 'مسجّل قبل التحديث',
+          collectedAt: row.last_seen || row.first_seen || '',
+        },
+      });
+    });
+
+    return [...Array.from(byIdentity.values()), ...extras].sort(
+      (a, b) => new Date(b.lastSeen).getTime() - new Date(a.lastSeen).getTime()
+    );
+  }, [generalVisitors, enrichedStudents]);
+
+  const filteredStudents = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const now = Date.now();
+
+    const filtered = enrichedStudents.filter(({ row, profile, stats, challenge, moderation }) => {
+      if (q) {
+        const matchName = row.name.toLowerCase().includes(q);
+        const matchComm = row.committee.toLowerCase().includes(q);
+        const matchIp = (profile?.telemetry?.ip || '').toLowerCase().includes(q);
+        const matchCity = (profile?.telemetry?.city || '').toLowerCase().includes(q);
+        const matchDevice = (profile?.deviceLabel || '').toLowerCase().includes(q);
+        if (!matchName && !matchComm && !matchIp && !matchCity && !matchDevice) return false;
+      }
+
+      if (committeeFilter && (row.committee || '').trim() !== committeeFilter) return false;
+
+      const effExams = Math.max(row.exams || 0, stats?.totalExams || 0);
+      const effAvg = row.avg_pct ?? (stats && stats.totalExams > 0 ? stats.avgScorePct : null);
+
+      if (filterPreset === 'active24h') {
+        const ts = new Date(row.last_seen).getTime();
+        return !Number.isNaN(ts) && now - ts <= 24 * 60 * 60 * 1000;
+      }
+      if (filterPreset === 'top') return effExams > 0 && effAvg !== null && effAvg >= 80;
+      if (filterPreset === 'tested') return effExams > 0;
+      if (filterPreset === 'untested') return effExams === 0;
+      if (filterPreset === 'challengers') return Boolean(challenge && challenge.matches > 0);
+      if (filterPreset === 'moderated') {
+        return Boolean(isStudentBlocked(moderation) || (moderation?.warnings?.length || 0) > 0);
+      }
+      return true;
+    });
+
+    filtered.sort((a, b) => {
+      if (sortField === 'visits') return (b.row.visits || 0) - (a.row.visits || 0);
+      if (sortField === 'avg_pct') {
+        const av = a.row.avg_pct ?? a.stats?.avgScorePct ?? -1;
+        const bv = b.row.avg_pct ?? b.stats?.avgScorePct ?? -1;
+        return bv - av;
+      }
+      if (sortField === 'exams') {
+        const ae = Math.max(a.row.exams || 0, a.stats?.totalExams || 0);
+        const be = Math.max(b.row.exams || 0, b.stats?.totalExams || 0);
+        return be - ae;
+      }
+      if (sortField === 'duration') {
+        return (b.stats?.totalDurationSeconds || 0) - (a.stats?.totalDurationSeconds || 0);
+      }
+      return new Date(b.row.last_seen).getTime() - new Date(a.row.last_seen).getTime();
+    });
+
+    return filtered;
+  }, [enrichedStudents, searchQuery, filterPreset, sortField, committeeFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredStudents.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const paginatedStudents = filteredStudents.slice(
+    (safePage - 1) * PAGE_SIZE,
+    safePage * PAGE_SIZE
+  );
+
+  const hasActiveFilters = Boolean(searchQuery.trim() || committeeFilter || filterPreset !== 'all');
+
+  const clearFilters = () => {
+    setSearchQuery('');
+    setCommitteeFilter(null);
+    setFilterPreset('all');
+    setPage(1);
+  };
+
+  const exportCsv = () => {
+    const header = [
+      'الاسم',
+      'رقم اللجنة',
+      'الجهاز',
+      'عنوان IP',
+      'المدينة / الدولة',
+      'النظام',
+      'المتصفح',
+      'دقة الشاشة',
+      'الشبكة',
+      'المصدر',
+      'مرات الدخول',
+      'عدد الامتحانات',
+      'متوسط النسبة %',
+      'أفضل نتيجة %',
+      'آخر نتيجة %',
+      'مرات النجاح',
+      'إجمالي وقت الحل',
+      'مباريات التحدي',
+      'أول دخول',
+      'آخر دخول',
+    ];
+    const rows = filteredStudents.map(({ row, stats, profile, challenge }) => {
+      const effExams = Math.max(row.exams || 0, stats?.totalExams || 0);
+      const effAvg = row.avg_pct ?? (stats && stats.totalExams > 0 ? stats.avgScorePct : '');
+      const t = profile?.telemetry;
+      const geo = [t?.city, t?.country].filter(Boolean).join(', ') || '—';
+      return [
+        `"${(row.name || '').replace(/"/g, '""')}"`,
+        `"${(row.committee || '').replace(/"/g, '""')}"`,
+        `"${(profile?.deviceLabel || '—').replace(/"/g, '""')}"`,
+        `"${(t?.ip || '—').replace(/"/g, '""')}"`,
+        `"${geo.replace(/"/g, '""')}"`,
+        `"${(t?.os || '—').replace(/"/g, '""')}"`,
+        `"${(t?.browser || '—').replace(/"/g, '""')}"`,
+        `"${(t?.screen || '—').replace(/"/g, '""')}"`,
+        `"${(t?.networkType || '—').replace(/"/g, '""')}"`,
+        `"${(t?.referrer || '—').replace(/"/g, '""')}"`,
+        row.visits ?? 0,
+        effExams,
+        effAvg ?? '',
+        row.best_pct ?? '',
+        row.last_pct ?? '',
+        row.passed ?? 0,
+        `"${stats ? formatDurationAr(stats.totalDurationSeconds) : '—'}"`,
+        challenge?.matches ?? 0,
+        `"${row.first_seen || ''}"`,
+        `"${row.last_seen || ''}"`,
+      ].join(',');
+    });
+    const csv = '\uFEFF' + [header.join(','), ...rows].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `exam-community-students-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleSelectCommitteeFromAnalytics = (committee: string) => {
+    setCommitteeFilter((prev) => (prev === committee ? null : committee));
+    setMainTab('students');
+    setPage(1);
+  };
+
+  const totalStudentsCount = Math.max(data?.total_students || 0, enrichedStudents.length);
+
+  return (
+    <div className="min-h-screen bg-[#0D0102] text-[#E8D6D6] relative font-sans" dir="rtl">
+      <AnimatedBackdrop
+        theme={
+          typeof document !== 'undefined' &&
+          document.documentElement.getAttribute('data-theme') === 'light'
+            ? 'light'
+            : 'dark'
+        }
+      />
+
+      <div className="relative z-10 max-w-6xl mx-auto p-3 sm:p-5 lg:p-7 space-y-4 sm:space-y-5">
+        {/* Top Command Shell (uses role="banner" so light-mode header override does not clash with .red-glass-panel) */}
+        <div
+          role="banner"
+          className="red-glass-panel holo-border rounded-2xl p-4 sm:p-5 space-y-4"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <ThemeLogo
+                variant="icon"
+                alt="EXAM COMMUNITY"
+                className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl border border-[#FF4B4B]/40 shrink-0 object-contain"
+              />
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="text-lg sm:text-2xl font-black text-white truncate">
+                    لوحة متابعة الإدارة
+                  </h1>
+                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-950/70 border border-emerald-500/40 text-emerald-300 text-[10px] font-black">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                    مباشر{updatedAt ? ` · ${updatedAt}` : ''}
+                  </span>
+                </div>
+                <p className="text-[11px] sm:text-xs text-[#E8D6D6]/75 font-bold mt-0.5 truncate">
+                  متابعة الطلاب، اللجان، الأداء، وسجل الزوار من مكان واحد
+                  {!supabaseEnabled ? ' · معاينة محلية' : ''}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => void load(false)}
+                disabled={refreshing}
+                className="touch-press inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#0D0102]/70 hover:bg-[#2A0306] border border-[#FF4B4B]/30 text-white text-xs font-black cursor-pointer transition-colors disabled:opacity-60"
+              >
+                <IconRefresh className={`size-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+                تحديث
+              </button>
+              {data && (
+                <button
+                  type="button"
+                  onClick={exportCsv}
+                  className="touch-press inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#0D0102]/70 hover:bg-[#2A0306] border border-[#FF4B4B]/30 text-[#F4F0F0] text-xs font-black cursor-pointer transition-colors"
+                >
+                  <IconDownload className="size-3.5" />
+                  تصدير CSV
+                </button>
+              )}
+              <a
+                href="#"
+                onClick={(e) => {
+                  e.preventDefault();
+                  window.location.hash = '';
+                }}
+                className="touch-press main-cta-btn inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-black"
+              >
+                الموقع الرئيسي
+                <IconArrowLeft className="size-3.5" />
+              </a>
+            </div>
+          </div>
+
+          {/* Primary Navigation Tabs */}
+          {!busy && data && (
+            <nav
+              aria-label="أقسام لوحة الإدارة"
+              className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 rounded-xl bg-[#0D0102]/65 border border-[#FF4B4B]/20"
+            >
+              {(
+                [
+                  {
+                    id: 'students',
+                    label: 'الطلاب',
+                    count: enrichedStudents.length,
+                    icon: <IconUsers className="size-4" />,
+                  },
+                  {
+                    id: 'analytics',
+                    label: 'التحليلات واللجان',
+                    count: committeeStats.length,
+                    icon: <IconChart className="size-4" />,
+                  },
+                  {
+                    id: 'ratings',
+                    label: 'التقييمات',
+                    count: siteRatings?.total ?? 0,
+                    icon: <IconStar className="size-4" />,
+                  },
+                  {
+                    id: 'visitors',
+                    label: 'سجل الزوار',
+                    count: mergedVisitorsList.length,
+                    icon: <IconGlobe className="size-4" />,
+                  },
+                ] as { id: MainTab; label: string; count: number; icon: React.ReactNode }[]
+              ).map((tab) => {
+                const isActive = mainTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => {
+                      setMainTab(tab.id);
+                      setOpenMenuKey(null);
+                    }}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={`touch-press flex items-center justify-center gap-1.5 sm:gap-2 px-2.5 py-2 rounded-lg text-xs sm:text-sm font-black cursor-pointer transition-all ${
+                      isActive
+                        ? 'bg-[#F4F0F0] text-[#8A0A0A] shadow-sm'
+                        : 'text-[#E8D6D6]/85 hover:text-white hover:bg-[#2A0306]/60'
+                    }`}
+                  >
+                    {tab.icon}
+                    <span className="truncate">{tab.label}</span>
+                    <span
+                      className={`px-1.5 py-0.5 rounded-md text-[10px] font-black tabular-nums ${
+                        isActive
+                          ? 'bg-[#8A0A0A]/10 text-[#8A0A0A]'
+                          : 'bg-[#2A0306] text-[#E8D6D6]/80'
+                      }`}
+                    >
+                      {tab.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </nav>
+          )}
+        </div>
+
+        {/* Track (شعبة) statistic — visible the moment the admin page opens */}
+        {!busy && data && (
+          <section
+            aria-label="إحصائية الشعب"
+            className="red-glass-panel holo-border rounded-2xl p-4 sm:p-5 space-y-3"
+          >
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="text-sm sm:text-base font-black text-white">
+                إحصائية الشعب — تالتة بنوك ومشروعات
+              </h2>
+              <span className="text-[11px] font-bold text-[#E8D6D6]/70">
+                إجمالي الطلاب{' '}
+                <span className="text-white font-black tabular-nums">{totalStudentsCount}</span>
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+              <div className="rounded-xl border border-amber-500/40 bg-amber-950/25 p-3">
+                <div className="text-[11px] font-bold text-amber-200/85">🏦 شعبة بنوك</div>
+                <div className="text-2xl sm:text-3xl font-black text-amber-300 tabular-nums leading-tight">
+                  {trackStats.banks}
+                </div>
+              </div>
+              <div className="rounded-xl border border-sky-500/40 bg-sky-950/25 p-3">
+                <div className="text-[11px] font-bold text-sky-200/85">🏭 شعبة مشروعات</div>
+                <div className="text-2xl sm:text-3xl font-black text-sky-300 tabular-nums leading-tight">
+                  {trackStats.projects}
+                </div>
+              </div>
+              <div className="rounded-xl border border-[#FF4B4B]/25 bg-[#0D0102]/70 p-3">
+                <div className="text-[11px] font-bold text-[#E8D6D6]/75">📚 صف آخر</div>
+                <div className="text-2xl sm:text-3xl font-black text-[#E8D6D6] tabular-nums leading-tight">
+                  {trackStats.other}
+                </div>
+              </div>
+              <div className="rounded-xl border border-dashed border-[#FF4B4B]/35 bg-[#0D0102]/40 p-3">
+                <div className="text-[11px] font-bold text-[#E8D6D6]/60">❔ لسه محددش</div>
+                <div className="text-2xl sm:text-3xl font-black text-[#E8D6D6]/70 tabular-nums leading-tight">
+                  {trackStats.unset}
+                </div>
+              </div>
+            </div>
+
+            <div
+              className="h-2.5 w-full rounded-full overflow-hidden bg-[#0D0102] border border-[#FF4B4B]/20 flex"
+              dir="ltr"
+            >
+              {(() => {
+                const total = Math.max(1, totalStudentsCount);
+                const parts = [
+                  { n: trackStats.banks, cls: 'bg-amber-400' },
+                  { n: trackStats.projects, cls: 'bg-sky-400' },
+                  { n: trackStats.other, cls: 'bg-[#E8D6D6]/45' },
+                  { n: trackStats.unset, cls: 'bg-[#FF4B4B]/35' },
+                ];
+                return parts.map((p, i) => (
+                  <span
+                    key={i}
+                    className={p.cls}
+                    style={{ width: `${(p.n / total) * 100}%` }}
+                  />
+                ));
+              })()}
+            </div>
+
+            <p className="text-[10.5px] font-bold text-[#E8D6D6]/65 leading-relaxed">
+              الرقم من الشعبة اللي الطالب اختارها في شاشة الدخول، أو من مواد تالتة اللي فتحها فعلاً
+              لو مدخلهاش. اللي لسه مفتحش مواد تالتة بيتحسب «لسه محددش» وبيتحدّث لوحده أول ما يفتح
+              الموقع.
+            </p>
+          </section>
+        )}
+
+        {/* Loading State */}
+        {busy && (
+          <div className="red-glass-panel rounded-2xl p-10 text-center space-y-3">
+            <div className="w-9 h-9 mx-auto rounded-full border-4 border-[#FF4B4B]/25 border-t-[#FF4B4B] animate-spin" />
+            <p className="text-sm font-black text-white">جاري تحميل بيانات الإدارة...</p>
+          </div>
+        )}
+
+        {/* Error State */}
+        {!busy && error && (
+          <div className="red-glass-panel rounded-2xl p-6 max-w-md mx-auto text-center space-y-2 border border-[#FF4B4B]/50">
+            <p className="text-[#FF4B4B] font-black text-base">{error}</p>
+            <p className="text-xs text-[#E8D6D6]/75">
+              تأكد من استخدام رابط الإدارة الكامل أو تحقق من الاتصال بقاعدة البيانات.
+            </p>
+          </div>
+        )}
+
+        {!busy && data && (
+          <>
+            {mainTab === 'analytics' && (
+              <RegistrationsAnalyticsTab
+                summary={summary}
+                totalStudents={totalStudentsCount}
+                totalSignins={data.total_signins ?? 0}
+                unlinkedResults={data.unlinked_results ?? 0}
+                committeeStats={committeeStats}
+                profilesByKey={profilesByKey}
+                activeCommittee={committeeFilter}
+                onSelectCommittee={handleSelectCommitteeFromAnalytics}
+                onInspectStudent={(student) => openInspector(student, 'overview')}
+              />
+            )}
+
+            {mainTab === 'ratings' && (
+              <RegistrationsRatingsTab siteRatings={siteRatings} />
+            )}
+
+            {mainTab === 'visitors' && (
+              <RegistrationsVisitorsTab visitors={mergedVisitorsList} />
+            )}
+
+            {mainTab === 'students' && (
+              <div className="space-y-4">
+                {/* Concise 4-KPI Summary Strip */}
+                <section
+                  aria-label="ملخص سريع"
+                  className="grid grid-cols-2 lg:grid-cols-4 gap-3"
+                >
+                  <div className="red-glass-panel rounded-2xl p-3.5 sm:p-4 space-y-1">
+                    <div className="text-[11px] font-bold text-[#E8D6D6]/75">إجمالي الطلاب</div>
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="text-2xl sm:text-3xl font-black text-white tabular-nums">
+                        {totalStudentsCount}
+                      </span>
+                      <span className="text-[10px] font-bold text-[#E8D6D6]/65 tabular-nums">
+                        {data.total_signins ?? 0} دخول
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="red-glass-panel rounded-2xl p-3.5 sm:p-4 space-y-1">
+                    <div className="text-[11px] font-bold text-[#E8D6D6]/75">نشط اليوم</div>
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="text-2xl sm:text-3xl font-black text-emerald-400 tabular-nums">
+                        {summary.active24h}
+                      </span>
+                      <span className="text-[10px] font-bold text-[#E8D6D6]/65">آخر 24 ساعة</span>
+                    </div>
+                  </div>
+
+                  <div className="red-glass-panel rounded-2xl p-3.5 sm:p-4 space-y-1">
+                    <div className="text-[11px] font-bold text-[#E8D6D6]/75">متوسط الدرجات</div>
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="text-2xl sm:text-3xl font-black text-[#FF4B4B] tabular-nums">
+                        {summary.overallAvgPct}%
+                      </span>
+                      <span className="text-[10px] font-bold text-[#E8D6D6]/65 tabular-nums">
+                        نجاح {summary.passRatePct}%
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="red-glass-panel rounded-2xl p-3.5 sm:p-4 space-y-1">
+                    <div className="text-[11px] font-bold text-[#E8D6D6]/75">امتحانات محلولة</div>
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="text-2xl sm:text-3xl font-black text-white tabular-nums">
+                        {summary.totalExamsSolved}
+                      </span>
+                      <span className="text-[10px] font-bold text-amber-300 tabular-nums">
+                        {summary.challengers} في التحدي
+                      </span>
+                    </div>
+                  </div>
+                </section>
+
+                {/* Unified Search, Committee, Sort & Status Filter Bar */}
+                <section className="red-glass-panel rounded-2xl p-3.5 sm:p-4 space-y-3">
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5">
+                    <div className="relative md:col-span-6">
+                      <IconSearch className="size-4 text-[#E8D6D6]/60 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="search"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder="ابحث بالاسم، رقم اللجنة، IP، المدينة أو الجهاز..."
+                        className="w-full pr-10 pl-3 py-2.5 rounded-xl bg-[#0D0102] border border-[#FF4B4B]/30 text-white placeholder:text-[#E8D6D6]/60 text-xs sm:text-sm focus:outline-none focus:border-[#FF4B4B]"
+                      />
+                    </div>
+
+                    <div className="md:col-span-3">
+                      <select
+                        aria-label="تصفية حسب اللجنة"
+                        value={committeeFilter ?? ''}
+                        onChange={(e) => setCommitteeFilter(e.target.value || null)}
+                        className="w-full px-3 py-2.5 rounded-xl bg-[#0D0102] border border-[#FF4B4B]/30 text-white text-xs sm:text-sm font-bold focus:outline-none focus:border-[#FF4B4B]"
+                      >
+                        <option value="">كل اللجان ({committeeStats.length})</option>
+                        {committeeStats.map((c) => (
+                          <option key={c.committee} value={c.committee}>
+                            لجنة #{c.committee} ({c.count} طالب)
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="md:col-span-3">
+                      <select
+                        aria-label="ترتيب الطلاب"
+                        value={sortField}
+                        onChange={(e) => setSortField(e.target.value as SortField)}
+                        className="w-full px-3 py-2.5 rounded-xl bg-[#0D0102] border border-[#FF4B4B]/30 text-white text-xs sm:text-sm font-bold focus:outline-none focus:border-[#FF4B4B]"
+                      >
+                        <option value="last_seen">الترتيب: آخر ظهور</option>
+                        <option value="visits">الترتيب: الأكثر دخولاً</option>
+                        <option value="avg_pct">الترتيب: الأعلى متوسطاً</option>
+                        <option value="exams">الترتيب: الأكثر امتحانات</option>
+                        <option value="duration">الترتيب: الأكثر وقتاً</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Calm Text-First Segmented Filter Strip */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {(
+                        [
+                          { id: 'all', label: `الكل (${enrichedStudents.length})` },
+                          { id: 'active24h', label: `نشط اليوم (${summary.active24h})` },
+                          { id: 'tested', label: 'امتحنوا' },
+                          { id: 'top', label: 'متفوقون ≥80%' },
+                          { id: 'challengers', label: 'التحديات' },
+                          { id: 'moderated', label: 'تحذيرات وحظر' },
+                          { id: 'untested', label: 'لم يمتحنوا' },
+                        ] as { id: FilterPreset; label: string }[]
+                      ).map((pill) => (
+                        <button
+                          key={pill.id}
+                          type="button"
+                          onClick={() => setFilterPreset(pill.id)}
+                          className={`touch-press px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-black cursor-pointer transition-colors ${
+                            filterPreset === pill.id
+                              ? 'bg-[#F4F0F0] text-[#8A0A0A]'
+                              : 'bg-[#0D0102]/70 border border-[#FF4B4B]/20 text-[#E8D6D6] hover:text-white'
+                          }`}
+                        >
+                          {pill.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="flex items-center gap-2 text-[11px] font-bold text-[#E8D6D6]/75">
+                      <span className="tabular-nums">
+                        النتائج: {filteredStudents.length} من {enrichedStudents.length}
+                      </span>
+                      {hasActiveFilters && (
+                        <button
+                          type="button"
+                          onClick={clearFilters}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#0D0102] border border-[#FF4B4B]/35 text-[#FF4B4B] hover:text-white text-[11px] font-black cursor-pointer"
+                        >
+                          <IconClose className="size-3" />
+                          مسح الفلاتر
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </section>
+
+                {/* Students List / Empty State */}
+                {filteredStudents.length === 0 ? (
+                  <div className="red-glass-panel rounded-2xl p-10 text-center space-y-3">
+                    <p className="text-sm font-bold text-[#E8D6D6]/80">
+                      {committeeFilter
+                        ? `لا يوجد طلاب مطابقون داخل لجنة #${committeeFilter}.`
+                        : 'لا يوجد طلاب مطابقون للبحث أو الفلتر الحالي.'}
+                    </p>
+                    {hasActiveFilters && (
+                      <button
+                        type="button"
+                        onClick={clearFilters}
+                        className="px-4 py-2 rounded-xl bg-[#F4F0F0] text-[#8A0A0A] text-xs font-black cursor-pointer"
+                      >
+                        عرض جميع الطلاب
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <>
+                    {/* Mobile Cards (< lg) */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 lg:hidden">
+                      {paginatedStudents.map((item) => {
+                        const { row, profileKey, profile, stats, moderation } = item;
+                        const tier = getActivityTier(row.last_seen);
+                        const isDeleting = deletingKey === profileKey;
+                        const warnCount = moderation?.warnings?.length || 0;
+                        const blocked = isStudentBlocked(moderation);
+                        const activeFix = getActiveIdentityFix(moderation);
+                        const effExams = Math.max(row.exams || 0, stats?.totalExams || 0);
+                        const effAvg =
+                          row.avg_pct ?? (stats && stats.totalExams > 0 ? stats.avgScorePct : null);
+                        const menuOpen = openMenuKey === profileKey;
+
+                        return (
+                          <div
+                            key={profileKey}
+                            className={`red-glass-panel rounded-2xl p-4 space-y-3 ${
+                              blocked ? 'border-[#D90D0D]/80' : ''
+                            }`}
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0 space-y-1">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => openInspector(item, 'overview')}
+                                    className="text-sm sm:text-base font-black text-white hover:underline text-right truncate cursor-pointer"
+                                  >
+                                    {row.name}
+                                  </button>
+                                  {moderation?.isBanned && (
+                                    <span className="px-2 py-0.5 rounded-full bg-[#D90D0D] text-white text-[10px] font-black">
+                                      محظور
+                                    </span>
+                                  )}
+                                  {!moderation?.isBanned && blocked && (
+                                    <span className="px-2 py-0.5 rounded-full bg-[#D90D0D] text-white text-[10px] font-black">
+                                      موقوف
+                                    </span>
+                                  )}
+                                  {!blocked && activeFix && (
+                                    <span className="px-2 py-0.5 rounded-full bg-amber-950/80 border border-amber-500/45 text-amber-300 text-[10px] font-black">
+                                      تصحيح بيانات · {formatIdentityFixRemaining(activeFix)}
+                                    </span>
+                                  )}
+                                  {!blocked && !activeFix && warnCount > 0 && (
+                                    <span className="px-2 py-0.5 rounded-full bg-amber-950/80 border border-amber-500/45 text-amber-300 text-[10px] font-black">
+                                      {warnCount} تحذير
+                                    </span>
+                                  )}
+                                </div>
+
+                                <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[#E8D6D6]/75">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setCommitteeFilter((c) =>
+                                        c === row.committee ? null : row.committee
+                                      )
+                                    }
+                                    className="px-2 py-0.5 rounded-md bg-[#0D0102]/75 border border-[#FF4B4B]/25 text-white font-bold cursor-pointer"
+                                  >
+                                    لجنة #{row.committee}
+                                  </button>
+                                  {profile?.deviceLabel && (
+                                    <span className="truncate max-w-[140px]">
+                                      {profile.deviceLabel}
+                                    </span>
+                                  )}
+                                  {profile?.telemetry?.ip && (
+                                    <span
+                                      className="font-mono text-[10px] text-[#FF4B4B]"
+                                      dir="ltr"
+                                    >
+                                      {profile.telemetry.ip}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+
+                              <span
+                                className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border text-[10px] font-black shrink-0 ${tier.badgeClass}`}
+                              >
+                                <span className={`w-1.5 h-1.5 rounded-full ${tier.dotClass}`} />
+                                {formatRelativeAr(row.last_seen)}
+                              </span>
+                            </div>
+
+                            <div className="grid grid-cols-3 gap-2 text-center">
+                              <div className="p-2 rounded-xl bg-[#0D0102]/65 border border-[#FF4B4B]/15">
+                                <div className="text-sm font-black text-white tabular-nums">
+                                  {row.visits}
+                                </div>
+                                <div className="text-[10px] text-[#E8D6D6]/65">دخول</div>
+                              </div>
+                              <div className="p-2 rounded-xl bg-[#0D0102]/65 border border-[#FF4B4B]/15">
+                                <div className="text-sm font-black text-white tabular-nums">
+                                  {effExams}
+                                </div>
+                                <div className="text-[10px] text-[#E8D6D6]/65">امتحان</div>
+                              </div>
+                              <div className="p-2 rounded-xl bg-[#0D0102]/65 border border-[#FF4B4B]/15">
+                                <div className="text-sm font-black text-[#FF4B4B] tabular-nums">
+                                  {pct(effAvg)}
+                                </div>
+                                <div className="text-[10px] text-[#E8D6D6]/65">المتوسط</div>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-2 pt-0.5" data-row-menu>
+                              <button
+                                type="button"
+                                onClick={() => openInspector(item, 'overview')}
+                                className="flex-1 touch-press inline-flex items-center justify-center gap-1.5 py-2 rounded-xl bg-[#F4F0F0] text-[#8A0A0A] text-xs font-black cursor-pointer"
+                              >
+                                <IconEye className="size-3.5" />
+                                عرض الملف
+                              </button>
+                              <div className="relative">
+                                <button
+                                  type="button"
+                                  aria-label={`إجراءات ${row.name}`}
+                                  aria-expanded={menuOpen}
+                                  aria-haspopup="menu"
+                                  onClick={() =>
+                                    setOpenMenuKey((k) => (k === profileKey ? null : profileKey))
+                                  }
+                                  className="touch-press px-3 py-2 rounded-xl bg-[#0D0102]/75 border border-[#FF4B4B]/30 text-white text-xs font-black cursor-pointer"
+                                >
+                                  <IconMoreHorizontal className="size-4" />
+                                </button>
+                                {menuOpen && (
+                                  <div
+                                    role="menu"
+                                    className="absolute left-0 bottom-full mb-1.5 w-44 rounded-xl bg-[#160305] border border-[#FF4B4B]/40 shadow-2xl p-1.5 z-40 space-y-1 text-xs"
+                                  >
+                                    <button
+                                      type="button"
+                                      role="menuitem"
+                                      onClick={() => openInspector(item, 'history')}
+                                      className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-white hover:bg-[#2A0306] font-bold text-right cursor-pointer"
+                                    >
+                                      <IconTrail className="size-3.5 text-[#FF4B4B]" />
+                                      خطوات الطالب
+                                    </button>
+                                    <button
+                                      type="button"
+                                      role="menuitem"
+                                      onClick={() => {
+                                        setOpenMenuKey(null);
+                                        setModModal({ mode: 'warn', student: item });
+                                      }}
+                                      className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-amber-300 hover:bg-[#2A0306] font-bold text-right cursor-pointer"
+                                    >
+                                      <IconWarning className="size-3.5" />
+                                      إرسال تحذير
+                                    </button>
+                                    <button
+                                      type="button"
+                                      role="menuitem"
+                                      onClick={() => {
+                                        setOpenMenuKey(null);
+                                        setModModal({ mode: 'identity_fix', student: item });
+                                      }}
+                                      className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-amber-200 hover:bg-[#2A0306] font-bold text-right cursor-pointer"
+                                    >
+                                      <IconWarning className="size-3.5" />
+                                      تصحيح بيانات (يومين)
+                                    </button>
+                                    {blocked ? (
+                                      <button
+                                        type="button"
+                                        role="menuitem"
+                                        onClick={() => void handleUnban(item)}
+                                        className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-emerald-300 hover:bg-[#2A0306] font-bold text-right cursor-pointer"
+                                      >
+                                        <IconUnlock className="size-3.5" />
+                                        فك الحظر
+                                      </button>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        role="menuitem"
+                                        onClick={() => {
+                                          setOpenMenuKey(null);
+                                          setModModal({ mode: 'ban', student: item });
+                                        }}
+                                        className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-[#FF4B4B] hover:bg-[#2A0306] font-bold text-right cursor-pointer"
+                                      >
+                                        <IconBan className="size-3.5" />
+                                        حظر من الموقع
+                                      </button>
+                                    )}
+                                    <div className="border-t border-[#FF4B4B]/20 my-1" />
+                                    <button
+                                      type="button"
+                                      role="menuitem"
+                                      disabled={isDeleting}
+                                      onClick={() => void remove(item)}
+                                      className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-red-400 hover:bg-red-950/60 font-bold text-right cursor-pointer disabled:opacity-50"
+                                    >
+                                      <IconTrash className="size-3.5" />
+                                      {isDeleting ? 'جاري الحذف...' : 'حذف السجل'}
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Desktop Table (>= lg): 6 clean columns + overflow action menu */}
+                    <div className="hidden lg:block red-glass-panel rounded-2xl overflow-visible">
+                      <div className="overflow-x-auto overflow-y-visible rounded-2xl">
+                        <table className="w-full text-sm">
+                          <thead className="bg-[#0D0102]/85 text-[#F4F0F0] border-b border-[#FF4B4B]/20 text-xs">
+                            <tr>
+                              <th className="p-3.5 text-right font-black">الطالب</th>
+                              <th className="p-3.5 text-right font-black">اللجنة</th>
+                              <th className="p-3.5 text-center font-black">النشاط</th>
+                              <th className="p-3.5 text-center font-black">الأداء</th>
+                              <th className="p-3.5 text-right font-black">آخر ظهور</th>
+                              <th className="p-3.5 text-center font-black">إجراءات</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {paginatedStudents.map((item, idx) => {
+                              const { row, profileKey, profile, stats, challenge, moderation } =
+                                item;
+                              const tier = getActivityTier(row.last_seen);
+                              const isDeleting = deletingKey === profileKey;
+                              const warnCount = moderation?.warnings?.length || 0;
+                              const blocked = isStudentBlocked(moderation);
+                              const activeFix = getActiveIdentityFix(moderation);
+                              const effExams = Math.max(row.exams || 0, stats?.totalExams || 0);
+                              const effAvg =
+                                row.avg_pct ??
+                                (stats && stats.totalExams > 0 ? stats.avgScorePct : null);
+                              const effBest =
+                                row.best_pct ??
+                                (stats?.subjects?.[0]
+                                  ? Math.max(...stats.subjects.map((x) => x.bestPct))
+                                  : null);
+                              const menuOpen = openMenuKey === profileKey;
+                              const openUpward =
+                                paginatedStudents.length > 3 && idx >= paginatedStudents.length - 2;
+
+                              return (
+                                <tr
+                                  key={profileKey}
+                                  className={`border-t border-[#FF4B4B]/12 hover:bg-[#0D0102]/45 transition-colors ${
+                                    blocked ? 'bg-[#D90D0D]/10' : ''
+                                  }`}
+                                >
+                                  <td className="p-3.5">
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      <button
+                                        type="button"
+                                        onClick={() => openInspector(item, 'overview')}
+                                        className="font-black text-white hover:underline text-right cursor-pointer"
+                                      >
+                                        {row.name}
+                                      </button>
+                                      {moderation?.isBanned && (
+                                        <span className="px-2 py-0.5 rounded-full bg-[#D90D0D] text-white text-[10px] font-black">
+                                          محظور
+                                        </span>
+                                      )}
+                                      {!moderation?.isBanned && blocked && (
+                                        <span className="px-2 py-0.5 rounded-full bg-[#D90D0D] text-white text-[10px] font-black">
+                                          موقوف
+                                        </span>
+                                      )}
+                                      {!blocked && activeFix && (
+                                        <span className="px-2 py-0.5 rounded-full bg-amber-950/80 border border-amber-500/45 text-amber-300 text-[10px] font-black">
+                                          تصحيح بيانات · {formatIdentityFixRemaining(activeFix)}
+                                        </span>
+                                      )}
+                                      {!blocked && !activeFix && warnCount > 0 && (
+                                        <span className="px-2 py-0.5 rounded-full bg-amber-950/80 border border-amber-500/45 text-amber-300 text-[10px] font-black">
+                                          {warnCount} تحذير
+                                        </span>
+                                      )}
+                                    </div>
+                                    <div className="flex flex-wrap items-center gap-1.5 mt-0.5 text-[11px] text-[#E8D6D6]/70">
+                                      {profile?.deviceLabel && <span>{profile.deviceLabel}</span>}
+                                      {profile?.telemetry?.ip && (
+                                        <span className="font-mono text-[#FF4B4B]" dir="ltr">
+                                          · {profile.telemetry.ip}
+                                        </span>
+                                      )}
+                                      {profile?.telemetry?.city && (
+                                        <span>· {profile.telemetry.city}</span>
+                                      )}
+                                      {challenge && challenge.matches > 0 && (
+                                        <span className="text-amber-300 font-bold">
+                                          · تحدي {challenge.wins}/{challenge.matches}
+                                        </span>
+                                      )}
+                                    </div>
+                                  </td>
+
+                                  <td className="p-3.5">
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setCommitteeFilter((c) =>
+                                          c === row.committee ? null : row.committee
+                                        )
+                                      }
+                                      title="تصفية طلاب هذه اللجنة"
+                                      className={`px-2.5 py-1 rounded-lg border text-xs font-black cursor-pointer transition-colors ${
+                                        committeeFilter === row.committee
+                                          ? 'bg-[#F4F0F0] text-[#8A0A0A] border-white'
+                                          : 'bg-[#0D0102]/70 border-[#FF4B4B]/25 text-white hover:border-[#FF4B4B]'
+                                      }`}
+                                    >
+                                      #{row.committee}
+                                    </button>
+                                  </td>
+
+                                  <td className="p-3.5 text-center tabular-nums">
+                                    <div className="font-black text-white">
+                                      {row.visits} دخول · {effExams} امتحان
+                                    </div>
+                                    <div className="text-[11px] text-emerald-400 font-bold">
+                                      نجح {Math.max(row.passed || 0, stats?.passedExams || 0)}
+                                      {stats && stats.totalDurationSeconds > 0
+                                        ? ` · ${formatDurationAr(stats.totalDurationSeconds)}`
+                                        : ''}
+                                    </div>
+                                  </td>
+
+                                  <td className="p-3.5 text-center tabular-nums">
+                                    <div>
+                                      <span className="font-black text-[#FF4B4B]">{pct(effAvg)}</span>
+                                      <span className="text-[#E8D6D6]/40 mx-1">/</span>
+                                      <span className="font-bold text-emerald-400">
+                                        {pct(effBest)}
+                                      </span>
+                                    </div>
+                                    {stats && stats.totalQuestions > 0 && (
+                                      <div className="text-[11px] text-[#E8D6D6]/75">
+                                        ✓{stats.totalCorrect} · ✕{stats.totalWrong}
+                                      </div>
+                                    )}
+                                  </td>
+
+                                  <td className="p-3.5">
+                                    <span
+                                      className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border text-[10px] font-black ${tier.badgeClass}`}
+                                    >
+                                      <span className={`w-1.5 h-1.5 rounded-full ${tier.dotClass}`} />
+                                      {formatRelativeAr(row.last_seen)}
+                                    </span>
+                                    <div className="text-[10px] text-[#E8D6D6]/55 mt-0.5">
+                                      {fmtDate(row.last_seen)}
+                                    </div>
+                                  </td>
+
+                                  <td className="p-3.5">
+                                    <div
+                                      className="flex items-center justify-center gap-1.5"
+                                      data-row-menu
+                                    >
+                                      <button
+                                        type="button"
+                                        onClick={() => openInspector(item, 'overview')}
+                                        className="touch-press inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F4F0F0] text-[#8A0A0A] hover:bg-white text-xs font-black cursor-pointer"
+                                      >
+                                        <IconEye className="size-3.5" />
+                                        عرض
+                                      </button>
+
+                                      <div className="relative">
+                                        <button
+                                          type="button"
+                                          aria-label={`المزيد من الإجراءات للطالب ${row.name}`}
+                                          aria-expanded={menuOpen}
+                                          aria-haspopup="menu"
+                                          onClick={() =>
+                                            setOpenMenuKey((k) =>
+                                              k === profileKey ? null : profileKey
+                                            )
+                                          }
+                                          className={`px-2 py-1.5 rounded-xl border text-xs font-black cursor-pointer transition-colors ${
+                                            menuOpen
+                                              ? 'bg-[#FF4B4B] border-[#FF4B4B] text-white'
+                                              : 'bg-[#0D0102]/70 border-[#FF4B4B]/30 text-[#E8D6D6] hover:text-white'
+                                          }`}
+                                        >
+                                          <IconMoreHorizontal className="size-4" />
+                                        </button>
+
+                                        {menuOpen && (
+                                          <div
+                                            role="menu"
+                                            className={`absolute left-0 ${
+                                              openUpward ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
+                                            } w-44 rounded-xl bg-[#160305] border border-[#FF4B4B]/40 shadow-2xl p-1.5 z-40 space-y-1 text-xs`}
+                                          >
+                                            <button
+                                              type="button"
+                                              role="menuitem"
+                                              onClick={() => openInspector(item, 'history')}
+                                              className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-white hover:bg-[#2A0306] font-bold text-right cursor-pointer"
+                                            >
+                                              <IconTrail className="size-3.5 text-[#FF4B4B]" />
+                                              خطوات الطالب
+                                            </button>
+                                            <button
+                                              type="button"
+                                              role="menuitem"
+                                              onClick={() => {
+                                                setOpenMenuKey(null);
+                                                setModModal({ mode: 'warn', student: item });
+                                              }}
+                                              className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-amber-300 hover:bg-[#2A0306] font-bold text-right cursor-pointer"
+                                            >
+                                              <IconWarning className="size-3.5" />
+                                              إرسال تحذير
+                                            </button>
+                                            <button
+                                              type="button"
+                                              role="menuitem"
+                                              onClick={() => {
+                                                setOpenMenuKey(null);
+                                                setModModal({ mode: 'identity_fix', student: item });
+                                              }}
+                                              className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-amber-200 hover:bg-[#2A0306] font-bold text-right cursor-pointer"
+                                            >
+                                              <IconWarning className="size-3.5" />
+                                              تصحيح بيانات (يومين)
+                                            </button>
+                                            {blocked ? (
+                                              <button
+                                                type="button"
+                                                role="menuitem"
+                                                onClick={() => void handleUnban(item)}
+                                                className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-emerald-300 hover:bg-[#2A0306] font-bold text-right cursor-pointer"
+                                              >
+                                                <IconUnlock className="size-3.5" />
+                                                فك الحظر
+                                              </button>
+                                            ) : (
+                                              <button
+                                                type="button"
+                                                role="menuitem"
+                                                onClick={() => {
+                                                  setOpenMenuKey(null);
+                                                  setModModal({ mode: 'ban', student: item });
+                                                }}
+                                                className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-[#FF4B4B] hover:bg-[#2A0306] font-bold text-right cursor-pointer"
+                                              >
+                                                <IconBan className="size-3.5" />
+                                                حظر من الموقع
+                                              </button>
+                                            )}
+                                            <div className="border-t border-[#FF4B4B]/20 my-1" />
+                                            <button
+                                              type="button"
+                                              role="menuitem"
+                                              disabled={isDeleting}
+                                              onClick={() => void remove(item)}
+                                              className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-red-400 hover:bg-red-950/60 font-bold text-right cursor-pointer disabled:opacity-50"
+                                            >
+                                              <IconTrash className="size-3.5" />
+                                              {isDeleting ? 'جاري الحذف...' : 'حذف السجل'}
+                                            </button>
+                                          </div>
+                                        )}
+                                      </div>
+                                    </div>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+
+                    {/* Pagination */}
+                    {totalPages > 1 && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 red-glass-panel rounded-2xl p-3">
+                        <button
+                          type="button"
+                          disabled={safePage <= 1}
+                          onClick={() => setPage((p) => Math.max(1, p - 1))}
+                          className="touch-press px-4 py-2 rounded-xl bg-[#0D0102]/70 border border-[#FF4B4B]/30 text-xs font-black text-white disabled:opacity-40 cursor-pointer"
+                        >
+                          السابق
+                        </button>
+                        <span className="text-xs font-black text-[#E8D6D6] tabular-nums">
+                          صفحة {safePage} من {totalPages} ({filteredStudents.length} طالب)
+                        </span>
+                        <button
+                          type="button"
+                          disabled={safePage >= totalPages}
+                          onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                          className="touch-press px-4 py-2 rounded-xl bg-[#0D0102]/70 border border-[#FF4B4B]/30 text-xs font-black text-white disabled:opacity-40 cursor-pointer"
+                        >
+                          التالي
+                        </button>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+
+      {inspectState && (
+        <RegistrationsStudentModal
+          student={inspectState.student}
+          initialTab={inspectState.tab}
+          accessKey={accessKey}
+          deleting={deletingKey === inspectState.student.profileKey}
+          onWarn={(student) => setModModal({ mode: 'warn', student })}
+          onBan={(student) => setModModal({ mode: 'ban', student })}
+          onUnban={(student) => void handleUnban(student)}
+          onDelete={(student) => void remove(student)}
+          onClose={() => setInspectState(null)}
+        />
+      )}
+
+      {actionToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-5 sm:max-w-sm z-[170] animate-sheet-up"
+        >
+          <div className="red-glass-panel holo-border rounded-2xl px-4 py-3 text-xs sm:text-sm font-black text-white shadow-[0_10px_30px_rgba(217,13,13,0.5)]">
+            {actionToast}
+          </div>
+        </div>
+      )}
+
+      {authPrompt && (
+        <div
+          className="fixed inset-0 z-[175] bg-[#0D0102]/92 backdrop-blur-md flex items-center justify-center p-4 animate-fade-in text-right"
+          dir="rtl"
+        >
+          <form
+            onSubmit={(e) => void submitAdminPasscode(e)}
+            className="w-full max-w-sm red-glass-panel holo-border rounded-2xl p-5 sm:p-6 space-y-4"
+          >
+            <div className="space-y-1">
+              <h3 className="text-base sm:text-lg font-black text-white">تأكيد هوية الإدارة</h3>
+              <p className="text-xs text-[#E8D6D6]/85 leading-relaxed">
+                التحذير والحظر بيتحفظوا بحساب الإدارة. اكتب كلمة سر الإدارة عشان العملية تتحفظ
+                فعلاً.
+              </p>
+            </div>
+            <input
+              type="password"
+              value={authPass}
+              autoFocus
+              onChange={(e) => {
+                setAuthPass(e.target.value);
+                if (authErr) setAuthErr('');
+              }}
+              placeholder="كلمة سر الإدارة"
+              className="w-full bg-[#2A0306]/75 border border-[#FF4B4B]/35 rounded-xl px-3 py-3 text-white placeholder-[#E8D6D6]/50 focus:outline-none focus:border-[#FF4B4B]"
+            />
+            {authErr && <p className="text-xs font-bold text-[#FF4B4B]">{authErr}</p>}
+            <div className="flex items-center gap-2">
+              <button
+                type="submit"
+                disabled={authBusy}
+                className="flex-1 main-cta-btn px-4 py-3 text-xs sm:text-sm font-black cursor-pointer disabled:opacity-50"
+              >
+                {authBusy ? 'جاري التحقق...' : 'تأكيد ←'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthPrompt(false);
+                  setPendingAction(null);
+                  setAuthPass('');
+                }}
+                className="px-4 py-3 rounded-xl bg-[#2A0306] border border-[#FF4B4B]/30 text-xs font-black text-[#E8D6D6] hover:text-white cursor-pointer"
+              >
+                إلغاء
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {modModal && (
+        <ModerationActionModal
+          mode={modModal.mode}
+          studentName={modModal.student.row.name}
+          committee={modModal.student.row.committee}
+          busy={modBusy}
+          onConfirm={(reason) => runWithAdminAuth(() => handleConfirmModeration(reason))}
+          onClose={() => setModModal(null)}
+        />
+      )}
+    </div>
+  );
+};
+
+export default RegistrationsView;

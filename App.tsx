@@ -13,10 +13,8 @@ import { isDefaultImportantQuestionId } from './data/importantQuestionIds';
 import { hasOrderDependentOptions } from './utils/questionOptions';
 import {
   buildAdaptiveExamSelection,
-  fetchPublicSubjectTopMistakes,
   formatRemainingMistakesLabel,
   getActiveMistakes,
-  PublicSubjectMistakeItem,
   recordExamOutcomesToAdaptiveState,
 } from './services/adaptiveMistakesService';
 
@@ -28,7 +26,6 @@ const QuestionsViewer = React.lazy(() => import('./components/QuestionsViewer'))
 const RegistrationsView = React.lazy(() => import('./components/RegistrationsView'));
 const StudentProfileView = React.lazy(() => import('./components/StudentProfileView'));
 const MistakesQueueView = React.lazy(() => import('./components/MistakesQueueView'));
-const SubjectCommonMistakes = React.lazy(() => import('./components/SubjectCommonMistakes'));
 const ChallengeHub = React.lazy(() => import('./components/ChallengeHub'));
 const CalendarModal = React.lazy(() => import('./components/CalendarModal'));
 const QuizAnswersView = React.lazy(() => import('./components/QuizAnswersView'));
@@ -384,9 +381,6 @@ const App: React.FC = () => {
   const [includeEssayQuestions, setIncludeEssayQuestions] = useState<boolean>(true);
   const [importantOnly, setImportantOnly] = useState<boolean>(false);
   const [blindMode, setBlindMode] = useState<boolean>(false);
-  const [modeTab, setModeTab] = useState<'setup' | 'common_mistakes'>('setup');
-  const [subjectCommonMistakes, setSubjectCommonMistakes] = useState<PublicSubjectMistakeItem[]>([]);
-  const [loadingCommonMistakes, setLoadingCommonMistakes] = useState(false);
 
   // Load cached questions synchronously, then asynchronously merge lazily-loaded default bank & IndexedDB cache
   const questionsDirtyRef = useRef(false);
@@ -895,27 +889,6 @@ const App: React.FC = () => {
       cancelled = true;
     };
   }, []);
-
-  useEffect(() => {
-    if (step !== AppStep.MODE_SELECTION) return;
-    setModeTab('setup');
-    let cancelled = false;
-    setLoadingCommonMistakes(true);
-    void fetchPublicSubjectTopMistakes(
-      selectedGrade || '2',
-      selectedSubject,
-      questionPool
-    )
-      .then((list) => {
-        if (!cancelled) setSubjectCommonMistakes(list);
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingCommonMistakes(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [step, selectedGrade, selectedSubject, questionPool]);
 
   useEffect(() => {
     if (selectedGrade) {
@@ -2358,53 +2331,6 @@ const App: React.FC = () => {
               </div>
             ) : (
               <>
-                {/* Mode Selection Tabs: Exam Setup vs Public Most-Missed Questions */}
-                <div className="flex items-center gap-2 bg-[#2A0306]/85 p-1.5 rounded-2xl border border-[#FF4B4B]/30 w-full sm:w-fit">
-                  <button
-                    type="button"
-                    onClick={() => setModeTab('setup')}
-                    className={`touch-press flex-1 sm:flex-none px-4 py-2 rounded-xl text-xs sm:text-sm font-black cursor-pointer transition-colors ${
-                      modeTab === 'setup'
-                        ? 'bg-[#F4F0F0] text-[#8A0A0A] shadow-sm'
-                        : 'text-[#E8D6D6] hover:text-white'
-                    }`}
-                  >
-                    إعداد الامتحان
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setModeTab('common_mistakes')}
-                    className={`touch-press flex-1 sm:flex-none px-4 py-2 rounded-xl text-xs sm:text-sm font-black cursor-pointer transition-colors flex items-center justify-center gap-1.5 ${
-                      modeTab === 'common_mistakes'
-                        ? 'bg-[#F4F0F0] text-[#8A0A0A] shadow-sm'
-                        : 'text-[#E8D6D6] hover:text-white'
-                    }`}
-                  >
-                    <span>أكتر أسئلة الناس بتغلط فيها</span>
-                    {subjectCommonMistakes.length > 0 && (
-                      <span
-                        className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${
-                          modeTab === 'common_mistakes'
-                            ? 'bg-[#8A0A0A] text-white'
-                            : 'bg-[#D90D0D]/40 text-white'
-                        }`}
-                      >
-                        {subjectCommonMistakes.length}
-                      </span>
-                    )}
-                  </button>
-                </div>
-
-                {modeTab === 'common_mistakes' ? (
-                  <SubjectCommonMistakes
-                    items={subjectCommonMistakes}
-                    loading={loadingCommonMistakes}
-                    variant="full"
-                    subjectTitle={activeSubjectTitle}
-                    onBackToSetup={() => setModeTab('setup')}
-                  />
-                ) : (
-                  <>
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
                 {/* Configuration Control Deck */}
                 <div className="lg:col-span-5 flex flex-col gap-4 animate-pop-spring" style={{ animationDelay: '70ms' }}>
@@ -2859,18 +2785,6 @@ const App: React.FC = () => {
                   )}
                 </div>
               </div>
-              {/* Bottom Scroll Preview: Top 5 Most-Missed Questions Across All Students */}
-              <div className="pt-2">
-                <SubjectCommonMistakes
-                  items={subjectCommonMistakes}
-                  loading={loadingCommonMistakes}
-                  variant="preview"
-                  subjectTitle={activeSubjectTitle}
-                  onOpenFullTab={() => setModeTab('common_mistakes')}
-                />
-              </div>
-              </>
-                )}
               </>
             )}
           </div>

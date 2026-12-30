@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { CalendarEventItem, Grade, SiteSettings } from '../types';
 import { formatRemainingMistakesLabel } from '../services/adaptiveMistakesService';
-import { loadLocalCalendarEvents } from '../services/calendarService';
 import {
   buildGrade3Subtitle,
   DEFAULT_SITE_SETTINGS,
@@ -144,28 +143,7 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
   nextExam = null,
 }) => {
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
-  // Recompute the nearest exam from the cached calendar so an exam that has
-  // already started today is not shown as the "next" one for the rest of the day.
-  const [localNextExam, setLocalNextExam] = useState<CalendarEventItem | null>(null);
-  useEffect(() => {
-    const computeNextExam = () => {
-      const now = Date.now();
-      const events = loadLocalCalendarEvents() || [];
-      const upcoming = events
-        .filter((e) => e.category === 'exam')
-        .map((e) => ({
-          event: e,
-          at: new Date(`${e.date}T${(e.time || '09:00').slice(0, 5)}:00`).getTime(),
-        }))
-        .filter((row) => (Number.isFinite(row.at) ? row.at > now : false))
-        .sort((a, b) => a.at - b.at);
-      setLocalNextExam(upcoming[0]?.event || null);
-    };
-    computeNextExam();
-    const id = window.setInterval(computeNextExam, 60000);
-    return () => window.clearInterval(id);
-  }, []);
-  const activeExam = localNextExam || nextExam;
+  const activeExam = nextExam;
   useEffect(() => {
     if (!activeExam) return;
     const id = window.setInterval(() => setNowMs(Date.now()), 1000);

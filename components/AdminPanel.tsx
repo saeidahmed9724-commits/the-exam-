@@ -53,6 +53,7 @@ import { StudentModerationRecord } from '../types';
 import StudentProfileView from './StudentProfileView';
 import ModerationActionModal from './ModerationActionModal';
 import {
+  clearQuestionReports,
   fetchQuestionReports,
   QuestionReportRow,
   reportReasonLabel,
@@ -733,6 +734,12 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
       }
       void recordAdminAuditLog('QUESTION_UPDATED', questionData.id, `تعديل سؤال (${questionData.id}) في الصف ${targetGrade}`);
       flashToast(saved.recovered ? 'تم حفظ التعديل مع تعديلات كانت معلقة ✅' : 'تم تعديل السؤال وحفظه بنجاح ✅');
+      // The question was just fixed, so the students' reports about it are done.
+      const cleared = await clearQuestionReports(getSavedAdminToken(), [questionData.id]);
+      if (cleared.ok && cleared.deleted > 0) {
+        setQuestionReports((prev) => prev.filter((r) => r.questionId !== questionData.id));
+        flashToast(`تم تعديل السؤال وحفظه ✅ — واتشال ${cleared.deleted} بلاغ عنه`);
+      }
     } else {
       nextAll[targetGrade] = [questionData, ...nextAll[targetGrade]];
       setQSaving(true);
@@ -892,7 +899,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
         groups.set(key, {
           key,
           questionId: report.questionId,
-          questionText: report.questionText,
+          questionText: report.questionText || report.context || '',
           grade: report.grade || '',
           subjectTitle: report.subjectTitle || report.subject || '',
           count: 1,
@@ -912,6 +919,17 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
     );
     return list;
   }, [questionReports, reportSort]);
+
+  const clearReportGroup = async (group: { questionId: string; count: number }) => {
+    if (!confirm(`امسح ${group.count} بلاغ على السؤال ده؟`)) return;
+    const result = await clearQuestionReports(getSavedAdminToken(), [group.questionId]);
+    if (!result.ok) {
+      flashToast('مقدرناش نمسح البلاغات — جرّب تاني');
+      return;
+    }
+    flashToast(`اتشال ${result.deleted} بلاغ`);
+    void loadQuestionReports();
+  };
 
   const openReportedQuestion = (group: { questionId: string; grade: string }) => {
     const grade: Grade = group.grade === '2' || group.grade === '3' ? (group.grade as Grade) : '1';
@@ -3722,13 +3740,23 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
                         {group.questionText}
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => openReportedQuestion(group)}
-                      className="touch-press shrink-0 px-3 py-2 rounded-xl bg-[#F4F0F0] text-[#8A0A0A] text-xs font-black cursor-pointer"
-                    >
-                      ✏️ افتح السؤال
-                    </button>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => openReportedQuestion(group)}
+                        className="touch-press px-3 py-2 rounded-xl bg-[#F4F0F0] text-[#8A0A0A] text-xs font-black cursor-pointer"
+                      >
+                        ✏️ افتح السؤال
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void clearReportGroup(group)}
+                        className="touch-press px-2.5 py-2 rounded-xl bg-[#0D0102] border border-[#FF4B4B]/40 text-[#E8D6D6] text-xs font-black cursor-pointer"
+                        title="امسح بلاغات السؤال ده"
+                      >
+                        🗑️
+                      </button>
+                    </div>
                   </div>
 
                   <div className="space-y-1.5 border-t border-[#FF4B4B]/15 pt-2">

@@ -1,5 +1,6 @@
 import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
+import { recordMistakes, pointsForAttempt, earnedBadges, improvement } from './services/learningService';
 import { AppStep, Question, QuestionSaveResult, ExamConfig, UserAnswer, ExamResult, ExamMode, Grade, Grade3Branch, Subject, SiteSettings, AppNotification, StudentProfileData, ExamAttemptRecord, StudyResourceItem, ChallengeInvitation, CalendarEventItem, StudentModerationRecord, QuizItem } from './types';
 import GradeSelection from './components/GradeSelection';
 import SubjectSelection from './components/SubjectSelection';
@@ -22,6 +23,8 @@ const StudentProfileView = React.lazy(() => import('./components/StudentProfileV
 const ChallengeHub = React.lazy(() => import('./components/ChallengeHub'));
 const CalendarModal = React.lazy(() => import('./components/CalendarModal'));
 const QuizAnswersView = React.lazy(() => import('./components/QuizAnswersView'));
+const LearningDashboard = React.lazy(() => import('./components/LearningDashboard'));
+const QuickExam = React.lazy(() => import('./components/QuickExam'));
 const SiteRating = React.lazy(() => import('./components/SiteRating'));
 const RatingPrompt = React.lazy(() => import('./components/RatingPrompt'));
 import { loadIdentity, saveIdentity, recordSignin, StudentBranchChoice, StudentIdentity } from './services/registrationService';
@@ -311,6 +314,12 @@ const App: React.FC = () => {
   };
 
   const [step, setStep] = useState<AppStep>(AppStep.GRADE_SELECTION);
+  const [learningOpen, setLearningOpen] = useState(false);
+  const [quickOpen, setQuickOpen] = useState(false);
+  const [quickQuestions, setQuickQuestions] = useState<Question[]>([]);
+  const [todayStudents, setTodayStudents] = useState<number | null>(null);
+  const [scoreDistribution, setScoreDistribution] = useState<Record<string, { total: number; bins: number[] }>>({});
+  const [statsDay, setStatsDay] = useState('');
   const [selectedGrade, setSelectedGrade] = useState<Grade | null>(null);
   const [selectedBranch, setSelectedBranch] = useState<Grade3Branch | null>(() => {
     const saved = loadIdentity();
@@ -681,6 +690,58 @@ const App: React.FC = () => {
     const timer = setInterval(() => void checkInvites(), 12000);
     return () => clearInterval(timer);
   }, [studentIdentity, step]);
+
+  useEffect(() => {
+    let live=true;
+    const sync=async()=>{
+      try{
+        const r=await fetch('/api/exam-stats');
+        if(!r.ok) return;
+        const data=await r.json();
+        if(live){setTodayStudents(Number.isFinite(data.studentsToday)?data.studentsToday:null);setScoreDistribution(data.distribution||{});setStatsDay(String(data.day||''));}
+      }catch{/* unavailable: never fake counts */}
+    };
+    void sync();
+    const timer=setInterval(()=>{if(!document.hidden)void sync();},120000);
+    return ()=>{live=false;clearInterval(timer);};
+  },[]);
+
+  const startQuickExam = () => {
+    if(!studentIdentity) return;
+    const grade=selectedGrade || siteSettings.gradesSection.items.find(g=>g.enabled)?.grade || '2';
+    const pool=(allQuestions[grade]||[]).filter(q=>(q.type==='MCQ'&&q.options?.length)||q.type==='TF');
+    const unique=Array.from(new Map(pool.map(q=>[q.id,q])).values());
+    if(unique.length<10){alert('لازم يكون فيه 10 أسئلة اختيار أو صح وغلط على الأقل في الفرقة المختارة.');return;}
+    const shuffled=[...unique].sort(()=>Math.random()-0.5);
+    setSelectedGrade(grade);
+    setQuickQuestions(shuffled.slice(0,10));
+    setLearningOpen(false);
+    setQuickOpen(true);
+  };
+
+  const finishQuickExam = (quickResult: ExamResult) => {
+    setQuickOpen(false);
+    setResult(quickResult);
+    setExamMode('FULL');
+    setIsMistakesExam(false);
+    const grade=selectedGrade||'2';
+    const title=siteSettings.gradesSection.items.find(g=>g.grade===grade)?.title || ('الصف '+grade);
+    const attempt: ExamAttemptRecord={
+      id:'quick_'+Date.now(),grade,gradeTitle:title,subject:null,
+      subjectTitle:'⚡ امتحان سريع',mode:'FULL',totalQuestions:quickResult.maxScore,
+      correctCount:quickResult.details.correctCount,wrongCount:quickResult.details.wrongCount,
+      totalScore:quickResult.totalScore,maxScore:quickResult.maxScore,
+      percentage:Math.round(quickResult.totalScore/Math.max(1,quickResult.maxScore)*100),
+      isPassed:quickResult.isPassed,durationSeconds:quickResult.durationSeconds||180,
+      createdAt:new Date().toISOString()
+    };
+    void saveExamResult(quickResult,{studentId:studentIdentity?.id??null,grade,mode:'FULL'});
+    if(studentIdentity){
+      recordMistakes(buildProfileKey(studentIdentity.name,studentIdentity.committee),quickResult,grade,'quick');
+      void recordExamAttemptToProfile(studentIdentity,attempt).then(setStudentProfile);
+    }
+    setStep(AppStep.RESULT);
+  };
 
   // --- EFFECTS ---
   useEffect(() => {
@@ -1354,6 +1415,7 @@ const App: React.FC = () => {
     };
 
     setResult(finalResult);
+    if(studentIdentity)recordMistakes(buildProfileKey(studentIdentity.name,studentIdentity.committee),finalResult,selectedGrade||'2',String(selectedSubject||''));
     void saveExamResult(finalResult, {
       studentId: studentIdentity?.id ?? null,
       grade: selectedGrade,
@@ -1546,6 +1608,31 @@ const App: React.FC = () => {
     };
   }, [activeVideoRes]);
 
+  if (learningOpen && studentIdentity) {
+    return <Suspense fallback={<LoadingSpinner/>}><LearningDashboard
+      profileKey={buildProfileKey(studentIdentity.name,studentIdentity.committee)}
+      attempts={studentProfile?.attempts||[]}
+      onBack={()=>setLearningOpen(false)}
+      onPractice={(questions)=>{
+        setLearningOpen(false);
+        setQuickOpen(false);
+        setExamQuestions(questions);
+        setUserAnswers([]);
+        setIsMistakesExam(true);
+        setMistakesExamPool(questions);
+        setResult(null);
+        setExamMode('FULL');
+        examStartAtRef.current=Date.now();
+        if(questions.some(q=>q.type==='MCQ'))setStep(AppStep.EXAM_MCQ);
+        else if(questions.some(q=>q.type==='TF'))setStep(AppStep.EXAM_TF);
+        else setStep(AppStep.EXAM_ESSAY);
+      }}
+    /></Suspense>;
+  }
+  if (quickOpen) {
+    return <Suspense fallback={<LoadingSpinner/>}><QuickExam questions={quickQuestions}
+      onFinish={finishQuickExam} onExit={()=>{setQuickOpen(false);setStep(AppStep.GRADE_SELECTION);}}/></Suspense>;
+  }
   if (isRegistrationsRoute) {
     return (
       <Suspense fallback={<LoadingSpinner />}>
@@ -1988,6 +2075,13 @@ const App: React.FC = () => {
             onEditIdentity={studentIdentity ? () => setShowEditIdentity(true) : undefined}
             onOpenQuizAnswers={() => setStep(AppStep.QUIZ_ANSWERS)}
             onOpenCalendar={() => setShowCalendarModal(true)}
+            onOpenLearning={studentIdentity?()=>setLearningOpen(true):undefined}
+            onStartQuick={studentIdentity?startQuickExam:undefined}
+            studentsToday={todayStudents}
+            nextExam={calendarEvents.filter(e=>e.category==='exam' && new Date(e.date+'T'+(e.time||'00:00')+':00').getTime()>Date.now()).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))[0]||null}
+            scoreDistribution={scoreDistribution}
+            statsDay={statsDay}
+            attempts={studentProfile?.attempts||[]}
             upcomingEventsCount={upcomingCalendarEvents.length}
             quizzesCount={quizzes.length}
             onOpenChallenge={
@@ -2027,6 +2121,7 @@ const App: React.FC = () => {
         {step === AppStep.STUDENT_PROFILE && studentIdentity && (
           <StudentProfileView
             profile={studentProfile || loadLocalStudentProfile(studentIdentity)}
+            onOpenLearning={()=>setLearningOpen(true)}
             onBack={() => setStep(AppStep.GRADE_SELECTION)}
             onStartExam={() => setStep(AppStep.GRADE_SELECTION)}
             onEditIdentity={() => setShowEditIdentity(true)}
@@ -2593,6 +2688,10 @@ const App: React.FC = () => {
 
         {step === AppStep.RESULT && result && (
           <>
+            <div className="w-full max-w-3xl mx-auto grid grid-cols-2 gap-3 mb-4 text-white">
+              <div className="rounded-xl bg-[#2A0306] border border-[#FF4B4B]/40 p-3 text-center font-black">✨ +{10+Math.round(Math.max(0,Math.min(100,Math.round(result.totalScore/Math.max(1,result.maxScore)*100)))/10)+(result.isPassed?10:0)} XP</div>
+              <button onClick={()=>setLearningOpen(true)} className="rounded-xl bg-[#D90D0D] p-3 font-black">📚 راجع أخطاءك</button>
+            </div>
             <ResultCard
               result={result}
               onRestart={handleRestart}

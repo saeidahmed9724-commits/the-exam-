@@ -38,6 +38,27 @@ export interface QuestionReportRow {
   createdAt: string;
   updatedAt: string;
   reportCount: number;
+  /** The stored report key: what the reviewed mark and the delete work on. */
+  reportId?: string;
+  /** True when he has already looked at this report («اتُراجع»). */
+  reviewed?: boolean;
+}
+
+/** Either an admin session token or the private dashboard link's key. */
+export interface ReportsAuth {
+  token?: string | null;
+  accessKey?: string | null;
+}
+
+function authBody(auth: ReportsAuth): Record<string, unknown> {
+  const body: Record<string, unknown> = {};
+  if (auth.token) body.token = auth.token;
+  if (auth.accessKey) body.accessKey = auth.accessKey;
+  return body;
+}
+
+function hasAuth(auth: ReportsAuth): boolean {
+  return Boolean(auth.token || auth.accessKey);
 }
 
 const QUEUE_KEY = 'exam_question_reports_queue_v1';
@@ -176,14 +197,14 @@ export async function sendQuestionReport(
 
 /** Admin side: the full list of reports, newest first. */
 export async function fetchQuestionReports(
-  token: string | null
+  auth: ReportsAuth
 ): Promise<{ ok: boolean; reports: QuestionReportRow[]; error?: string }> {
-  if (!token) return { ok: false, reports: [], error: 'محتاج تسجل دخول تاني' };
+  if (!hasAuth(auth)) return { ok: false, reports: [], error: 'محتاج تفتح الصفحة من رابط الإدارة' };
   try {
     const res = await fetch('/api/state', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'list_reports', token }),
+      body: JSON.stringify({ action: 'list_reports', ...authBody(auth) }),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data?.ok) {
@@ -201,21 +222,70 @@ export async function fetchQuestionReports(
  * split into numbered rows before it was merged.
  */
 export async function clearQuestionReports(
-  token: string | null,
+  auth: ReportsAuth,
   questionIds: string[]
 ): Promise<{ ok: boolean; deleted: number }> {
   const ids = questionIds.filter(Boolean);
-  if (!token || !ids.length) return { ok: false, deleted: 0 };
+  if (!hasAuth(auth) || !ids.length) return { ok: false, deleted: 0 };
   try {
     const res = await fetch('/api/state', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'clear_question_reports', token, questionIds: ids }),
+      body: JSON.stringify({ action: 'clear_question_reports', ...authBody(auth), questionIds: ids }),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data?.ok) return { ok: false, deleted: 0 };
     return { ok: true, deleted: Number(data.deleted) || 0 };
   } catch {
     return { ok: false, deleted: 0 };
+  }
+}
+
+/** Marks (or unmarks) reports as looked at. Saved in Supabase, so it survives reloads. */
+export async function setQuestionReportsReviewed(
+  auth: ReportsAuth,
+  reportIds: string[],
+  reviewed: boolean
+): Promise<{ ok: boolean; updated: number }> {
+  const ids = reportIds.filter(Boolean);
+  if (!hasAuth(auth) || !ids.length) return { ok: false, updated: 0 };
+  try {
+    const res = await fetch('/api/state', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'set_report_review',
+        ...authBody(auth),
+        reportIds: ids,
+        reviewed,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data?.ok) return { ok: false, updated: 0 };
+    return { ok: true, updated: Number(data.updated) || 0 };
+  } catch {
+    return { ok: false, updated: 0 };
+  }
+}
+
+/**
+ * Deletes exactly one report by its stored key. No id matching, so it also
+ * works on a merged card and on a report whose stored id is an old sub-row.
+ */
+export async function deleteQuestionReport(
+  auth: ReportsAuth,
+  reportId: string
+): Promise<{ ok: boolean }> {
+  if (!hasAuth(auth) || !reportId) return { ok: false };
+  try {
+    const res = await fetch('/api/state', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'delete_report', ...authBody(auth), reportId }),
+    });
+    const data = await res.json().catch(() => ({}));
+    return Boolean(res.ok && data?.ok);
+  } catch {
+    return { ok: false };
   }
 }

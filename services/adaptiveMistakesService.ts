@@ -127,7 +127,7 @@ export function recordExamOutcomesToAdaptiveState(
       grade: params.grade,
       subject: params.subject ?? q.subject ?? prevStat?.subject ?? null,
       subjectTitle: params.subjectTitle || prevStat?.subjectTitle,
-      text: q.text,
+      text: q.text || q.context || '',
       attempts: (prevStat?.attempts || 0) + 1,
       wrongCount: (prevStat?.wrongCount || 0) + (isCorrect ? 0 : 1),
       lastSeenAt: now,
@@ -144,7 +144,7 @@ export function recordExamOutcomesToAdaptiveState(
         grade: params.grade,
         subject: params.subject ?? q.subject ?? existing?.subject ?? null,
         subjectTitle: params.subjectTitle || existing?.subjectTitle,
-        text: q.text,
+        text: q.text || q.context || '',
         type: q.type,
         wrongCount: nextWrongCount,
         consecutiveCorrect: 0,
@@ -159,7 +159,7 @@ export function recordExamOutcomesToAdaptiveState(
       const isNowMastered = nextStreak >= 2;
       nextItems[q.id] = {
         ...existing,
-        text: q.text,
+        text: q.text || q.context || '',
         subjectTitle: params.subjectTitle || existing.subjectTitle,
         consecutiveCorrect: nextStreak,
         mastered: isNowMastered,

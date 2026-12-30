@@ -1,22 +1,27 @@
-import React, { useEffect, useState } from 'react';
-import { submitSiteRating } from '../services/ratingService';
+import React, { useEffect, useRef, useState } from 'react';
+import { fetchSigninCount, hasRated, submitSiteRating } from '../services/ratingService';
+import { loadIdentity } from '../services/registrationService';
 
 /**
  * Rating popup (بوب أب التقييم).
  *
- * Opens by itself when a student enters the site and asks for stars + a short
- * opinion. Ratings go to the same place as the in-page rating card
- * (`submit_site_rating`), so they show up in the admin panel with everything else.
+ * It opens by itself for a student who has signed in more than twice and still
+ * has not rated, and it cannot be dismissed: the stars are required, the written
+ * opinion stays optional. Once the rating reaches the server the popup never
+ * comes back on that device, and a student who already rated on another device
+ * (or from the in-page card) is never asked either.
  *
- * Asking schedule, kept per device in localStorage:
- *   - first visit  -> ask straight away
- *   - after a rating -> ask again after 2 days, then 3, then 4, then 5, and 5 days
- *     for every rating after that
- *   - closed without rating -> ask again on the next page load, and on every page
- *     load after that until a rating is actually sent
+ * Students at one or two sign-ins never see it, so their flow is untouched.
+ *
+ * State, kept per device in localStorage:
+ *   - exam_rating_prompt_v1 -> { submits, nextAt, rated } (rated = asked and done)
+ *   - exam_rating_logins_v1 -> page loads counted on this device, used only when
+ *     the server count cannot be read
  */
 const STORE_KEY = 'exam_rating_prompt_v1';
-const DAY_MS = 24 * 60 * 60 * 1000;
+const LOGIN_KEY = 'exam_rating_logins_v1';
+/** More than this many sign-ins and the rating is mandatory. */
+const MANDATORY_AFTER_SIGNINS = 2;
 /** The site opens its own channel notice ~3s after load, so wait for it first. */
 const OPEN_DELAY_MS = 3600;
 const RETRY_MS = 1000;
@@ -27,8 +32,10 @@ const STAR_LABELS = ['وحش', 'مش حلو', 'عادي', 'حلو', 'ممتاز'
 interface PromptStore {
   /** How many times this device has sent a rating. */
   submits: number;
-  /** When the popup may open again (epoch ms), or null before the first rating. */
+  /** Kept for older builds: when the popup may open again (epoch ms). */
   nextAt: number | null;
+  /** The student rated already: never ask again. */
+  rated?: boolean;
 }
 
 function readStore(): PromptStore {
@@ -40,7 +47,7 @@ function readStore(): PromptStore {
     const submits = Number.isFinite(submitsRaw) && submitsRaw > 0 ? Math.floor(submitsRaw) : 0;
     const nextRaw = Number(parsed?.nextAt);
     const nextAt = Number.isFinite(nextRaw) && nextRaw > 0 ? nextRaw : null;
-    return { submits, nextAt };
+    return { submits, nextAt, rated: parsed?.rated === true };
   } catch {
     return { submits: 0, nextAt: null };
   }
@@ -54,9 +61,16 @@ function writeStore(store: PromptStore): void {
   }
 }
 
-/** Days to wait after the given number of ratings sent: 2, 3, 4, then 5 forever. */
-export function daysUntilNextAsk(submits: number): number {
-  return Math.min(Math.max(submits, 0) + 1, 5);
+/** Counts this page load on the device and returns the running total. */
+function bumpLocalLogins(): number {
+  try {
+    const raw = Number(localStorage.getItem(LOGIN_KEY));
+    const next = (Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 0) + 1;
+    localStorage.setItem(LOGIN_KEY, String(next));
+    return next;
+  } catch {
+    return 0;
+  }
 }
 
 /** True while another modal owns the screen (site notice, ban gate, warning...). */
@@ -67,11 +81,7 @@ function blockedByOtherModal(): boolean {
   return dialogs.some((element) => !element.hasAttribute('data-rating-prompt'));
 }
 
-interface RatingPromptProps {
-  studentId?: string | null;
-}
-
-const RatingPrompt: React.FC<RatingPromptProps> = ({ studentId }) => {
+const RatingPrompt: React.FC = () => {
   const [open, setOpen] = useState(false);
   const [stars, setStars] = useState(0);
   const [hovered, setHovered] = useState(0);
@@ -79,42 +89,61 @@ const RatingPrompt: React.FC<RatingPromptProps> = ({ studentId }) => {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const [thanks, setThanks] = useState(false);
+  const started = useRef(false);
 
   useEffect(() => {
-    if (!studentId) return;
+    if (started.current) return;
+    started.current = true;
+
     const store = readStore();
-    if (store.nextAt && Date.now() < store.nextAt) return;
-    let retries = 0;
+    // Already rated on this device (or by an older build): never ask again.
+    if (store.rated || store.submits > 0) return;
+
+    const studentId = loadIdentity()?.id ?? null;
+    const localLogins = bumpLocalLogins();
+    let cancelled = false;
     let timer = 0;
-    const attempt = () => {
-      // Never stack on top of the site's own notice or a warning modal.
-      if (blockedByOtherModal() && retries < MAX_RETRIES) {
-        retries += 1;
-        timer = window.setTimeout(attempt, RETRY_MS);
+
+    const decide = async () => {
+      // Without a student id the rating cannot be saved, so wait for the next load.
+      if (!studentId) return;
+      const [serverSignins, alreadyRated] = await Promise.all([
+        fetchSigninCount(studentId),
+        hasRated(studentId),
+      ]);
+      if (cancelled) return;
+      if (alreadyRated) {
+        writeStore({ submits: 1, nextAt: null, rated: true });
         return;
       }
-      if (blockedByOtherModal()) return;
-      setOpen(true);
-    };
-    timer = window.setTimeout(attempt, OPEN_DELAY_MS);
-    return () => window.clearTimeout(timer);
-  }, [studentId]);
+      const signins = serverSignins > 0 ? serverSignins : localLogins;
+      if (signins <= MANDATORY_AFTER_SIGNINS) return;
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') close();
+      let retries = 0;
+      const attempt = () => {
+        if (cancelled) return;
+        // Never stack on top of the site's own notice or a warning modal.
+        if (blockedByOtherModal() && retries < MAX_RETRIES) {
+          retries += 1;
+          timer = window.setTimeout(attempt, RETRY_MS);
+          return;
+        }
+        if (blockedByOtherModal()) return;
+        setOpen(true);
+      };
+      timer = window.setTimeout(attempt, OPEN_DELAY_MS);
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open]);
+    void decide();
 
-  function close() {
-    setOpen(false);
-  }
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, []);
 
   async function submit() {
     if (sending || stars < 1) return;
+    const studentId = loadIdentity()?.id ?? null;
     setSending(true);
     setError('');
     const res = await submitSiteRating(studentId, stars, comment.trim());
@@ -124,8 +153,7 @@ const RatingPrompt: React.FC<RatingPromptProps> = ({ studentId }) => {
       return;
     }
     const store = readStore();
-    const submits = store.submits + 1;
-    writeStore({ submits, nextAt: Date.now() + daysUntilNextAsk(submits) * DAY_MS });
+    writeStore({ submits: store.submits + 1, nextAt: null, rated: true });
     setThanks(true);
     window.setTimeout(() => {
       setOpen(false);
@@ -137,7 +165,6 @@ const RatingPrompt: React.FC<RatingPromptProps> = ({ studentId }) => {
 
   if (!open) return null;
 
-
   return (
     <div
       className="fixed inset-0 z-[190] flex items-end sm:items-center justify-center bg-[#0D0102]/80 backdrop-blur-sm px-3 pb-3 sm:p-4 animate-fade-in"
@@ -146,29 +173,15 @@ const RatingPrompt: React.FC<RatingPromptProps> = ({ studentId }) => {
       role="dialog"
       aria-modal="true"
       aria-labelledby="rating-prompt-title"
-      onClick={close}
     >
-      <div
-        className="w-full max-w-md red-glass-panel holo-border rounded-3xl p-5 sm:p-6 text-right shadow-[0_0_40px_rgba(255,75,75,0.25)] animate-pop-spring"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h3 id="rating-prompt-title" className="text-lg sm:text-xl font-black text-white leading-tight">
-              قيّم التطبيق وقول رأيك
-            </h3>
-            <p className="text-[11px] sm:text-xs font-bold text-[#E8D6D6]/75 mt-1.5 leading-relaxed">
-              رأيك هو اللي بيحدد إيه اللي نضيفه بعد كده
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={close}
-            aria-label="إغلاق"
-            className="touch-press shrink-0 w-9 h-9 rounded-full bg-[#2A0306] border border-[#FF4B4B]/30 text-[#E8D6D6] text-base font-black flex items-center justify-center cursor-pointer"
-          >
-            ✕
-          </button>
+      <div className="w-full max-w-md red-glass-panel holo-border rounded-3xl p-5 sm:p-6 text-right shadow-[0_0_40px_rgba(255,75,75,0.25)] animate-pop-spring">
+        <div className="min-w-0">
+          <h3 id="rating-prompt-title" className="text-lg sm:text-xl font-black text-white leading-tight">
+            قيّم التطبيق وقول رأيك
+          </h3>
+          <p className="text-[11px] sm:text-xs font-bold text-[#E8D6D6]/75 mt-1.5 leading-relaxed">
+            التقييم بقى إجباري بعد أول دخولين — اختار النجوم وابعت. الكومنت اختياري.
+          </p>
         </div>
 
         {thanks ? (

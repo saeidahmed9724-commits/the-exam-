@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Grade, Question, QuestionType, Subject } from '../types';
+import { hasParts, QuestionPartsReadOnly } from './QuestionParts';
 
 interface QuestionsViewerProps {
   questions: Question[];
@@ -69,11 +70,15 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
     const normalizedText = normalizeArabicText(q.text);
     const normalizedContext = q.context ? normalizeArabicText(q.context) : '';
     const normalizedOptions = q.options ? q.options.map(normalizeArabicText).join(' ') : '';
+    const normalizedParts = q.parts
+      ? q.parts.map((part) => `${part.text} ${part.options.map(normalizeArabicText).join(' ')}`).map(normalizeArabicText).join(' ')
+      : '';
     
     return (
       normalizedText.includes(normalizedQuery) ||
       normalizedContext.includes(normalizedQuery) ||
-      normalizedOptions.includes(normalizedQuery)
+      normalizedOptions.includes(normalizedQuery) ||
+      normalizedParts.includes(normalizedQuery)
     );
   });
 
@@ -240,7 +245,11 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
                     )}
                   </div>
                   
-                  {q.type === 'MCQ' && q.options && (
+                  {q.type === 'MCQ' && hasParts(q) && (
+                    <QuestionPartsReadOnly question={q} showKey />
+                  )}
+
+                  {q.type === 'MCQ' && !hasParts(q) && q.options && (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 sm:gap-3 text-right">
                       {q.options.map((opt, i) => {
                         const isCorrect = i.toString() === q.correctAnswer;

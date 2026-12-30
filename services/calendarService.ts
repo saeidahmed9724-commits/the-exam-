@@ -168,6 +168,46 @@ export function sortCalendarEvents(events: CalendarEventItem[]): CalendarEventIt
   });
 }
 
+/**
+ * The single "nearest upcoming event" rule used by the calendar header and the
+ * home «الحدث القادم» tile, so both always name the same event.
+ */
+/** How long an event is assumed to run when it has no explicit end time. */
+export const DEFAULT_EVENT_DURATION_MINUTES = 120;
+
+/** An event counts as passed only after its end (or start + default duration). */
+export function isEventPassed(e: CalendarEventItem, now: number = Date.now()): boolean {
+  const start = new Date(`${e.date}T${(e.time || '00:00').slice(0, 5)}:00`).getTime();
+  if (!Number.isFinite(start)) return false;
+  const end = e.endTime
+    ? new Date(`${e.date}T${e.endTime.slice(0, 5)}:00`).getTime()
+    : start + DEFAULT_EVENT_DURATION_MINUTES * 60000;
+  return Number.isFinite(end) ? end < now : false;
+}
+
+export function dropPassedEvents(
+  events: CalendarEventItem[],
+  now: number = Date.now()
+): CalendarEventItem[] {
+  return events.filter((e) => !isEventPassed(e, now));
+}
+
+/**
+ * Asks the server to drop passed events from calendar_events_v1 so the
+ * calendar self-cleans. Fire-and-forget: the UI never waits on it.
+ */
+export function requestCalendarCleanup(): void {
+  try {
+    void fetch('/api/calendar-cleanup', { method: 'POST' }).catch(() => {});
+  } catch {
+    /* offline: nothing to do */
+  }
+}
+
+export function getNearestUpcomingEvent(events: CalendarEventItem[]): CalendarEventItem | null {
+  return getUpcomingCalendarEvents(events)[0] || null;
+}
+
 export function getUpcomingCalendarEvents(events: CalendarEventItem[]): CalendarEventItem[] {
   const today = getTodayYYYYMMDD();
   return sortCalendarEvents(events).filter((e) => e.date >= today);
@@ -268,14 +308,22 @@ export function saveLocalCalendarEvents(events: CalendarEventItem[]): void {
   }
 }
 
+function finalizeCalendar(events: CalendarEventItem[]): CalendarEventItem[] {
+  const cleaned = dropPassedEvents(events);
+  if (cleaned.length !== events.length) {
+    saveLocalCalendarEvents(cleaned);
+    requestCalendarCleanup();
+  }
+  return cleaned;
+}
+
 export async function fetchCalendarEvents(): Promise<CalendarEventItem[]> {
   if (!supabaseEnabled) return loadLocalCalendarEvents();
   const remote = await loadAppState<CalendarEventItem[]>(CALENDAR_KEY);
   if (Array.isArray(remote) && remote.length > 0) {
     const remoteHasKafaa = remote.some((e) => e.id.startsWith('kafaa_'));
     if (remoteHasKafaa) {
-      const sorted = sortCalendarEvents(remote);
-      saveLocalCalendarEvents(sorted);
+      const sorted = finalizeCalendar(sortCalendarEvents(remote));
       markKafaaSeedDone();
       return sorted;
     }
@@ -286,14 +334,13 @@ export async function fetchCalendarEvents(): Promise<CalendarEventItem[]> {
       markKafaaSeedDone();
       return sorted;
     }
-    const merged = buildMergedWithKafaa(remote);
-    saveLocalCalendarEvents(merged);
+    const merged = finalizeCalendar(buildMergedWithKafaa(remote));
     markKafaaSeedDone();
     void saveAppState(CALENDAR_KEY, merged);
     void saveAppState(KAFAA_SEED_MARKER_KEY, true);
     return merged;
   }
-  return loadLocalCalendarEvents();
+  return finalizeCalendar(loadLocalCalendarEvents());
 }
 
 export async function saveCalendarEvents(events: CalendarEventItem[]): Promise<CalendarEventItem[]> {

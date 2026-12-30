@@ -432,6 +432,12 @@ export interface StudentWarningItem {
   reason: string;
   createdAt: string;
   acknowledgedAt?: string;
+  /** 'identity_fix' = wrong name/committee: the account locks itself after the deadline. */
+  kind?: 'general' | 'identity_fix';
+  /** Only on identity_fix warnings: the moment the account gets blocked. */
+  deadlineAt?: string;
+  /** Set when the admin lifts the lock (or the student fixes the data). */
+  resolvedAt?: string;
 }
 
 export interface StudentModerationRecord {

@@ -19,6 +19,11 @@ const RESERVED_PREFIXES = ['webpush:']; // push subscriptions are managed by /ap
 
 const REPORT_PREFIX = 'question_report::';
 const REPORT_REVIEW_PREFIX = 'question_report_review::';
+// «السؤال اللي بلّغت عنه اتعدّل» notices. Keyed to the reporter's identity
+// (name + committee), the same way a report is, so only that student sees it.
+const NOTICE_PREFIX = 'question_fix_notice::';
+const MAX_NOTICES_PER_STUDENT = 5;
+const NOTICE_QUOTE_MAX = 160;
 const MAX_REPORTS = 2000;
 const REPORT_RATE_LIMIT = 40; // reports per IP per hour
 const REPORT_RATE_WINDOW_MS = 60 * 60 * 1000;
@@ -93,6 +98,21 @@ const DeleteReportSchema = z.object({
   reportId: z.string().min(1).max(300),
 });
 
+// Public, like 'report_question': a student has no admin session. The identity
+// they send is the same name + committee their report was stored under.
+const MyNoticesSchema = z.object({
+  action: z.literal('my_question_notices'),
+  name: z.string().min(1).max(80),
+  committee: z.string().min(1).max(20),
+});
+
+const DismissNoticeSchema = z.object({
+  action: z.literal('dismiss_question_notice'),
+  name: z.string().min(1).max(80),
+  committee: z.string().min(1).max(20),
+  noticeId: z.string().min(1).max(300),
+});
+
 const RequestSchema = z.discriminatedUnion('action', [
   SetSchema,
   DeleteSchema,
@@ -101,6 +121,8 @@ const RequestSchema = z.discriminatedUnion('action', [
   ClearReportsSchema,
   SetReportReviewSchema,
   DeleteReportSchema,
+  MyNoticesSchema,
+  DismissNoticeSchema,
 ]);
 
 function hash(value: string): string {
@@ -223,6 +245,108 @@ async function reportsAuthorized(body: { token?: string; accessKey?: string }): 
   return ok;
 }
 
+// ---------------------------------------------------------------------------
+// «السؤال اللي بلّغت عنه اتعدّل» notices
+// ---------------------------------------------------------------------------
+
+/** Same identity hash a report uses when the device has no student id. */
+function studentNoticeOwner(name: string, committee: string): string {
+  return hash(`nm:${clean(name, 80)}|${clean(committee, 20)}`);
+}
+
+function noticePrefixFor(name: string, committee: string): string {
+  return `${NOTICE_PREFIX}${studentNoticeOwner(name, committee)}::`;
+}
+
+/** A short quote of the reported question, so the card names the right one. */
+function noticeQuote(value: any): string {
+  const text = clean(value?.questionText, 400) || clean(value?.context, 400);
+  return text.slice(0, NOTICE_QUOTE_MAX);
+}
+
+/** Keeps a student's cards to the newest few so they never pile up. */
+async function trimNotices(prefix: string) {
+  const response = await restRequest(
+    `app_state?select=key&key=like.${encodeURIComponent(`${prefix}*`)}&limit=50&order=updated_at.desc`,
+    { method: 'GET' }
+  );
+  if (!response.ok) return;
+  const keys = ((await response.json().catch(() => [])) as Array<{ key?: string }>)
+    .map((row) => String(row?.key || ''))
+    .filter(Boolean);
+  for (const key of keys.slice(MAX_NOTICES_PER_STUDENT)) {
+    await restRequest(`app_state?key=eq.${encodeURIComponent(key)}`, { method: 'DELETE' });
+  }
+}
+
+/**
+ * One notice per cleared report, in the reporter's own row. Push to a single
+ * student is not possible (one Android topic), so the site delivers it instead.
+ */
+async function createFixNotices(rows: Array<{ key?: string; value?: any }>) {
+  const now = new Date().toISOString();
+  for (const row of rows) {
+    const reportKey = String(row?.key || '');
+    const value = row?.value || {};
+    const name = clean(value.studentName, 80);
+    const committee = clean(value.studentCommittee, 20);
+    if (!reportKey || !name || !committee) continue;
+    const prefix = noticePrefixFor(name, committee);
+    const notice = {
+      questionId: String(value.questionId || ''),
+      grade: String(value.grade || ''),
+      subjectTitle: clean(value.subjectTitle, 160) || clean(value.subject, 80),
+      questionQuote: noticeQuote(value),
+      fixedAt: now,
+      reportKey,
+    };
+    const saved = await restRequest('app_state?on_conflict=key', {
+      method: 'POST',
+      prefer: 'resolution=merge-duplicates,return=minimal',
+      body: { key: `${prefix}${hash(reportKey)}`, value: notice, updated_at: now },
+    });
+    if (!saved.ok) {
+      console.error('[state] notice save failed', saved.status);
+      continue;
+    }
+    await trimNotices(prefix);
+  }
+}
+
+async function listStudentNotices(res: any, name: string, committee: string) {
+  const prefix = noticePrefixFor(name, committee);
+  const response = await restRequest(
+    `app_state?select=key,value&key=like.${encodeURIComponent(`${prefix}*`)}&limit=20&order=updated_at.desc`,
+    { method: 'GET' }
+  );
+  if (!response.ok) {
+    return res.status(502).json({ ok: false, error: 'تعذر تحميل التنبيهات' });
+  }
+  const rows = (await response.json()) as Array<{ key?: string; value?: any }>;
+  const notices = rows
+    .filter((row) => row?.value && typeof row.value === 'object')
+    .map((row) => ({ ...row.value, noticeId: String(row.key || '') }))
+    .sort((a, b) => String(b.fixedAt || '').localeCompare(String(a.fixedAt || '')));
+  return res.status(200).json({ ok: true, notices });
+}
+
+async function dismissStudentNotice(
+  res: any,
+  name: string,
+  committee: string,
+  noticeId: string
+) {
+  // Only a row that belongs to this identity can be removed.
+  if (!noticeId.startsWith(noticePrefixFor(name, committee))) {
+    return res.status(400).json({ ok: false, error: 'تنبيه غير معروف' });
+  }
+  const del = await restRequest(`app_state?key=eq.${encodeURIComponent(noticeId)}`, { method: 'DELETE' });
+  if (!del.ok) {
+    return res.status(502).json({ ok: false, error: 'فشل الحذف' });
+  }
+  return res.status(200).json({ ok: true });
+}
+
 async function clearQuestionReports(res: any, questionIds: string[]) {
   const pattern = encodeURIComponent(`${REPORT_PREFIX}*`);
   const response = await restRequest(
@@ -236,14 +360,22 @@ async function clearQuestionReports(res: any, questionIds: string[]) {
   // Match on the stored question id: it does not depend on the grade/subject the
   // student's device happened to send. `id_*` also catches a card that used to be
   // split into numbered rows before it was merged.
-  const keys = rows
-    .filter((row) => {
-      const questionId = String(row?.value?.questionId || '');
-      if (!questionId) return false;
-      return questionIds.some((id) => questionId === id || questionId.startsWith(`${id}_`));
-    })
-    .map((row) => row.key)
-    .filter((key): key is string => Boolean(key));
+  const matched = rows.filter((row) => {
+    const questionId = String(row?.value?.questionId || '');
+    if (!questionId) return false;
+    return questionIds.some((id) => questionId === id || questionId.startsWith(`${id}_`));
+  });
+  const keys = matched.map((row) => row.key).filter((key): key is string => Boolean(key));
+
+  // The question was just fixed: leave each reporter a notice they will see on
+  // their next visit, before the report itself is gone.
+  if (matched.length) {
+    try {
+      await createFixNotices(matched);
+    } catch (e) {
+      console.error('[state] fix notices failed', e);
+    }
+  }
 
   let deleted = 0;
   for (const key of keys) {
@@ -361,6 +493,31 @@ export default async function handler(req: any, res: any) {
       return await saveQuestionReport(req, res, parsed.data);
     } catch (e) {
       console.error('[state] report error', e);
+      return res.status(502).json({ ok: false, error: 'تعذر الاتصال بقاعدة البيانات' });
+    }
+  }
+
+  // Public too: the student's own «اتعدّل السؤال» notices, keyed to the same
+  // name + committee their report was stored under.
+  if (parsed.data.action === 'my_question_notices') {
+    try {
+      return await listStudentNotices(res, parsed.data.name, parsed.data.committee);
+    } catch (e) {
+      console.error('[state] notices error', e);
+      return res.status(502).json({ ok: false, error: 'تعذر الاتصال بقاعدة البيانات' });
+    }
+  }
+
+  if (parsed.data.action === 'dismiss_question_notice') {
+    try {
+      return await dismissStudentNotice(
+        res,
+        parsed.data.name,
+        parsed.data.committee,
+        parsed.data.noticeId
+      );
+    } catch (e) {
+      console.error('[state] notice dismiss error', e);
       return res.status(502).json({ ok: false, error: 'تعذر الاتصال بقاعدة البيانات' });
     }
   }

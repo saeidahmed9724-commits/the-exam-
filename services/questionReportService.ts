@@ -124,10 +124,10 @@ function buildPayload(question: Question, sectionTitle: string, note: string, re
 
 async function postReport(payload: Record<string, unknown>): Promise<boolean> {
   try {
-    const res = await fetch('/api/question-reports', {
+    const res = await fetch('/api/state', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ action: 'report_question', ...payload }),
     });
     return res.ok;
   } catch {
@@ -178,8 +178,10 @@ export async function fetchQuestionReports(
 ): Promise<{ ok: boolean; reports: QuestionReportRow[]; error?: string }> {
   if (!token) return { ok: false, reports: [], error: 'محتاج تسجل دخول تاني' };
   try {
-    const res = await fetch('/api/question-reports', {
-      headers: { 'x-admin-token': token },
+    const res = await fetch('/api/state', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'list_reports', token }),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data?.ok) {

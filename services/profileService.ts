@@ -4,6 +4,7 @@ import { loadAppState, saveAppState, supabase, supabaseEnabled } from './supabas
 import { StudentIdentity } from './registrationService';
 import { collectFullTelemetry } from './visitorLogService';
 import { detectDevice, detectDeviceLabelSync } from './deviceInfo';
+import { isTestName } from './testIdentity';
 
 const LOCAL_PROFILE_KEY = 'exam_student_profile_v1';
 const PROFILE_PREFIX = 'student_profile::';
@@ -150,6 +151,8 @@ export async function syncStudentProfileOnEntry(
   identity: StudentIdentity,
   bumpVisit: boolean
 ): Promise<StudentProfileData> {
+  // Test accounts keep a device-local profile only; nothing is synced to the server.
+  if (isTestName(identity.name)) return loadLocalStudentProfile(identity);
   let profile = loadLocalStudentProfile(identity);
   const now = new Date().toISOString();
 
@@ -230,6 +233,7 @@ export async function recordExamAttemptToProfile(
   attempt: ExamAttemptRecord,
   adaptiveMistakes?: AdaptiveMistakeState
 ): Promise<StudentProfileData> {
+  if (isTestName(identity.name)) return loadLocalStudentProfile(identity);
   const current = loadLocalStudentProfile(identity);
   const next: StudentProfileData = {
     ...current,

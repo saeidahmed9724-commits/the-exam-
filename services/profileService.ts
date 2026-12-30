@@ -95,6 +95,7 @@ function createEmptyProfile(identity: StudentIdentity): StudentProfileData {
     key: buildProfileKey(identity.name, identity.committee),
     name: identity.name.trim(),
     committee: identity.committee.trim(),
+    branch: identity.branch ?? null,
     studentId: identity.id ?? null,
     visits: 1,
     firstSeen: now,
@@ -116,6 +117,7 @@ export function loadLocalStudentProfile(identity: StudentIdentity): StudentProfi
           ...parsed,
           name: identity.name,
           committee: identity.committee,
+          branch: identity.branch ?? parsed.branch ?? null,
           studentId: identity.id ?? parsed.studentId ?? null,
         };
       }
@@ -192,9 +194,11 @@ export async function syncStudentProfileOnEntry(
     : prevIps;
 
   const currentDevice = await detectDeviceLabel();
+  const nextBranch = identity.branch ?? profile.branch ?? null;
   if (bumpVisit) {
     profile = {
       ...profile,
+      branch: nextBranch,
       visits: Math.max(1, profile.visits + 1),
       lastSeen: now,
       deviceLabel: currentDevice,
@@ -205,6 +209,7 @@ export async function syncStudentProfileOnEntry(
   } else {
     profile = {
       ...profile,
+      branch: nextBranch,
       lastSeen: now,
       deviceLabel: currentDevice,
       usedAndroidBrowser: stickyAndroidBrowser,
@@ -228,6 +233,7 @@ export async function recordExamAttemptToProfile(
   const current = loadLocalStudentProfile(identity);
   const next: StudentProfileData = {
     ...current,
+    branch: identity.branch ?? current.branch ?? null,
     studentId: identity.id ?? current.studentId ?? null,
     lastSeen: new Date().toISOString(),
     attempts: mergeAttempts([attempt], current.attempts),

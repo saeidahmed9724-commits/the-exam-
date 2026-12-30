@@ -262,7 +262,7 @@ const StudentProfileView: React.FC<StudentProfileViewProps> = ({
                       {att.isPassed ? 'ناجح ✓' : 'يحتاج مراجعة'}
                     </span>
                     <span className="text-[11px] px-2 py-0.5 rounded-lg bg-[#0D0102]/75 border border-[#FF4B4B]/20 text-[#E8D6D6] font-bold">
-                      {MODE_LABELS[att.mode] || att.mode}
+                      {att.subjectTitle.includes('امتحان سريع') ? '⚡ امتحان سريع' : MODE_LABELS[att.mode] || att.mode}
                     </span>
                     <span className="text-[11px] text-[#E8D6D6]/65" dir="ltr">
                       {new Date(att.createdAt).toLocaleString('ar-EG')}

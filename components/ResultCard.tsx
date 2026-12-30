@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { ExamResult } from '../types';
+import { hasParts, partsAnswerSummary, QuestionPartsReadOnly } from './QuestionParts';
 import ConfettiBurst from './ConfettiBurst';
 import Glossy3DObject from './Glossy3DObject';
 
@@ -169,14 +170,22 @@ const ResultCard: React.FC<ResultCardProps> = ({
                         <span className="bg-[#F4F0F0] text-[#8A0A0A] w-7 h-7 sm:w-8 sm:h-8 rounded-xl flex items-center justify-center font-black shrink-0 text-xs sm:text-sm">
                           {idx + 1}
                         </span>
-                        <p className="text-sm sm:text-base text-white font-bold leading-relaxed">{wq.question.text}</p>
+                        <p className="text-sm sm:text-base text-white font-bold leading-relaxed">{wq.question.text || wq.question.context}</p>
                       </div>
+
+                      {hasParts(wq.question) && (
+                        <div className="pr-9 sm:pr-11 mb-3">
+                          <QuestionPartsReadOnly question={wq.question} answer={wq.userAnswer} showKey />
+                        </div>
+                      )}
 
                       <div className="grid gap-2 sm:gap-2.5 pr-9 sm:pr-11">
                         <div className="flex items-center gap-2 text-[#FF4B4B] font-bold bg-[#0D0102]/75 p-2.5 sm:p-3 rounded-xl border border-[#FF4B4B]/35 text-xs sm:text-sm">
                           <span>✕ إجابتك:</span>
                           <span>
-                            {wq.userAnswer === 'TIMEOUT'
+                            {hasParts(wq.question)
+                              ? partsAnswerSummary(wq.question, wq.userAnswer)
+                              : wq.userAnswer === 'TIMEOUT'
                               ? 'انتهى الوقت'
                               : !wq.userAnswer
                                 ? 'لم يتم الإجابة'
@@ -188,7 +197,9 @@ const ResultCard: React.FC<ResultCardProps> = ({
                         <div className="flex items-center gap-2 text-[#8A0A0A] font-black bg-[#F4F0F0] p-2.5 sm:p-3 rounded-xl text-xs sm:text-sm">
                           <span>✓ الصح:</span>
                           <span>
-                            {wq.question.type === 'TF'
+                            {hasParts(wq.question)
+                              ? partsAnswerSummary(wq.question, wq.question.correctAnswer)
+                              : wq.question.type === 'TF'
                               ? (wq.question.correctAnswer === 'true' ? 'صح' : 'خطأ')
                               : (wq.question.options ? wq.question.options[parseInt(wq.question.correctAnswer)] : wq.question.correctAnswer)}
                           </span>

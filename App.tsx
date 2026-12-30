@@ -77,7 +77,7 @@ import { dismissChallengeInvitation, fetchMyChallengeInvitations, loadActiveChal
 import {
   fetchCalendarEvents,
   getDaysLeftBadge,
-  getTodayYYYYMMDD,
+  getNearestUpcomingEvent,
   getUpcomingCalendarEvents,
   loadLocalCalendarEvents,
   saveCalendarEvents,
@@ -1179,19 +1179,11 @@ const App: React.FC = () => {
     };
   }, []);
 
-  // Nearest upcoming calendar event (any category) for the home tile.
-  const nextExamEvent = React.useMemo(() => {
-    const now = Date.now();
-    const today = getTodayYYYYMMDD();
-    const upcoming = calendarEvents
-      .filter((e) => e.date >= today)
-      .filter((e) => {
-        const target = new Date(`${e.date}T${(e.time || '09:00').slice(0, 5)}:00`).getTime();
-        return Number.isFinite(target) ? target > now : true;
-      })
-      .sort((a, b) => a.date.localeCompare(b.date) || String(a.time || '').localeCompare(String(b.time || '')));
-    return upcoming[0] || null;
-  }, [calendarEvents]);
+  // Nearest upcoming calendar event — the same rule the calendar header uses.
+  const nextExamEvent = React.useMemo(
+    () => getNearestUpcomingEvent(calendarEvents),
+    [calendarEvents]
+  );
 
   const handleGradeSelect = (grade: Grade) => {
     setSelectedGrade(grade);

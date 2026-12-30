@@ -132,7 +132,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
     }
     setSendingNotif(true);
     try {
-      const { notification, oneSignalSent, oneSignalError } = await broadcastNotification({
+      const { notification, pushSent, pushError } = await broadcastNotification({
         title: notifTitle,
         body: notifBody,
         level: notifLevel,
@@ -144,12 +144,12 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
       setNotifTitle('');
       setNotifBody('');
       setNotifLink('');
-      if (oneSignalError) {
-        flashToast(`تم الحفظ والإرسال في الموقع/الأبليكيشن (تنبيه Push: ${oneSignalError})`);
-      } else if (oneSignalSent) {
-        flashToast('تم إرسال الإشعار للموقع والأبليكيشن + OneSignal بنجاح ✅');
+      if (pushError) {
+        flashToast(`تم الحفظ والإرسال في الموقع/الأبليكيشن (تنبيه Push: ${pushError})`);
+      } else if (pushSent) {
+        flashToast('تم حفظ الإشعار وإرسال Push عبر Firebase بنجاح ✅');
       } else {
-        flashToast('تم إرسال الإشعار لجميع المستخدمين والأبليكيشن بنجاح ✅');
+        flashToast('تم حفظ الإشعار، لكن لم يتم تأكيد وصول Push للأجهزة');
       }
     } finally {
       setSendingNotif(false);

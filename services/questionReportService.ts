@@ -1,0 +1,192 @@
+import { Question, Grade } from '../types';
+import { loadIdentity } from './registrationService';
+import { getSubjectsForGrade, mergeSiteSettings } from './siteSettings';
+
+/** What the student can pick as «إيه الغلط؟». Sending is optional either way. */
+export type ReportReason = 'answer' | 'unclear' | 'incomplete' | 'other';
+
+export const REPORT_REASONS: { id: ReportReason; label: string }[] = [
+  { id: 'answer', label: 'الإجابة غلط' },
+  { id: 'unclear', label: 'السؤال مش واضح' },
+  { id: 'incomplete', label: 'السؤال ناقص' },
+  { id: 'other', label: 'حاجة تانية' },
+];
+
+export function reportReasonLabel(reason: string | null | undefined): string {
+  return REPORT_REASONS.find((item) => item.id === reason)?.label || 'حاجة تانية';
+}
+
+/** A report as it comes back to the admin panel. */
+export interface QuestionReportRow {
+  questionKey: string;
+  questionId: string;
+  questionText: string;
+  questionType?: string;
+  options?: string[];
+  correctAnswer?: string;
+  grade?: string;
+  subject?: string;
+  subjectTitle?: string;
+  track?: string;
+  section?: string;
+  reason?: string;
+  note?: string;
+  studentId?: string;
+  studentName?: string;
+  studentCommittee?: string;
+  createdAt: string;
+  updatedAt: string;
+  reportCount: number;
+}
+
+const QUEUE_KEY = 'exam_question_reports_queue_v1';
+
+interface QueuedReport {
+  payload: Record<string, unknown>;
+  queuedAt: string;
+}
+
+function readLocal(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function readQueue(): QueuedReport[] {
+  try {
+    const raw = readLocal(QUEUE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeQueue(items: QueuedReport[]): void {
+  try {
+    localStorage.setItem(QUEUE_KEY, JSON.stringify(items.slice(-30)));
+  } catch {
+    /* ignore */
+  }
+}
+
+function storedGrade(): Grade {
+  const saved = readLocal('selectedGrade');
+  return saved === '1' || saved === '2' || saved === '3' ? (saved as Grade) : '1';
+}
+
+/** The Arabic subject name, preferring the site's own subject settings. */
+function resolveSubjectTitle(subjectId: string | null): string {
+  if (!subjectId) return '';
+  try {
+    const raw = readLocal('site_settings');
+    if (raw) {
+      const settings = mergeSiteSettings(JSON.parse(raw));
+      const match = getSubjectsForGrade(settings, storedGrade()).find((item) => item.id === subjectId);
+      if (match?.title) return match.title;
+    }
+  } catch {
+    /* fall through to the raw id */
+  }
+  return subjectId;
+}
+
+function buildPayload(question: Question, sectionTitle: string, note: string, reason: ReportReason | null) {
+  const identity = loadIdentity();
+  if (!identity) return null;
+
+  const grade = storedGrade();
+  const subjectId = question.subject || readLocal('selectedSubject') || '';
+  const track = question.branch || identity.branch || '';
+
+  return {
+    questionId: question.id,
+    questionText: question.text,
+    questionType: question.type,
+    options: question.options || [],
+    correctAnswer: question.correctAnswer,
+    grade,
+    subject: subjectId,
+    subjectTitle: resolveSubjectTitle(subjectId),
+    track,
+    section: sectionTitle,
+    reason: reason || undefined,
+    note: note.trim(),
+    student: {
+      id: identity.id || '',
+      name: identity.name,
+      committee: identity.committee,
+    },
+  };
+}
+
+async function postReport(payload: Record<string, unknown>): Promise<boolean> {
+  try {
+    const res = await fetch('/api/question-reports', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+/** Sends the reports that were written while the connection was down. */
+async function flushQueue(): Promise<void> {
+  const queue = readQueue();
+  if (!queue.length) return;
+  const remaining: QueuedReport[] = [];
+  for (const item of queue) {
+    const sent = await postReport(item.payload);
+    if (!sent) remaining.push(item);
+  }
+  writeQueue(remaining);
+}
+
+/**
+ * Sends one report about the current question. Never throws: the exam keeps
+ * running whatever happens here, and a report that could not be sent is kept
+ * on the device and retried later.
+ */
+export async function sendQuestionReport(
+  question: Question,
+  sectionTitle: string,
+  note: string,
+  reason: ReportReason | null
+): Promise<{ ok: boolean; queued?: boolean }> {
+  const payload = buildPayload(question, sectionTitle, note, reason);
+  if (!payload) return { ok: false };
+
+  void flushQueue();
+
+  const sent = await postReport(payload);
+  if (sent) return { ok: true };
+
+  const queue = readQueue();
+  queue.push({ payload, queuedAt: new Date().toISOString() });
+  writeQueue(queue);
+  return { ok: false, queued: true };
+}
+
+/** Admin side: the full list of reports, newest first. */
+export async function fetchQuestionReports(
+  token: string | null
+): Promise<{ ok: boolean; reports: QuestionReportRow[]; error?: string }> {
+  if (!token) return { ok: false, reports: [], error: 'محتاج تسجل دخول تاني' };
+  try {
+    const res = await fetch('/api/question-reports', {
+      headers: { 'x-admin-token': token },
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data?.ok) {
+      return { ok: false, reports: [], error: data?.error || 'تعذر تحميل البلاغات' };
+    }
+    return { ok: true, reports: Array.isArray(data.reports) ? data.reports : [] };
+  } catch {
+    return { ok: false, reports: [], error: 'تعذر الاتصال بالسيرفر' };
+  }
+}

@@ -10,20 +10,6 @@ interface ResultCardProps {
   onStartMistakesExam: () => void;
   isMistakesExam?: boolean;
   mistakesPoolCount?: number;
-  /** Points and badges earned by this exam. */
-  rewards?: {
-    points: number;
-    totalPoints: number;
-    badges: string[];
-    newBadges: string[];
-  } | null;
-  /** "you improved X% since your first time" for this subject. */
-  progress?: {
-    firstPct: number;
-    currentPct: number;
-    delta: number;
-    attemptNo: number;
-  } | null;
 }
 
 const SOUNDS = {
@@ -38,8 +24,6 @@ const ResultCard: React.FC<ResultCardProps> = ({
   onStartMistakesExam,
   isMistakesExam = false,
   mistakesPoolCount = 0,
-  rewards = null,
-  progress = null,
 }) => {
   const [displayScore, setDisplayScore] = useState(0);
   const [countingDone, setCountingDone] = useState(false);
@@ -331,51 +315,6 @@ const ResultCard: React.FC<ResultCardProps> = ({
               <span className="text-[10px] sm:text-[11px] font-bold text-[#E8D6D6] mt-0.5">الكلية ✦</span>
             </div>
           </div>
-
-          {(rewards || progress) && (
-            <div className="w-full space-y-2.5 mb-6 sm:mb-8">
-              {rewards && (
-                <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
-                  <div className="rounded-2xl bg-[#0D0102]/70 border border-[#FF4B4B]/30 p-3 text-center">
-                    <div className="text-[10px] sm:text-[11px] font-bold text-[#E8D6D6]/80">نقاطك من الامتحان</div>
-                    <div className="text-lg sm:text-2xl font-black text-[#FF4B4B] tabular-nums">+{rewards.points} XP</div>
-                    <div className="text-[10px] font-bold text-[#E8D6D6]/65">إجمالي نقاطك {rewards.totalPoints}</div>
-                  </div>
-                  <div className="rounded-2xl bg-[#0D0102]/70 border border-[#FF4B4B]/30 p-3 text-center">
-                    <div className="text-[10px] sm:text-[11px] font-bold text-[#E8D6D6]/80">شاراتك</div>
-                    <div className="text-sm sm:text-base font-black text-white">{rewards.badges.length} شارة</div>
-                    <div className="text-[10px] font-bold text-emerald-300">
-                      {rewards.newBadges.length
-                        ? `شارة جديدة: ${rewards.newBadges.join(' · ')}`
-                        : 'كمّل امتحانات لتفتح شارات جديدة'}
-                    </div>
-                  </div>
-                </div>
-              )}
-              {progress && (
-                <div className="rounded-2xl bg-[#2A0306]/85 border border-[#FF4B4B]/35 p-3 text-center text-xs sm:text-sm font-bold text-[#E8D6D6]">
-                  {progress.attemptNo <= 1 ? (
-                    <>
-                      دي أول مرة تمتحن فيها المادة دي — نتيجتك{' '}
-                      <span className="text-white font-black">{progress.currentPct}%</span>، والمرة الجاية
-                      هنقارن ونقولك اتحسنت قد إيه.
-                    </>
-                  ) : progress.delta > 0 ? (
-                    <>
-                      اتحسنت <span className="text-emerald-300 font-black">{progress.delta}%</span> عن أول مرة في
-                      المادة ({progress.firstPct}% → <span className="text-white font-black">{progress.currentPct}%</span>)
-                    </>
-                  ) : progress.delta < 0 ? (
-                    <>
-                      أول مرة كنت {progress.firstPct}% ودلوقتي {progress.currentPct}% — راجع أخطاءك وهتلحقها.
-                    </>
-                  ) : (
-                    <>نتيجتك زي أول مرة بالظبط ({progress.firstPct}%) — جرّب تراجع أخطاءك وتكسرها.</>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
 
           {/* Action Buttons */}
           <div className="flex flex-col gap-3 sm:gap-3.5 w-full">

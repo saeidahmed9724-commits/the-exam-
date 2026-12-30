@@ -186,9 +186,19 @@ export function syncMistakes(profileKey: string): Promise<number> {
   const job = (async () => {
     const key = await cryptoKey(code);
     const args = { profileKey, syncKey:code };
-    const response = await request({ ...args, action:'list' });
-    if (!Array.isArray(response.events)) throw new Error('invalid_remote_events');
-    const remote = await Promise.all((response.events as EncryptedEvent[]).map(e=>decrypt(e,key,profileKey)));
+    const encrypted: EncryptedEvent[] = [];
+    let offset: number | null = 0;
+    while (offset !== null) {
+      const response = await request({ ...args, action:'list', offset });
+      if (!Array.isArray(response.events)) throw new Error('invalid_remote_events');
+      encrypted.push(...response.events as EncryptedEvent[]);
+      const next = response.nextOffset;
+      if (next !== null && (!Number.isInteger(next) || next <= offset || next > 2500)) {
+        throw new Error('invalid_remote_page');
+      }
+      offset = next === null ? null : next;
+    }
+    const remote = await Promise.all(encrypted.map(e=>decrypt(e,key,profileKey)));
     const local = readOps(profileKey);
     const remoteIds = new Set(remote.map(e=>e.eventId));
     let merged = mergeOps(local, remote);

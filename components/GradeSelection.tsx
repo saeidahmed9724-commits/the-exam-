@@ -22,6 +22,7 @@ interface GradeSelectionProps {
   onEditIdentity?: () => void;
   onOpenChallenge?: () => void;
   onOpenQuizAnswers?: () => void;
+  onOpenMostMissed?: () => void;
   onOpenCalendar?: () => void;
   upcomingEventsCount?: number;
   quizzesCount?: number;
@@ -118,6 +119,7 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
   onEditIdentity,
   onOpenChallenge,
   onOpenQuizAnswers,
+  onOpenMostMissed,
   onOpenCalendar,
   upcomingEventsCount = 0,
   quizzesCount = 0,
@@ -436,6 +438,31 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
               );
             })}
           </div>
+
+          {onOpenMostMissed && (
+            <button
+              type="button"
+              onClick={onOpenMostMissed}
+              className="touch-press w-full text-right rounded-2xl glass-card holo-border glass-card-hover shine-sweep p-4 sm:p-5 flex items-center justify-between gap-3 cursor-pointer transition-colors"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-[#D90D0D]/25 border border-[#FF4B4B]/45 text-[#FF4B4B] flex items-center justify-center shrink-0">
+                  <QuickSvgIcon name="mistakes" />
+                </span>
+                <div className="min-w-0">
+                  <h3 className="text-sm sm:text-base font-black text-white leading-tight">
+                    أكتر أسئلة الناس بتغلط فيها
+                  </h3>
+                  <p className="text-[11px] sm:text-xs text-[#E8D6D6]/80 font-medium leading-relaxed mt-0.5">
+                    شوف الأسئلة اللي الطلبة بيغلطوا فيها أكتر في كل مادة
+                  </p>
+                </div>
+              </div>
+              <span className="grade-card-arrow w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-[#F4F0F0] text-[#8A0A0A] font-black flex items-center justify-center shrink-0 shadow-[0_0_16px_rgba(255,75,75,0.45)]">
+                ←
+              </span>
+            </button>
+          )}
 
           <div className="pt-1 lg:pt-2">
             <button

@@ -31,7 +31,20 @@
 
 html {
   scroll-behavior: smooth;
-  overscroll-behavior-y: contain;
+  /* No overscroll stretch/glow at the ends of the page: on Android that effect
+     used to drag a blank white area up from below the last card, then snap back. */
+  overscroll-behavior-y: none;
+  /* Paint the root canvas itself. Without this the <html> background stays
+     transparent and Android falls back to white whenever the browser reveals
+     the area past the end of the document (overscroll / layer repaint). */
+  background-color: #0D0102;
+  color-scheme: dark;
+  min-height: 100%;
+}
+
+html[data-theme="light"] {
+  background-color: #A6F0E4;
+  color-scheme: light;
 }
 
 body {
@@ -41,8 +54,14 @@ body {
   min-height: 100vh;
   min-height: 100dvh;
   overflow-x: hidden;
+  overscroll-behavior-y: none;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
+}
+
+html[data-theme="light"] body {
+  background-color: #A6F0E4;
+  color: #072B25;
 }
 
 /* Prevent iOS Safari auto-zoom on input focus on mobile */

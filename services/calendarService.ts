@@ -164,7 +164,11 @@ export function sortCalendarEvents(events: CalendarEventItem[]): CalendarEventIt
   return [...events].sort((a, b) => {
     const keyA = `${a.date}T${a.time || '23:59'}`;
     const keyB = `${b.date}T${b.time || '23:59'}`;
-    return keyA.localeCompare(keyB);
+    const byTime = keyA.localeCompare(keyB);
+    if (byTime !== 0) return byTime;
+    // Same day and same time: order by id so the "nearest event" is always the
+    // same one for the calendar header and the home tile, never list order.
+    return String(a.id || '').localeCompare(String(b.id || ''));
   });
 }
 

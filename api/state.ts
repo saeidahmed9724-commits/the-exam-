@@ -43,7 +43,10 @@ const ListReportsSchema = z.object({
 const ReportSchema = z.object({
   action: z.literal('report_question'),
   questionId: z.string().min(1).max(120),
-  questionText: z.string().min(1).max(4000),
+  // A merged multi-part card keeps its scenario in `context` and has no text of
+  // its own, so either one can carry the question.
+  questionText: z.string().max(4000),
+  context: z.string().max(2500).optional(),
   questionType: z.string().max(20).optional(),
   options: z.array(z.string().max(600)).max(8).optional(),
   correctAnswer: z.string().max(600).optional(),
@@ -61,11 +64,20 @@ const ReportSchema = z.object({
   }),
 });
 
+const ClearReportsSchema = z.object({
+  action: z.literal('clear_question_reports'),
+  token: z.string().min(10).max(256),
+  // The question being fixed, plus any ids it used to have (a merged card may
+  // have been two split rows before).
+  questionIds: z.array(z.string().min(1).max(120)).min(1).max(20),
+});
+
 const RequestSchema = z.discriminatedUnion('action', [
   SetSchema,
   DeleteSchema,
   ListReportsSchema,
   ReportSchema,
+  ClearReportsSchema,
 ]);
 
 function hash(value: string): string {
@@ -98,6 +110,9 @@ function clientIp(req: any): string {
 }
 
 async function saveQuestionReport(req: any, res: any, body: z.infer<typeof ReportSchema>) {
+  if (!clean(body.questionText, 4000) && !clean(body.context, 2500)) {
+    return res.status(400).json({ ok: false, error: 'البلاغ مش مكتمل' });
+  }
   if (reportOverLimit(clientIp(req))) {
     return res.status(429).json({ ok: false, error: 'بلاغات كتير في وقت قصير، جرّب بعد شوية' });
   }
@@ -124,6 +139,7 @@ async function saveQuestionReport(req: any, res: any, body: z.infer<typeof Repor
     questionKey,
     questionId: body.questionId,
     questionText: clean(body.questionText, 4000),
+    context: clean(body.context, 2500),
     questionType: clean(body.questionType, 20),
     options: (body.options || []).map((option) => String(option).slice(0, 600)),
     correctAnswer: clean(body.correctAnswer, 600),
@@ -152,6 +168,36 @@ async function saveQuestionReport(req: any, res: any, body: z.infer<typeof Repor
     return res.status(502).json({ ok: false, error: 'فشل حفظ البلاغ' });
   }
   return res.status(200).json({ ok: true, duplicate: Boolean(existing) });
+}
+
+async function clearQuestionReports(res: any, questionIds: string[]) {
+  const pattern = encodeURIComponent(`${REPORT_PREFIX}*`);
+  const response = await restRequest(
+    `app_state?select=key,value&key=like.${pattern}&limit=${MAX_REPORTS}`,
+    { method: 'GET' }
+  );
+  if (!response.ok) {
+    return res.status(502).json({ ok: false, error: 'تعذر تحميل البلاغات' });
+  }
+  const rows = (await response.json()) as Array<{ key?: string; value?: any }>;
+  // Match on the stored question id: it does not depend on the grade/subject the
+  // student's device happened to send. `id_*` also catches a card that used to be
+  // split into numbered rows before it was merged.
+  const keys = rows
+    .filter((row) => {
+      const questionId = String(row?.value?.questionId || '');
+      if (!questionId) return false;
+      return questionIds.some((id) => questionId === id || questionId.startsWith(`${id}_`));
+    })
+    .map((row) => row.key)
+    .filter((key): key is string => Boolean(key));
+
+  let deleted = 0;
+  for (const key of keys) {
+    const del = await restRequest(`app_state?key=eq.${encodeURIComponent(key)}`, { method: 'DELETE' });
+    if (del.ok) deleted += 1;
+  }
+  return res.status(200).json({ ok: true, deleted });
 }
 
 async function listQuestionReports(res: any) {
@@ -208,6 +254,15 @@ export default async function handler(req: any, res: any) {
       return await listQuestionReports(res);
     } catch (e) {
       console.error('[state] list reports error', e);
+      return res.status(502).json({ ok: false, error: 'تعذر الاتصال بقاعدة البيانات' });
+    }
+  }
+
+  if (parsed.data.action === 'clear_question_reports') {
+    try {
+      return await clearQuestionReports(res, parsed.data.questionIds);
+    } catch (e) {
+      console.error('[state] clear reports error', e);
       return res.status(502).json({ ok: false, error: 'تعذر الاتصال بقاعدة البيانات' });
     }
   }

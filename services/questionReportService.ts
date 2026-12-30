@@ -21,6 +21,7 @@ export interface QuestionReportRow {
   questionKey: string;
   questionId: string;
   questionText: string;
+  context?: string;
   questionType?: string;
   options?: string[];
   correctAnswer?: string;
@@ -103,7 +104,8 @@ function buildPayload(question: Question, sectionTitle: string, note: string, re
 
   return {
     questionId: question.id,
-    questionText: question.text,
+    questionText: question.text || '',
+    context: question.context || '',
     questionType: question.type,
     options: question.options || [],
     correctAnswer: question.correctAnswer,
@@ -190,5 +192,30 @@ export async function fetchQuestionReports(
     return { ok: true, reports: Array.isArray(data.reports) ? data.reports : [] };
   } catch {
     return { ok: false, reports: [], error: 'تعذر الاتصال بالسيرفر' };
+  }
+}
+
+/**
+ * Admin side: a fixed question's reports are not needed any more. The server
+ * matches on the stored question id, so it also catches a card that used to be
+ * split into numbered rows before it was merged.
+ */
+export async function clearQuestionReports(
+  token: string | null,
+  questionIds: string[]
+): Promise<{ ok: boolean; deleted: number }> {
+  const ids = questionIds.filter(Boolean);
+  if (!token || !ids.length) return { ok: false, deleted: 0 };
+  try {
+    const res = await fetch('/api/state', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'clear_question_reports', token, questionIds: ids }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data?.ok) return { ok: false, deleted: 0 };
+    return { ok: true, deleted: Number(data.deleted) || 0 };
+  } catch {
+    return { ok: false, deleted: 0 };
   }
 }

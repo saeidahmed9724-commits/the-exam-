@@ -854,6 +854,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
   const [reportsLoading, setReportsLoading] = useState(false);
   const [reportsError, setReportsError] = useState<string | null>(null);
   const [reportSort, setReportSort] = useState<'newest' | 'worst'>('newest');
+  const [confirmClearKey, setConfirmClearKey] = useState<string | null>(null);
 
   const loadQuestionReports = async () => {
     setReportsLoading(true);
@@ -921,7 +922,6 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
   }, [questionReports, reportSort]);
 
   const clearReportGroup = async (group: { questionId: string; count: number }) => {
-    if (!confirm(`امسح ${group.count} بلاغ على السؤال ده؟`)) return;
     const result = await clearQuestionReports(getSavedAdminToken(), [group.questionId]);
     if (!result.ok) {
       flashToast('مقدرناش نمسح البلاغات — جرّب تاني');
@@ -3750,11 +3750,22 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
                       </button>
                       <button
                         type="button"
-                        onClick={() => void clearReportGroup(group)}
-                        className="touch-press px-2.5 py-2 rounded-xl bg-[#0D0102] border border-[#FF4B4B]/40 text-[#E8D6D6] text-xs font-black cursor-pointer"
+                        onClick={() => {
+                          if (confirmClearKey === group.key) {
+                            setConfirmClearKey(null);
+                            void clearReportGroup(group);
+                            return;
+                          }
+                          setConfirmClearKey(group.key);
+                        }}
+                        className={`touch-press px-2.5 py-2 rounded-xl border text-xs font-black cursor-pointer ${
+                          confirmClearKey === group.key
+                            ? 'bg-[#D90D0D] border-[#FF4B4B] text-white'
+                            : 'bg-[#0D0102] border-[#FF4B4B]/40 text-[#E8D6D6]'
+                        }`}
                         title="امسح بلاغات السؤال ده"
                       >
-                        🗑️
+                        {confirmClearKey === group.key ? 'تأكيد المسح؟' : '🗑️'}
                       </button>
                     </div>
                   </div>

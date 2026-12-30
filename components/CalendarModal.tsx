@@ -6,7 +6,7 @@ import {
   formatEventTimeAr,
   getDaysLeftBadge,
   getTodayYYYYMMDD,
-  getUpcomingCalendarEvents,, getNearestUpcomingEvent } from '../services/calendarService';
+  getUpcomingCalendarEvents, getNearestUpcomingEvent } from '../services/calendarService';
 
 interface CalendarModalProps {
   events: CalendarEventItem[];

@@ -732,8 +732,10 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
       // The question was just fixed, so the students' reports about it are done.
       const cleared = await clearQuestionReports({ token: getSavedAdminToken() }, [questionData.id]);
       if (cleared.ok && cleared.deleted > 0) {
-        setQuestionReports((prev) => prev.filter((r) => r.questionId !== questionData.id));
-        flashToast(`تم تعديل السؤال وحفظه ✅ — واتشال ${cleared.deleted} بلاغ عنه`);
+        // Each reporter also gets a notice on the site saying their question was fixed.
+        flashToast(
+          `تم تعديل السؤال وحفظه ✅ — واتشال ${cleared.deleted} بلاغ عنه، والطالب هيتشوف تنبيه إن السؤال اتعدّل`
+        );
       }
     } else {
       nextAll[targetGrade] = [questionData, ...nextAll[targetGrade]];

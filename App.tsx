@@ -30,6 +30,24 @@ const ChallengeHub = React.lazy(() => import('./components/ChallengeHub'));
 const CalendarModal = React.lazy(() => import('./components/CalendarModal'));
 const QuizAnswersView = React.lazy(() => import('./components/QuizAnswersView'));
 const SiteRating = React.lazy(() => import('./components/SiteRating'));
+
+// The identity-correction popup is dismissed per device (the moderation row itself is
+// admin-only to write, so the "seen it" flag lives in localStorage on this device).
+const IDENTITY_FIX_DISMISSED_KEY = 'exam_identity_fix_dismissed_v1';
+function readDismissedIdentityFix(): string {
+  try {
+    return localStorage.getItem(IDENTITY_FIX_DISMISSED_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+function persistDismissedIdentityFix(id: string): void {
+  try {
+    localStorage.setItem(IDENTITY_FIX_DISMISSED_KEY, id);
+  } catch {
+    /* ignore */
+  }
+}
 import { loadIdentity, saveIdentity, recordSignin, StudentBranchChoice, StudentIdentity } from './services/registrationService';
 import { logActivity, resumeActivity } from './services/activityService';
 
@@ -91,6 +109,9 @@ import { recordAdminAuditLog } from './services/auditService';
 import {
   acknowledgeStudentWarning,
   fetchStudentModeration,
+  getActiveIdentityFix,
+  isIdentityFixExpired,
+  isStudentBlocked,
   MODERATION_PREFIX,
 } from './services/moderationService';
 import { idbGetJson, idbSetJson, reportClientError } from './services/resilienceService';
@@ -608,7 +629,10 @@ const App: React.FC = () => {
   }, [studentIdentity, isRegistrationsRoute]);
 
   const unackedWarning = React.useMemo(
-    () => studentModeration?.warnings?.find((w) => !w.acknowledgedAt) ?? null,
+    () =>
+      studentModeration?.warnings?.find(
+        (w) => !w.acknowledgedAt && w.kind !== 'identity_fix'
+      ) ?? null,
     [studentModeration]
   );
 
@@ -617,6 +641,39 @@ const App: React.FC = () => {
     const myKey = buildProfileKey(studentIdentity.name, studentIdentity.committee);
     const updated = await acknowledgeStudentWarning(myKey, warningId);
     if (updated) setStudentModeration(updated);
+  };
+
+  // Wrong name / committee: the student gets a 2-day window to fix it from the profile.
+  // Fixing the data changes the profile key, so the warning stops applying on its own;
+  // if the deadline passes first, the account locks itself (same gate as an admin ban).
+  const activeIdentityFix = React.useMemo(
+    () => getActiveIdentityFix(studentModeration),
+    [studentModeration]
+  );
+  const identityFixExpired = React.useMemo(
+    () => isIdentityFixExpired(studentModeration),
+    [studentModeration]
+  );
+  const studentBlocked = isStudentBlocked(studentModeration);
+  const autoBlockedOnly = identityFixExpired && !studentModeration?.isBanned;
+  const [dismissedIdentityFixId, setDismissedIdentityFixId] = React.useState<string>(() =>
+    readDismissedIdentityFix()
+  );
+  const identityFixNotice =
+    activeIdentityFix && activeIdentityFix.id !== dismissedIdentityFixId ? activeIdentityFix : null;
+  const identityFixDeadlineLabel = activeIdentityFix?.deadlineAt
+    ? new Date(activeIdentityFix.deadlineAt).toLocaleString('ar-EG', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+      })
+    : '';
+  const handleDismissIdentityFix = (openEditor: boolean) => {
+    if (activeIdentityFix) {
+      setDismissedIdentityFixId(activeIdentityFix.id);
+      persistDismissedIdentityFix(activeIdentityFix.id);
+      void handleAcknowledgeWarning(activeIdentityFix.id);
+    }
+    if (openEditor) setShowEditIdentity(true);
   };
 
   /** Student picked their شعبة from the one-time prompt: keep it on the device and on the server. */
@@ -638,7 +695,7 @@ const App: React.FC = () => {
   };
 
   const handleEditStudentIdentity = (nextIdentity: StudentIdentity) => {
-    if (!studentIdentity || studentModeration?.isBanned) {
+    if (!studentIdentity || studentBlocked) {
       setShowEditIdentity(false);
       return;
     }
@@ -1752,8 +1809,39 @@ const App: React.FC = () => {
         </div>
       )}
 
+      {/* Identity-correction banner: stays visible until the student fixes the name/committee */}
+      {!isAndroidBrowserBlocked &&
+        studentIdentity &&
+        activeIdentityFix &&
+        !studentBlocked &&
+        step !== AppStep.ADMIN && (
+          <div
+            id="identity-fix-banner"
+            dir="rtl"
+            className="relative z-[60] w-full bg-amber-950/95 border-b border-amber-400/55 shadow-[0_4px_18px_rgba(0,0,0,0.45)]"
+          >
+            <div className="max-w-5xl lg:max-w-7xl mx-auto px-3 sm:px-5 lg:px-8 py-2.5 flex flex-wrap items-center gap-2 text-right">
+              <span className="text-base shrink-0">⚠️</span>
+              <p className="flex-1 min-w-[190px] text-[11px] sm:text-xs font-black text-amber-100 leading-snug">
+                اسمك أو رقم لجنتك على الموقع غلط — عدّلهم قبل{' '}
+                <span dir="ltr" className="text-white">
+                  {identityFixDeadlineLabel}
+                </span>{' '}
+                وإلا هيتوقف حسابك.
+              </p>
+              <button
+                type="button"
+                onClick={() => handleDismissIdentityFix(true)}
+                className="touch-press shrink-0 px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-[#2A0306] text-[11px] font-black cursor-pointer"
+              >
+                تعديل بياناتي ←
+              </button>
+            </div>
+          </div>
+        )}
+
       {/* Ban Lockout Gate (Blocks student access when banned by Admin) */}
-      {!isAndroidBrowserBlocked && studentModeration?.isBanned && step !== AppStep.ADMIN && (
+      {!isAndroidBrowserBlocked && studentBlocked && step !== AppStep.ADMIN && (
         <div
           id="student-ban-lockout"
           className="fixed inset-0 z-[200] bg-[#0D0102] flex items-center justify-center p-4 animate-fade-in text-right"
@@ -1766,10 +1854,12 @@ const App: React.FC = () => {
 
             <div className="space-y-1.5">
               <span className="inline-block px-3 py-1 rounded-full bg-[#D90D0D] text-white text-[11px] font-black">
-                تم إيقاف الحساب من الإدارة
+                {autoBlockedOnly ? 'الحساب موقوف — بياناتك لم تتصحح' : 'تم إيقاف الحساب من الإدارة'}
               </span>
               <h2 className="text-xl sm:text-2xl font-black text-white">
-                عذراً يا {studentIdentity?.name}، تم حظرك من استخدام الموقع
+                {autoBlockedOnly
+                  ? `عذراً يا ${studentIdentity?.name}، تم إيقاف حسابك`
+                  : `عذراً يا ${studentIdentity?.name}، تم حظرك من استخدام الموقع`}
               </h2>
               {studentIdentity?.committee && (
                 <p className="text-xs font-bold text-[#E8D6D6]/75">
@@ -1779,11 +1869,20 @@ const App: React.FC = () => {
             </div>
 
             <div className="p-4 rounded-2xl bg-[#2A0306]/85 border border-[#FF4B4B]/45 text-right space-y-1.5">
-              <div className="text-xs font-black text-[#FF4B4B]">سبب الحظر من الإدارة:</div>
+              <div className="text-xs font-black text-[#FF4B4B]">
+                {autoBlockedOnly ? 'سبب الإيقاف:' : 'سبب الحظر من الإدارة:'}
+              </div>
               <p className="text-sm font-bold text-white leading-relaxed whitespace-pre-wrap">
-                {studentModeration.banReason || 'مخالفة قواعد استخدام المنصة.'}
+                {autoBlockedOnly
+                  ? 'اسمك أو رقم لجنتك على الموقع غير صحيح، ولم يتم تعديله خلال المهلة المحددة (يومين).'
+                  : studentModeration?.banReason || 'مخالفة قواعد استخدام المنصة.'}
               </p>
-              {studentModeration.bannedAt && (
+              {autoBlockedOnly && identityFixDeadlineLabel && (
+                <div className="text-[10px] text-[#E8D6D6]/60 pt-1">
+                  انتهت المهلة: <span dir="ltr">{identityFixDeadlineLabel}</span>
+                </div>
+              )}
+              {!autoBlockedOnly && studentModeration?.bannedAt && (
                 <div className="text-[10px] text-[#E8D6D6]/60 pt-1">
                   تاريخ الحظر:{' '}
                   {new Date(studentModeration.bannedAt).toLocaleString('ar-EG', {
@@ -1823,7 +1922,7 @@ const App: React.FC = () => {
       )}
 
       {/* Official Ban Warning Modal (Must read reason & acknowledge) */}
-      {!isAndroidBrowserBlocked && !studentModeration?.isBanned && unackedWarning && step !== AppStep.ADMIN && (
+      {!isAndroidBrowserBlocked && !studentBlocked && unackedWarning && step !== AppStep.ADMIN && (
         <div
           id="student-warning-modal"
           className="fixed inset-0 z-[190] bg-[#0D0102]/96 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in text-right"
@@ -1874,11 +1973,73 @@ const App: React.FC = () => {
         </div>
       )}
 
+      {/* Identity-correction warning (wrong name / committee, 2-day deadline) */}
+      {!isAndroidBrowserBlocked && identityFixNotice && !studentBlocked && step !== AppStep.ADMIN && (
+        <div
+          id="identity-fix-modal"
+          className="fixed inset-0 z-[195] bg-[#0D0102]/96 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in text-right"
+          dir="rtl"
+        >
+          <div className="w-full max-w-md red-glass-panel holo-border rounded-t-2xl sm:rounded-2xl p-6 pb-safe sm:pb-6 space-y-4 shadow-[0_0_50px_rgba(245,158,11,0.35)] border border-amber-500/60 animate-sheet-up sm:animate-card-3d-in">
+            <div className="sm:hidden w-12 h-1.5 rounded-full bg-amber-400/50 mx-auto" />
+
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 rounded-2xl bg-amber-950/80 border border-amber-400/60 flex items-center justify-center text-2xl shrink-0">
+                ⚠️
+              </div>
+              <div>
+                <span className="inline-block px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-300 text-[10px] font-black mb-1">
+                  مطلوب تصحيح بياناتك
+                </span>
+                <h3 className="text-base sm:text-lg font-black text-white">
+                  صحّح بياناتك يا {studentIdentity?.name}
+                </h3>
+              </div>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-[#2A0306]/85 border border-amber-500/45 space-y-1.5">
+              <div className="text-xs font-black text-amber-300">السبب:</div>
+              <p className="text-sm font-bold text-white leading-relaxed whitespace-pre-wrap">
+                {identityFixNotice.reason}
+              </p>
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-[#0D0102]/80 border border-amber-500/35 space-y-1">
+              <div className="text-xs font-black text-white">
+                عندك يومين تعدّل اسمك ورقم لجنتك الصح
+              </div>
+              <div className="text-[11px] font-bold text-amber-200">
+                آخر ميعاد: <span dir="ltr">{identityFixDeadlineLabel}</span>
+              </div>
+              <p className="text-[11px] text-[#E8D6D6]/80 leading-relaxed">
+                لو عدّلتهم من «تعديل بياناتك» التحذير بيتشال لوحده. لو ماعدلتهمش، الحساب هيتوقف
+                عن الامتحانات.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => handleDismissIdentityFix(true)}
+              className="touch-press main-cta-btn shine-sweep w-full py-3.5 text-sm font-black cursor-pointer"
+            >
+              تعديل بياناتي الآن ←
+            </button>
+            <button
+              type="button"
+              onClick={() => handleDismissIdentityFix(false)}
+              className="touch-press w-full py-2.5 rounded-2xl bg-[#2A0306] border border-[#FF4B4B]/35 text-xs font-black text-[#E8D6D6] hover:text-white cursor-pointer"
+            >
+              هعدّل بعدين
+            </button>
+          </div>
+        </div>
+      )}
+
       {!isAndroidBrowserBlocked &&
         studentIdentity &&
         !studentIdentity.branch &&
         !showEditIdentity &&
-        !studentModeration?.isBanned &&
+        !studentBlocked &&
         !unackedWarning &&
         !showWhatsAppPopup &&
         step === AppStep.GRADE_SELECTION && <TrackPrompt onPick={handlePickTrack} />}
@@ -1896,7 +2057,7 @@ const App: React.FC = () => {
         />
       )}
 
-      {!isAndroidBrowserBlocked && studentIdentity && showEditIdentity && !studentModeration?.isBanned && !unackedWarning && (
+      {!isAndroidBrowserBlocked && studentIdentity && showEditIdentity && !studentBlocked && !unackedWarning && (
         <StudentIdentityGate
           initialIdentity={studentIdentity}
           onSave={handleEditStudentIdentity}
@@ -2914,7 +3075,7 @@ const App: React.FC = () => {
       )}
 
       {/* WhatsApp Interactive Popup Modal (Mobile Bottom Sheet / Desktop Centered) */}
-      {!isAndroidBrowserBlocked && showWhatsAppPopup && !studentModeration?.isBanned && !unackedWarning && (
+      {!isAndroidBrowserBlocked && showWhatsAppPopup && !studentBlocked && !unackedWarning && (
         <div id="whatsapp-popup-overlay" className="fixed inset-0 bg-[#0D0102]/90 backdrop-blur-md flex items-end sm:items-center justify-center z-[100] p-0 sm:p-4 animate-fade-in">
           <div
             id="whatsapp-popup-card"

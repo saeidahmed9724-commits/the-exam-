@@ -193,7 +193,7 @@ export function syncMistakes(profileKey: string): Promise<number> {
       if (!Array.isArray(response.events)) throw new Error('invalid_remote_events');
       encrypted.push(...response.events as EncryptedEvent[]);
       const next = response.nextOffset;
-      if (next !== null && (!Number.isInteger(next) || next <= offset || next > 2500)) {
+      if (next !== null && (!Number.isInteger(next) || next <= offset || next > 50000)) {
         throw new Error('invalid_remote_page');
       }
       offset = next === null ? null : next;

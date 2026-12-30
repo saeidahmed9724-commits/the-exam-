@@ -5,12 +5,19 @@ export default async function handler(req: any, res: any) {
   const url = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').replace(/\/+$/, '');
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
   if (!url || !key) return res.status(503).json({ error: 'stats_unavailable' });
-  const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric',month:'2-digit',day:'2-digit' }).format(new Date());
-  // Count unique students in Cairo's calendar day; only disclose aggregate distributions.
-  const offsetName = new Intl.DateTimeFormat('en-US',{timeZone:'Africa/Cairo',timeZoneName:'shortOffset'}).formatToParts(new Date()).find(p=>p.type==='timeZoneName')?.value||'GMT+2';
-  const offsetHours = Number(offsetName.match(/GMT([+-]\\d+)/)?.[1]||2);
-  const start = new Date(Date.parse(date+'T00:00:00Z')-offsetHours*3600000).toISOString();
-  const end = new Date(new Date(start).getTime()+86400000).toISOString();
+  const cairo = new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit'});
+  const parts = cairo.formatToParts(new Date());
+  const value=(type:string)=>parts.find(p=>p.type===type)?.value||'';
+  const date = value('year')+'-'+value('month')+'-'+value('day');
+  // Calculate both Cairo day boundaries independently so DST transition days work.
+  const offsetAt=(ms:number)=>{
+    const tz = new Intl.DateTimeFormat('en-US',{timeZone:'Africa/Cairo',timeZoneName:'shortOffset'}).formatToParts(new Date(ms)).find(p=>p.type==='timeZoneName')?.value||'GMT+2';
+    return Number(tz.match(/GMT([+-][0-9]+)/)?.[1]||2);
+  };
+  const midnight = Date.UTC(Number(value('year')),Number(value('month'))-1,Number(value('day')));
+  const nextMidnight = midnight+86400000;
+  const start = new Date(midnight-offsetAt(midnight+43200000)*3600000).toISOString();
+  const end = new Date(nextMidnight-offsetAt(nextMidnight+43200000)*3600000).toISOString();
   try {
     const params = new URLSearchParams({ select:'student_id,grade,subject,mode,total_score,max_score,created_at', created_at:`gte.${start}`, order:'created_at.desc', limit:'1000' });
     // PostgREST requires repeated created_at filters for a bounded day range.

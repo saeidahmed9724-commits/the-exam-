@@ -1,6 +1,6 @@
 import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { recordMistakes, pointsForAttempt, earnedBadges, improvement } from './services/learningService';
+import { recordMistakes } from './services/learningService';
 import { AppStep, Question, QuestionSaveResult, ExamConfig, UserAnswer, ExamResult, ExamMode, Grade, Grade3Branch, Subject, SiteSettings, AppNotification, StudentProfileData, ExamAttemptRecord, StudyResourceItem, ChallengeInvitation, CalendarEventItem, StudentModerationRecord, QuizItem } from './types';
 import GradeSelection from './components/GradeSelection';
 import SubjectSelection from './components/SubjectSelection';
@@ -1613,7 +1613,9 @@ const App: React.FC = () => {
       profileKey={buildProfileKey(studentIdentity.name,studentIdentity.committee)}
       attempts={studentProfile?.attempts||[]}
       onBack={()=>setLearningOpen(false)}
-      onPractice={(questions)=>{
+      onPractice={(questions,grade,subject)=>{
+        setSelectedGrade((grade==='1'||grade==='2'||grade==='3')?grade:'2');
+        setSelectedSubject(subject && subject!=='quick' ? subject : null);
         setLearningOpen(false);
         setQuickOpen(false);
         setExamQuestions(questions);

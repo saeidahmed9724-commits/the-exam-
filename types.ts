@@ -172,6 +172,8 @@ export interface StudentProfileData {
   key: string;
   name: string;
   committee: string;
+  /** Third-year track the student picked on the entry screen (BANKS / PROJECTS / OTHER). */
+  branch?: Grade3Branch | 'OTHER' | null;
   studentId?: string | null;
   visits: number;
   firstSeen: string;

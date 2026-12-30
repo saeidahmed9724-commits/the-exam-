@@ -40,6 +40,7 @@ import AnimatedBackdrop from './AnimatedBackdrop';
 import ModerationActionModal from './ModerationActionModal';
 import RegistrationsAnalyticsTab from './RegistrationsAnalyticsTab';
 import RegistrationsRatingsTab from './RegistrationsRatingsTab';
+import RegistrationsReportsTab from './RegistrationsReportsTab';
 import RegistrationsVisitorsTab from './RegistrationsVisitorsTab';
 import RegistrationsStudentModal, { StudentModalTab } from './RegistrationsStudentModal';
 import {
@@ -71,7 +72,7 @@ import {
 const REFRESH_MS = 30000;
 const PAGE_SIZE = 25;
 
-type MainTab = 'students' | 'analytics' | 'ratings' | 'visitors';
+type MainTab = 'students' | 'analytics' | 'ratings' | 'visitors' | 'reports';
 type FilterPreset = 'all' | 'active24h' | 'top' | 'tested' | 'untested' | 'challengers' | 'moderated';
 type SortField = 'last_seen' | 'visits' | 'avg_pct' | 'exams' | 'duration';
 
@@ -93,6 +94,8 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
   const [generalVisitors, setGeneralVisitors] = useState<GeneralVisitorRecord[]>([]);
   const [siteRatings, setSiteRatings] = useState<SiteRatingsPayload | null>(null);
   const [mainTab, setMainTab] = useState<MainTab>('students');
+  // How many question reports are still open («لسه»), for the tab badge.
+  const [openReportsCount, setOpenReportsCount] = useState<number>(0);
   const [updatedAt, setUpdatedAt] = useState<string>('');
   const [deletingKey, setDeletingKey] = useState<string>('');
   const [openMenuKey, setOpenMenuKey] = useState<string | null>(null);
@@ -844,7 +847,7 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
           {!busy && data && (
             <nav
               aria-label="أقسام لوحة الإدارة"
-              className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 rounded-xl bg-[#0D0102]/65 border border-[#FF4B4B]/20"
+              className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 p-1 rounded-xl bg-[#0D0102]/65 border border-[#FF4B4B]/20"
             >
               {(
                 [
@@ -871,6 +874,12 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
                     label: 'سجل الزوار',
                     count: mergedVisitorsList.length,
                     icon: <IconGlobe className="size-4" />,
+                  },
+                  {
+                    id: 'reports',
+                    label: 'البلاغات',
+                    count: openReportsCount,
+                    icon: <IconWarning className="size-4" />,
                   },
                 ] as { id: MainTab; label: string; count: number; icon: React.ReactNode }[]
               ).map((tab) => {
@@ -1022,6 +1031,14 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
             {mainTab === 'visitors' && (
               <RegistrationsVisitorsTab visitors={mergedVisitorsList} />
             )}
+
+            {/* «بلاغات الأسئلة» lives here now: the private link's key authorises it. */}
+            <div className={mainTab === 'reports' ? '' : 'hidden'}>
+              <RegistrationsReportsTab
+                accessKey={accessKey}
+                onOpenCountChange={setOpenReportsCount}
+              />
+            </div>
 
             {mainTab === 'students' && (
               <div className="space-y-4">

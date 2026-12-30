@@ -404,6 +404,8 @@ export interface CalendarEventItem {
   title: string;
   date: string; // YYYY-MM-DD
   time?: string; // HH:mm
+  /** HH:mm — when the event ends. Falls back to start + default duration. */
+  endTime?: string;
   category: CalendarEventCategory;
   subjectTitle?: string;
   description?: string;

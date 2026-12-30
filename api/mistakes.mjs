@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 
-const MAX_EVENTS = 2500;
+const MAX_EVENTS = 50000;
 function getConfig() {
   return {
     url: (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').replace(/\/+$/, ''),
@@ -38,17 +38,17 @@ export default async function handler(req, res) {
       const pageSize = 200;
       const endpoint = url + '/rest/v1/student_mistake_events?select=event_id,ciphertext,iv' +
         '&vault_id=eq.' + id + '&order=created_at.asc,event_id.asc' +
-        '&offset=' + offset + '&limit=' + pageSize;
+        '&offset=' + offset + '&limit=' + (pageSize + 1);
       const r = await fetch(endpoint, { headers, signal: AbortSignal.timeout(12000) });
       if (!r.ok) return res.status(503).json({ error: 'storage_unavailable' });
       const rows = await r.json();
       if (!Array.isArray(rows)) return res.status(503).json({ error: 'storage_unavailable' });
-      const hasMore = rows.length === pageSize;
+      const hasMore = rows.length > pageSize;
       if (hasMore && offset + rows.length >= MAX_EVENTS) {
         return res.status(409).json({ error: 'vault_event_limit_reached' });
       }
       return res.status(200).json({
-        events: rows.map(row => ({ eventId: row.event_id, ciphertext: row.ciphertext, iv: row.iv })),
+        events: rows.slice(0, pageSize).map(row => ({ eventId: row.event_id, ciphertext: row.ciphertext, iv: row.iv })),
         nextOffset: hasMore ? offset + rows.length : null
       });
     }

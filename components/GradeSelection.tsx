@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { CalendarEventItem, Grade, SiteSettings } from '../types';
 import { formatRemainingMistakesLabel } from '../services/adaptiveMistakesService';
+import { loadLocalCalendarEvents } from '../services/calendarService';
 import {
   buildGrade3Subtitle,
   DEFAULT_SITE_SETTINGS,
@@ -149,13 +150,35 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
   improvementPct = null,
 }) => {
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  // Recompute the nearest exam from the cached calendar so an exam that has
+  // already started today is not shown as the "next" one for the rest of the day.
+  const [localNextExam, setLocalNextExam] = useState<CalendarEventItem | null>(null);
   useEffect(() => {
-    if (!nextExam) return;
+    const computeNextExam = () => {
+      const now = Date.now();
+      const events = loadLocalCalendarEvents() || [];
+      const upcoming = events
+        .filter((e) => e.category === 'exam')
+        .map((e) => ({
+          event: e,
+          at: new Date(`${e.date}T${(e.time || '09:00').slice(0, 5)}:00`).getTime(),
+        }))
+        .filter((row) => (Number.isFinite(row.at) ? row.at > now : false))
+        .sort((a, b) => a.at - b.at);
+      setLocalNextExam(upcoming[0]?.event || null);
+    };
+    computeNextExam();
+    const id = window.setInterval(computeNextExam, 60000);
+    return () => window.clearInterval(id);
+  }, []);
+  const activeExam = localNextExam || nextExam;
+  useEffect(() => {
+    if (!activeExam) return;
     const id = window.setInterval(() => setNowMs(Date.now()), 1000);
     return () => window.clearInterval(id);
-  }, [nextExam]);
-  const examTarget = nextExam
-    ? new Date(`${nextExam.date}T${(nextExam.time || '09:00').slice(0, 5)}:00`).getTime()
+  }, [activeExam]);
+  const examTarget = activeExam
+    ? new Date(`${activeExam.date}T${(activeExam.time || '09:00').slice(0, 5)}:00`).getTime()
     : 0;
   const msLeft = Math.max(0, examTarget - nowMs);
   const daysLeft = Math.floor(msLeft / 86400000);
@@ -440,9 +463,9 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
 
           <div className="rounded-xl bg-[#0D0102]/70 border border-[#FF4B4B]/25 px-3 py-2.5 space-y-1 col-span-2 lg:col-span-1">
             <div className="text-[10px] sm:text-[11px] font-bold text-[#E8D6D6]/75">الامتحان الرسمي القادم</div>
-            {nextExam ? (
+            {activeExam ? (
               <>
-                <div className="text-xs sm:text-sm font-black text-white truncate">{nextExam.title}</div>
+                <div className="text-xs sm:text-sm font-black text-white truncate">{activeExam.title}</div>
                 {msLeft > 0 ? (
                   <div className="text-[11px] font-black text-[#FF8D8D] tabular-nums" dir="rtl">
                     {daysLeft} يوم · {hoursLeft} ساعة · {minsLeft} دقيقة · {secsLeft} ثانية

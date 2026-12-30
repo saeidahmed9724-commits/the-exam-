@@ -12,7 +12,7 @@ export default async function handler(req: any, res: any) {
   const start = new Date(Date.parse(date+'T00:00:00Z')-offsetHours*3600000).toISOString();
   const end = new Date(new Date(start).getTime()+86400000).toISOString();
   try {
-    const params = new URLSearchParams({ select:'student_id,grade,subject,total_score,max_score,created_at', created_at:`gte.${start}`, order:'created_at.desc', limit:'1000' });
+    const params = new URLSearchParams({ select:'student_id,grade,subject,mode,total_score,max_score,created_at', created_at:`gte.${start}`, order:'created_at.desc', limit:'1000' });
     // PostgREST requires repeated created_at filters for a bounded day range.
     const endpoint = url+'/rest/v1/exam_results?'+params+'&created_at=lt.'+encodeURIComponent(end);
     const r = await fetch(endpoint,{headers:{apikey:key,Authorization:'Bearer '+key},signal:AbortSignal.timeout(8000)});
@@ -24,7 +24,7 @@ export default async function handler(req: any, res: any) {
     // Rows are ordered newest first: count each student only once per grade/subject.
     for(const row of rows){
       if(!row.student_id || !row.grade || !row.subject || !Number.isFinite(Number(row.max_score)) || Number(row.max_score)<=0)continue;
-      const group = String(row.grade)+':'+String(row.subject);
+      const group = String(row.grade)+':'+String(row.subject)+':'+String(row.mode||'FULL');
       const membership = group+':'+String(row.student_id);
       if(seen.has(membership))continue;
       seen.add(membership);

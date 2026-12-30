@@ -31,13 +31,10 @@ interface GradeSelectionProps {
   studentCommittee?: string;
   totalBankCount?: number;
   siteSettings?: SiteSettings;
-  onStartQuickExam?: () => void;
   /** Anonymous count of students who took an exam today. */
   studentsToday?: number | null;
-  /** Nearest upcoming calendar event in the "exam" category. */
+  /** Nearest upcoming calendar event, any category. */
   nextExam?: CalendarEventItem | null;
-  points?: number;
-  improvementPct?: number | null;
 }
 
 const QuickSvgIcon: React.FC<{ name: 'exam' | 'quiz' | 'calendar' | 'challenge' | 'profile' | 'mistakes' | 'info' | 'quick' }> = ({
@@ -143,11 +140,8 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
   studentCommittee,
   totalBankCount = 0,
   siteSettings = DEFAULT_SITE_SETTINGS,
-  onStartQuickExam,
   studentsToday = null,
   nextExam = null,
-  points = 0,
-  improvementPct = null,
 }) => {
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   // Recompute the nearest exam from the cached calendar so an exam that has
@@ -197,7 +191,12 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
 
   const scrollToGrades = () => {
     const el = document.getElementById('grade-cards-section');
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (!el) return;
+    // The grade section is taller than the viewport, so centring it hides its
+    // title and cards. Scroll its top just below the sticky header instead.
+    const headerOffset = 76;
+    const top = el.getBoundingClientRect().top + window.scrollY - headerOffset;
+    window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
   };
 
   const handleUniversalStart = () => {
@@ -220,19 +219,6 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
       icon: <QuickSvgIcon name="exam" />,
       onClick: handleUniversalStart,
     },
-    ...(onStartQuickExam
-      ? [
-          {
-            id: 'quick',
-            label: 'امتحان سريع',
-            sublabel: '10 أسئلة في 3 دقايق',
-            badge: '⚡',
-            badgeTone: 'brand' as const,
-            icon: <QuickSvgIcon name="quick" />,
-            onClick: onStartQuickExam,
-          },
-        ]
-      : []),
     ...(onOpenQuizAnswers
       ? [
           {
@@ -425,14 +411,14 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
       </section>
 
       {/* ====================================================================
-          SECTION 1.5: LIVE STRIP — today's students, points, progress, next exam
+          SECTION 1.5: LIVE STRIP — today's students + next official exam
          ==================================================================== */}
       <section
         dir="rtl"
         className="relative w-full rounded-2xl red-glass-panel holo-border px-4 py-4 sm:px-5 sm:py-5 text-right animate-pop-spring"
         style={{ animationDelay: '90ms' }}
       >
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
           <div className="rounded-xl bg-[#0D0102]/70 border border-[#FF4B4B]/25 px-3 py-2.5 space-y-1">
             <div className="text-[10px] sm:text-[11px] font-bold text-[#E8D6D6]/75">طلاب امتحنوا النهاردة</div>
             <div className="text-lg sm:text-xl font-black text-white tabular-nums">
@@ -443,26 +429,13 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
             </div>
           </div>
 
-          <div className="rounded-xl bg-[#0D0102]/70 border border-[#FF4B4B]/25 px-3 py-2.5 space-y-1">
-            <div className="text-[10px] sm:text-[11px] font-bold text-[#E8D6D6]/75">نقاطي</div>
-            <div className="text-lg sm:text-xl font-black text-[#FF4B4B] tabular-nums">{points} XP</div>
-            <div className="text-[10px] font-bold text-[#E8D6D6]/70">من كل امتحاناتك</div>
-          </div>
-
-          <div className="rounded-xl bg-[#0D0102]/70 border border-[#FF4B4B]/25 px-3 py-2.5 space-y-1">
-            <div className="text-[10px] sm:text-[11px] font-bold text-[#E8D6D6]/75">تطوري</div>
-            <div className="text-lg sm:text-xl font-black text-white tabular-nums">
-              {improvementPct === null || improvementPct === undefined
-                ? '—'
-                : `${improvementPct > 0 ? '+' : ''}${improvementPct}%`}
-            </div>
-            <div className="text-[10px] font-bold text-[#E8D6D6]/70">
-              {improvementPct === null || improvementPct === undefined ? 'حل امتحانين للمقارنة' : 'مقارنة بأول امتحان'}
-            </div>
-          </div>
-
-          <div className="rounded-xl bg-[#0D0102]/70 border border-[#FF4B4B]/25 px-3 py-2.5 space-y-1 col-span-2 lg:col-span-1">
-            <div className="text-[10px] sm:text-[11px] font-bold text-[#E8D6D6]/75">الامتحان الرسمي القادم</div>
+          <button
+            type="button"
+            onClick={onOpenCalendar}
+            disabled={!onOpenCalendar}
+            className="text-right rounded-xl bg-[#0D0102]/70 border border-[#FF4B4B]/25 px-3 py-2.5 space-y-1 cursor-pointer transition-colors hover:border-[#FF4B4B]/60 disabled:cursor-default"
+          >
+            <div className="text-[10px] sm:text-[11px] font-bold text-[#E8D6D6]/75">الحدث القادم ←</div>
             {activeExam ? (
               <>
                 <div className="text-xs sm:text-sm font-black text-white truncate">{activeExam.title}</div>
@@ -472,31 +445,25 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
                   </div>
                 ) : (
                   <div className="text-[11px] font-black text-[#E8D6D6]/80">
-                    الامتحان ده بدأ بالفعل — شوف الكالندر للمواعيد الجاية
+                    الحدث ده بدأ بالفعل — شوف الكالندر للمواعيد الجاية
                   </div>
                 )}
               </>
             ) : (
-              <div className="text-xs font-bold text-[#E8D6D6]/70">مفيش امتحان متسجل في الكالندر</div>
+              <div className="text-xs font-bold text-[#E8D6D6]/70">مفيش حدث متسجل في الكالندر</div>
             )}
-          </div>
-        </div>
-
-        {onStartQuickExam && (
-          <button
-            type="button"
-            onClick={onStartQuickExam}
-            className="touch-press w-full sm:w-auto mt-3 px-5 py-2.5 rounded-xl bg-[#2A0306]/90 hover:bg-[#6E0508] border border-[#FF4B4B]/40 text-white text-xs sm:text-sm font-black cursor-pointer transition-colors"
-          >
-            ⚡ امتحان سريع — 10 أسئلة في 3 دقائق
           </button>
-        )}
+        </div>
       </section>
 
       {/* ====================================================================
           SECTION 2: GRADE SELECTION / CALL TO ACTION
          ==================================================================== */}
-      <section id="grade-cards-section" className="relative rounded-2xl lg:rounded-3xl red-glass-panel holo-border px-5 py-9 sm:px-10 sm:py-12 lg:px-14 lg:py-14 overflow-hidden animate-pop-spring" style={{ animationDelay: '140ms' }}>
+      <section
+        id="grade-cards-section"
+        style={{ scrollMarginTop: '84px', animationDelay: '140ms' }}
+        className="relative rounded-2xl lg:rounded-3xl red-glass-panel holo-border px-5 py-9 sm:px-10 sm:py-12 lg:px-14 lg:py-14 overflow-hidden animate-pop-spring"
+      >
         {/* Alternating Top-Left Radial Ambient Glow */}
         <div
           className="theme-ambient-glow pointer-events-none absolute -top-24 -left-24 w-72 h-72 sm:w-96 sm:h-96 lg:w-[460px] lg:h-[460px] rounded-full blur-[90px] lg:blur-[120px] opacity-60"

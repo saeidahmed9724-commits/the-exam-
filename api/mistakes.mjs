@@ -44,12 +44,12 @@ export default async function handler(req, res) {
       const rows = await r.json();
       if (!Array.isArray(rows)) return res.status(503).json({ error: 'storage_unavailable' });
       const hasMore = rows.length > pageSize;
-      if (hasMore && offset + rows.length >= MAX_EVENTS) {
+      if (hasMore && offset + pageSize >= MAX_EVENTS) {
         return res.status(409).json({ error: 'vault_event_limit_reached' });
       }
       return res.status(200).json({
         events: rows.slice(0, pageSize).map(row => ({ eventId: row.event_id, ciphertext: row.ciphertext, iv: row.iv })),
-        nextOffset: hasMore ? offset + rows.length : null
+        nextOffset: hasMore ? offset + pageSize : null
       });
     }
     if (input.action === 'append') {

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import ReactDOM from 'react-dom/client';
 import '@fontsource/cairo/500.css';
 import '@fontsource/cairo/700.css';
@@ -15,6 +15,48 @@ import { offerWebPushIfNeeded } from './services/webPush';
 import { initMotion } from './utils/motion';
 import { installKeyboardSupport } from './utils/keyboard';
 
+const MostMissedView = React.lazy(() => import('./components/MostMissedView'));
+
+const readHashPath = (): string =>
+  typeof window === 'undefined' ? '' : window.location.hash.replace(/^#/, '').split('?')[0];
+
+/**
+ * Public hash routes that live outside the exam flow. Everything else is the
+ * normal app, so exam behaviour is untouched.
+ */
+const Root: React.FC = () => {
+  const [hashPath, setHashPath] = useState<string>(() => readHashPath());
+
+  useEffect(() => {
+    const onHashChange = () => setHashPath(readHashPath());
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  if (hashPath === 'most-missed') {
+    return (
+      <Suspense
+        fallback={
+          <div className="min-h-screen flex items-center justify-center text-sm font-black text-white">
+            جاري التحميل...
+          </div>
+        }
+      >
+        <MostMissedView
+          onExit={() => {
+            if (typeof window !== 'undefined') {
+              window.history.replaceState({}, '', window.location.pathname + window.location.search);
+            }
+            setHashPath('');
+          }}
+        />
+      </Suspense>
+    );
+  }
+
+  return <App />;
+};
+
 const rootElement = document.getElementById('root');
 if (!rootElement) {
   throw new Error("Could not find root element to mount to");
@@ -27,7 +69,7 @@ const root = ReactDOM.createRoot(rootElement);
 root.render(
   <React.StrictMode>
     <ErrorBoundary>
-      <App />
+      <Root />
     </ErrorBoundary>
   </React.StrictMode>
 );

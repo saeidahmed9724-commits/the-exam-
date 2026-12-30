@@ -698,9 +698,25 @@ const App: React.FC = () => {
   // Public Events Calendar (Admin manages, everyone sees)
   const [calendarEvents, setCalendarEvents] = useState<CalendarEventItem[]>(() => loadLocalCalendarEvents());
   const [showCalendarModal, setShowCalendarModal] = useState(false);
+  // Events shown to a student follow his شعبة: his track's exams plus anything not tied to a track.
+  const eventsForStudent = React.useMemo(() => {
+    const branch =
+      studentIdentity?.branch === 'BANKS' || studentIdentity?.branch === 'PROJECTS'
+        ? studentIdentity.branch
+        : null;
+    if (!branch) return calendarEvents;
+    return calendarEvents.filter((e) => {
+      const sub = e.subjectTitle || '';
+      const isBanks = sub.includes('البنوك');
+      const isProjects = sub.includes('المشروعات');
+      if (!isBanks && !isProjects) return true;
+      return branch === 'BANKS' ? isBanks : isProjects;
+    });
+  }, [calendarEvents, studentIdentity?.branch]);
+
   const upcomingCalendarEvents = React.useMemo(
-    () => getUpcomingCalendarEvents(calendarEvents),
-    [calendarEvents]
+    () => getUpcomingCalendarEvents(eventsForStudent),
+    [eventsForStudent]
   );
 
   // Quiz Answers Hub (Admin adds Q&A, all students browse)
@@ -1233,8 +1249,8 @@ const App: React.FC = () => {
 
   // Nearest upcoming calendar event — the same rule the calendar header uses.
   const nextExamEvent = React.useMemo(
-    () => getNearestUpcomingEvent(calendarEvents),
-    [calendarEvents]
+    () => getNearestUpcomingEvent(eventsForStudent),
+    [eventsForStudent]
   );
 
   const handleGradeSelect = (grade: Grade) => {

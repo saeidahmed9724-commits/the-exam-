@@ -6,8 +6,7 @@ import {
   formatEventTimeAr,
   getDaysLeftBadge,
   getTodayYYYYMMDD,
-  getUpcomingCalendarEvents,
-} from '../services/calendarService';
+  getUpcomingCalendarEvents,, getNearestUpcomingEvent } from '../services/calendarService';
 
 interface CalendarModalProps {
   events: CalendarEventItem[];
@@ -191,7 +190,7 @@ const CalendarModal: React.FC<CalendarModalProps> = ({
     return cells;
   }, [viewYear, viewMonth]);
 
-  const nearestUpcoming = upcomingEvents[0] || null;
+  const nearestUpcoming = getNearestUpcomingEvent(filteredEvents);
   const nearestInDifferentMonth = useMemo(() => {
     if (!nearestUpcoming) return false;
     const [y, m] = nearestUpcoming.date.split('-').map(Number);

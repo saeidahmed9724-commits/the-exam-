@@ -1,46 +1,71 @@
-// Privacy-preserving public aggregate; never expose exam_results rows or student IDs.
+// Only anonymous aggregate counts leave this endpoint. No student rows, names or IDs.
 export default async function handler(req: any, res: any) {
   res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=120');
   if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
   const url = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').replace(/\/+$/, '');
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
   if (!url || !key) return res.status(503).json({ error: 'stats_unavailable' });
-  const cairo = new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit'});
-  const parts = cairo.formatToParts(new Date());
-  const value=(type:string)=>parts.find(p=>p.type===type)?.value||'';
-  const date = value('year')+'-'+value('month')+'-'+value('day');
-  // Calculate both Cairo day boundaries independently so DST transition days work.
-  const offsetAt=(ms:number)=>{
-    const tz = new Intl.DateTimeFormat('en-US',{timeZone:'Africa/Cairo',timeZoneName:'shortOffset'}).formatToParts(new Date(ms)).find(p=>p.type==='timeZoneName')?.value||'GMT+2';
-    return Number(tz.match(/GMT([+-][0-9]+)/)?.[1]||2);
+
+  const fmt = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' });
+  const parts = fmt.formatToParts(new Date());
+  const part = (type: string) => parts.find(p => p.type === type)?.value || '';
+  const day = part('year') + '-' + part('month') + '-' + part('day');
+  const offsetAt = (time: number) => {
+    const name = new Intl.DateTimeFormat('en-US', { timeZone: 'Africa/Cairo', timeZoneName: 'shortOffset' }).formatToParts(new Date(time)).find(p => p.type === 'timeZoneName')?.value || 'GMT+2';
+    return Number(name.match(/GMT([+-][0-9]+)/)?.[1] || 2);
   };
-  const midnight = Date.UTC(Number(value('year')),Number(value('month'))-1,Number(value('day')));
-  const nextMidnight = midnight+86400000;
-  const start = new Date(midnight-offsetAt(midnight+43200000)*3600000).toISOString();
-  const end = new Date(nextMidnight-offsetAt(nextMidnight+43200000)*3600000).toISOString();
-  try {
-    const params = new URLSearchParams({ select:'student_id,grade,subject,mode,total_score,max_score,created_at', created_at:`gte.${start}`, order:'created_at.desc', limit:'1000' });
-    // PostgREST requires repeated created_at filters for a bounded day range.
-    const endpoint = url+'/rest/v1/exam_results?'+params+'&created_at=lt.'+encodeURIComponent(end);
-    const r = await fetch(endpoint,{headers:{apikey:key,Authorization:'Bearer '+key},signal:AbortSignal.timeout(8000)});
-    if(!r.ok) return res.status(503).json({error:'stats_unavailable'});
-    const rows:any[] = await r.json();
-    const unique = new Set(rows.map(x=>x.student_id).filter(Boolean));
-    const buckets:Record<string,{total:number;bins:number[]}> = {};
-    const seen = new Set<string>();
-    // Rows are ordered newest first: count each student only once per grade/subject.
-    for(const row of rows){
-      if(!row.student_id || !row.grade || !row.subject || !Number.isFinite(Number(row.max_score)) || Number(row.max_score)<=0)continue;
-      const group = String(row.grade)+':'+String(row.subject)+':'+String(row.mode||'FULL');
-      const membership = group+':'+String(row.student_id);
-      if(seen.has(membership))continue;
-      seen.add(membership);
-      const bucket=buckets[group] || (buckets[group]={total:0,bins:[0,0,0,0,0]});
-      const pct=Math.max(0,Math.min(100,Number(row.total_score)/Number(row.max_score)*100));
-      bucket.bins[Math.min(4,Math.floor(pct/20))]++;bucket.total++;
+  const midnight = Date.UTC(Number(part('year')), Number(part('month')) - 1, Number(part('day')));
+  const start = new Date(midnight - offsetAt(midnight + 43200000) * 3600000).toISOString();
+  const nextUtcMidnight = midnight + 86400000;
+  const end = new Date(nextUtcMidnight - offsetAt(nextUtcMidnight + 43200000) * 3600000).toISOString();
+
+  const fetchRows = async (limit: number, todayOnly: boolean): Promise<any[]> => {
+    const params = new URLSearchParams({
+      select: 'student_id,grade,subject,mode,total_score,max_score,created_at',
+      order: 'created_at.desc',
+      limit: String(limit),
+    });
+    if (todayOnly) {
+      params.append('created_at', 'gte.' + start);
+      params.append('created_at', 'lt.' + end);
     }
-    // Suppress small groups to avoid reidentification.
-    const distribution = Object.fromEntries(Object.entries(buckets).filter(([,v])=>v.total>=5));
-    return res.status(200).json({day:date,studentsToday:unique.size,distribution,truncated:rows.length===1000});
-  }catch{return res.status(503).json({error:'stats_unavailable'});}
+    const response = await fetch(url + '/rest/v1/exam_results?' + params.toString(), {
+      headers: { apikey: key, Authorization: 'Bearer ' + key },
+      signal: AbortSignal.timeout(12000),
+    });
+    if (!response.ok) throw new Error('stats_fetch_failed');
+    const data = await response.json();
+    return Array.isArray(data) ? data : [];
+  };
+
+  try {
+    // Today's unique students, plus all-time latest attempts for grade/subject/mode charts.
+    const [todayRows, historyRows] = await Promise.all([fetchRows(2000, true), fetchRows(5000, false)]);
+    const studentsToday = new Set(todayRows.map(r => r.student_id).filter(Boolean)).size;
+    const latestPerStudent = new Map<string, { group: string; percentage: number }>();
+    for (const row of historyRows) {
+      if (!row.student_id || !row.grade || !row.subject) continue;
+      const max = Number(row.max_score), score = Number(row.total_score);
+      if (!Number.isFinite(max) || max <= 0 || !Number.isFinite(score)) continue;
+      const group = String(row.grade) + ':' + String(row.subject) + ':' + String(row.mode || 'FULL');
+      const id = group + ':' + String(row.student_id);
+      if (latestPerStudent.has(id)) continue;
+      latestPerStudent.set(id, { group, percentage: Math.min(100, Math.max(0, score / max * 100)) });
+    }
+    const buckets: Record<string, { total: number; bins: number[] }> = {};
+    for (const row of latestPerStudent.values()) {
+      const bucket = buckets[row.group] || (buckets[row.group] = { total: 0, bins: [0, 0, 0, 0, 0] });
+      bucket.total++;
+      bucket.bins[Math.min(4, Math.floor(row.percentage / 20))]++;
+    }
+    // Hide cohorts with fewer than five distinct students.
+    const distribution = Object.fromEntries(Object.entries(buckets).filter(([, b]) => b.total >= 5));
+    return res.status(200).json({
+      day, studentsToday, distribution,
+      todayTruncated: todayRows.length === 2000,
+      historyTruncated: historyRows.length === 5000,
+    });
+  } catch {
+    return res.status(503).json({ error: 'stats_unavailable' });
+  }
 }

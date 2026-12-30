@@ -284,7 +284,7 @@ export async function deleteQuestionReport(
       body: JSON.stringify({ action: 'delete_report', ...authBody(auth), reportId }),
     });
     const data = await res.json().catch(() => ({}));
-    return Boolean(res.ok && data?.ok);
+    return { ok: Boolean(res.ok && data?.ok) };
   } catch {
     return { ok: false };
   }

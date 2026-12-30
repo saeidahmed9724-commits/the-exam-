@@ -326,6 +326,23 @@ export function getActiveMistakes(
     });
 }
 
+/**
+ * The student's most-missed questions (highest wrong count first).
+ * Used by the «الأكثر غلطًا» tab of the mistakes page.
+ */
+export function getTopMistakes(
+  state?: AdaptiveMistakeState | null,
+  limit = 10
+): MistakeItemState[] {
+  return getActiveMistakes(state)
+    .slice()
+    .sort((a, b) => {
+      if (b.wrongCount !== a.wrongCount) return b.wrongCount - a.wrongCount;
+      return new Date(b.lastWrongAt).getTime() - new Date(a.lastWrongAt).getTime();
+    })
+    .slice(0, limit);
+}
+
 export function getMasteredMistakesCount(state?: AdaptiveMistakeState | null): number {
   const normalized = normalizeAdaptiveState(state);
   return Object.values(normalized.items).filter((m) => m.mastered).length;

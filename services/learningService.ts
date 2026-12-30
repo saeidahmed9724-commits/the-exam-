@@ -200,16 +200,20 @@ export function syncMistakes(profileKey: string): Promise<number> {
       offset = next === null ? null : next;
     }
     const remote = await Promise.all(encrypted.map(e=>decrypt(e,key,profileKey)));
-    const local = readOps(profileKey);
-    const remoteIds = new Set(remote.map(e=>e.eventId));
-    let merged = mergeOps(local, remote);
+    const uploadedIds = new Set(remote.map(e => e.eventId));
+    let merged = mergeOps(readOps(profileKey), remote);
     saveOps(profileKey, merged);
-    const toSend = local.filter(op => !remoteIds.has(op.eventId));
-    for (let i=0;i<toSend.length;i+=20) {
-      const chunk = await Promise.all(toSend.slice(i,i+20).map(op=>encrypt(op,key,profileKey)));
-      await request({ ...args, action:'append', events:chunk });
+    // Drain events added while synchronizing, without re-uploading an event ID.
+    for (let round=0;round<4;round++) {
+      const pending = readOps(profileKey).filter(op => !uploadedIds.has(op.eventId));
+      if (!pending.length) break;
+      for (let i=0;i<pending.length;i+=20) {
+        const batch = pending.slice(i,i+20);
+        const encryptedBatch = await Promise.all(batch.map(op => encrypt(op,key,profileKey)));
+        await request({ ...args, action:'append', events:encryptedBatch });
+        batch.forEach(op => uploadedIds.add(op.eventId));
+      }
     }
-    // Include new mistakes recorded while network calls were running.
     merged = mergeOps(readOps(profileKey), merged);
     saveOps(profileKey, merged);
     return materialize(merged).length;

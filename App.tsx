@@ -1652,7 +1652,7 @@ const App: React.FC = () => {
   if (isRegistrationsRoute) {
     return (
       <Suspense fallback={<LoadingSpinner />}>
-        <RegistrationsView accessKey={registrationsKey} />
+        <RegistrationsView accessKey={registrationsKey} siteSettings={siteSettings} />
       </Suspense>
     );
   }

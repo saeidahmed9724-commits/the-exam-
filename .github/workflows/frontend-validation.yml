@@ -7,6 +7,7 @@ on:
       - 'components/**'
       - 'services/**'
       - 'api/**'
+      - 'tests/**'
       - 'types.ts'
       - 'package*.json'
       - 'tsconfig.json'
@@ -26,5 +27,6 @@ jobs:
           node-version: '22'
           cache: 'npm'
       - run: npm ci
+      - run: node --test tests/mistake-sync-api.test.mjs
       - run: npx tsc --noEmit
       - run: npm run build

@@ -9,6 +9,7 @@ import {
   Subject,
   UserAnswer,
 } from '../types';
+import { supabase, supabaseEnabled } from './supabaseService';
 
 export function getEmptyAdaptiveState(): AdaptiveMistakeState {
   return {
@@ -152,9 +153,6 @@ export function recordExamOutcomesToAdaptiveState(
         dueAtExam: nextExamNumber + cooldownExams,
         lastWrongAt: now,
         lastAnsweredAt: now,
-        options: q.options,
-        correctAnswer: q.correctAnswer,
-        lastAnswer: params.userAnswers.find((a) => a.questionId === q.id)?.answer || '',
       };
     } else if (existing && !existing.mastered) {
       const nextStreak = (existing.consecutiveCorrect || 0) + 1;
@@ -328,23 +326,6 @@ export function getActiveMistakes(
     });
 }
 
-/**
- * The student's most-missed questions (highest wrong count first).
- * Used by the «الأكثر غلطًا» tab of the mistakes page.
- */
-export function getTopMistakes(
-  state?: AdaptiveMistakeState | null,
-  limit = 10
-): MistakeItemState[] {
-  return getActiveMistakes(state)
-    .slice()
-    .sort((a, b) => {
-      if (b.wrongCount !== a.wrongCount) return b.wrongCount - a.wrongCount;
-      return new Date(b.lastWrongAt).getTime() - new Date(a.lastWrongAt).getTime();
-    })
-    .slice(0, limit);
-}
-
 export function getMasteredMistakesCount(state?: AdaptiveMistakeState | null): number {
   const normalized = normalizeAdaptiveState(state);
   return Object.values(normalized.items).filter((m) => m.mastered).length;
@@ -504,6 +485,92 @@ export function computeGlobalQuestionMistakeAnalytics(
       if (a.isProblematicQuestion !== b.isProblematicQuestion) {
         return a.isProblematicQuestion ? -1 : 1;
       }
+      if (b.studentsWrong !== a.studentsWrong) return b.studentsWrong - a.studentsWrong;
+      return b.errorRatePct - a.errorRatePct;
+    });
+}
+
+export interface PublicSubjectMistakeItem {
+  questionId: string;
+  text: string;
+  type: Question['type'];
+  options?: string[];
+  correctAnswer?: string;
+  studentsWrong: number;
+  studentsAttempted: number;
+  totalWrong: number;
+  errorRatePct: number;
+}
+
+/**
+ * Loads anonymized, site-wide most-missed questions for a specific subject,
+ * sorted from highest error count to lowest so any student can review them.
+ */
+export async function fetchPublicSubjectTopMistakes(
+  grade: Grade,
+  subject: Subject | null,
+  subjectPool: Question[]
+): Promise<PublicSubjectMistakeItem[]> {
+  const poolById = new Map<string, Question>();
+  subjectPool.forEach((q) => poolById.set(q.id, q));
+
+  const profilesByKey: Record<string, StudentProfileData> = {};
+
+  try {
+    const localRaw = localStorage.getItem('exam_student_profile_v1');
+    if (localRaw) {
+      const parsed = JSON.parse(localRaw) as StudentProfileData;
+      if (parsed && parsed.key) profilesByKey[parsed.key] = parsed;
+    }
+  } catch {
+    /* ignore */
+  }
+
+  if (supabaseEnabled && supabase) {
+    try {
+      const { data, error } = await supabase
+        .from('app_state')
+        .select('key, value')
+        .like('key', 'student_profile::%');
+      if (!error && Array.isArray(data)) {
+        data.forEach((row: any) => {
+          const val = row?.value as StudentProfileData | null;
+          if (val && val.adaptiveMistakes) {
+            const key = val.key || String(row.key).replace('student_profile::', '');
+            profilesByKey[key] = val;
+          }
+        });
+      }
+    } catch (e) {
+      console.warn('Public subject mistakes load failed', e);
+    }
+  }
+
+  const allAggregated = computeGlobalQuestionMistakeAnalytics(profilesByKey);
+
+  return allAggregated
+    .filter((item) => {
+      if (poolById.has(item.questionId)) return true;
+      if (item.grade !== grade) return false;
+      if (subject && item.subject !== subject) return false;
+      return !subject;
+    })
+    .map((item) => {
+      const q = poolById.get(item.questionId);
+      return {
+        questionId: item.questionId,
+        text: q?.text || item.text,
+        type: q?.type || 'MCQ',
+        options: q?.options,
+        correctAnswer: q?.correctAnswer,
+        studentsWrong: item.studentsWrong,
+        studentsAttempted: item.studentsAttempted,
+        totalWrong: item.totalWrong,
+        errorRatePct: item.errorRatePct,
+      };
+    })
+    .sort((a, b) => {
+      if (b.totalWrong !== a.totalWrong) return b.totalWrong - a.totalWrong;
       if (b.studentsWrong !== a.studentsWrong) return b.studentsWrong - a.studentsWrong;
       return b.errorRatePct - a.errorRatePct;
     });

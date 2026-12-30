@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 const MAX_EVENTS = 2500;
 function getConfig() {
   return {
-    url: (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').replace(/\\/+$/, ''),
+    url: (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').replace(/\/+$/, ''),
     service: process.env.SUPABASE_SERVICE_ROLE_KEY || '',
   };
 }

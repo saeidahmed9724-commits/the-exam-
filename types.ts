@@ -12,6 +12,7 @@ export enum AppStep {
   VIEW_QUESTIONS = 'VIEW_QUESTIONS',
   STUDENT_PROFILE = 'STUDENT_PROFILE',
   MISTAKES_QUEUE = 'MISTAKES_QUEUE',
+  QUICK_EXAM = 'QUICK_EXAM',
   CHALLENGE = 'CHALLENGE',
   QUIZ_ANSWERS = 'QUIZ_ANSWERS'
 }
@@ -137,6 +138,10 @@ export interface MistakeItemState {
   subjectTitle?: string;
   text: string;
   type: QuestionType;
+  /** Kept so the student can review the full question (and the right answer) later. */
+  options?: string[];
+  correctAnswer?: string;
+  lastAnswer?: string;
   wrongCount: number;
   consecutiveCorrect: number;
   mastered: boolean;

@@ -152,6 +152,9 @@ export function recordExamOutcomesToAdaptiveState(
         dueAtExam: nextExamNumber + cooldownExams,
         lastWrongAt: now,
         lastAnsweredAt: now,
+        options: q.options,
+        correctAnswer: q.correctAnswer,
+        lastAnswer: params.userAnswers.find((a) => a.questionId === q.id)?.answer || '',
       };
     } else if (existing && !existing.mastered) {
       const nextStreak = (existing.consecutiveCorrect || 0) + 1;
@@ -323,6 +326,23 @@ export function getActiveMistakes(
       if (a.dueAtExam !== b.dueAtExam) return a.dueAtExam - b.dueAtExam;
       return new Date(b.lastWrongAt).getTime() - new Date(a.lastWrongAt).getTime();
     });
+}
+
+/**
+ * The student's most-missed questions (highest wrong count first).
+ * Used by the «الأكثر غلطًا» tab of the mistakes page.
+ */
+export function getTopMistakes(
+  state?: AdaptiveMistakeState | null,
+  limit = 10
+): MistakeItemState[] {
+  return getActiveMistakes(state)
+    .slice()
+    .sort((a, b) => {
+      if (b.wrongCount !== a.wrongCount) return b.wrongCount - a.wrongCount;
+      return new Date(b.lastWrongAt).getTime() - new Date(a.lastWrongAt).getTime();
+    })
+    .slice(0, limit);
 }
 
 export function getMasteredMistakesCount(state?: AdaptiveMistakeState | null): number {

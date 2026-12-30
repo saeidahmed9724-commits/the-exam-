@@ -17,6 +17,7 @@ import {
   getActiveMistakes,
   recordExamOutcomesToAdaptiveState,
 } from './services/adaptiveMistakesService';
+import { earnedBadges, improvement, newBadges, pointsForAttempt, totalPoints } from './services/learningService';
 
 const ExamPaper = React.lazy(() => import('./components/ExamPaper'));
 const ResultCard = React.lazy(() => import('./components/ResultCard'));
@@ -30,6 +31,7 @@ const ChallengeHub = React.lazy(() => import('./components/ChallengeHub'));
 const CalendarModal = React.lazy(() => import('./components/CalendarModal'));
 const QuizAnswersView = React.lazy(() => import('./components/QuizAnswersView'));
 const SiteRating = React.lazy(() => import('./components/SiteRating'));
+const QuickExam = React.lazy(() => import('./components/QuickExam'));
 import { loadIdentity, saveIdentity, recordSignin, StudentBranchChoice, StudentIdentity } from './services/registrationService';
 import { logActivity, resumeActivity } from './services/activityService';
 
@@ -45,7 +47,8 @@ const STEP_ACTIVITY: Partial<Record<AppStep, { label: string; kind: 'nav' | 'cha
   [AppStep.RESULT]: { label: 'شاشة النتيجة', kind: 'nav' },
   [AppStep.VIEW_QUESTIONS]: { label: 'عرض بنك الأسئلة', kind: 'nav' },
   [AppStep.STUDENT_PROFILE]: { label: 'فتح الملف الشخصي', kind: 'profile' },
-  [AppStep.MISTAKES_QUEUE]: { label: 'فتح أسئلة بتغلطها', kind: 'profile' },
+  [AppStep.MISTAKES_QUEUE]: { label: 'فتح صفحة أخطائي', kind: 'profile' },
+  [AppStep.QUICK_EXAM]: { label: 'داخل الامتحان السريع', kind: 'nav' },
   [AppStep.CHALLENGE]: { label: 'فتح التحديات', kind: 'challenge' },
   [AppStep.QUIZ_ANSWERS]: { label: 'فتح بنك الأسئلة والإجابات', kind: 'quiz' },
 };
@@ -74,6 +77,7 @@ import { dismissChallengeInvitation, fetchMyChallengeInvitations, loadActiveChal
 import {
   fetchCalendarEvents,
   getDaysLeftBadge,
+  getTodayYYYYMMDD,
   getUpcomingCalendarEvents,
   loadLocalCalendarEvents,
   saveCalendarEvents,
@@ -292,6 +296,37 @@ function switchTheme(
   window.setTimeout(() => onFallbackEnd?.(), 520);
 }
 
+/**
+ * Points, badges and "improved since your first attempt" for a finished exam.
+ * Derived from the attempts already on the profile — no separate store.
+ */
+function buildRewards(priorAttempts: ExamAttemptRecord[], attempt: ExamAttemptRecord) {
+  const after = [...priorAttempts, attempt];
+  const priorSame = priorAttempts
+    .filter(
+      (a) => a.grade === attempt.grade && String(a.subject ?? '') === String(attempt.subject ?? '')
+    )
+    .sort((x, y) => String(x.createdAt).localeCompare(String(y.createdAt)));
+  const firstPct = priorSame.length
+    ? Math.round(priorSame[0].percentage)
+    : Math.round(attempt.percentage);
+  const currentPct = Math.round(attempt.percentage);
+  return {
+    rewards: {
+      points: pointsForAttempt(attempt),
+      totalPoints: totalPoints(after),
+      badges: earnedBadges(after),
+      newBadges: newBadges(priorAttempts, after),
+    },
+    progress: {
+      firstPct,
+      currentPct,
+      delta: currentPct - firstPct,
+      attemptNo: priorSame.length + 1,
+    },
+  };
+}
+
 const App: React.FC = () => {
   // --- STATE ---
   const [theme, setTheme] = useState<ThemeName>(() => {
@@ -405,6 +440,12 @@ const App: React.FC = () => {
   const [examMode, setExamMode] = useState<ExamMode | null>(null);
   const [isMistakesExam, setIsMistakesExam] = useState<boolean>(false);
   const [mistakesExamPool, setMistakesExamPool] = useState<Question[]>([]);
+  const [quickQuestions, setQuickQuestions] = useState<Question[]>([]);
+  const [todayStudents, setTodayStudents] = useState<number | null>(null);
+  const [resultRewards, setResultRewards] = useState<{
+    rewards: { points: number; totalPoints: number; badges: string[]; newBadges: string[] };
+    progress: { firstPct: number; currentPct: number; delta: number; attemptNo: number } | null;
+  } | null>(null);
 
   // Student identity (name + committee number), saved once per device
   const [studentIdentity, setStudentIdentity] = useState<StudentIdentity | null>(() => loadIdentity());
@@ -1125,6 +1166,40 @@ const App: React.FC = () => {
     };
   }, [step, popupDismissed, siteSettings.whatsappPopup.enabled]);
 
+  // Anonymous "students today" counter for the home page. Never shows names.
+  useEffect(() => {
+    let live = true;
+    const sync = async () => {
+      try {
+        const res = await fetch('/api/exam-stats');
+        if (!res.ok) return;
+        const data = await res.json();
+        if (live && Number.isFinite(data?.studentsToday)) {
+          setTodayStudents(Number(data.studentsToday));
+        }
+      } catch {
+        /* stats unavailable: keep the counter hidden instead of faking it */
+      }
+    };
+    void sync();
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void sync();
+    }, 120000);
+    return () => {
+      live = false;
+      window.clearInterval(timer);
+    };
+  }, []);
+
+  // Nearest upcoming official exam from the site calendar.
+  const nextExamEvent = React.useMemo(() => {
+    const today = getTodayYYYYMMDD();
+    const upcoming = calendarEvents
+      .filter((e) => e.category === 'exam' && e.date >= today)
+      .sort((a, b) => a.date.localeCompare(b.date) || String(a.time || '').localeCompare(String(b.time || '')));
+    return upcoming[0] || null;
+  }, [calendarEvents]);
+
   const handleGradeSelect = (grade: Grade) => {
     setSelectedGrade(grade);
     setSelectedBranch(
@@ -1387,6 +1462,9 @@ const App: React.FC = () => {
     );
 
     if (studentIdentity) {
+      const priorAttempts = (
+        studentProfile?.attempts ?? loadLocalStudentProfile(studentIdentity).attempts ?? []
+      ).slice();
       const gradeCfg = siteSettings.gradesSection.items.find((g) => g.grade === (selectedGrade || '2'));
       const subjCfg = selectedSubject
         ? siteSettings.subjectsSection.items.find((s) => s.id === selectedSubject)
@@ -1428,6 +1506,10 @@ const App: React.FC = () => {
       void recordExamAttemptToProfile(studentIdentity, attempt, nextAdaptiveMistakes).then((updated) => {
         setStudentProfile(updated);
       });
+
+      setResultRewards(
+        buildRewards(priorAttempts, attempt)
+      );
     }
 
     setStep(AppStep.RESULT);
@@ -1455,6 +1537,8 @@ const App: React.FC = () => {
   const handleRestart = () => {
     setIsMistakesExam(false);
     setMistakesExamPool([]);
+    setQuickQuestions([]);
+    setResultRewards(null);
     setStep(AppStep.GRADE_SELECTION);
   };
 
@@ -1485,6 +1569,121 @@ const App: React.FC = () => {
     
     if (shuffledMistakes.some(q => q.type === 'MCQ')) setStep(AppStep.EXAM_MCQ);
     else if (shuffledMistakes.some(q => q.type === 'TF')) setStep(AppStep.EXAM_TF);
+    else setStep(AppStep.EXAM_ESSAY);
+  };
+
+  const startQuickExam = () => {
+    if (!studentIdentity) return;
+    const enabledGrades = siteSettings.gradesSection.items.filter((g) => g.enabled).map((g) => g.grade);
+    const grade: Grade =
+      selectedGrade ||
+      (localStorage.getItem('selectedGrade') as Grade | null) ||
+      enabledGrades[0] ||
+      '2';
+    const pool = (allQuestions[grade] || []).filter(
+      (q) => (q.type === 'MCQ' && (q.options || []).length > 0) || q.type === 'TF'
+    );
+    const unique = Array.from(new Map(pool.map((q) => [q.id, q])).values());
+    if (unique.length < 10) {
+      alert('لازم يكون فيه 10 أسئلة اختيار أو صح وغلط على الأقل في الصف المختار.');
+      return;
+    }
+    setSelectedGrade(grade);
+    setQuickQuestions(shuffleArray(unique).slice(0, 10));
+    setResultRewards(null);
+    setStep(AppStep.QUICK_EXAM);
+  };
+
+  const finishQuickExam = (quickResult: ExamResult, quickAnswers: UserAnswer[]) => {
+    const grade: Grade = selectedGrade || '2';
+    const gradeTitle =
+      siteSettings.gradesSection.items.find((g) => g.grade === grade)?.title || `الصف ${grade}`;
+    const percentage = Math.round(
+      (quickResult.totalScore / Math.max(1, quickResult.maxScore)) * 100
+    );
+    setResult(quickResult);
+    setExamMode(null);
+    setIsMistakesExam(false);
+    setMistakesExamPool([]);
+    setQuickQuestions([]);
+    void saveExamResult(quickResult, {
+      studentId: studentIdentity?.id ?? null,
+      grade,
+      subject: null,
+      mode: 'MCQ',
+    });
+    logActivity(
+      {
+        kind: 'exam_finish',
+        subject: null,
+        label: `خلّص امتحان سريع — ${percentage}%`,
+        detail: { mode: 'امتحان سريع', score: quickResult.totalScore, max: quickResult.maxScore, pct: percentage, grade },
+      },
+      studentIdentity
+    );
+
+    if (studentIdentity) {
+      const priorAttempts = (
+        studentProfile?.attempts ?? loadLocalStudentProfile(studentIdentity).attempts ?? []
+      ).slice();
+      const attempt: ExamAttemptRecord = {
+        id: `quick_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        grade,
+        gradeTitle,
+        subject: null,
+        subjectTitle: '⚡ امتحان سريع',
+        mode: 'MCQ',
+        totalQuestions: quickResult.maxScore,
+        correctCount: quickResult.details.correctCount,
+        wrongCount: quickResult.details.wrongCount,
+        totalScore: quickResult.totalScore,
+        maxScore: quickResult.maxScore,
+        percentage,
+        isPassed: quickResult.isPassed,
+        durationSeconds: quickResult.durationSeconds || 180,
+        createdAt: new Date().toISOString(),
+      };
+      const nextAdaptiveMistakes = recordExamOutcomesToAdaptiveState(
+        studentProfile?.adaptiveMistakes ?? loadLocalStudentProfile(studentIdentity).adaptiveMistakes,
+        {
+          grade,
+          subject: null,
+          subjectTitle: 'امتحان سريع',
+          examQuestions: quickQuestions,
+          userAnswers: quickAnswers,
+        }
+      );
+      void recordExamAttemptToProfile(studentIdentity, attempt, nextAdaptiveMistakes).then((updated) => {
+        setStudentProfile(updated);
+      });
+      setResultRewards(buildRewards(priorAttempts, attempt));
+    }
+
+    setStep(AppStep.RESULT);
+  };
+
+  /** Practice exactly the mistakes the student is looking at. */
+  const startMistakesPractice = (questions: Question[]) => {
+    if (!questions.length) return;
+    const shuffled = shuffleArray(questions);
+    setMistakesExamPool(shuffled);
+    setIsMistakesExam(true);
+    setExamQuestions(shuffled);
+    setUserAnswers([]);
+    setResult(null);
+    setResultRewards(null);
+    examStartAtRef.current = Date.now();
+    logActivity(
+      {
+        kind: 'exam_start',
+        subject: selectedSubject ? String(selectedSubject) : null,
+        label: `بدأ مراجعة أخطائه — ${shuffled.length} سؤال`,
+        detail: { mode: 'مراجعة أخطاء', questions: shuffled.length },
+      },
+      studentIdentity
+    );
+    if (shuffled.some((q) => q.type === 'MCQ')) setStep(AppStep.EXAM_MCQ);
+    else if (shuffled.some((q) => q.type === 'TF')) setStep(AppStep.EXAM_TF);
     else setStep(AppStep.EXAM_ESSAY);
   };
 
@@ -1576,6 +1775,7 @@ const App: React.FC = () => {
     step === AppStep.EXAM_MCQ ||
     step === AppStep.EXAM_TF ||
     step === AppStep.EXAM_ESSAY ||
+    step === AppStep.QUICK_EXAM ||
     step === AppStep.CHALLENGE;
 
   return (
@@ -1832,7 +2032,7 @@ const App: React.FC = () => {
                       : 'text-[#E8D6D6]/70 hover:text-white hover:bg-white/[0.05]'
                   }`}
                 >
-                  <span>أسئلة بتغلطها</span>
+                  <span>أخطائي</span>
                   {(() => {
                     const cnt = getActiveMistakes(
                       studentProfile?.adaptiveMistakes ?? loadLocalStudentProfile(studentIdentity).adaptiveMistakes
@@ -2046,6 +2246,19 @@ const App: React.FC = () => {
             studentCommittee={studentIdentity?.committee}
             totalBankCount={totalGrade2Count}
             siteSettings={siteSettings}
+            onStartQuickExam={studentIdentity ? startQuickExam : undefined}
+            studentsToday={todayStudents}
+            nextExam={nextExamEvent}
+            points={
+              totalPoints(
+                (studentProfile || (studentIdentity ? loadLocalStudentProfile(studentIdentity) : null))
+                  ?.attempts || []
+              )
+            }
+            improvementPct={improvement(
+              (studentProfile || (studentIdentity ? loadLocalStudentProfile(studentIdentity) : null))
+                ?.attempts || []
+            )}
           />
         )}
 
@@ -2081,8 +2294,10 @@ const App: React.FC = () => {
         {step === AppStep.MISTAKES_QUEUE && studentIdentity && (
           <MistakesQueueView
             adaptiveState={(studentProfile || loadLocalStudentProfile(studentIdentity)).adaptiveMistakes}
+            questionBank={Object.values(allQuestions).flat()}
             onBack={() => setStep(AppStep.GRADE_SELECTION)}
             onStartExam={() => setStep(AppStep.GRADE_SELECTION)}
+            onPracticeMistakes={startMistakesPractice}
           />
         )}
 
@@ -2650,6 +2865,20 @@ const App: React.FC = () => {
           </div>
         )}
 
+        {step === AppStep.QUICK_EXAM && (
+          <QuickExam
+            questions={quickQuestions}
+            gradeTitle={
+              siteSettings.gradesSection.items.find((g) => g.grade === (selectedGrade || '2'))?.title
+            }
+            onFinish={finishQuickExam}
+            onExit={() => {
+              setQuickQuestions([]);
+              setStep(AppStep.GRADE_SELECTION);
+            }}
+          />
+        )}
+
         {(step === AppStep.EXAM_MCQ || step === AppStep.EXAM_TF || step === AppStep.EXAM_ESSAY) && (
           <ExamPaper
             questions={currentQuestions}
@@ -2690,6 +2919,8 @@ const App: React.FC = () => {
               onStartMistakesExam={startMistakesExam}
               isMistakesExam={isMistakesExam}
               mistakesPoolCount={mistakesExamPool.length}
+              rewards={resultRewards?.rewards ?? null}
+              progress={resultRewards?.progress ?? null}
             />
             <Suspense fallback={null}>
               <SiteRating studentId={studentIdentity?.id ?? null} />

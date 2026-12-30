@@ -7,6 +7,7 @@ import {
   EnrichedStudent,
   IconArrowLeft,
   IconSearch,
+  MODE_LABELS,
   pct,
   RegistrationsSummary,
 } from './registrationsShared';
@@ -60,6 +61,30 @@ const RegistrationsAnalyticsTab: React.FC<Props> = ({
     [globalMistakes]
   );
 
+  // Score distribution per exam (grade + subject + mode), aggregate only.
+  const scoreDistribution = useMemo(() => {
+    const map = new Map<
+      string,
+      { key: string; label: string; total: number; bins: number[]; sumPct: number }
+    >();
+    Object.values(profilesByKey).forEach((profile) => {
+      (profile.attempts || []).forEach((attempt) => {
+        const max = Number(attempt.maxScore || 0);
+        const score = Number(attempt.totalScore || 0);
+        if (!Number.isFinite(max) || max <= 0) return;
+        const pctValue = Math.max(0, Math.min(100, (score / max) * 100));
+        const key = `${attempt.grade}:${attempt.subject || 'ALL'}:${attempt.mode || 'FULL'}`;
+        const label = `${attempt.gradeTitle || 'الصف ' + attempt.grade} · ${attempt.subjectTitle || 'كل المواد'} · ${MODE_LABELS[attempt.mode] || attempt.mode}`;
+        const entry = map.get(key) || { key, label, total: 0, bins: [0, 0, 0, 0, 0], sumPct: 0 };
+        entry.total += 1;
+        entry.sumPct += pctValue;
+        entry.bins[Math.min(4, Math.floor(pctValue / 20))] += 1;
+        map.set(key, entry);
+      });
+    });
+    return Array.from(map.values()).sort((a, b) => b.total - a.total);
+  }, [profilesByKey]);
+
   return (
     <div className="space-y-4">
       {/* Secondary Executive Metrics */}
@@ -101,6 +126,65 @@ const RegistrationsAnalyticsTab: React.FC<Props> = ({
             </div>
           </div>
         </div>
+      </section>
+
+      {/* Score distribution per exam */}
+      <section className="red-glass-panel rounded-2xl p-4 sm:p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm sm:text-base font-black text-white">توزيع درجات كل امتحان</h2>
+            <p className="text-[11px] text-[#E8D6D6]/70">
+              عدد الطلاب في كل شريحة — لو أغلب الطلاب تحت 40% يبقى الامتحان تقيل
+            </p>
+          </div>
+          <span className="text-[11px] text-[#E8D6D6]/65 font-bold">{scoreDistribution.length} امتحان</span>
+        </div>
+
+        {scoreDistribution.length === 0 ? (
+          <div className="p-6 rounded-xl bg-[#0D0102]/55 border border-[#FF4B4B]/15 text-center text-xs text-[#E8D6D6]/70">
+            لسه مفيش نتايج مسجّلة لعرض التوزيع.
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {scoreDistribution.slice(0, 12).map((row) => {
+              const avg = Math.round(row.sumPct / Math.max(1, row.total));
+              const lowShare = (row.bins[0] + row.bins[1]) / Math.max(1, row.total);
+              const maxBin = Math.max(1, ...row.bins);
+              return (
+                <div key={row.key} className="rounded-xl bg-[#0D0102]/70 border border-[#FF4B4B]/20 p-3 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-black text-white">{row.label}</span>
+                    <span className="flex items-center gap-2 text-[11px] font-bold text-[#E8D6D6]">
+                      <span className="tabular-nums">{row.total} طالب · متوسط {avg}%</span>
+                      {lowShare >= 0.5 && (
+                        <span className="px-2 py-0.5 rounded-lg bg-[#D90D0D]/30 border border-[#FF4B4B]/45 text-white font-black">
+                          امتحان تقيل
+                        </span>
+                      )}
+                    </span>
+                  </div>
+                  <div className="flex items-end gap-1.5 h-16" dir="rtl">
+                    {row.bins.map((count, i) => (
+                      <div key={i} className="flex-1 flex flex-col items-center gap-1">
+                        <span className="text-[10px] font-black text-white tabular-nums">{count}</span>
+                        <div
+                          className={`w-full rounded-t ${i <= 1 ? 'bg-[#8A0A0A]' : i === 2 ? 'bg-[#D90D0D]' : 'bg-[#FF4B4B]'}`}
+                          style={{ height: `${Math.max(3, (count / maxBin) * 36)}px` }}
+                        />
+                        <span className="text-[9px] font-bold text-[#E8D6D6]/70 tabular-nums">
+                          {i * 20}-{i === 4 ? 100 : i * 20 + 19}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+            {scoreDistribution.length > 12 && (
+              <p className="text-[11px] text-[#E8D6D6]/65">بيتم عرض أعلى 12 امتحان بعدد محاولات.</p>
+            )}
+          </div>
+        )}
       </section>
 
       {/* Top Performers & Most Practiced Subjects */}

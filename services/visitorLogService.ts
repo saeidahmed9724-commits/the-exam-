@@ -230,3 +230,24 @@ export async function recordGeneralVisitorEntry(
   }
   return telemetry;
 }
+
+function getCairoDayKey(isoOrDate: string | Date): string {
+  try {
+    const d = typeof isoOrDate === 'string' ? new Date(isoOrDate) : isoOrDate;
+    if (Number.isNaN(d.getTime())) return '';
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(d);
+  } catch {
+    return '';
+  }
+}
+
+export function countTodayVisitors(records: GeneralVisitorRecord[]): number {
+  const todayKey = getCairoDayKey(new Date());
+  if (!todayKey || !Array.isArray(records)) return 0;
+  return records.filter((r) => r?.lastSeen && getCairoDayKey(r.lastSeen) === todayKey).length;
+}
+
+export async function fetchTodayVisitorsCount(): Promise<number> {
+  const list = await fetchAllGeneralVisitors();
+  return Math.max(1, countTodayVisitors(list));
+}

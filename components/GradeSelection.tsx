@@ -22,10 +22,10 @@ interface GradeSelectionProps {
   onEditIdentity?: () => void;
   onOpenChallenge?: () => void;
   onOpenQuizAnswers?: () => void;
-  onOpenMostMissed?: () => void;
   onOpenCalendar?: () => void;
   upcomingEventsCount?: number;
   quizzesCount?: number;
+  todayVisitorsCount?: number | null;
   studentName?: string;
   studentCommittee?: string;
   totalBankCount?: number;
@@ -119,12 +119,10 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
   onEditIdentity,
   onOpenChallenge,
   onOpenQuizAnswers,
-  onOpenMostMissed = () => {
-    if (typeof window !== 'undefined') window.location.hash = 'most-missed';
-  },
   onOpenCalendar,
   upcomingEventsCount = 0,
   quizzesCount = 0,
+  todayVisitorsCount = null,
   studentName,
   studentCommittee,
   totalBankCount = 0,
@@ -143,6 +141,13 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
   const scrollToGrades = () => {
     const el = document.getElementById('grade-cards-section');
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+
+  const formatTodayVisitorsAr = (count: number) => {
+    if (count === 1) return 'طالب واحد فتح الموقع النهاردة';
+    if (count === 2) return 'طالبان فتحوا الموقع النهاردة';
+    if (count <= 10) return `${count} طلاب فتحوا الموقع النهاردة`;
+    return `${count} طالب فتحوا الموقع النهاردة`;
   };
 
   const handleUniversalStart = () => {
@@ -241,21 +246,26 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
       : []),
   ];
 
-  const resolvedBottomCta = (() => {
-    const raw = (gradesSection.ctaButtonText || '').trim();
-    const isOldOrGenericDefault =
-      !raw || raw === 'دخول الصف الثاني 25/26' || raw === 'ابدأ الامتحان حسب صفك';
-    if (!isOldOrGenericDefault) return raw;
-    if (enabledGrades.length > 1) return 'اختر صفك بالأعلى للبدء';
-    return 'ابدأ الامتحان حسب صفك';
-  })();
-
   return (
     <div className="w-full max-w-4xl lg:max-w-6xl xl:max-w-7xl mx-auto flex flex-col gap-8 sm:gap-12 lg:gap-14 py-4 sm:py-8 lg:py-9 px-2 sm:px-4 lg:px-6 pb-safe">
       {/* ====================================================================
           SECTION 1: UNBOXED HERO STAGE + SWIPEABLE QUICK LAUNCHER
          ==================================================================== */}
       <section className="relative px-1 sm:px-2 lg:px-0 pt-2 pb-4 sm:py-6 lg:py-4 text-center">
+        {todayVisitorsCount !== null && todayVisitorsCount > 0 && (
+          <div className="relative z-10 flex justify-center mb-3 sm:mb-4">
+            <div
+              className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#1A0406]/85 border border-[#FF4B4B]/35 text-xs sm:text-sm font-black text-white shadow-[0_6px_20px_rgba(0,0,0,0.35)]"
+              aria-live="polite"
+            >
+              <span className="relative flex h-2.5 w-2.5 shrink-0" aria-hidden="true">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-400" />
+              </span>
+              <span className="tabular-nums">{formatTodayVisitorsAr(todayVisitorsCount)}</span>
+            </div>
+          </div>
+        )}
         {/* Subtle Single Ambient Glow Behind Brand Hero */}
         <div
           className="theme-ambient-glow pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 w-72 h-44 sm:w-[460px] lg:w-[760px] lg:h-64 rounded-full blur-[95px] lg:blur-[130px] opacity-45"
@@ -439,42 +449,6 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
                 </TiltCard>
               );
             })}
-          </div>
-
-          {onOpenMostMissed && (
-            <button
-              type="button"
-              onClick={onOpenMostMissed}
-              className="touch-press w-full text-right rounded-2xl glass-card holo-border glass-card-hover shine-sweep p-4 sm:p-5 flex items-center justify-between gap-3 cursor-pointer transition-colors"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-[#D90D0D]/25 border border-[#FF4B4B]/45 text-[#FF4B4B] flex items-center justify-center shrink-0">
-                  <QuickSvgIcon name="mistakes" />
-                </span>
-                <div className="min-w-0">
-                  <h3 className="text-sm sm:text-base font-black text-white leading-tight">
-                    أكتر أسئلة الناس بتغلط فيها
-                  </h3>
-                  <p className="text-[11px] sm:text-xs text-[#E8D6D6]/80 font-medium leading-relaxed mt-0.5">
-                    شوف الأسئلة اللي الطلبة بيغلطوا فيها أكتر في كل مادة
-                  </p>
-                </div>
-              </div>
-              <span className="grade-card-arrow w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-[#F4F0F0] text-[#8A0A0A] font-black flex items-center justify-center shrink-0 shadow-[0_0_16px_rgba(255,75,75,0.45)]">
-                ←
-              </span>
-            </button>
-          )}
-
-          <div className="pt-1 lg:pt-2">
-            <button
-              type="button"
-              onClick={handleUniversalStart}
-              className="touch-press main-cta-btn shine-sweep w-full sm:w-auto px-10 lg:px-14 py-4 lg:py-4 text-base sm:text-lg lg:text-xl inline-flex items-center justify-center gap-2.5 cursor-pointer"
-            >
-              <span>{resolvedBottomCta}</span>
-              <span>{enabledGrades.length > 1 ? '↑' : '←'}</span>
-            </button>
           </div>
         </div>
       </section>

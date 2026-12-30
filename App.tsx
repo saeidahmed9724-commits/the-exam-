@@ -56,7 +56,11 @@ const MODE_AR_LABELS: Record<string, string> = {
   TF: 'صح وغلط',
   TRANSLATION: 'مقال / ترجمة',
 };
-import { recordGeneralVisitorEntry } from './services/visitorLogService';
+import {
+  fetchTodayVisitorsCount,
+  recordGeneralVisitorEntry,
+  VISITOR_LOG_KEY,
+} from './services/visitorLogService';
 import {
   buildProfileKey,
   isAndroidMobileBrowser,
@@ -435,11 +439,14 @@ const App: React.FC = () => {
     : undefined;
 
   // Every page load logs general visitor telemetry (IP, geo, device, OS, browser, screen, referrer)
+  const [todayVisitorsCount, setTodayVisitorsCount] = useState<number | null>(null);
   const generalVisitRecorded = useRef(false);
   useEffect(() => {
     if (generalVisitRecorded.current || isRegistrationsRoute) return;
     generalVisitRecorded.current = true;
-    void recordGeneralVisitorEntry(studentIdentity, true);
+    void recordGeneralVisitorEntry(studentIdentity, true).then(() => {
+      void fetchTodayVisitorsCount().then((cnt) => setTodayVisitorsCount(cnt));
+    });
   }, [isRegistrationsRoute]);
 
   // Every page load counts as a visit for the saved student (once per load) & syncs profile.
@@ -931,6 +938,9 @@ const App: React.FC = () => {
     void fetchQuizItems().then((qs) => {
       if (!cancelled) setQuizzes(qs);
     });
+    void fetchTodayVisitorsCount().then((cnt) => {
+      if (!cancelled) setTodayVisitorsCount(cnt);
+    });
 
     const channel =
       supabaseEnabled && supabase
@@ -946,6 +956,10 @@ const App: React.FC = () => {
                 } else if (changedKey === 'calendar_events_v1') {
                   void fetchCalendarEvents().then((evs) => {
                     if (!cancelled) setCalendarEvents(evs);
+                  });
+                } else if (changedKey === VISITOR_LOG_KEY) {
+                  void fetchTodayVisitorsCount().then((cnt) => {
+                    if (!cancelled) setTodayVisitorsCount(cnt);
                   });
                 } else if (changedKey === QUIZ_ANSWERS_KEY) {
                   void fetchQuizItems().then((qs) => {
@@ -2019,6 +2033,7 @@ const App: React.FC = () => {
             onOpenCalendar={() => setShowCalendarModal(true)}
             upcomingEventsCount={upcomingCalendarEvents.length}
             quizzesCount={quizzes.length}
+            todayVisitorsCount={todayVisitorsCount}
             onOpenChallenge={
               studentIdentity
                 ? () => {

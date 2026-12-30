@@ -79,12 +79,12 @@ export async function hasRated(studentId: string | null | undefined): Promise<bo
 export async function fetchSigninCount(studentId: string | null | undefined): Promise<number> {
   if (!studentId) return 0;
   try {
-    const response = await fetch('/api/signin-count?student_id=' + encodeURIComponent(studentId), {
+    const response = await fetch('/api/visit?student_id=' + encodeURIComponent(studentId), {
       headers: { accept: 'application/json' },
       cache: 'no-store',
     });
     if (!response.ok) return 0;
-    const data = (await response.json()) as { visits?: number } | null;
+    const data = (await response.json()) as { visits?: number | null } | null;
     const visits = Number(data?.visits);
     return Number.isFinite(visits) && visits > 0 ? Math.floor(visits) : 0;
   } catch {

@@ -40,7 +40,7 @@ export default async function handler(req, res) {
         '&vault_id=eq.' + id + '&order=created_at.asc,event_id.asc' +
         '&offset=' + offset + '&limit=' + (pageSize + 1);
       const r = await fetch(endpoint, { headers, signal: AbortSignal.timeout(12000) });
-      if (!r.ok) return res.status(503).json({ error: 'storage_unavailable' });
+      if (!r.ok) return res.status(503).json({ error: r.status === 404 ? 'schema_not_installed' : 'storage_unavailable' });
       const rows = await r.json();
       if (!Array.isArray(rows)) return res.status(503).json({ error: 'storage_unavailable' });
       const hasMore = rows.length > pageSize;
@@ -63,7 +63,7 @@ export default async function handler(req, res) {
         headers: { ...headers, 'Content-Type': 'application/json', Prefer: 'resolution=ignore-duplicates,return=minimal' },
         body: JSON.stringify(body), signal: AbortSignal.timeout(12000),
       });
-      if (!r.ok) return res.status(503).json({ error: 'storage_unavailable' });
+      if (!r.ok) return res.status(503).json({ error: r.status === 404 ? 'schema_not_installed' : 'storage_unavailable' });
       return res.status(200).json({ ok: true });
     }
     return res.status(400).json({ error: 'invalid_action' });

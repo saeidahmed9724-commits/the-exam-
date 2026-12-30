@@ -273,15 +273,6 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
       : []),
   ];
 
-  const resolvedBottomCta = (() => {
-    const raw = (gradesSection.ctaButtonText || '').trim();
-    const isOldOrGenericDefault =
-      !raw || raw === 'دخول الصف الثاني 25/26' || raw === 'ابدأ الامتحان حسب صفك';
-    if (!isOldOrGenericDefault) return raw;
-    if (enabledGrades.length > 1) return 'اختر صفك بالأعلى للبدء';
-    return 'ابدأ الامتحان حسب صفك';
-  })();
-
   return (
     <div className="w-full max-w-4xl lg:max-w-6xl xl:max-w-7xl mx-auto flex flex-col gap-8 sm:gap-12 lg:gap-14 py-4 sm:py-8 lg:py-9 px-2 sm:px-4 lg:px-6 pb-safe">
       {/* ====================================================================
@@ -547,17 +538,6 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
               </span>
             </button>
           )}
-
-          <div className="pt-1 lg:pt-2">
-            <button
-              type="button"
-              onClick={handleUniversalStart}
-              className="touch-press main-cta-btn shine-sweep w-full sm:w-auto px-10 lg:px-14 py-4 lg:py-4 text-base sm:text-lg lg:text-xl inline-flex items-center justify-center gap-2.5 cursor-pointer"
-            >
-              <span>{resolvedBottomCta}</span>
-              <span>{enabledGrades.length > 1 ? '↑' : '←'}</span>
-            </button>
-          </div>
         </div>
       </section>
     </div>

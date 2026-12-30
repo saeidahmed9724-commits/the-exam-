@@ -1308,6 +1308,21 @@ const App: React.FC = () => {
     }
 
     const processedMcqs = selectedMcqs.map((q: Question) => {
+      // Multi-statement question: shuffle each statement's own choices.
+      if (q.parts && q.parts.length > 0) {
+        const shuffledParts = q.parts.map((part) => {
+          if (!part.options || part.options.length === 0) return part;
+          if (hasOrderDependentOptions(part.options)) return part;
+          const correctText = part.options[parseInt(part.correctAnswer)];
+          const shuffled = shuffleArray(part.options);
+          return { ...part, options: shuffled, correctAnswer: shuffled.indexOf(correctText).toString() };
+        });
+        return {
+          ...q,
+          parts: shuffledParts,
+          correctAnswer: shuffledParts.map((part) => String(part.correctAnswer)).join('|'),
+        };
+      }
       if (!q.options || q.options.length === 0) return q;
       if (hasOrderDependentOptions(q.options)) return q;
       const correctIndex = parseInt(q.correctAnswer);

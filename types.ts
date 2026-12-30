@@ -36,6 +36,13 @@ export type Subject = BuiltInSubject | (string & {});
 export type QuestionType = 'MCQ' | 'TF' | 'ESSAY';
 export type ExamMode = 'FULL' | 'MCQ' | 'TF' | 'TRANSLATION';
 
+export interface QuestionPart {
+  label: string; // 'I' | 'II' | 'III' | 'IV'
+  text: string;
+  options: string[];
+  correctAnswer: string;
+}
+
 export interface Question {
   id: string;
   text: string;
@@ -43,6 +50,9 @@ export interface Question {
   subject?: Subject; // Optional for backward compatibility or specifically for Grade 2
   branch?: Grade3Branch;
   options?: string[]; // For MCQ
+  // One numbered question with several statements (I / II / III), each with
+  // its own four choices and its own answer. Kept verbatim from the مذكرة.
+  parts?: QuestionPart[];
   correctAnswer: string; // Index for MCQ/TF ("0", "1"...), Text for Essay
   modelAnswer?: string; // For Essay (to help AI)
   context?: string;

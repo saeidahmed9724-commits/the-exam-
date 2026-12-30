@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ThemeLogo from './ThemeLogo';
+import { getSavedAdminToken, loginAdminServer } from '../services/adminAuthService';
 import {
   deleteStudent,
   fetchRegistrations,
@@ -389,6 +390,48 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
       .sort((a, b) => b.count - a.count || a.committee.localeCompare(b.committee));
   }, [enrichedStudents]);
 
+  // Moderation rows (student_moderation::) are admin-write-only in the database, so from the
+  // private registrations link alone the save fails silently. Ask for the admin passcode once,
+  // then run the action for real.
+  const [authPrompt, setAuthPrompt] = useState<boolean>(false);
+  const [authPass, setAuthPass] = useState<string>('');
+  const [authBusy, setAuthBusy] = useState<boolean>(false);
+  const [authErr, setAuthErr] = useState<string>('');
+  const [pendingAction, setPendingAction] = useState<null | (() => Promise<void>)>(null);
+
+  const runWithAdminAuth = (action: () => Promise<void>) => {
+    if (getSavedAdminToken()) {
+      void action();
+      return;
+    }
+    setPendingAction(() => action);
+    setAuthPass('');
+    setAuthErr('');
+    setAuthPrompt(true);
+  };
+
+  const submitAdminPasscode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const pass = authPass.trim();
+    if (!pass) {
+      setAuthErr('اكتب كلمة سر الإدارة');
+      return;
+    }
+    setAuthBusy(true);
+    setAuthErr('');
+    const res = await loginAdminServer(pass);
+    setAuthBusy(false);
+    if (!res.ok) {
+      setAuthErr(res.error || 'كلمة المرور خاطئة');
+      return;
+    }
+    const action = pendingAction;
+    setPendingAction(null);
+    setAuthPrompt(false);
+    setAuthPass('');
+    if (action) await action();
+  };
+
   const handleConfirmModeration = async (reason: string) => {
     if (!modModal) return;
     setModBusy(true);
@@ -432,7 +475,7 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
     }
   };
 
-  const handleUnban = async (item: EnrichedStudent) => {
+  const runUnban = async (item: EnrichedStudent) => {
     setOpenMenuKey(null);
     if (!window.confirm(`هل تريد إلغاء حظر "${item.row.name}" (لجنة #${item.row.committee})؟`)) {
       return;
@@ -449,6 +492,12 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
       });
     }
     flashModToast(`تم فك الحظر عن "${item.row.name}" بنجاح`);
+  };
+
+  const handleUnban = (item: EnrichedStudent) => {
+    runWithAdminAuth(async () => {
+      await runUnban(item);
+    });
   };
 
   const summary: RegistrationsSummary = useMemo(() => {
@@ -1684,13 +1733,65 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
         </div>
       )}
 
+      {authPrompt && (
+        <div
+          className="fixed inset-0 z-[175] bg-[#0D0102]/92 backdrop-blur-md flex items-center justify-center p-4 animate-fade-in text-right"
+          dir="rtl"
+        >
+          <form
+            onSubmit={(e) => void submitAdminPasscode(e)}
+            className="w-full max-w-sm red-glass-panel holo-border rounded-2xl p-5 sm:p-6 space-y-4"
+          >
+            <div className="space-y-1">
+              <h3 className="text-base sm:text-lg font-black text-white">تأكيد هوية الإدارة</h3>
+              <p className="text-xs text-[#E8D6D6]/85 leading-relaxed">
+                التحذير والحظر بيتحفظوا بحساب الإدارة. اكتب كلمة سر الإدارة عشان العملية تتحفظ
+                فعلاً.
+              </p>
+            </div>
+            <input
+              type="password"
+              value={authPass}
+              autoFocus
+              onChange={(e) => {
+                setAuthPass(e.target.value);
+                if (authErr) setAuthErr('');
+              }}
+              placeholder="كلمة سر الإدارة"
+              className="w-full bg-[#2A0306]/75 border border-[#FF4B4B]/35 rounded-xl px-3 py-3 text-white placeholder-[#E8D6D6]/50 focus:outline-none focus:border-[#FF4B4B]"
+            />
+            {authErr && <p className="text-xs font-bold text-[#FF4B4B]">{authErr}</p>}
+            <div className="flex items-center gap-2">
+              <button
+                type="submit"
+                disabled={authBusy}
+                className="flex-1 main-cta-btn px-4 py-3 text-xs sm:text-sm font-black cursor-pointer disabled:opacity-50"
+              >
+                {authBusy ? 'جاري التحقق...' : 'تأكيد ←'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthPrompt(false);
+                  setPendingAction(null);
+                  setAuthPass('');
+                }}
+                className="px-4 py-3 rounded-xl bg-[#2A0306] border border-[#FF4B4B]/30 text-xs font-black text-[#E8D6D6] hover:text-white cursor-pointer"
+              >
+                إلغاء
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
       {modModal && (
         <ModerationActionModal
           mode={modModal.mode}
           studentName={modModal.student.row.name}
           committee={modModal.student.row.committee}
           busy={modBusy}
-          onConfirm={(reason) => void handleConfirmModeration(reason)}
+          onConfirm={(reason) => runWithAdminAuth(() => handleConfirmModeration(reason))}
           onClose={() => setModModal(null)}
         />
       )}

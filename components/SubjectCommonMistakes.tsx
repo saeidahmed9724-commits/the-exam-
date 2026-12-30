@@ -30,6 +30,10 @@ function getAnswerDisplay(item: PublicSubjectMistakeItem): string | null {
   return item.correctAnswer;
 }
 
+/**
+ * Displays site-wide most-missed questions for the active subject,
+ * either as a 5-item scroll preview or the full sorted tab view.
+ */
 const SubjectCommonMistakes: React.FC<SubjectCommonMistakesProps> = ({
   items,
   loading,

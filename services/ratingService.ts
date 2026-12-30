@@ -75,6 +75,23 @@ export async function hasRated(studentId: string | null | undefined): Promise<bo
   }
 }
 
+/** How many times this student has opened the site (the count the admin panel shows). */
+export async function fetchSigninCount(studentId: string | null | undefined): Promise<number> {
+  if (!studentId) return 0;
+  try {
+    const response = await fetch('/api/signin-count?student_id=' + encodeURIComponent(studentId), {
+      headers: { accept: 'application/json' },
+      cache: 'no-store',
+    });
+    if (!response.ok) return 0;
+    const data = (await response.json()) as { visits?: number } | null;
+    const visits = Number(data?.visits);
+    return Number.isFinite(visits) && visits > 0 ? Math.floor(visits) : 0;
+  } catch {
+    return 0;
+  }
+}
+
 export async function submitSiteRating(
   studentId: string | null | undefined,
   stars: number,

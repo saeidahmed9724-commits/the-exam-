@@ -11,6 +11,7 @@ export enum AppStep {
   ADMIN = 'ADMIN',
   VIEW_QUESTIONS = 'VIEW_QUESTIONS',
   STUDENT_PROFILE = 'STUDENT_PROFILE',
+  MISTAKES_QUEUE = 'MISTAKES_QUEUE',
   CHALLENGE = 'CHALLENGE',
   QUIZ_ANSWERS = 'QUIZ_ANSWERS'
 }
@@ -129,6 +130,40 @@ export interface GeneralVisitorRecord {
   telemetry: ClientTelemetryInfo;
 }
 
+export interface MistakeItemState {
+  questionId: string;
+  grade: Grade;
+  subject?: Subject | null;
+  subjectTitle?: string;
+  text: string;
+  type: QuestionType;
+  wrongCount: number;
+  consecutiveCorrect: number;
+  mastered: boolean;
+  dueAtExam: number;
+  cooldownExams: number;
+  lastWrongAt: string;
+  lastAnsweredAt: string;
+  masteredAt?: string;
+}
+
+export interface QuestionOutcomeStat {
+  questionId: string;
+  grade: Grade;
+  subject?: Subject | null;
+  subjectTitle?: string;
+  text: string;
+  attempts: number;
+  wrongCount: number;
+  lastSeenAt: string;
+}
+
+export interface AdaptiveMistakeState {
+  examCountsBySubject: Record<string, number>;
+  items: Record<string, MistakeItemState>;
+  questionStats: Record<string, QuestionOutcomeStat>;
+}
+
 export interface StudentProfileData {
   key: string;
   name: string;
@@ -142,6 +177,7 @@ export interface StudentProfileData {
   telemetry?: ClientTelemetryInfo;
   ipHistory?: string[];
   attempts: ExamAttemptRecord[];
+  adaptiveMistakes?: AdaptiveMistakeState;
 }
 
 export type NotificationLevel = 'info' | 'exam' | 'urgent';

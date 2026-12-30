@@ -1,17 +1,17 @@
 import React from 'react';
 import { ExamMode, StudentProfileData } from '../types';
 import { computeProfileStats, formatDurationAr } from '../services/profileService';
+import { formatRemainingMistakesLabel, getActiveMistakes } from '../services/adaptiveMistakesService';
 import Glossy3DObject from './Glossy3DObject';
 import ThemeLogo from './ThemeLogo';
-import { earnedBadges, improvement, pointsForAttempt } from '../services/learningService';
 
 interface StudentProfileViewProps {
   profile: StudentProfileData;
   onBack: () => void;
   onStartExam?: () => void;
+  onOpenMistakesQueue?: () => void;
   onEditIdentity?: () => void;
   isAdminInspect?: boolean;
-  onOpenLearning?: () => void;
 }
 
 const MODE_LABELS: Record<ExamMode, string> = {
@@ -25,13 +25,12 @@ const StudentProfileView: React.FC<StudentProfileViewProps> = ({
   profile,
   onBack,
   onStartExam,
+  onOpenMistakesQueue,
   onEditIdentity,
   isAdminInspect = false,
-  onOpenLearning,
 }) => {
   const stats = computeProfileStats(profile);
-  const points = profile.attempts.reduce((n,a)=>n+pointsForAttempt(a),0);
-  const progress = improvement(profile.attempts);
+  const activeMistakesCount = getActiveMistakes(profile.adaptiveMistakes).length;
 
   return (
     <div className="w-full max-w-4xl mx-auto flex flex-col gap-5 sm:gap-7 py-2 sm:py-4 px-1 sm:px-2 pb-safe text-right">
@@ -72,6 +71,18 @@ const StudentProfileView: React.FC<StudentProfileViewProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
+            {onOpenMistakesQueue && !isAdminInspect && (
+              <button
+                type="button"
+                onClick={onOpenMistakesQueue}
+                className="touch-press px-3.5 py-2.5 rounded-2xl bg-[#2A0306]/90 hover:bg-[#6E0508] border border-[#FF4B4B]/40 text-white text-xs sm:text-sm font-black cursor-pointer transition-colors flex items-center gap-1.5"
+              >
+                <span>أسئلة بتغلطها</span>
+                <span className="px-2 py-0.5 rounded-full bg-[#D90D0D]/40 text-[11px] font-black">
+                  {formatRemainingMistakesLabel(activeMistakesCount)}
+                </span>
+              </button>
+            )}
             {onEditIdentity && !isAdminInspect && (
               <button
                 type="button"
@@ -101,13 +112,6 @@ const StudentProfileView: React.FC<StudentProfileViewProps> = ({
         </div>
       </section>
 
-      {!isAdminInspect && <section className="rounded-2xl bg-[#2A0306]/70 border border-[#FF4B4B]/25 p-4 space-y-3">
-        <div className="flex flex-wrap justify-between items-center gap-2">
-          <div><h2 className="text-white text-lg font-black">🏆 مكافآت المذاكرة</h2><p className="text-xs text-[#E8D6D6]">{points} نقطة XP · {progress === null ? 'حل امتحانين علشان يظهر تطورك' : 'تغير مستواك: ' + (progress>0?'+':'') + progress + ' نقطة مئوية'}</p></div>
-          {onOpenLearning && <button onClick={onOpenLearning} className="main-cta-btn px-4 py-2 text-sm font-black rounded-xl">📚 أخطائي والأكثر غلطًا</button>}
-        </div>
-        <div className="flex gap-2 flex-wrap">{earnedBadges(profile.attempts).map(b=><span key={b} className="rounded-full bg-[#401319] border border-[#FF4B4B]/30 px-3 py-1.5 text-white text-xs font-black">{b}</span>)}</div>
-      </section>}
       {/* 4 Summary Stat Tiles */}
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <div className="red-glass-panel rounded-2xl p-4 sm:p-5 space-y-1.5">
@@ -262,7 +266,7 @@ const StudentProfileView: React.FC<StudentProfileViewProps> = ({
                       {att.isPassed ? 'ناجح ✓' : 'يحتاج مراجعة'}
                     </span>
                     <span className="text-[11px] px-2 py-0.5 rounded-lg bg-[#0D0102]/75 border border-[#FF4B4B]/20 text-[#E8D6D6] font-bold">
-                      {att.subjectTitle.includes('امتحان سريع') ? '⚡ امتحان سريع' : MODE_LABELS[att.mode] || att.mode}
+                      {MODE_LABELS[att.mode] || att.mode}
                     </span>
                     <span className="text-[11px] text-[#E8D6D6]/65" dir="ltr">
                       {new Date(att.createdAt).toLocaleString('ar-EG')}

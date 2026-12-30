@@ -1,4 +1,5 @@
-import { ExamAttemptRecord, StudentProfileData } from '../types';
+import { AdaptiveMistakeState, ExamAttemptRecord, StudentProfileData } from '../types';
+import { mergeAdaptiveStates } from './adaptiveMistakesService';
 import { loadAppState, saveAppState, supabase, supabaseEnabled } from './supabaseService';
 import { StudentIdentity } from './registrationService';
 import { collectFullTelemetry } from './visitorLogService';
@@ -168,6 +169,7 @@ export async function syncStudentProfileOnEntry(
         telemetry: remote.telemetry || profile.telemetry,
         ipHistory: Array.isArray(remote.ipHistory) ? remote.ipHistory : profile.ipHistory,
         attempts: mergeAttempts(profile.attempts, remote.attempts),
+        adaptiveMistakes: mergeAdaptiveStates(profile.adaptiveMistakes, remote.adaptiveMistakes),
       };
     }
   }
@@ -220,7 +222,8 @@ export async function syncStudentProfileOnEntry(
 
 export async function recordExamAttemptToProfile(
   identity: StudentIdentity,
-  attempt: ExamAttemptRecord
+  attempt: ExamAttemptRecord,
+  adaptiveMistakes?: AdaptiveMistakeState
 ): Promise<StudentProfileData> {
   const current = loadLocalStudentProfile(identity);
   const next: StudentProfileData = {
@@ -228,6 +231,7 @@ export async function recordExamAttemptToProfile(
     studentId: identity.id ?? current.studentId ?? null,
     lastSeen: new Date().toISOString(),
     attempts: mergeAttempts([attempt], current.attempts),
+    ...(adaptiveMistakes ? { adaptiveMistakes } : {}),
   };
 
   saveLocalStudentProfile(next);

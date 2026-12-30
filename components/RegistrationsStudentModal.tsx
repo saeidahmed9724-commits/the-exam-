@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { formatDurationAr } from '../services/profileService';
+import { getActiveMistakes, getMasteredMistakesCount } from '../services/adaptiveMistakesService';
 import StudentActivityTrail from './StudentActivityTrail';
 import {
   EnrichedStudent,
@@ -13,7 +14,7 @@ import {
   pct,
 } from './registrationsShared';
 
-export type StudentModalTab = 'overview' | 'history' | 'telemetry';
+export type StudentModalTab = 'overview' | 'history' | 'mistakes' | 'telemetry';
 
 interface Props {
   student: EnrichedStudent;
@@ -123,6 +124,7 @@ const RegistrationsStudentModal: React.FC<Props> = ({
               [
                 { id: 'overview', label: 'نظرة عامة والأداء' },
                 { id: 'history', label: 'المحاولات والخطوات' },
+                { id: 'mistakes', label: 'الأخطاء المتكررة' },
                 { id: 'telemetry', label: 'الجهاز والشبكة' },
               ] as { id: StudentModalTab; label: string }[]
             ).map((t) => (
@@ -316,6 +318,67 @@ const RegistrationsStudentModal: React.FC<Props> = ({
               )}
             </>
           )}
+
+          {tab === 'mistakes' && (() => {
+            const adaptive = profile?.adaptiveMistakes;
+            const allItems = Object.values(adaptive?.items || {}).sort((a, b) => {
+              if (a.mastered !== b.mastered) return a.mastered ? 1 : -1;
+              return b.wrongCount - a.wrongCount;
+            });
+            const activeCount = getActiveMistakes(adaptive).length;
+            const masteredCount = getMasteredMistakesCount(adaptive);
+
+            return (
+              <div className="space-y-3">
+                <div className="grid grid-cols-2 gap-2.5 text-center">
+                  <div className="p-3 rounded-xl bg-[#0D0102]/70 border border-[#FF4B4B]/25">
+                    <div className="text-xl font-black text-[#FF4B4B] tabular-nums">{activeCount}</div>
+                    <div className="text-[11px] text-[#E8D6D6]/75 font-bold">أسئلة باقية عليه</div>
+                  </div>
+                  <div className="p-3 rounded-xl bg-[#0D0102]/70 border border-emerald-500/25">
+                    <div className="text-xl font-black text-emerald-400 tabular-nums">{masteredCount}</div>
+                    <div className="text-[11px] text-[#E8D6D6]/75 font-bold">قفلها (صح مرتين ورا بعض)</div>
+                  </div>
+                </div>
+
+                {allItems.length === 0 ? (
+                  <div className="p-5 rounded-xl bg-[#0D0102]/55 border border-[#FF4B4B]/15 text-center text-xs text-[#E8D6D6]/70">
+                    لم تُسجل أخطاء متكررة لهذا الطالب بعد.
+                  </div>
+                ) : (
+                  <div className="space-y-2 max-h-80 overflow-y-auto custom-scrollbar pr-0.5">
+                    {allItems.map((m) => (
+                      <div
+                        key={m.questionId}
+                        className="p-3 rounded-xl bg-[#0D0102]/70 border border-[#FF4B4B]/20 space-y-1.5"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-black">
+                          <span className="text-[#E8D6D6]/80">
+                            {m.subjectTitle || (m.subject ? String(m.subject) : `الصف ${m.grade}`)}
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            <span className="px-2 py-0.5 rounded-full bg-[#2A0306] text-[#FF8D8D]">
+                              غلط {m.wrongCount}×
+                            </span>
+                            <span
+                              className={`px-2 py-0.5 rounded-full ${
+                                m.mastered
+                                  ? 'bg-emerald-950/70 text-emerald-300'
+                                  : 'bg-amber-950/70 text-amber-300'
+                              }`}
+                            >
+                              {m.mastered ? 'مقفول ✓' : `صح ${m.consecutiveCorrect}/2`}
+                            </span>
+                          </div>
+                        </div>
+                        <p className="text-xs font-bold text-white leading-relaxed">{m.text}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           {tab === 'telemetry' && (
             <div className="space-y-3 text-xs">

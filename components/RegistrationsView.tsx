@@ -808,6 +808,7 @@ const RegistrationsView: React.FC<{ accessKey?: string }> = ({ accessKey }) => {
                 totalSignins={data.total_signins ?? 0}
                 unlinkedResults={data.unlinked_results ?? 0}
                 committeeStats={committeeStats}
+                profilesByKey={profilesByKey}
                 activeCommittee={committeeFilter}
                 onSelectCommittee={handleSelectCommitteeFromAnalytics}
                 onInspectStudent={(student) => openInspector(student, 'overview')}
@@ -1043,11 +1044,7 @@ const RegistrationsView: React.FC<{ accessKey?: string }> = ({ accessKey }) => {
                                     لجنة #{row.committee}
                                   </button>
                                   {profile?.deviceLabel && (
-                                    <span
-                                      className="truncate max-w-[140px]"
-                                      dir="ltr"
-                                      title={profile.deviceLabel}
-                                    >
+                                    <span className="truncate max-w-[140px]">
                                       {profile.deviceLabel}
                                     </span>
                                   )}

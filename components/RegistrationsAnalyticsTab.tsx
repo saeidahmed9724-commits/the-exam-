@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { formatDurationAr } from '../services/profileService';
+import { computeGlobalQuestionMistakeAnalytics } from '../services/adaptiveMistakesService';
+import { StudentProfileData } from '../types';
 import {
   CommitteeStat,
   EnrichedStudent,
@@ -15,6 +17,7 @@ interface Props {
   totalSignins: number;
   unlinkedResults: number;
   committeeStats: CommitteeStat[];
+  profilesByKey?: Record<string, StudentProfileData>;
   activeCommittee: string | null;
   onSelectCommittee: (committee: string) => void;
   onInspectStudent: (student: EnrichedStudent) => void;
@@ -30,6 +33,7 @@ const RegistrationsAnalyticsTab: React.FC<Props> = ({
   totalSignins,
   unlinkedResults,
   committeeStats,
+  profilesByKey = {},
   activeCommittee,
   onSelectCommittee,
   onInspectStudent,
@@ -45,6 +49,15 @@ const RegistrationsAnalyticsTab: React.FC<Props> = ({
   const maxCommitteeCount = useMemo(
     () => Math.max(1, ...committeeStats.map((c) => c.count)),
     [committeeStats]
+  );
+
+  const globalMistakes = useMemo(
+    () => computeGlobalQuestionMistakeAnalytics(profilesByKey),
+    [profilesByKey]
+  );
+  const problematicCount = useMemo(
+    () => globalMistakes.filter((m) => m.isProblematicQuestion).length,
+    [globalMistakes]
   );
 
   return (
@@ -246,6 +259,87 @@ const RegistrationsAnalyticsTab: React.FC<Props> = ({
                 </button>
               );
             })}
+          </div>
+        )}
+      </section>
+
+      {/* Most-Missed Questions & 70% Question Quality Alert */}
+      <section className="red-glass-panel rounded-2xl p-4 sm:p-5 space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm sm:text-base font-black text-white">
+              أكتر الأسئلة اللي الطلاب بتغلط فيها
+            </h2>
+            <p className="text-[11px] text-[#E8D6D6]/70">
+              أي سؤال يغلط فيه 70% أو أكتر من الطلاب يظهر بتنبيه لأن المشكلة غالباً في صياغة السؤال أو مفتاحه
+            </p>
+          </div>
+          {problematicCount > 0 && (
+            <span className="px-2.5 py-1 rounded-full bg-amber-950/80 border border-amber-400/50 text-amber-200 text-[11px] font-black">
+              ⚠️ {problematicCount} سؤال بنسبة خطأ ≥ 70%
+            </span>
+          )}
+        </div>
+
+        {globalMistakes.length === 0 ? (
+          <div className="p-6 rounded-xl bg-[#0D0102]/55 border border-[#FF4B4B]/15 text-center text-xs text-[#E8D6D6]/70">
+            ستظهر هنا إحصائيات الأسئلة الأكثر خطأً فور إتمام الطلاب للامتحانات بعد التحديث.
+          </div>
+        ) : (
+          <div className="space-y-2.5">
+            {globalMistakes.slice(0, 15).map((q, idx) => (
+              <div
+                key={q.questionId}
+                className={`p-3.5 rounded-xl border space-y-2 ${
+                  q.isProblematicQuestion
+                    ? 'bg-amber-950/35 border-amber-400/55'
+                    : 'bg-[#0D0102]/70 border-[#FF4B4B]/20'
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="px-2 py-0.5 rounded-lg bg-[#2A0306] text-[11px] font-black text-white tabular-nums">
+                      #{idx + 1}
+                    </span>
+                    <span className="text-[11px] font-bold text-[#E8D6D6]/80">
+                      {q.subjectTitle || (q.subject ? String(q.subject) : `الصف ${q.grade}`)}
+                    </span>
+                    {q.isProblematicQuestion && (
+                      <span className="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/55 text-amber-200 text-[10px] font-black">
+                        ⚠️ مشكلة في السؤال ({q.errorRatePct}% غلطوا فيه)
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="text-[11px] font-black tabular-nums text-white">
+                    <span className={q.errorRatePct >= 70 ? 'text-amber-300' : 'text-[#FF4B4B]'}>
+                      {q.studentsWrong} من {q.studentsAttempted} طالب ({q.errorRatePct}%)
+                    </span>
+                    <span className="text-[#E8D6D6]/60 mx-1.5">·</span>
+                    <span className="text-[#E8D6D6]/80">{q.totalWrong} خطأ</span>
+                  </div>
+                </div>
+
+                <p className="text-xs sm:text-sm font-bold text-white leading-relaxed">{q.text}</p>
+
+                <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                  {q.wrongStudents.slice(0, 8).map((s) => (
+                    <span
+                      key={s.profileKey}
+                      className="px-2 py-0.5 rounded-lg bg-white/[0.06] border border-white/10 text-[10px] font-bold text-[#E8D6D6]"
+                    >
+                      {s.name} (#{s.committee}) ×{s.wrongCount}
+                      {s.mastered ? ' ✓' : ''}
+                    </span>
+                  ))}
+                  {q.wrongStudents.length > 8 && (
+                    <span className="text-[10px] font-bold text-[#E8D6D6]/65">
+                      +{q.wrongStudents.length - 8} آخرين
+                    </span>
+                  )}
+                </div>
+              </div>
+            ))}
           </div>
         )}
       </section>

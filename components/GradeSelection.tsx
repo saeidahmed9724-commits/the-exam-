@@ -1,7 +1,6 @@
-import React, { useEffect, useState } from 'react';
-import { CalendarEventItem, ExamAttemptRecord } from '../types';
-import { earnedBadges, improvement, pointsForAttempt } from '../services/learningService';
+import React from 'react';
 import { Grade, SiteSettings } from '../types';
+import { formatRemainingMistakesLabel } from '../services/adaptiveMistakesService';
 import {
   buildGrade3Subtitle,
   DEFAULT_SITE_SETTINGS,
@@ -18,6 +17,8 @@ interface GradeSelectionProps {
   availableGrades: Grade[];
   onOpenInfo?: () => void;
   onOpenProfile?: () => void;
+  onOpenMistakesQueue?: () => void;
+  remainingMistakesCount?: number;
   onEditIdentity?: () => void;
   onOpenChallenge?: () => void;
   onOpenQuizAnswers?: () => void;
@@ -28,18 +29,9 @@ interface GradeSelectionProps {
   studentCommittee?: string;
   totalBankCount?: number;
   siteSettings?: SiteSettings;
-  onOpenLearning?: () => void;
-  onStartQuick?: () => void;
-  studentsToday?: number | null;
-  nextExam?: CalendarEventItem | null;
-  scoreDistribution?: Record<string, { total: number; bins: number[] }>;
-  statsDay?: string;
-  todayTruncated?: boolean;
-  historyTruncated?: boolean;
-  attempts?: ExamAttemptRecord[];
 }
 
-const QuickSvgIcon: React.FC<{ name: 'exam' | 'quiz' | 'calendar' | 'challenge' | 'profile' | 'info' }> = ({
+const QuickSvgIcon: React.FC<{ name: 'exam' | 'quiz' | 'calendar' | 'challenge' | 'profile' | 'mistakes' | 'info' }> = ({
   name,
 }) => {
   const props = {
@@ -97,6 +89,14 @@ const QuickSvgIcon: React.FC<{ name: 'exam' | 'quiz' | 'calendar' | 'challenge' 
           <circle cx="12" cy="7" r="4" />
         </svg>
       );
+    case 'mistakes':
+      return (
+        <svg {...props}>
+          <path d="M12 9v4" />
+          <path d="M12 17h.01" />
+          <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+        </svg>
+      );
     case 'info':
       return (
         <svg {...props}>
@@ -113,6 +113,8 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
   availableGrades,
   onOpenInfo,
   onOpenProfile,
+  onOpenMistakesQueue,
+  remainingMistakesCount = 0,
   onEditIdentity,
   onOpenChallenge,
   onOpenQuizAnswers,
@@ -123,31 +125,7 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
   studentCommittee,
   totalBankCount = 0,
   siteSettings = DEFAULT_SITE_SETTINGS,
-  onOpenLearning,
-  onStartQuick,
-  studentsToday,
-  nextExam,
-  scoreDistribution = {},
-  statsDay,
-  todayTruncated = false,
-  historyTruncated = false,
-  attempts = [],
 }) => {
-  const [now,setNow]=useState(()=>Date.now());
-  useEffect(()=>{const id=setInterval(()=>setNow(Date.now()),1000);return ()=>clearInterval(id);},[]);
-  const remaining = nextExam ? Math.max(0,new Date(nextExam.date+'T'+(nextExam.time||'00:00')+':00').getTime()-now) : 0;
-  const hours=Math.floor(remaining/3600000);
-  const days=Math.floor(hours/24);
-  const improvementPoints=improvement(attempts);
-  const points=attempts.reduce((a,b)=>a+pointsForAttempt(b),0);
-  const distributionEntries=Object.entries(scoreDistribution);
-  const formatGroup=(key:string)=>{
-    const [grade,subject,mode]=key.split(':');
-    const displaySubject=getSubjectsForGrade(siteSettings,(grade==='1'||grade==='2'||grade==='3')?grade:'2').find(x=>x.id===subject)?.title || subject;
-    const modeName:Record<string,string>={FULL:'شامل',MCQ:'اختيارات',TF:'صح وغلط',TRANSLATION:'مقالي'};
-    return `الفرقة ${grade} · ${displaySubject} · ${modeName[mode]||mode||'كل الأنواع'}`;
-  };
-
   const gradeItems = siteSettings.gradesSection.items;
   const isAvailable = (grade: Grade) => {
     const found = gradeItems.find((g) => g.grade === grade);
@@ -219,6 +197,19 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
             badgeTone: 'success' as const,
             icon: <QuickSvgIcon name="challenge" />,
             onClick: onOpenChallenge,
+          },
+        ]
+      : []),
+    ...(onOpenMistakesQueue
+      ? [
+          {
+            id: 'mistakes',
+            label: 'أسئلة بتغلطها',
+            sublabel: formatRemainingMistakesLabel(remainingMistakesCount),
+            badge: remainingMistakesCount > 0 ? remainingMistakesCount : null,
+            badgeTone: 'brand' as const,
+            icon: <QuickSvgIcon name="mistakes" />,
+            onClick: onOpenMistakesQueue,
           },
         ]
       : []),
@@ -359,28 +350,6 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
           {/* Inverted Semi-Circle Arc Quick Launcher */}
           <ArcQuickLauncher items={quickActions} dir="rtl" />
         </div>
-      </section>
-
-      <section dir="rtl" className="relative w-full rounded-2xl border border-[#FF4B4B]/30 bg-[#1A0406]/80 p-4 sm:p-5 text-right space-y-4">
-        <div className="flex flex-wrap justify-between gap-3 items-center">
-          <div><h2 className="text-white font-black text-lg sm:text-xl">⚡ مراجعة وتقدمك</h2><p className="text-xs text-[#E8D6D6]/75">امتحان سريع، أخطائك، ونقاطك في مكان واحد</p></div>
-          <div className="flex gap-2 flex-wrap">
-            {onStartQuick && <button onClick={onStartQuick} className="main-cta-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-black">⚡ 10 أسئلة / 3 دقائق</button>}
-            {onOpenLearning && <button onClick={onOpenLearning} className="border border-[#FF4B4B]/40 rounded-xl bg-[#2A0306] text-white px-4 py-2 text-xs sm:text-sm font-black">📚 أخطائي · الأكثر غلطًا</button>}
-          </div>
-        </div>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          <div className="rounded-xl bg-[#2A0306]/70 p-3"><p className="text-[#E8D6D6]/75 text-xs">طلاب امتحنوا النهارده</p><p className="text-white font-black text-xl">{studentsToday === null || studentsToday === undefined ? 'غير متاح' : todayTruncated ? studentsToday+'+' : studentsToday}</p></div>
-          <div className="rounded-xl bg-[#2A0306]/70 p-3"><p className="text-[#E8D6D6]/75 text-xs">نقاطك</p><p className="text-white font-black text-xl">{points} XP</p></div>
-          <div className="rounded-xl bg-[#2A0306]/70 p-3"><p className="text-[#E8D6D6]/75 text-xs">تطور نتيجتك</p><p className="text-white font-black text-xl">{improvementPoints===null ? 'بعد محاولتين' : (improvementPoints>0?'+':'')+improvementPoints+' نقطة'}</p></div>
-          <div className="rounded-xl bg-[#2A0306]/70 p-3"><p className="text-[#E8D6D6]/75 text-xs">الامتحان الرسمي القادم</p><p className="text-white font-black text-sm">{nextExam ? nextExam.title : 'مفيش امتحان محدد'}</p>{nextExam && <p className="text-[#FF9999] text-xs font-black">{days} يوم · {hours%24} ساعة · {Math.floor(remaining/60000)%60} دقيقة · {Math.floor(remaining/1000)%60} ثانية</p>}</div>
-        </div>
-        {earnedBadges(attempts).length>0 && <div className="flex gap-2 flex-wrap">{earnedBadges(attempts).map(b=><span key={b} className="rounded-full border border-[#FF4B4B]/30 px-3 py-1 text-xs text-white">{b}</span>)}</div>}
-        <div className="space-y-2">
-          <h3 className="text-sm font-black text-white">📊 توزيع درجات المواد عبر المحاولات السابقة</h3>
-          {distributionEntries.length === 0 ? <p className="text-xs text-[#E8D6D6]/70">لسه مفيش بيانات كفاية لعرض توزيع موثوق (5 طلاب مختلفين على الأقل لكل مادة ونوع امتحان).</p> : <div className="grid sm:grid-cols-2 gap-3">{distributionEntries.map(([key,v])=><div className="p-3 bg-[#2A0306]/60 rounded-xl" key={key}><p className="text-white text-xs font-bold mb-2">{formatGroup(key)} · {v.total} طالب</p><div className="flex gap-1 h-14 items-end">{v.bins.map((count,i)=><div key={i} className="flex-1 flex flex-col items-center gap-1"><span className="text-[10px] text-white">{count}</span><div className="w-full rounded-t bg-[#D90D0D]" style={{height:Math.max(3,count/Math.max(1,...v.bins)*32)+'px'}}/><span className="text-[9px] text-[#E8D6D6]/75">{i*20}–{i===4?100:i*20+19}</span></div>)}</div></div>)}</div>}
-        </div>
-        {(todayTruncated || historyTruncated) && <p className="text-xs text-[#E8D6D6]/70">الأعداد المعروضة مبنية على أحدث سجلات متاحة، وقد تكون أقل من الإجمالي الفعلي عند كثرة الامتحانات.</p>}
       </section>
 
       {/* ====================================================================

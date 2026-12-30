@@ -1,5 +1,5 @@
-import React from 'react';
-import { Grade, SiteSettings } from '../types';
+import React, { useEffect, useState } from 'react';
+import { CalendarEventItem, Grade, SiteSettings } from '../types';
 import { formatRemainingMistakesLabel } from '../services/adaptiveMistakesService';
 import {
   buildGrade3Subtitle,
@@ -30,9 +30,16 @@ interface GradeSelectionProps {
   studentCommittee?: string;
   totalBankCount?: number;
   siteSettings?: SiteSettings;
+  onStartQuickExam?: () => void;
+  /** Anonymous count of students who took an exam today. */
+  studentsToday?: number | null;
+  /** Nearest upcoming calendar event in the "exam" category. */
+  nextExam?: CalendarEventItem | null;
+  points?: number;
+  improvementPct?: number | null;
 }
 
-const QuickSvgIcon: React.FC<{ name: 'exam' | 'quiz' | 'calendar' | 'challenge' | 'profile' | 'mistakes' | 'info' }> = ({
+const QuickSvgIcon: React.FC<{ name: 'exam' | 'quiz' | 'calendar' | 'challenge' | 'profile' | 'mistakes' | 'info' | 'quick' }> = ({
   name,
 }) => {
   const props = {
@@ -98,6 +105,12 @@ const QuickSvgIcon: React.FC<{ name: 'exam' | 'quiz' | 'calendar' | 'challenge' 
           <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
         </svg>
       );
+    case 'quick':
+      return (
+        <svg {...props}>
+          <path d="M13 2 3 14h7l-1 8 10-12h-7l1-8Z" />
+        </svg>
+      );
     case 'info':
       return (
         <svg {...props}>
@@ -129,7 +142,26 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
   studentCommittee,
   totalBankCount = 0,
   siteSettings = DEFAULT_SITE_SETTINGS,
+  onStartQuickExam,
+  studentsToday = null,
+  nextExam = null,
+  points = 0,
+  improvementPct = null,
 }) => {
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  useEffect(() => {
+    if (!nextExam) return;
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [nextExam]);
+  const examTarget = nextExam
+    ? new Date(`${nextExam.date}T${(nextExam.time || '09:00').slice(0, 5)}:00`).getTime()
+    : 0;
+  const msLeft = Math.max(0, examTarget - nowMs);
+  const daysLeft = Math.floor(msLeft / 86400000);
+  const hoursLeft = Math.floor((msLeft % 86400000) / 3600000);
+  const minsLeft = Math.floor((msLeft % 3600000) / 60000);
+  const secsLeft = Math.floor((msLeft % 60000) / 1000);
   const gradeItems = siteSettings.gradesSection.items;
   const isAvailable = (grade: Grade) => {
     const found = gradeItems.find((g) => g.grade === grade);
@@ -165,6 +197,19 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
       icon: <QuickSvgIcon name="exam" />,
       onClick: handleUniversalStart,
     },
+    ...(onStartQuickExam
+      ? [
+          {
+            id: 'quick',
+            label: 'امتحان سريع',
+            sublabel: '10 أسئلة في 3 دقايق',
+            badge: '⚡',
+            badgeTone: 'brand' as const,
+            icon: <QuickSvgIcon name="quick" />,
+            onClick: onStartQuickExam,
+          },
+        ]
+      : []),
     ...(onOpenQuizAnswers
       ? [
           {
@@ -208,7 +253,7 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
       ? [
           {
             id: 'mistakes',
-            label: 'أسئلة بتغلطها',
+            label: 'أخطائي',
             sublabel: formatRemainingMistakesLabel(remainingMistakesCount),
             badge: remainingMistakesCount > 0 ? remainingMistakesCount : null,
             badgeTone: 'brand' as const,
@@ -354,6 +399,69 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
           {/* Inverted Semi-Circle Arc Quick Launcher */}
           <ArcQuickLauncher items={quickActions} dir="rtl" />
         </div>
+      </section>
+
+      {/* ====================================================================
+          SECTION 1.5: LIVE STRIP — today's students, points, progress, next exam
+         ==================================================================== */}
+      <section
+        dir="rtl"
+        className="relative w-full rounded-2xl red-glass-panel holo-border px-4 py-4 sm:px-5 sm:py-5 text-right animate-pop-spring"
+        style={{ animationDelay: '90ms' }}
+      >
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+          <div className="rounded-xl bg-[#0D0102]/70 border border-[#FF4B4B]/25 px-3 py-2.5 space-y-1">
+            <div className="text-[10px] sm:text-[11px] font-bold text-[#E8D6D6]/75">طلاب امتحنوا النهاردة</div>
+            <div className="text-lg sm:text-xl font-black text-white tabular-nums">
+              {studentsToday === null || studentsToday === undefined ? '—' : studentsToday}
+            </div>
+            <div className="text-[10px] font-bold text-emerald-300">
+              {studentsToday && studentsToday > 0 ? 'الموقع شغّال دلوقتي 🔥' : 'كن أول واحد النهاردة'}
+            </div>
+          </div>
+
+          <div className="rounded-xl bg-[#0D0102]/70 border border-[#FF4B4B]/25 px-3 py-2.5 space-y-1">
+            <div className="text-[10px] sm:text-[11px] font-bold text-[#E8D6D6]/75">نقاطي</div>
+            <div className="text-lg sm:text-xl font-black text-[#FF4B4B] tabular-nums">{points} XP</div>
+            <div className="text-[10px] font-bold text-[#E8D6D6]/70">من كل امتحاناتك</div>
+          </div>
+
+          <div className="rounded-xl bg-[#0D0102]/70 border border-[#FF4B4B]/25 px-3 py-2.5 space-y-1">
+            <div className="text-[10px] sm:text-[11px] font-bold text-[#E8D6D6]/75">تطوري</div>
+            <div className="text-lg sm:text-xl font-black text-white tabular-nums">
+              {improvementPct === null || improvementPct === undefined
+                ? '—'
+                : `${improvementPct > 0 ? '+' : ''}${improvementPct}%`}
+            </div>
+            <div className="text-[10px] font-bold text-[#E8D6D6]/70">
+              {improvementPct === null || improvementPct === undefined ? 'حل امتحانين للمقارنة' : 'مقارنة بأول امتحان'}
+            </div>
+          </div>
+
+          <div className="rounded-xl bg-[#0D0102]/70 border border-[#FF4B4B]/25 px-3 py-2.5 space-y-1 col-span-2 lg:col-span-1">
+            <div className="text-[10px] sm:text-[11px] font-bold text-[#E8D6D6]/75">الامتحان الرسمي القادم</div>
+            {nextExam ? (
+              <>
+                <div className="text-xs sm:text-sm font-black text-white truncate">{nextExam.title}</div>
+                <div className="text-[11px] font-black text-[#FF8D8D] tabular-nums" dir="rtl">
+                  {daysLeft} يوم · {hoursLeft} ساعة · {minsLeft} دقيقة · {secsLeft} ثانية
+                </div>
+              </>
+            ) : (
+              <div className="text-xs font-bold text-[#E8D6D6]/70">مفيش امتحان متسجل في الكالندر</div>
+            )}
+          </div>
+        </div>
+
+        {onStartQuickExam && (
+          <button
+            type="button"
+            onClick={onStartQuickExam}
+            className="touch-press w-full sm:w-auto mt-3 px-5 py-2.5 rounded-xl bg-[#2A0306]/90 hover:bg-[#6E0508] border border-[#FF4B4B]/40 text-white text-xs sm:text-sm font-black cursor-pointer transition-colors"
+          >
+            ⚡ امتحان سريع — 10 أسئلة في 3 دقائق
+          </button>
+        )}
       </section>
 
       {/* ====================================================================

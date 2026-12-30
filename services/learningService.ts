@@ -174,6 +174,7 @@ async function request(payload: Record<string, unknown>): Promise<any> {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error === 'sync_not_configured'
     ? 'المزامنة غير مفعّلة على السيرفر. لازم تطبيق ملف SQL وإعداد Supabase.'
+    : data.error === 'schema_not_installed' ? 'جدول المزامنة لسه مش متعمل في Supabase. لازم تشغيل ملف SQL رقم 024.'
     : 'فشل الاتصال بمخزن المزامنة ('+(data.error || res.status)+')');
   return data;
 }

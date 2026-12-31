@@ -12,7 +12,7 @@ import {
   Subject,
 } from '../types';
 import { StudentIdentity } from '../services/registrationService';
-import { CopyCheckButton } from './MotionPrimitives';
+import { CopyCheckButton, StreakIgnitionFlame } from './MotionPrimitives';
 import { validateCommittee, validateName } from '../services/studentValidation';
 import { buildProfileKey, formatDurationAr, recordExamAttemptToProfile } from '../services/profileService';
 import { getSubjectsForGrade } from '../services/siteSettings';
@@ -1387,7 +1387,10 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
             </div>
             <div className="red-glass-panel rounded-2xl p-4 space-y-1">
               <span className="text-[11px] font-bold text-[#E8D6D6]/75">سلسلة الفوز (Streak)</span>
-              <div className="text-2xl font-black text-[#FF4B4B]">🔥 {myStats.currentStreak}</div>
+              <div className="flex items-center gap-2">
+                <div className="text-2xl font-black text-[#FF4B4B]">🔥 {myStats.currentStreak}</div>
+                <StreakIgnitionFlame streak={myStats.currentStreak} label="فوز" />
+              </div>
               <span className="text-[11px] font-bold text-[#E8D6D6]/80">
                 أفضل سلسلة: {myStats.bestStreak}
               </span>

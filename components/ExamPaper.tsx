@@ -4,6 +4,7 @@ import { isModalOpen, isTextEntry, useDesktopKeyboard } from '../utils/keyboard'
 import { findMicroeconomicsExplanation } from '../data/microeconomicsExplanations';
 import { REPORT_REASONS, ReportReason, sendQuestionReport } from '../services/questionReportService';
 import { hasParts, isPartsAnswerCorrect } from './QuestionParts';
+import { LiquidProgressBar, StreakIgnitionFlame } from './MotionPrimitives';
 import { useMagneticButton } from '../utils/motion';
 
 interface ExamPaperProps {
@@ -618,13 +619,8 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
                 وضع أعمى
               </span>
             )}
-            {!blindMode && streak >= 2 && (
-              <span className="hidden sm:inline-flex min-h-[38px] items-center gap-1.5 px-3 rounded-full bg-[#F4F0F0] text-[#8A0A0A] text-xs font-black tabular-nums shadow-sm">
-                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <path d="M12.7 2.3a1 1 0 0 0-1.5.7c-.2 2.2-1.2 3.8-2.8 5.2C6.8 9.6 5.5 11.4 5.5 14a6.5 6.5 0 0 0 13 0c0-3.2-1.8-5.9-3.7-8.2-.7-.8-1.4-2.1-2.1-3.5Zm-.7 15.7a2.5 2.5 0 0 1-2.5-2.5c0-1.1.6-2 1.5-2.8.6-.5 1.1-1.1 1.4-1.8.8 1.1 2.1 2.6 2.1 4.6a2.5 2.5 0 0 1-2.5 2.5Z" />
-                </svg>
-                <span>{streak} متتالية</span>
-              </span>
+            {!blindMode && (
+              <StreakIgnitionFlame streak={streak} className="hidden sm:inline-flex" />
             )}
 
             {currentQ.type !== 'ESSAY' && (
@@ -663,19 +659,8 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
           </div>
         </div>
 
-        {/* Precision Linear Progress Track */}
-        <div
-          className="w-full h-1.5 bg-white/[0.09] rounded-full overflow-hidden"
-          role="progressbar"
-          aria-valuenow={progressPercent}
-          aria-valuemin={0}
-          aria-valuemax={100}
-        >
-          <div
-            className="h-full bg-gradient-to-l from-[#FF4B4B] to-[#D90D0D] transition-[width] duration-300 ease-out motion-reduce:transition-none rounded-full"
-            style={{ width: `${Math.max(4, progressPercent)}%` }}
-          />
-        </div>
+        {/* 16. Liquid Progress Bar */}
+        <LiquidProgressBar percent={progressPercent} />
 
         {/* Keyboard hint: desktop only (never on a phone) */}
         {showKeyboardHint && currentQ.type !== 'ESSAY' && (

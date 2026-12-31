@@ -1336,6 +1336,41 @@ html[data-theme="light"] .shimmer-skeleton {
   animation: copyFlip 190ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
+/* 16. Liquid Progress Bar */
+@keyframes liquidWaveDrift {
+  0% { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(-50%, 0, 0); }
+}
+.liquid-wave-track {
+  animation: liquidWaveDrift 3.2s linear infinite;
+  will-change: transform;
+}
+.liquid-wave-track-slow {
+  animation: liquidWaveDrift 4.8s linear infinite reverse;
+  will-change: transform;
+}
+.liquid-paused .liquid-wave-track,
+.liquid-paused .liquid-wave-track-slow {
+  animation-play-state: paused !important;
+}
+
+/* 17. Streak Ignition */
+@keyframes flameWobble {
+  0% { transform: scale(0.88) rotate(-7deg); }
+  45% { transform: scale(1.14) rotate(6deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+@keyframes smokeFadeOut {
+  0% { opacity: 0.9; transform: translate3d(0, 0, 0) scale(1); filter: blur(0px); }
+  100% { opacity: 0; transform: translate3d(0, -10px, 0) scale(1.25); filter: blur(3px); }
+}
+.animate-flame-wobble {
+  animation: flameWobble 260ms cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+.animate-smoke-fade {
+  animation: smokeFadeOut 420ms ease-out forwards;
+}
+
 /* Respect prefers-reduced-motion */
 @media (prefers-reduced-motion: reduce) {
   .toggle-squash-knob,
@@ -1349,7 +1384,11 @@ html[data-theme="light"] .shimmer-skeleton {
   .animate-tab-right,
   .accordion-reveal,
   .accordion-reveal-inner,
-  .animate-copy-flip {
+  .animate-copy-flip,
+  .liquid-wave-track,
+  .liquid-wave-track-slow,
+  .animate-flame-wobble,
+  .animate-smoke-fade {
     animation: none !important;
     transition-duration: 0.01ms !important;
     transition-delay: 0ms !important;

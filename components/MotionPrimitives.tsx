@@ -335,3 +335,144 @@ export const UndoCountdownSnackbar: React.FC<{
     </div>
   );
 };
+
+/* ==========================================================================
+   16. LIQUID PROGRESS BAR (Two overlapping SVG waves, surge scales with step)
+   ========================================================================== */
+export const LiquidProgressBar: React.FC<{ percent: number }> = ({ percent }) => {
+  const clamped = Math.max(4, Math.min(100, percent));
+  const prevRef = useRef(clamped);
+  const [surgeScale, setSurgeScale] = useState(1);
+  const [tabHidden, setTabHidden] = useState(
+    typeof document !== 'undefined' ? document.visibilityState === 'hidden' : false
+  );
+  const reduced = prefersReducedMotion();
+
+  useEffect(() => {
+    const onVis = () => setTabHidden(document.visibilityState === 'hidden');
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, []);
+
+  useEffect(() => {
+    const delta = clamped - prevRef.current;
+    prevRef.current = clamped;
+    if (delta > 0 && !reduced) {
+      const amp = Math.min(2.1, 1.18 + delta * 0.07);
+      setSurgeScale(amp);
+      const t = window.setTimeout(() => setSurgeScale(1), 420);
+      return () => window.clearTimeout(t);
+    }
+  }, [clamped, reduced]);
+
+  return (
+    <div
+      className={`w-full h-2.5 bg-white/[0.09] rounded-full overflow-hidden relative ${
+        tabHidden ? 'liquid-paused' : ''
+      }`}
+      role="progressbar"
+      aria-valuenow={percent}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      dir="ltr"
+    >
+      <div
+        className="absolute inset-0 rounded-full overflow-hidden will-change-transform"
+        style={{
+          transform: `translate3d(${clamped - 100}%, 0, 0)`,
+          transition: reduced ? 'none' : 'transform 420ms cubic-bezier(0.34, 1.56, 0.64, 1)',
+        }}
+      >
+        <div className="absolute inset-0 bg-gradient-to-r from-[#8A0A0A] via-[#D90D0D] to-[#FF4B4B]" />
+        {!reduced && (
+          <div
+            className="absolute inset-x-0 top-0 h-full pointer-events-none origin-bottom"
+            style={{
+              transform: `scaleY(${surgeScale})`,
+              transition: 'transform 380ms cubic-bezier(0.22, 1, 0.36, 1)',
+            }}
+          >
+            <svg
+              className="liquid-wave-track absolute top-0 left-0 w-[200%] h-full opacity-55"
+              viewBox="0 0 200 10"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
+              <path
+                d="M0,4 Q25,0 50,4 T100,4 T150,4 T200,4 L200,10 L0,10 Z"
+                fill="rgba(255, 255, 255, 0.32)"
+              />
+            </svg>
+            <svg
+              className="liquid-wave-track-slow absolute top-0 left-0 w-[200%] h-full opacity-40"
+              viewBox="0 0 200 10"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
+              <path
+                d="M0,5 Q25,9 50,5 T100,5 T150,5 T200,5 L200,10 L0,10 Z"
+                fill="rgba(255, 141, 141, 0.45)"
+              />
+            </svg>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+/* ==========================================================================
+   17. STREAK IGNITION FLAME (Ignites at 2+, grows, wobbles, smoke-fades on miss)
+   ========================================================================== */
+export const StreakIgnitionFlame: React.FC<{
+  streak: number;
+  label?: string;
+  className?: string;
+}> = ({ streak, label = 'متتالية', className = '' }) => {
+  const prevStreakRef = useRef(streak);
+  const [smoking, setSmoking] = useState(false);
+
+  useEffect(() => {
+    const prev = prevStreakRef.current;
+    prevStreakRef.current = streak;
+    if (prev >= 2 && streak === 0) {
+      setSmoking(true);
+      const t = window.setTimeout(() => setSmoking(false), 430);
+      return () => window.clearTimeout(t);
+    }
+    if (streak >= 2) {
+      setSmoking(false);
+    }
+  }, [streak]);
+
+  if (streak < 2 && !smoking) return null;
+
+  const scale = Math.min(1.26, 0.96 + Math.max(0, streak - 2) * 0.06);
+  const glowOpacity = Math.min(0.85, 0.35 + Math.max(0, streak - 2) * 0.1);
+
+  return (
+    <span
+      className={`inline-flex min-h-[38px] items-center gap-1.5 px-3 rounded-full bg-[#F4F0F0] text-[#8A0A0A] text-xs font-black tabular-nums ${
+        smoking ? 'animate-smoke-fade pointer-events-none' : ''
+      } ${className}`}
+      style={{
+        boxShadow: smoking ? undefined : `0 0 16px rgba(255, 75, 75, ${glowOpacity})`,
+      }}
+    >
+      <svg
+        key={smoking ? 'smoke' : streak}
+        xmlns="http://www.w3.org/2000/svg"
+        width="15"
+        height="15"
+        viewBox="0 0 24 24"
+        fill="currentColor"
+        aria-hidden="true"
+        className={smoking ? '' : 'animate-flame-wobble text-[#D90D0D]'}
+        style={smoking ? undefined : { transform: `scale(${scale})` }}
+      >
+        <path d="M12.7 2.3a1 1 0 0 0-1.5.7c-.2 2.2-1.2 3.8-2.8 5.2C6.8 9.6 5.5 11.4 5.5 14a6.5 6.5 0 0 0 13 0c0-3.2-1.8-5.9-3.7-8.2-.7-.8-1.4-2.1-2.1-3.5Zm-.7 15.7a2.5 2.5 0 0 1-2.5-2.5c0-1.1.6-2 1.5-2.8.6-.5 1.1-1.1 1.4-1.8.8 1.1 2.1 2.6 2.1 4.6a2.5 2.5 0 0 1-2.5 2.5Z" />
+      </svg>
+      <span>{smoking ? 'انتهت السلسلة' : `${streak} ${label}`}</span>
+    </span>
+  );
+};

@@ -5,6 +5,7 @@ import { hasParts, partsAnswerSummary, QuestionPartsReadOnly } from './QuestionP
 import ConfettiBurst from './ConfettiBurst';
 import Glossy3DObject from './Glossy3DObject';
 import { AccordionReveal } from './MotionPrimitives';
+import { prefersReducedMotion } from '../utils/motion';
 
 interface ResultCardProps {
   result: ExamResult;
@@ -64,35 +65,44 @@ const ResultCard: React.FC<ResultCardProps> = ({
       countingAudioRef.current.play().catch(() => {});
     }
 
-    if (start === end) {
+    if (end === 0 || prefersReducedMotion()) {
+      setDisplayScore(end);
       setCountingDone(true);
       if (countingAudioRef.current) countingAudioRef.current.pause();
       if (resultAudioRef.current) resultAudioRef.current.play().catch(() => {});
       return;
     }
 
-    const totalDuration = 1750;
-    const incrementTime = Math.max(14, totalDuration / (end || 1));
+    // 18. Grade Gauge Reveal: 850ms sweep with slight overshoot settling flat
+    const totalDuration = 850;
+    const startTs = performance.now();
+    let rafId = 0;
 
-    const timer = setInterval(() => {
-      start += 1;
-      setDisplayScore(start);
-      if (start >= end) {
-        clearInterval(timer);
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - startTs) / totalDuration);
+      // Slight overshoot around t=0.82 then settle cleanly at 1.0
+      const c1 = 1.15;
+      const c3 = c1 + 1;
+      const eased = 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+      const current = Math.max(0, Math.min(100, Math.round(end * eased)));
+      setDisplayScore(t >= 1 ? end : current);
+
+      if (t < 1) {
+        rafId = window.requestAnimationFrame(tick);
+      } else {
         setCountingDone(true);
-
         if (countingAudioRef.current) {
           countingAudioRef.current.pause();
           countingAudioRef.current.currentTime = 0;
         }
-
         if (resultAudioRef.current) {
           resultAudioRef.current.play().catch(e => console.warn("Audio blocked", e));
         }
       }
-    }, incrementTime);
+    };
 
-    return () => clearInterval(timer);
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
   }, [actualPercentage]);
 
   const getMoodConfig = (p: number) => {
@@ -258,30 +268,54 @@ const ResultCard: React.FC<ResultCardProps> = ({
             </div>
           )}
 
-          {/* Animated SVG Radial Gauge */}
+          {/* 18. Grade Gauge Reveal (10% ticks + red->amber->green band + 850ms sweep) */}
           <div className="relative w-40 h-40 sm:w-52 sm:h-52 flex items-center justify-center mb-5 sm:mb-6">
-            <div className="absolute inset-0 rounded-full border border-dashed border-[#FF4B4B]/30 animate-orbit" />
-
-            <svg className="w-36 h-36 sm:w-48 sm:h-48 -rotate-90 drop-shadow-[0_0_24px_rgba(255,75,75,0.4)]" viewBox="0 0 200 200">
+            <svg className="w-36 h-36 sm:w-48 sm:h-48 -rotate-90 drop-shadow-[0_0_24px_rgba(255,75,75,0.35)]" viewBox="0 0 200 200">
               <circle
                 cx="100"
                 cy="100"
                 r={radius}
-                stroke="rgba(255, 75, 75, 0.16)"
+                stroke="rgba(255, 255, 255, 0.12)"
                 strokeWidth="14"
                 fill="rgba(13, 1, 2, 0.78)"
               />
+              {/* 10% mark ticks around the gauge */}
+              {Array.from({ length: 10 }).map((_, idx) => {
+                const angle = (idx * 36 * Math.PI) / 180;
+                const x1 = 100 + Math.cos(angle) * (radius - 10);
+                const y1 = 100 + Math.sin(angle) * (radius - 10);
+                const x2 = 100 + Math.cos(angle) * (radius + 10);
+                const y2 = 100 + Math.sin(angle) * (radius + 10);
+                return (
+                  <line
+                    key={idx}
+                    x1={x1}
+                    y1={y1}
+                    x2={x2}
+                    y2={y2}
+                    stroke="rgba(255, 255, 255, 0.28)"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                  />
+                );
+              })}
               <circle
                 cx="100"
                 cy="100"
                 r={radius}
-                stroke={mood.ringStroke}
+                stroke={
+                  displayScore >= 80
+                    ? '#10B981'
+                    : displayScore >= 50
+                    ? '#F59E0B'
+                    : '#FF4B4B'
+                }
                 strokeWidth="14"
                 strokeLinecap="round"
                 fill="transparent"
                 strokeDasharray={circumference}
                 strokeDashoffset={strokeDashoffset}
-                style={{ transition: 'stroke-dashoffset 80ms linear' }}
+                style={{ transition: 'stroke 180ms ease' }}
               />
             </svg>
 

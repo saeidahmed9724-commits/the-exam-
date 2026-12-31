@@ -327,15 +327,18 @@ function switchTheme(
  */
 const TrackPrompt: React.FC<{ onPick: (branch: StudentBranchChoice) => void }> = ({ onPick }) => (
   <div
-    className="fixed inset-0 z-[160] flex items-end sm:items-center justify-center p-0 sm:p-4"
+    className="fixed inset-0 z-[210] flex items-end sm:items-center justify-center p-0 sm:p-4"
     dir="rtl"
   >
     <div className="absolute inset-0 bg-[#0D0102]/92 backdrop-blur-lg animate-fade-in" />
     <div className="red-glass-panel holo-border rounded-t-2xl sm:rounded-2xl shadow-2xl w-full max-w-md relative overflow-hidden animate-sheet-up sm:animate-card-3d-in p-5 sm:p-6 space-y-4">
       <div className="text-center space-y-1.5">
-        <h3 className="text-lg sm:text-xl font-black text-white">اختار شعبتك</h3>
+        <h3 className="text-lg sm:text-xl font-black text-white">اختار شعبتك الأول</h3>
         <p className="text-xs font-bold text-[#E8D6D6]/75 leading-relaxed">
           محتاجين نعرف شعبتك عشان نظبطلك المواد والكويزات والمواعيد اللي تخصك.
+        </p>
+        <p className="text-[11px] font-black text-[#FF4B4B]">
+          مش هتقدر تكمل غير لما تختار شعبتك.
         </p>
       </div>
       <div className="space-y-2">
@@ -357,7 +360,7 @@ const TrackPrompt: React.FC<{ onPick: (branch: StudentBranchChoice) => void }> =
         ))}
       </div>
       <p className="text-[10.5px] font-bold text-[#E8D6D6]/55 text-center leading-relaxed">
-        تقدر تغيّرها بعدين من تعديل بياناتك.
+        تقدر تغيّرها بعدين من تعديل بياناتك، لكن لازم تختارها دلوقتي عشان تفتح الموقع.
       </p>
     </div>
   </div>
@@ -2138,7 +2141,7 @@ const App: React.FC = () => {
         !studentBlocked &&
         !unackedWarning &&
         !showWhatsAppPopup &&
-        step === AppStep.GRADE_SELECTION && <TrackPrompt onPick={handlePickTrack} />}
+        step !== AppStep.ADMIN && <TrackPrompt onPick={handlePickTrack} />}
 
       {!isAndroidBrowserBlocked && !studentIdentity && (
         <StudentIdentityGate

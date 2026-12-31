@@ -52,3 +52,34 @@ export function branchSearchTerms(branch?: string | null): string {
 export function matchesBranchFilter(branch: string | null | undefined, filter: BranchFilterValue): boolean {
   return filter === 'ALL' || normalizeBranch(branch) === filter;
 }
+
+/**
+ * The شعبة the site can show for one student: the track they picked on the entry
+ * screen, and for students who entered before that was stored, the third-year
+ * subjects they actually opened. Committees are shared by both tracks, so nothing
+ * is inferred from the committee number.
+ */
+export function resolveStudentBranch(
+  profile:
+    | { branch?: string | null; attempts?: { grade?: string | number; subject?: string }[] }
+    | null
+    | undefined,
+  branchBySubject: Map<string, 'BANKS' | 'PROJECTS'>
+): BranchKey {
+  const chosen = normalizeBranch(profile?.branch);
+  if (chosen !== 'NONE') return chosen;
+  const subjects = new Set<string>();
+  (profile?.attempts ?? []).forEach((a) => {
+    if (String(a.grade) === '3' && a.subject) subjects.add(String(a.subject));
+  });
+  let sawBanks = false;
+  let sawProjects = false;
+  subjects.forEach((sub) => {
+    const b = branchBySubject.get(sub);
+    if (b === 'BANKS') sawBanks = true;
+    if (b === 'PROJECTS') sawProjects = true;
+  });
+  if (sawBanks && !sawProjects) return 'BANKS';
+  if (sawProjects && !sawBanks) return 'PROJECTS';
+  return 'NONE';
+}

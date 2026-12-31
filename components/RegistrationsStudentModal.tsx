@@ -36,6 +36,7 @@ interface Props {
   onWarn: (student: EnrichedStudent) => void;
   onBan: (student: EnrichedStudent) => void;
   onUnban: (student: EnrichedStudent) => void;
+  onLiftIdentityBlock?: (student: EnrichedStudent) => void;
   onDelete: (student: EnrichedStudent) => void;
   onClose: () => void;
 }
@@ -52,6 +53,7 @@ const RegistrationsStudentModal: React.FC<Props> = ({
   onWarn,
   onBan,
   onUnban,
+  onLiftIdentityBlock,
   onDelete,
   onClose,
 }) => {
@@ -92,7 +94,10 @@ const RegistrationsStudentModal: React.FC<Props> = ({
   const effAvg = row.avg_pct ?? (stats && stats.totalExams > 0 ? stats.avgScorePct : null);
   const warnCount = moderation?.warnings?.length || 0;
   const blocked = isStudentBlocked(moderation);
+  const blockKind = getStudentBlockKind(moderation);
   const activeFix = getActiveIdentityFix(moderation);
+  const isDirectBan = Boolean(moderation?.isBanned);
+  const isTwoDayExpired = !isDirectBan && blockKind === 'identity_fix_expired';
 
   return (
     <div
@@ -559,7 +564,17 @@ const RegistrationsStudentModal: React.FC<Props> = ({
               <IconWarning className="size-3.5" />
               تحذير
             </button>
-            {blocked ? (
+            {activeFix && onLiftIdentityBlock && (
+              <button
+                type="button"
+                onClick={() => onLiftIdentityBlock(student)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-950/80 border border-emerald-500/50 text-emerald-200 hover:bg-emerald-900/80 text-xs font-black cursor-pointer"
+              >
+                <IconUnlock className="size-3.5" />
+                {isTwoDayExpired ? 'رفع حظر اليومين' : 'إلغاء مهلة اليومين'}
+              </button>
+            )}
+            {isDirectBan ? (
               <button
                 type="button"
                 onClick={() => onUnban(student)}
@@ -568,7 +583,7 @@ const RegistrationsStudentModal: React.FC<Props> = ({
                 <IconUnlock className="size-3.5" />
                 فك الحظر
               </button>
-            ) : (
+            ) : !blocked ? (
               <button
                 type="button"
                 onClick={() => onBan(student)}
@@ -577,7 +592,7 @@ const RegistrationsStudentModal: React.FC<Props> = ({
                 <IconBan className="size-3.5" />
                 حظر
               </button>
-            )}
+            ) : null}
             <button
               type="button"
               onClick={() => onDelete(student)}

@@ -27,6 +27,7 @@ import {
   isStudentBlocked,
   sendIdentityFixWarning,
   sendStudentBanWarning,
+  resolveIdentityFix,
   unbanStudent,
 } from '../services/moderationService';
 import {
@@ -90,7 +91,15 @@ const REFRESH_MS = 30000;
 const PAGE_SIZE = 25;
 
 type MainTab = 'students' | 'analytics' | 'ratings' | 'visitors' | 'reports';
-type FilterPreset = 'all' | 'active24h' | 'top' | 'tested' | 'untested' | 'challengers' | 'moderated';
+type FilterPreset =
+  | 'all'
+  | 'active24h'
+  | 'top'
+  | 'tested'
+  | 'untested'
+  | 'challengers'
+  | 'moderated'
+  | 'twoDayLocked';
 type SortField = 'last_seen' | 'visits' | 'avg_pct' | 'exams' | 'duration';
 
 /**
@@ -547,6 +556,48 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
     });
   };
 
+  const runLiftIdentityBlock = async (item: EnrichedStudent) => {
+    setOpenMenuKey(null);
+    const expired = getStudentBlockKind(item.moderation) === 'identity_fix_expired';
+    const confirmText = expired
+      ? `هل تريد رفع حظر اليومين عن "${item.row.name}" (لجنة #${item.row.committee})؟`
+      : `هل تريد إلغاء مهلة تصحيح البيانات (اليومين) عن "${item.row.name}" (لجنة #${item.row.committee})؟`;
+    if (!window.confirm(confirmText)) {
+      return;
+    }
+    try {
+      const updatedRec = await resolveIdentityFix(item.profileKey);
+      if (!updatedRec) {
+        flashModToast('لم يتم العثور على سجل تحذير مفتوح لهذا الطالب');
+        return;
+      }
+      setModerationByKey((prev) => ({ ...prev, [updatedRec.profileKey]: updatedRec }));
+      if (inspectState?.student.profileKey === updatedRec.profileKey) {
+        setInspectState({
+          ...inspectState,
+          student: { ...inspectState.student, moderation: updatedRec },
+        });
+      }
+      flashModToast(
+        expired
+          ? `تم رفع حظر اليومين عن "${item.row.name}" بنجاح`
+          : `تم إلغاء مهلة اليومين عن "${item.row.name}" بنجاح`
+      );
+    } catch (e) {
+      flashModToast(
+        e instanceof Error && e.message
+          ? `رفع حظر اليومين لم يتم حفظه: ${e.message}`
+          : 'رفع حظر اليومين لم يتم حفظه على السيرفر — جرّب تاني'
+      );
+    }
+  };
+
+  const handleLiftIdentityBlock = (item: EnrichedStudent) => {
+    runWithAdminAuth(async () => {
+      await runLiftIdentityBlock(item);
+    });
+  };
+
   const summary: RegistrationsSummary = useMemo(() => {
     const now = Date.now();
     let active24h = 0;
@@ -706,6 +757,9 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
       if (filterPreset === 'challengers') return Boolean(challenge && challenge.matches > 0);
       if (filterPreset === 'moderated') {
         return Boolean(isStudentBlocked(moderation) || (moderation?.warnings?.length || 0) > 0);
+      }
+      if (filterPreset === 'twoDayLocked') {
+        return Boolean(getActiveIdentityFix(moderation));
       }
       return true;
     });
@@ -987,51 +1041,92 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
           )}
         </div>
 
-        {/* Track (شعبة) statistic — visible the moment the admin page opens */}
+        {/* Track (شعبة) statistic — compact interactive distribution bar */}
         {!busy && data && (
           <section
             aria-label="إحصائية الشعب"
-            className="red-glass-panel holo-border rounded-2xl p-4 sm:p-5 space-y-3"
+            className="red-glass-panel holo-border rounded-2xl p-3.5 sm:p-4 space-y-2.5"
           >
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="text-sm sm:text-base font-black text-white">
-                إحصائية الشعب — تالتة بنوك ومشروعات
-              </h2>
-              <span className="text-[11px] font-bold text-[#E8D6D6]/70">
-                إجمالي الطلاب{' '}
-                <span className="text-white font-black tabular-nums">{totalStudentsCount}</span>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <h2 className="text-xs sm:text-sm font-black text-white">
+                  توزيع الشعب — تالتة بنوك ومشروعات
+                </h2>
+                <span className="px-2 py-0.5 rounded-full bg-[#0D0102]/70 border border-[#FF4B4B]/20 text-[10px] font-black text-[#E8D6D6]/80 tabular-nums">
+                  {totalStudentsCount} طالب
+                </span>
+              </div>
+              <span className="text-[10.5px] font-bold text-[#E8D6D6]/60">
+                اضغط على أي شعبة لتصفية القائمة
               </span>
             </div>
 
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-              <div className="rounded-xl border border-amber-500/40 bg-amber-950/25 p-3">
-                <div className="text-[11px] font-bold text-amber-200/85">🏦 شعبة بنوك</div>
-                <div className="text-2xl sm:text-3xl font-black text-amber-300 tabular-nums leading-tight">
-                  {trackStats.banks}
-                </div>
-              </div>
-              <div className="rounded-xl border border-sky-500/40 bg-sky-950/25 p-3">
-                <div className="text-[11px] font-bold text-sky-200/85">🏭 شعبة مشروعات</div>
-                <div className="text-2xl sm:text-3xl font-black text-sky-300 tabular-nums leading-tight">
-                  {trackStats.projects}
-                </div>
-              </div>
-              <div className="rounded-xl border border-[#FF4B4B]/25 bg-[#0D0102]/70 p-3">
-                <div className="text-[11px] font-bold text-[#E8D6D6]/75">📚 صف آخر</div>
-                <div className="text-2xl sm:text-3xl font-black text-[#E8D6D6] tabular-nums leading-tight">
-                  {trackStats.other}
-                </div>
-              </div>
-              <div className="rounded-xl border border-dashed border-[#FF4B4B]/35 bg-[#0D0102]/40 p-3">
-                <div className="text-[11px] font-bold text-[#E8D6D6]/60">❔ لسه محددش</div>
-                <div className="text-2xl sm:text-3xl font-black text-[#E8D6D6]/70 tabular-nums leading-tight">
-                  {trackStats.unset}
-                </div>
-              </div>
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+              {(
+                [
+                  {
+                    id: 'BANKS' as BranchFilterValue,
+                    label: '🏦 شعبة بنوك',
+                    count: trackStats.banks,
+                    baseCls: 'border-amber-500/35 bg-amber-950/25 hover:border-amber-400',
+                    activeCls: 'border-amber-300 bg-amber-950/60 ring-1 ring-amber-400/50',
+                    labelCls: 'text-amber-200/90',
+                    numCls: 'text-amber-300',
+                  },
+                  {
+                    id: 'PROJECTS' as BranchFilterValue,
+                    label: '🏭 شعبة مشروعات',
+                    count: trackStats.projects,
+                    baseCls: 'border-sky-500/35 bg-sky-950/25 hover:border-sky-400',
+                    activeCls: 'border-sky-300 bg-sky-950/60 ring-1 ring-sky-400/50',
+                    labelCls: 'text-sky-200/90',
+                    numCls: 'text-sky-300',
+                  },
+                  {
+                    id: 'OTHER_GRADE' as BranchFilterValue,
+                    label: '📚 صف آخر',
+                    count: trackStats.other,
+                    baseCls: 'border-[#FF4B4B]/25 bg-[#0D0102]/65 hover:border-[#FF4B4B]/55',
+                    activeCls: 'border-[#FF4B4B] bg-[#2A0306]/80 ring-1 ring-[#FF4B4B]/50',
+                    labelCls: 'text-[#E8D6D6]/80',
+                    numCls: 'text-white',
+                  },
+                  {
+                    id: 'NONE' as BranchFilterValue,
+                    label: '❔ لسه محددش',
+                    count: trackStats.unset,
+                    baseCls: 'border-dashed border-[#FF4B4B]/30 bg-[#0D0102]/40 hover:border-[#FF4B4B]/60',
+                    activeCls: 'border-[#FF4B4B] bg-[#2A0306]/70 ring-1 ring-[#FF4B4B]/45',
+                    labelCls: 'text-[#E8D6D6]/65',
+                    numCls: 'text-[#E8D6D6]/85',
+                  },
+                ]
+              ).map((card) => {
+                const isSelected = branchFilter === card.id;
+                return (
+                  <button
+                    key={card.id}
+                    type="button"
+                    onClick={() => {
+                      setBranchFilter((prev) => (prev === card.id ? 'ALL' : card.id));
+                      setMainTab('students');
+                      setPage(1);
+                    }}
+                    className={`touch-press text-right rounded-xl border p-2.5 sm:p-3 transition-all cursor-pointer flex items-center justify-between gap-2 ${
+                      isSelected ? card.activeCls : card.baseCls
+                    }`}
+                  >
+                    <span className={`text-[11px] font-bold ${card.labelCls}`}>{card.label}</span>
+                    <span className={`text-lg sm:text-xl font-black tabular-nums leading-none ${card.numCls}`}>
+                      {card.count}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
 
             <div
-              className="h-2.5 w-full rounded-full overflow-hidden bg-[#0D0102] border border-[#FF4B4B]/20 flex"
+              className="h-2 w-full rounded-full overflow-hidden bg-[#0D0102] border border-[#FF4B4B]/20 flex"
               dir="ltr"
             >
               {(() => {
@@ -1051,12 +1146,6 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
                 ));
               })()}
             </div>
-
-            <p className="text-[10.5px] font-bold text-[#E8D6D6]/65 leading-relaxed">
-              الرقم من الشعبة اللي الطالب اختارها في شاشة الدخول، أو من مواد تالتة اللي فتحها فعلاً
-              لو مدخلهاش. اللي لسه مفتحش مواد تالتة بيتحسب «لسه محددش» وبيتحدّث لوحده أول ما يفتح
-              الموقع.
-            </p>
           </section>
         )}
 
@@ -1256,6 +1345,13 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
                           { id: 'top', label: 'متفوقون ≥80%' },
                           { id: 'challengers', label: 'التحديات' },
                           { id: 'moderated', label: 'تحذيرات وحظر' },
+                          {
+                            id: 'twoDayLocked',
+                            label: `حظر/مهلة يومين (${
+                              enrichedStudents.filter((s) => Boolean(getActiveIdentityFix(s.moderation)))
+                                .length
+                            })`,
+                          },
                           { id: 'untested', label: 'لم يمتحنوا' },
                         ] as { id: FilterPreset; label: string }[]
                       ).map((pill) => (
@@ -1320,7 +1416,10 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
                         const isDeleting = deletingKey === profileKey;
                         const warnCount = moderation?.warnings?.length || 0;
                         const blocked = isStudentBlocked(moderation);
+                        const blockKind = getStudentBlockKind(moderation);
                         const activeFix = getActiveIdentityFix(moderation);
+                        const isDirectBan = Boolean(moderation?.isBanned);
+                        const isTwoDayExpired = !isDirectBan && blockKind === 'identity_fix_expired';
                         const effExams = Math.max(row.exams || 0, stats?.totalExams || 0);
                         const effAvg =
                           row.avg_pct ?? (stats && stats.totalExams > 0 ? stats.avgScorePct : null);
@@ -1343,19 +1442,19 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
                                   >
                                     {row.name}
                                   </button>
-                                  {moderation?.isBanned && (
+                                  {isDirectBan && (
                                     <span className="px-2 py-0.5 rounded-full bg-[#D90D0D] text-white text-[10px] font-black">
                                       محظور
                                     </span>
                                   )}
-                                  {!moderation?.isBanned && blocked && (
-                                    <span className="px-2 py-0.5 rounded-full bg-[#D90D0D] text-white text-[10px] font-black">
-                                      موقوف
+                                  {isTwoDayExpired && (
+                                    <span className="px-2 py-0.5 rounded-full bg-rose-950/90 border border-rose-500/55 text-rose-200 text-[10px] font-black">
+                                      حظر يومين (انتهت المهلة)
                                     </span>
                                   )}
                                   {!blocked && activeFix && (
                                     <span className="px-2 py-0.5 rounded-full bg-amber-950/80 border border-amber-500/45 text-amber-300 text-[10px] font-black">
-                                      تصحيح بيانات · {formatIdentityFixRemaining(activeFix)}
+                                      مهلة يومين · {formatIdentityFixRemaining(activeFix)}
                                     </span>
                                   )}
                                   {!blocked && !activeFix && warnCount > 0 && (
@@ -1435,7 +1534,7 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
                               </div>
                             </div>
 
-                            <div className="flex items-center gap-2 pt-0.5" data-row-menu>
+                            <div className="flex flex-wrap items-center gap-2 pt-0.5" data-row-menu>
                               <button
                                 type="button"
                                 onClick={() => openInspector(item, 'overview')}
@@ -1444,6 +1543,26 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
                                 <IconEye className="size-3.5" />
                                 عرض الملف
                               </button>
+                              {activeFix && (
+                                <button
+                                  type="button"
+                                  onClick={() => void handleLiftIdentityBlock(item)}
+                                  className="touch-press inline-flex items-center justify-center gap-1 px-3 py-2 rounded-xl bg-emerald-950/85 border border-emerald-500/50 text-emerald-200 text-xs font-black cursor-pointer"
+                                >
+                                  <IconUnlock className="size-3.5" />
+                                  {isTwoDayExpired ? 'رفع حظر اليومين' : 'إلغاء اليومين'}
+                                </button>
+                              )}
+                              {isDirectBan && (
+                                <button
+                                  type="button"
+                                  onClick={() => void handleUnban(item)}
+                                  className="touch-press inline-flex items-center justify-center gap-1 px-3 py-2 rounded-xl bg-emerald-950/85 border border-emerald-500/50 text-emerald-200 text-xs font-black cursor-pointer"
+                                >
+                                  <IconUnlock className="size-3.5" />
+                                  فك الحظر
+                                </button>
+                              )}
                               <div className="relative">
                                 <button
                                   type="button"
@@ -1495,7 +1614,18 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
                                       <IconWarning className="size-3.5" />
                                       تصحيح بيانات (يومين)
                                     </button>
-                                    {blocked ? (
+                                    {activeFix && (
+                                      <button
+                                        type="button"
+                                        role="menuitem"
+                                        onClick={() => void handleLiftIdentityBlock(item)}
+                                        className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-emerald-300 hover:bg-[#2A0306] font-bold text-right cursor-pointer"
+                                      >
+                                        <IconUnlock className="size-3.5" />
+                                        {isTwoDayExpired ? 'رفع حظر اليومين' : 'إلغاء مهلة اليومين'}
+                                      </button>
+                                    )}
+                                    {isDirectBan ? (
                                       <button
                                         type="button"
                                         role="menuitem"
@@ -1505,7 +1635,7 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
                                         <IconUnlock className="size-3.5" />
                                         فك الحظر
                                       </button>
-                                    ) : (
+                                    ) : !blocked ? (
                                       <button
                                         type="button"
                                         role="menuitem"
@@ -1518,7 +1648,7 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
                                         <IconBan className="size-3.5" />
                                         حظر من الموقع
                                       </button>
-                                    )}
+                                    ) : null}
                                     <div className="border-t border-[#FF4B4B]/20 my-1" />
                                     <button
                                       type="button"
@@ -1562,7 +1692,11 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
                               const isDeleting = deletingKey === profileKey;
                               const warnCount = moderation?.warnings?.length || 0;
                               const blocked = isStudentBlocked(moderation);
+                              const blockKind = getStudentBlockKind(moderation);
                               const activeFix = getActiveIdentityFix(moderation);
+                              const isDirectBan = Boolean(moderation?.isBanned);
+                              const isTwoDayExpired =
+                                !isDirectBan && blockKind === 'identity_fix_expired';
                               const effExams = Math.max(row.exams || 0, stats?.totalExams || 0);
                               const effAvg =
                                 row.avg_pct ??
@@ -1592,19 +1726,19 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
                                       >
                                         {row.name}
                                       </button>
-                                      {moderation?.isBanned && (
+                                      {isDirectBan && (
                                         <span className="px-2 py-0.5 rounded-full bg-[#D90D0D] text-white text-[10px] font-black">
                                           محظور
                                         </span>
                                       )}
-                                      {!moderation?.isBanned && blocked && (
-                                        <span className="px-2 py-0.5 rounded-full bg-[#D90D0D] text-white text-[10px] font-black">
-                                          موقوف
+                                      {isTwoDayExpired && (
+                                        <span className="px-2 py-0.5 rounded-full bg-rose-950/90 border border-rose-500/55 text-rose-200 text-[10px] font-black">
+                                          حظر يومين (انتهت المهلة)
                                         </span>
                                       )}
                                       {!blocked && activeFix && (
                                         <span className="px-2 py-0.5 rounded-full bg-amber-950/80 border border-amber-500/45 text-amber-300 text-[10px] font-black">
-                                          تصحيح بيانات · {formatIdentityFixRemaining(activeFix)}
+                                          مهلة يومين · {formatIdentityFixRemaining(activeFix)}
                                         </span>
                                       )}
                                       {!blocked && !activeFix && warnCount > 0 && (
@@ -1718,6 +1852,32 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
                                         <IconEye className="size-3.5" />
                                         عرض
                                       </button>
+                                      {activeFix && (
+                                        <button
+                                          type="button"
+                                          onClick={() => void handleLiftIdentityBlock(item)}
+                                          title={
+                                            isTwoDayExpired
+                                              ? 'رفع حظر اليومين عن الطالب'
+                                              : 'إلغاء مهلة اليومين قبل انتهائها'
+                                          }
+                                          className="touch-press inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-950/85 border border-emerald-500/50 text-emerald-200 hover:bg-emerald-900/80 text-[11px] font-black cursor-pointer whitespace-nowrap"
+                                        >
+                                          <IconUnlock className="size-3.5" />
+                                          {isTwoDayExpired ? 'رفع حظر اليومين' : 'إلغاء اليومين'}
+                                        </button>
+                                      )}
+                                      {isDirectBan && (
+                                        <button
+                                          type="button"
+                                          onClick={() => void handleUnban(item)}
+                                          title="فك الحظر عن الطالب"
+                                          className="touch-press inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-950/85 border border-emerald-500/50 text-emerald-200 hover:bg-emerald-900/80 text-[11px] font-black cursor-pointer whitespace-nowrap"
+                                        >
+                                          <IconUnlock className="size-3.5" />
+                                          فك الحظر
+                                        </button>
+                                      )}
 
                                       <div className="relative">
                                         <button
@@ -1779,7 +1939,18 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
                                               <IconWarning className="size-3.5" />
                                               تصحيح بيانات (يومين)
                                             </button>
-                                            {blocked ? (
+                                            {activeFix && (
+                                              <button
+                                                type="button"
+                                                role="menuitem"
+                                                onClick={() => void handleLiftIdentityBlock(item)}
+                                                className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-emerald-300 hover:bg-[#2A0306] font-bold text-right cursor-pointer"
+                                              >
+                                                <IconUnlock className="size-3.5" />
+                                                {isTwoDayExpired ? 'رفع حظر اليومين' : 'إلغاء مهلة اليومين'}
+                                              </button>
+                                            )}
+                                            {isDirectBan ? (
                                               <button
                                                 type="button"
                                                 role="menuitem"
@@ -1789,7 +1960,7 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
                                                 <IconUnlock className="size-3.5" />
                                                 فك الحظر
                                               </button>
-                                            ) : (
+                                            ) : !blocked ? (
                                               <button
                                                 type="button"
                                                 role="menuitem"
@@ -1802,7 +1973,7 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
                                                 <IconBan className="size-3.5" />
                                                 حظر من الموقع
                                               </button>
-                                            )}
+                                            ) : null}
                                             <div className="border-t border-[#FF4B4B]/20 my-1" />
                                             <button
                                               type="button"
@@ -1868,6 +2039,7 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
           onWarn={(student) => setModModal({ mode: 'warn', student })}
           onBan={(student) => setModModal({ mode: 'ban', student })}
           onUnban={(student) => void handleUnban(student)}
+          onLiftIdentityBlock={(student) => void handleLiftIdentityBlock(student)}
           onDelete={(student) => void remove(student)}
           onClose={() => setInspectState(null)}
         />

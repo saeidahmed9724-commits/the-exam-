@@ -347,7 +347,7 @@ export async function resolveIdentityFix(
     updatedAt: now,
   };
 
-  await persistModerationRecord(next);
+  await persistModerationRecord(next, { requireServer: true });
   void recordAdminAuditLog(
     'STUDENT_IDENTITY_FIX_RESOLVED',
     `${existing.name} (#${existing.committee})`,

@@ -30,6 +30,32 @@ export function isStudentBlocked(rec: StudentModerationRecord | null | undefined
   return Boolean(rec?.isBanned) || isIdentityFixExpired(rec);
 }
 
+/** Which kind of lock is on the student right now, if any. */
+export type StudentBlockKind = 'none' | 'banned' | 'identity_fix_expired';
+
+export function getStudentBlockKind(
+  rec: StudentModerationRecord | null | undefined
+): StudentBlockKind {
+  if (rec?.isBanned) return 'banned';
+  if (isIdentityFixExpired(rec)) return 'identity_fix_expired';
+  return 'none';
+}
+
+/** Short Arabic label for a lock, so every admin screen names it the same way. */
+export function describeBlockAr(kind: StudentBlockKind): string {
+  if (kind === 'banned') return 'محظور';
+  if (kind === 'identity_fix_expired') return 'موقوف — مهلة البيانات خلصت';
+  return '';
+}
+
+/** The admin write reached the server but the server refused it. */
+export class ModerationSaveError extends Error {
+  constructor() {
+    super('الحفظ على السيرفر فشل — سجّل دخول الإدارة وجرّب تاني');
+    this.name = 'ModerationSaveError';
+  }
+}
+
 /** Short Arabic label for the time left on an identity-correction warning. */
 export function formatIdentityFixRemaining(fix: StudentWarningItem | null | undefined): string {
   if (!fix || !fix.deadlineAt) return '';
@@ -123,11 +149,19 @@ export async function fetchAllModerationRecords(): Promise<Record<string, Studen
   return merged;
 }
 
-async function persistModerationRecord(rec: StudentModerationRecord): Promise<StudentModerationRecord> {
+/**
+ * Writes the record on the device and on the server.
+ * Admin actions pass `requireServer`, so a refused server write raises instead of
+ * letting the screen claim success while the database still holds the old state.
+ */
+async function persistModerationRecord(
+  rec: StudentModerationRecord,
+  opts: { requireServer?: boolean } = {}
+): Promise<StudentModerationRecord> {
   saveLocalModerationRecord(rec);
-  if (supabaseEnabled) {
-    await saveAppState(`${MODERATION_PREFIX}${rec.profileKey}`, rec);
-  }
+  if (!supabaseEnabled) return rec;
+  const saved = await saveAppState(`${MODERATION_PREFIX}${rec.profileKey}`, rec);
+  if (!saved && opts.requireServer) throw new ModerationSaveError();
   return rec;
 }
 
@@ -156,7 +190,7 @@ export async function sendStudentBanWarning(params: {
     updatedAt: new Date().toISOString(),
   };
 
-  await persistModerationRecord(next);
+  await persistModerationRecord(next, { requireServer: true });
   void recordAdminAuditLog(
     'STUDENT_WARNED',
     `${params.name} (#${params.committee})`,
@@ -188,7 +222,7 @@ export async function banStudent(params: {
     updatedAt: now,
   };
 
-  await persistModerationRecord(next);
+  await persistModerationRecord(next, { requireServer: true });
   void recordAdminAuditLog(
     'STUDENT_BANNED',
     `${params.name} (#${params.committee})`,
@@ -220,7 +254,7 @@ export async function unbanStudent(params: {
     updatedAt: now,
   };
 
-  await persistModerationRecord(next);
+  await persistModerationRecord(next, { requireServer: true });
   void recordAdminAuditLog(
     'STUDENT_UNBANNED',
     `${params.name} (#${params.committee})`,
@@ -288,7 +322,7 @@ export async function sendIdentityFixWarning(params: {
     updatedAt: now.toISOString(),
   };
 
-  await persistModerationRecord(next);
+  await persistModerationRecord(next, { requireServer: true });
   void recordAdminAuditLog(
     'STUDENT_IDENTITY_WARNED',
     `${params.name} (#${params.committee})`,

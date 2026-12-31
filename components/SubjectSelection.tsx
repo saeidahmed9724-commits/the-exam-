@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AcademicTerm, Grade, Grade3Branch, Subject, SiteSettings } from '../types';
 import { ACADEMIC_TERMS, DEFAULT_SITE_SETTINGS, getSubjectsForGrade, GRADE3_BRANCHES } from '../services/siteSettings';
 import TiltCard from './TiltCard';
@@ -173,6 +173,11 @@ const SubjectSelection: React.FC<SubjectSelectionProps> = ({
   gradeTitle,
 }) => {
   const { subjectsSection, gradesSection } = siteSettings;
+  const tabListRef = useRef<HTMLDivElement | null>(null);
+  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const [tabDir, setTabDir] = useState<'left' | 'right'>('left');
+  const [pillStyle, setPillStyle] = useState<{ left: number; right: number; dir: 'forward' | 'backward' } | null>(null);
+
   const resolvedGradeTitle =
     gradeTitle ||
     gradesSection.items.find((g) => g.grade === grade)?.title ||
@@ -299,6 +304,33 @@ const SubjectSelection: React.FC<SubjectSelectionProps> = ({
     };
   });
 
+  const termTabs: { id: AcademicTerm | 'ALL'; label: string; count: number }[] = [
+    { id: '1', label: 'الترم الأول', count: term1Subjects.length },
+    { id: '2', label: 'الترم الثاني', count: term2Subjects.length },
+    { id: 'ALL', label: 'كل المواد', count: configuredSubjects.length },
+  ];
+
+  useEffect(() => {
+    const parent = tabListRef.current;
+    const btn = tabRefs.current[selectedTerm];
+    if (!parent || !btn) return;
+    const left = btn.offsetLeft;
+    const right = parent.clientWidth - (btn.offsetLeft + btn.offsetWidth);
+    setPillStyle((prev) => ({
+      left,
+      right,
+      dir: prev && left < prev.left ? 'forward' : 'backward',
+    }));
+  }, [selectedTerm, configuredSubjects.length]);
+
+  const handleTermChange = (nextTerm: AcademicTerm | 'ALL') => {
+    const order = ['1', '2', 'ALL'];
+    const prevIdx = order.indexOf(selectedTerm);
+    const nextIdx = order.indexOf(nextTerm);
+    setTabDir(nextIdx >= prevIdx ? 'left' : 'right');
+    setSelectedTerm(nextTerm);
+  };
+
   return (
     <div className="w-full max-w-4xl lg:max-w-6xl xl:max-w-7xl mx-auto flex flex-col gap-6 sm:gap-8 lg:gap-10 py-2 sm:py-4 lg:py-6 px-1 sm:px-2 lg:px-6 pb-safe">
       {/* Header Section with Glossy 3D Folder */}
@@ -344,45 +376,51 @@ const SubjectSelection: React.FC<SubjectSelectionProps> = ({
         </div>
       </div>
 
-      {/* Term 1 / Term 2 Segmented Selector */}
+      {/* Term 1 / Term 2 Segmented Selector with Tap Pill Guide */}
       {configuredSubjects.length > 0 && (
-        <div
-          className="flex flex-wrap items-center justify-center gap-2"
-          role="tablist"
-          aria-label="تصفية المواد حسب الفصل الدراسي"
-        >
-          {(
-            [
-              { id: '1', label: 'الترم الأول', count: term1Subjects.length },
-              { id: '2', label: 'الترم الثاني', count: term2Subjects.length },
-              { id: 'ALL', label: 'كل المواد', count: configuredSubjects.length },
-            ] as { id: AcademicTerm | 'ALL'; label: string; count: number }[]
-          ).map((t) => {
-            const active = selectedTerm === t.id;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setSelectedTerm(t.id)}
-                className={`touch-press min-h-[42px] px-4 py-2 rounded-full text-xs sm:text-sm font-black border inline-flex items-center gap-2 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4B4B] ${
-                  active
-                    ? 'bg-[#F4F0F0] text-[#8A0A0A] border-white shadow-[0_8px_22px_rgba(217,13,13,0.3)]'
-                    : 'bg-[#160305]/95 text-[#E8D6D6] border-white/[0.1] hover:border-[#FF4B4B]/45 hover:text-white'
-                }`}
-              >
-                <span>{t.label}</span>
-                <span
-                  className={`px-2 py-0.5 rounded-full text-[11px] leading-none tabular-nums ${
-                    active ? 'bg-[#8A0A0A]/15 text-[#8A0A0A]' : 'bg-white/[0.08] text-[#D9C2C2]'
+        <div className="flex justify-center">
+          <div
+            ref={tabListRef}
+            className="relative inline-flex flex-wrap items-center justify-center gap-1.5 p-1.5 rounded-full bg-[#160305]/95 border border-white/[0.1]"
+            role="tablist"
+            aria-label="تصفية المواد حسب الفصل الدراسي"
+          >
+            {pillStyle && (
+              <span
+                aria-hidden="true"
+                data-dir={pillStyle.dir}
+                style={{ left: `${pillStyle.left}px`, right: `${pillStyle.right}px` }}
+                className="tap-pill-guide pointer-events-none absolute top-1.5 bottom-1.5 rounded-full bg-[#F4F0F0] shadow-[0_8px_22px_rgba(217,13,13,0.3)]"
+              />
+            )}
+            {termTabs.map((t) => {
+              const active = selectedTerm === t.id;
+              return (
+                <button
+                  key={t.id}
+                  ref={(el) => {
+                    tabRefs.current[t.id] = el;
+                  }}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => handleTermChange(t.id)}
+                  className={`relative z-10 touch-press min-h-[38px] px-4 py-1.5 rounded-full text-xs sm:text-sm font-black inline-flex items-center gap-2 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4B4B] ${
+                    active ? 'text-[#8A0A0A]' : 'text-[#E8D6D6] hover:text-white'
                   }`}
                 >
-                  {t.count}
-                </span>
-              </button>
-            );
-          })}
+                  <span>{t.label}</span>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[11px] leading-none tabular-nums ${
+                      active ? 'bg-[#8A0A0A]/15 text-[#8A0A0A]' : 'bg-white/[0.08] text-[#D9C2C2]'
+                    }`}
+                  >
+                    {t.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
 
@@ -427,7 +465,13 @@ const SubjectSelection: React.FC<SubjectSelectionProps> = ({
           </button>
         </div>
       ) : (
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-5" data-kbnav="grid">
+      <div
+        key={selectedTerm}
+        className={`grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-5 ${
+          tabDir === 'left' ? 'animate-tab-left' : 'animate-tab-right'
+        }`}
+        data-kbnav="grid"
+      >
         {resolvedSubjects.map((subj, idx) => {
           const count = subjectCounts[subj.id];
           return (
@@ -435,8 +479,8 @@ const SubjectSelection: React.FC<SubjectSelectionProps> = ({
               key={subj.id}
               onClick={() => onSelect(subj.id)}
               maxTilt={8}
-              style={{ animationDelay: `${60 + idx * 60}ms` }}
-              className="animate-pop-spring touch-press glass-card glass-card-hover shine-sweep rounded-2xl p-4 sm:p-6 text-right flex flex-col justify-between min-h-[164px] sm:min-h-[210px] cursor-pointer group overflow-hidden"
+              style={{ animationDelay: `${Math.min(idx, 10) * 45}ms` }}
+              className="cascade-item touch-press glass-card glass-card-hover shine-sweep rounded-2xl p-4 sm:p-6 text-right flex flex-col justify-between min-h-[164px] sm:min-h-[210px] cursor-pointer group overflow-hidden"
             >
               {/* Top Row: Off-white rounded square icon tile + badge */}
               <div className="relative z-10 flex items-start justify-between gap-2">

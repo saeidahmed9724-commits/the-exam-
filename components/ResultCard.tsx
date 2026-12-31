@@ -4,6 +4,7 @@ import { ExamResult } from '../types';
 import { hasParts, partsAnswerSummary, QuestionPartsReadOnly } from './QuestionParts';
 import ConfettiBurst from './ConfettiBurst';
 import Glossy3DObject from './Glossy3DObject';
+import { AccordionReveal } from './MotionPrimitives';
 
 interface ResultCardProps {
   result: ExamResult;
@@ -129,6 +130,7 @@ const ResultCard: React.FC<ResultCardProps> = ({
 
   const mood = getMoodConfig(actualPercentage);
   const [showMistakes, setShowMistakes] = useState(false);
+  const [showBreakdown, setShowBreakdown] = useState(false);
 
   const radius = 84;
   const circumference = 2 * Math.PI * radius;
@@ -325,6 +327,38 @@ const ResultCard: React.FC<ResultCardProps> = ({
               <span className="text-xl sm:text-3xl font-black text-white">{result.maxScore}</span>
               <span className="text-[10px] sm:text-[11px] font-bold text-[#E8D6D6] mt-0.5">الكلية ✦</span>
             </div>
+          </div>
+
+          {/* Accordion Reveal: Quick Performance Breakdown */}
+          <div className="w-full mb-5 text-right">
+            <button
+              type="button"
+              onClick={() => setShowBreakdown((v) => !v)}
+              aria-expanded={showBreakdown}
+              className="w-full flex items-center justify-between px-4 py-2.5 rounded-xl bg-[#2A0306]/70 border border-[#FF4B4B]/25 text-xs font-black text-[#E8D6D6] hover:text-white cursor-pointer transition-colors"
+            >
+              <span>ملخص الأداء التفصيلي</span>
+              <span className={`transition-transform duration-200 ${showBreakdown ? 'rotate-180' : ''}`}>▾</span>
+            </button>
+            <AccordionReveal open={showBreakdown}>
+              <div className="mt-2 rounded-xl bg-[#0D0102]/65 border border-[#FF4B4B]/20 p-3.5 space-y-2 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="text-[#E8D6D6]/75">نسبة الدقة</span>
+                  <span className="font-black text-white tabular-nums">{actualPercentage}% ({result.details.correctCount} من {result.maxScore})</span>
+                </div>
+                <div className="w-full h-2 rounded-full bg-white/10 overflow-hidden" dir="ltr">
+                  <div
+                    className={`h-full rounded-full ${actualPercentage >= 80 ? 'bg-emerald-400' : actualPercentage >= 50 ? 'bg-amber-400' : 'bg-[#FF4B4B]'}`}
+                    style={{ width: `${actualPercentage}%` }}
+                  />
+                </div>
+                {result.details.wrongCount > 0 && (
+                  <p className="text-[11px] text-[#E8D6D6]/80">
+                    لديك {result.details.wrongCount} أسئلة تحتاج مراجعة — يمكنك عرضها كاملة أو إعادة امتحان أخطائك.
+                  </p>
+                )}
+              </div>
+            </AccordionReveal>
           </div>
 
           {/* Action Buttons */}

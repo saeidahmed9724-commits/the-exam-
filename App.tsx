@@ -4,6 +4,12 @@ import { AppStep, Question, QuestionSaveResult, ExamConfig, UserAnswer, ExamResu
 import GradeSelection from './components/GradeSelection';
 import SubjectSelection from './components/SubjectSelection';
 import LoadingSpinner from './components/LoadingSpinner';
+import {
+  startSharedViewTransition,
+  useMagneticButton,
+  useParallaxCollapse,
+} from './utils/motion';
+import { ProgressMorphButton, SkeletonHandoff } from './components/MotionPrimitives';
 import StudentIdentityGate from './components/StudentIdentity';
 import AnimatedBackdrop from './components/AnimatedBackdrop';
 import TiltCard from './components/TiltCard';
@@ -395,7 +401,14 @@ const App: React.FC = () => {
     applyThemeDom(theme);
   }, [theme]);
 
+  const [themeSquashing, setThemeSquashing] = useState(false);
+  const parallaxHeader = useParallaxCollapse(220);
+  const startExamMagnetic = useMagneticButton<HTMLButtonElement>(4);
+  const [startingExam, setStartingExam] = useState(false);
+
   const handleThemeToggle = () => {
+    setThemeSquashing(true);
+    window.setTimeout(() => setThemeSquashing(false), 240);
     const root = document.documentElement;
     switchTheme(
       theme === 'light' ? 'dark' : 'light',
@@ -1340,22 +1353,21 @@ const App: React.FC = () => {
   );
 
   const handleGradeSelect = (grade: Grade) => {
-    setSelectedGrade(grade);
-    setSelectedBranch(
-      grade === '3' && (studentIdentity?.branch === 'BANKS' || studentIdentity?.branch === 'PROJECTS')
-        ? studentIdentity.branch
-        : null
-    );
-    setSelectedSubject(null);
-    setImportantOnly(false);
-    setStep(AppStep.SUBJECT_SELECTION);
+    startSharedViewTransition(() => {
+      setSelectedGrade(grade);
+      setSelectedBranch(
+        grade === '3' && (studentIdentity?.branch === 'BANKS' || studentIdentity?.branch === 'PROJECTS')
+          ? studentIdentity.branch
+          : null
+      );
+      setSelectedSubject(null);
+      setImportantOnly(false);
+      setStep(AppStep.SUBJECT_SELECTION);
+    });
   };
 
   const handleSubjectSelect = (subject: Subject) => {
-    setSelectedSubject(subject);
-    setImportantOnly(false);
     const activeGrade = selectedGrade || '2';
-
     const filteredQuestions = (allQuestions[activeGrade] || []).filter(q => {
       if (activeGrade === '2' && subject === 'FINANCIAL_ACCOUNTING') {
         return q.subject === 'FINANCIAL_ACCOUNTING';
@@ -1365,13 +1377,18 @@ const App: React.FC = () => {
       }
       return q.subject === subject;
     });
-
-    setQuestionPool(filteredQuestions);
-    setCustomCount(Math.min(20, filteredQuestions.length));
     const subjectTitle =
       getSubjectsForGrade(siteSettings, activeGrade).find((s) => s.id === subject)?.title ||
       SUBJECT_NAMES_AR[subject] ||
       String(subject);
+
+    startSharedViewTransition(() => {
+      setSelectedSubject(subject);
+      setImportantOnly(false);
+      setQuestionPool(filteredQuestions);
+      setCustomCount(Math.min(20, filteredQuestions.length));
+      setStep(AppStep.MODE_SELECTION);
+    });
     logActivity(
       {
         kind: 'subject',
@@ -2294,34 +2311,35 @@ const App: React.FC = () => {
             <button
               type="button"
               onClick={handleThemeToggle}
-              className="touch-press h-9 px-2.5 sm:px-3 rounded-full flex items-center justify-center gap-1.5 border border-white/[0.12] bg-white/[0.05] text-[#E8D6D6]/85 hover:text-white hover:bg-white/[0.1] transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4B4B]"
+              className="touch-press h-9 px-1.5 rounded-full flex items-center gap-1.5 border border-white/[0.14] bg-white/[0.06] text-[#E8D6D6]/90 hover:text-white hover:bg-white/[0.1] transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4B4B]"
               title={theme === 'light' ? 'التبديل للثيم الداكن' : 'التبديل للثيم الفاتح (Mint)'}
               aria-label={theme === 'light' ? 'تبديل للثيم الداكن' : 'تبديل للثيم الفاتح'}
               aria-pressed={theme === 'light'}
             >
-              {theme === 'light' ? (
-                <>
-                  <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
-                  </svg>
-                  <span className="hidden lg:inline text-xs font-bold">داكن</span>
-                </>
-              ) : (
-                <>
-                  <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <circle cx="12" cy="12" r="4" />
-                    <path d="M12 2v2" />
-                    <path d="M12 20v2" />
-                    <path d="m4.93 4.93 1.41 1.41" />
-                    <path d="m17.66 17.66 1.41 1.41" />
-                    <path d="M2 12h2" />
-                    <path d="M20 12h2" />
-                    <path d="m6.34 17.66-1.41 1.41" />
-                    <path d="m19.07 4.93-1.41 1.41" />
-                  </svg>
-                  <span className="hidden lg:inline text-xs font-bold">فاتح</span>
-                </>
-              )}
+              <span className="relative w-11 h-6 rounded-full bg-black/25 border border-white/10 p-0.5 flex items-center">
+                <span
+                  data-squashing={themeSquashing ? 'true' : 'false'}
+                  className={`toggle-squash-knob w-5 h-5 rounded-full flex items-center justify-center shadow-sm ${
+                    theme === 'light'
+                      ? 'translate-x-0 bg-[#149682] text-white'
+                      : '-translate-x-5 bg-[#F4F0F0] text-[#8A0A0A]'
+                  }`}
+                >
+                  {theme === 'light' ? (
+                    <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <circle cx="12" cy="12" r="4" />
+                      <path d="M12 2v2M12 20v2m-7.07-15.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2m-15.66 5.66-1.41 1.41m14.14-14.14-1.41 1.41" />
+                    </svg>
+                  ) : (
+                    <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+                    </svg>
+                  )}
+                </span>
+              </span>
+              <span className="hidden lg:inline text-xs font-bold pl-1.5">
+                {theme === 'light' ? 'فاتح' : 'داكن'}
+              </span>
             </button>
 
             <a
@@ -2540,8 +2558,11 @@ const App: React.FC = () => {
 
         {step === AppStep.MODE_SELECTION && (
           <div className="w-full max-w-4xl mx-auto flex flex-col gap-5 sm:gap-7 py-2 px-0.5 sm:px-1 pb-24 lg:pb-6">
-            {/* Top Subject Mission Bar */}
-            <div className="red-glass-panel holo-border rounded-2xl p-4 sm:p-6 flex flex-wrap items-center justify-between gap-3 animate-pop-spring relative overflow-hidden">
+            {/* Top Subject Mission Bar (Parallax Header Collapse + Shared-Element Morph) */}
+            <div
+              style={{ viewTransitionName: 'subject-hero', ...parallaxHeader.style }}
+              className="red-glass-panel holo-border rounded-2xl p-4 sm:p-6 flex flex-wrap items-center justify-between gap-3 animate-pop-spring relative overflow-hidden"
+            >
               <div
                 className="pointer-events-none absolute -top-16 -right-16 w-48 h-48 rounded-full blur-[70px] opacity-45"
                 style={{ background: 'radial-gradient(circle, #D90D0D 0%, transparent 72%)' }}
@@ -3057,13 +3078,25 @@ const App: React.FC = () => {
                   {questionPool.length > 0 && (
                     <div className="lg:hidden fixed bottom-0 left-0 right-0 z-50 px-3 pt-2 pb-safe bg-gradient-to-t from-[#0D0102] via-[#0D0102]/95 to-transparent">
                       <div className="red-glass-panel holo-border rounded-2xl p-2 flex items-center gap-2 shadow-[0_-8px_30px_rgba(0,0,0,0.75)]">
-                        <button
-                          onClick={() => startExam('FULL')}
+                        <ProgressMorphButton
+                          ref={startExamMagnetic.ref}
+                          style={startExamMagnetic.style}
+                          onPointerMove={startExamMagnetic.onPointerMove}
+                          onPointerLeave={startExamMagnetic.onPointerLeave}
+                          loading={startingExam}
+                          loadingLabel="جاري التجهيز..."
+                          onClick={() => {
+                            setStartingExam(true);
+                            window.setTimeout(() => {
+                              setStartingExam(false);
+                              startExam('FULL');
+                            }, 180);
+                          }}
                           className="touch-press main-cta-btn shine-sweep flex-1 py-2.5 px-3 font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer"
                         >
                           <span>ابدأ امتحان شامل ({customCount})</span>
                           <span>←</span>
-                        </button>
+                        </ProgressMorphButton>
                         <button
                           onClick={() => setStep(AppStep.VIEW_QUESTIONS)}
                           className="touch-press px-3.5 py-2.5 rounded-2xl bg-[#2A0306] border border-[#FF4B4B]/40 text-white font-black text-xs flex items-center gap-1 cursor-pointer shrink-0"
@@ -3109,7 +3142,7 @@ const App: React.FC = () => {
         )}
 
         {(step === AppStep.GRADING) && (
-          <LoadingSpinner />
+          <SkeletonHandoff variant="results" />
         )}
 
         {step === AppStep.RESULT && result && (
@@ -3128,7 +3161,9 @@ const App: React.FC = () => {
         )}
 
         {step === AppStep.VIEW_QUESTIONS && (
-          <QuestionsViewer questions={questionPool} onBack={() => setStep(AppStep.MODE_SELECTION)} grade={selectedGrade} subject={selectedSubject} />
+          <Suspense fallback={<SkeletonHandoff variant="bank" />}>
+            <QuestionsViewer questions={questionPool} onBack={() => setStep(AppStep.MODE_SELECTION)} grade={selectedGrade} subject={selectedSubject} />
+          </Suspense>
         )}
 
         {step === AppStep.ADMIN && (

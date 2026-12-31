@@ -37,7 +37,15 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
   const [showSolutionModal57, setShowSolutionModal57] = useState<boolean>(false);
   const [showSolutionModal55, setShowSolutionModal55] = useState<boolean>(false);
   const [searchTerm, setSearchTerm] = useState<string>('');
+  const [searchOpen, setSearchOpen] = useState<boolean>(false);
+  const [tabDir, setTabDir] = useState<'left' | 'right'>('left');
   const [importantOnlyFilter, setImportantOnlyFilter] = useState<boolean>(false);
+
+  const switchQuestionTab = (next: QuestionType) => {
+    const order: QuestionType[] = ['MCQ', 'TF', 'ESSAY'];
+    setTabDir(order.indexOf(next) >= order.indexOf(activeTab) ? 'left' : 'right');
+    setActiveTab(next);
+  };
   const [page, setPage] = useState<number>(1);
   const PAGE_SIZE = 30;
   const importantCount = questions.filter((q) => q.isImportant).length;
@@ -128,7 +136,7 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
         <div className="flex w-full md:w-auto bg-[#2A0306]/85 p-1.5 rounded-2xl border border-[#FF4B4B]/30 backdrop-blur-md shadow-lg">
           {(hasMcq || (!hasTf && !hasEssay)) && (
             <button
-              onClick={() => setActiveTab('MCQ')}
+              onClick={() => switchQuestionTab('MCQ')}
               className={`touch-press flex-1 md:flex-none px-2.5 sm:px-6 py-2.5 rounded-xl font-black text-xs sm:text-sm whitespace-nowrap transition-all cursor-pointer ${
                 activeTab === 'MCQ' 
                 ? 'bg-[#F4F0F0] text-[#8A0A0A] shadow-[0_0_16px_rgba(255,75,75,0.4)]' 
@@ -140,7 +148,7 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
           )}
           {(hasTf || (!hasMcq && !hasEssay)) && (
             <button
-              onClick={() => setActiveTab('TF')}
+              onClick={() => switchQuestionTab('TF')}
               className={`touch-press flex-1 md:flex-none px-2.5 sm:px-6 py-2.5 rounded-xl font-black text-xs sm:text-sm whitespace-nowrap transition-all cursor-pointer ${
                 activeTab === 'TF' 
                 ? 'bg-[#F4F0F0] text-[#8A0A0A] shadow-[0_0_16px_rgba(255,75,75,0.4)]' 
@@ -152,7 +160,7 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
           )}
           {hasEssay && (
             <button
-              onClick={() => setActiveTab('ESSAY')}
+              onClick={() => switchQuestionTab('ESSAY')}
               className={`touch-press flex-1 md:flex-none px-2.5 sm:px-6 py-2.5 rounded-xl font-black text-xs sm:text-sm whitespace-nowrap transition-all cursor-pointer ${
                 activeTab === 'ESSAY' 
                 ? 'bg-[#F4F0F0] text-[#8A0A0A] shadow-[0_0_16px_rgba(255,75,75,0.4)]' 
@@ -178,32 +186,60 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
           )}
         </div>
 
-        {/* Search Input */}
-        <div className="w-full md:max-w-md relative group">
-          <div className="absolute inset-y-0 right-0 flex items-center pr-4 pointer-events-none text-[#E8D6D6]/60 group-focus-within:text-[#FF4B4B] transition-colors">
-            <svg className="w-5 h-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-            </svg>
-          </div>
-          <input
-            type="text"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="ابحث بكلمة من السؤال أو الخيارات..."
-            className="w-full bg-[#2A0306]/85 border border-[#FF4B4B]/30 rounded-2xl py-3 pr-12 pl-11 text-white placeholder-[#E8D6D6]/70 focus:outline-none focus:border-[#FF4B4B] focus:ring-2 focus:ring-[#FF4B4B]/20 text-right font-medium transition-all duration-300 shadow-lg text-sm"
-          />
-          {searchTerm && (
+        {/* Search Expand: icon unrolls into input while neighbours shift aside */}
+        <div className="flex items-center justify-end shrink-0">
+          <div
+            className={`relative flex items-center transition-all duration-200 ease-out overflow-hidden ${
+              searchOpen || searchTerm.trim()
+                ? 'w-full md:w-80'
+                : 'w-11'
+            }`}
+          >
             <button
-              onClick={() => setSearchTerm('')}
-              className="absolute inset-y-0 left-0 flex items-center pl-4 text-[#E8D6D6] hover:text-white transition-colors cursor-pointer"
+              type="button"
+              onClick={() => setSearchOpen((v) => !v)}
+              aria-label="فتح البحث"
+              className="w-11 h-11 rounded-2xl bg-[#2A0306]/85 border border-[#FF4B4B]/30 flex items-center justify-center text-[#E8D6D6] hover:text-white shrink-0 cursor-pointer z-10"
             >
-              ✕
+              <svg className="w-5 h-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
             </button>
-          )}
+            {(searchOpen || searchTerm.trim()) && (
+              <input
+                type="text"
+                autoFocus={searchOpen}
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                onBlur={() => {
+                  if (!searchTerm.trim()) setSearchOpen(false);
+                }}
+                placeholder="ابحث بكلمة من السؤال أو الخيارات..."
+                className="w-full -mr-11 pr-12 pl-9 py-2.5 bg-[#2A0306]/85 border border-[#FF4B4B]/30 rounded-2xl text-white placeholder-[#E8D6D6]/70 focus:outline-none focus:border-[#FF4B4B] text-right font-medium text-sm"
+              />
+            )}
+            {searchTerm && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchTerm('');
+                  setSearchOpen(false);
+                }}
+                className="absolute left-3 text-[#E8D6D6] hover:text-white transition-colors cursor-pointer text-xs"
+              >
+                ✕
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
-      <div className="flex-1 sm:overflow-y-auto sm:pr-1 space-y-3.5 sm:space-y-4 custom-scrollbar sm:max-h-[66vh]">
+      <div
+        key={`${activeTab}-${safePage}`}
+        className={`flex-1 sm:overflow-y-auto sm:pr-1 space-y-3.5 sm:space-y-4 custom-scrollbar sm:max-h-[66vh] ${
+          tabDir === 'left' ? 'animate-tab-left' : 'animate-tab-right'
+        }`}
+      >
         {filteredQuestions.length === 0 ? (
           <div className="red-glass-panel text-center py-16 text-[#E8D6D6] rounded-2xl p-6">
             {searchTerm.trim() ? (
@@ -222,8 +258,12 @@ const QuestionsViewer: React.FC<QuestionsViewerProps> = ({ questions, onBack, gr
             )}
           </div>
         ) : (
-          paginatedQuestions.map((q) => (
-            <div key={q.id} className="red-glass-panel rounded-2xl p-5 sm:p-6 hover:border-[#FF4B4B]/55 transition-all duration-300 group max-w-full">
+          paginatedQuestions.map((q, qIdx) => (
+            <div
+              key={q.id}
+              style={{ animationDelay: `${Math.min(qIdx, 10) * 45}ms` }}
+              className="cascade-item red-glass-panel rounded-2xl p-5 sm:p-6 hover:border-[#FF4B4B]/55 transition-all duration-300 group max-w-full"
+            >
               <div className="flex gap-3 sm:gap-4 items-start">
                 <span className="bg-[#F4F0F0] text-[#8A0A0A] rounded-xl w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center text-xs sm:text-sm font-black shrink-0 shadow-[0_0_12px_rgba(255,75,75,0.3)]">
                   {getOriginalIndex(q.id)}

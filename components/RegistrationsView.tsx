@@ -54,6 +54,7 @@ import {
 } from '../types';
 import { DEFAULT_SITE_SETTINGS } from '../services/siteSettings';
 import AnimatedBackdrop from './AnimatedBackdrop';
+import { StackedToastItem, ToastStack } from './MotionPrimitives';
 import ModerationActionModal from './ModerationActionModal';
 import RegistrationsAnalyticsTab from './RegistrationsAnalyticsTab';
 import RegistrationsRatingsTab from './RegistrationsRatingsTab';
@@ -123,6 +124,8 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
   const [identityChangesError, setIdentityChangesError] = useState('');
   const [identityChangesLoading, setIdentityChangesLoading] = useState(false);
   const [mainTab, setMainTab] = useState<MainTab>('students');
+  const [mainTabDir, setMainTabDir] = useState<'left' | 'right'>('left');
+  const [toastStack, setToastStack] = useState<StackedToastItem[]>([]);
   // How many question reports are still open («لسه»), for the tab badge.
   const [openReportsCount, setOpenReportsCount] = useState<number>(0);
   const [updatedAt, setUpdatedAt] = useState<string>('');
@@ -152,8 +155,13 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
   const mounted = useRef(true);
 
   const flashModToast = (msg: string) => {
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    setToastStack((prev) => [...prev.slice(-2), { id, message: msg }]);
     setActionToast(msg);
-    setTimeout(() => setActionToast((prev) => (prev === msg ? null : prev)), 3500);
+    setTimeout(() => {
+      setToastStack((prev) => prev.filter((t) => t.id !== id));
+      setActionToast((prev) => (prev === msg ? null : prev));
+    }, 3500);
   };
 
   const load = useCallback(
@@ -1007,13 +1015,15 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
                     icon: <IconWarning className="size-4" />,
                   },
                 ] as { id: MainTab; label: string; count: number; icon: React.ReactNode }[]
-              ).map((tab) => {
+              ).map((tab, idx, arr) => {
                 const isActive = mainTab === tab.id;
                 return (
                   <button
                     key={tab.id}
                     type="button"
                     onClick={() => {
+                      const prevIdx = arr.findIndex((t) => t.id === mainTab);
+                      setMainTabDir(idx >= prevIdx ? 'left' : 'right');
                       setMainTab(tab.id);
                       setOpenMenuKey(null);
                     }}
@@ -1154,7 +1164,7 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
         )}
 
         {!busy && data && (
-          <>
+          <div key={mainTab} className={mainTabDir === 'left' ? 'animate-tab-left' : 'animate-tab-right'}>
             {mainTab === 'analytics' && (
               <RegistrationsAnalyticsTab
                 summary={summary}
@@ -1596,7 +1606,8 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
                                 {menuOpen && (
                                   <div
                                     role="menu"
-                                    className="absolute left-0 bottom-full mb-1.5 w-44 rounded-xl bg-[#160305] border border-[#FF4B4B]/40 shadow-2xl p-1.5 z-40 space-y-1 text-xs"
+                                    style={{ transformOrigin: 'bottom left' }}
+                                    className="origin-menu absolute left-0 bottom-full mb-1.5 w-44 rounded-xl bg-[#160305] border border-[#FF4B4B]/40 shadow-2xl p-1.5 z-40 space-y-1 text-xs"
                                   >
                                     <button
                                       type="button"
@@ -1949,7 +1960,8 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
                                         {menuOpen && (
                                           <div
                                             role="menu"
-                                            className={`absolute left-0 ${
+                                            style={{ transformOrigin: openUpward ? 'bottom left' : 'top left' }}
+                                            className={`origin-menu absolute left-0 ${
                                               openUpward ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
                                             } w-44 rounded-xl bg-[#160305] border border-[#FF4B4B]/40 shadow-2xl p-1.5 z-40 space-y-1 text-xs`}
                                           >
@@ -2073,7 +2085,7 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
                 )}
               </div>
             )}
-          </>
+          </div>
         )}
       </div>
 
@@ -2092,17 +2104,10 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
         />
       )}
 
-      {actionToast && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-5 sm:max-w-sm z-[170] animate-sheet-up"
-        >
-          <div className="red-glass-panel holo-border rounded-2xl px-4 py-3 text-xs sm:text-sm font-black text-white shadow-[0_10px_30px_rgba(217,13,13,0.5)]">
-            {actionToast}
-          </div>
-        </div>
-      )}
+      <ToastStack
+        items={toastStack}
+        onDismiss={(id) => setToastStack((prev) => prev.filter((t) => t.id !== id))}
+      />
 
       {authPrompt && (
         <div

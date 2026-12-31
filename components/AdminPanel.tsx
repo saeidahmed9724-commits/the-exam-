@@ -2,6 +2,12 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import ThemeLogo from './ThemeLogo';
 import { QuestionPartsReadOnly } from './QuestionParts';
 import {
+  ProgressMorphButton,
+  StackedToastItem,
+  ToastStack,
+  UndoCountdownSnackbar,
+} from './MotionPrimitives';
+import {
   QuestionSaveResult,
   AcademicTerm,
   AppNotification,
@@ -129,11 +135,18 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
   onClose,
 }) => {
   const [activeTab, setActiveTab] = useState<AdminTab>('notifications');
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [tabDir, setTabDir] = useState<'left' | 'right'>('left');
+  const [toastStack, setToastStack] = useState<StackedToastItem[]>([]);
+  const [undoDelete, setUndoDelete] = useState<{ label: string; restore: () => Promise<void> | void } | null>(null);
+  const [siteSaving, setSiteSaving] = useState(false);
+  const [adminSearchOpen, setAdminSearchOpen] = useState(false);
 
   const flashToast = (msg: string) => {
-    setToastMsg(msg);
-    setTimeout(() => setToastMsg((prev) => (prev === msg ? null : prev)), 3200);
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    setToastStack((prev) => [...prev.slice(-2), { id, message: msg }]);
+    window.setTimeout(() => {
+      setToastStack((prev) => prev.filter((t) => t.id !== id));
+    }, 3400);
   };
 
   // ======================== 1) NOTIFICATIONS STATE ========================
@@ -188,9 +201,13 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
   }, [siteSettings]);
 
   const handleSaveSiteSettings = () => {
+    setSiteSaving(true);
     onUpdateSiteSettings(siteDraft);
     void recordAdminAuditLog('SITE_SETTINGS_UPDATED', 'site_settings', 'تحديث نصوص وعناوين وإعدادات الموقع');
-    flashToast('تم حفظ ونشر تعديلات الموقع والعناوين بنجاح ✅');
+    window.setTimeout(() => {
+      setSiteSaving(false);
+      flashToast('تم حفظ ونشر تعديلات الموقع والعناوين بنجاح ✅');
+    }, 220);
   };
 
   const handleResetSiteSettings = () => {
@@ -796,10 +813,11 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
   };
 
   const handleDeleteQuestion = async (id: string, grade: Grade) => {
-    if (!confirm('هل أنت متأكد من حذف هذا السؤال؟')) return;
+    const prevGradeList = allQuestions[grade] || [];
+    const deletedQ = prevGradeList.find((q) => q.id === id);
     const nextAll: Record<Grade, Question[]> = {
       ...allQuestions,
-      [grade]: (allQuestions[grade] || []).filter((q) => q.id !== id),
+      [grade]: prevGradeList.filter((q) => q.id !== id),
     };
     const saved = await onUpdateAllQuestions(nextAll);
     setSelectedQIds((prev) => prev.filter((x) => x !== id));
@@ -809,7 +827,25 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
     }
     if (editingId === id) resetForm();
     void recordAdminAuditLog('QUESTION_DELETED', id, `حذف سؤال (${id}) من الصف ${grade}`);
-    flashToast(saved.recovered ? 'تم الحذف مع تعديلات كانت معلقة ✅' : 'تم حذف السؤال بنجاح 🗑️');
+    if (deletedQ) {
+      setUndoDelete({
+        label: 'تم حذف السؤال — تراجع خلال 5 ثوانٍ',
+        restore: async () => {
+          const restoredAll: Record<Grade, Question[]> = {
+            ...nextAll,
+            [grade]: prevGradeList,
+          };
+          const res = await onUpdateAllQuestions(restoredAll);
+          if (res.ok) {
+            flashToast('تمت استعادة السؤال بنجاح ↶');
+          } else {
+            flashToast(SAVE_FAILED_MSG);
+          }
+        },
+      });
+    } else {
+      flashToast(saved.recovered ? 'تم الحذف مع تعديلات كانت معلقة ✅' : 'تم حذف السؤال بنجاح 🗑️');
+    }
   };
 
   // ======================== BULK SELECTION FOR QUESTIONS ========================
@@ -1035,10 +1071,21 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
         </button>
       </div>
 
-      {toastMsg && (
-        <div className="mb-4 px-4 py-3 rounded-xl bg-[#D90D0D]/25 border border-[#FF4B4B]/60 text-white text-xs sm:text-sm font-black animate-fade-in">
-          {toastMsg}
-        </div>
+      <ToastStack
+        items={toastStack}
+        onDismiss={(id) => setToastStack((prev) => prev.filter((t) => t.id !== id))}
+      />
+      {undoDelete && (
+        <UndoCountdownSnackbar
+          label={undoDelete.label}
+          durationMs={5000}
+          onUndo={() => {
+            const fn = undoDelete.restore;
+            setUndoDelete(null);
+            void fn();
+          }}
+          onDismiss={() => setUndoDelete(null)}
+        />
       )}
 
       {/* Navigation Tabs */}
@@ -1056,11 +1103,13 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
             { id: 'config', label: '⚙️ إعدادات الامتحان' },
             { id: 'audit', label: '🛡️ سجل العمليات' },
           ] as { id: AdminTab; label: string }[]
-        ).map((tab) => (
+        ).map((tab, idx, arr) => (
           <button
             key={tab.id}
             type="button"
             onClick={() => {
+              const prevIdx = arr.findIndex((t) => t.id === activeTab);
+              setTabDir(idx >= prevIdx ? 'left' : 'right');
               setActiveTab(tab.id);
               if (tab.id === 'add' && !editingId) resetForm();
             }}
@@ -2979,13 +3028,15 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
 
           {/* Save / Reset CTA */}
           <div className="flex flex-col sm:flex-row gap-3 pt-2">
-            <button
+            <ProgressMorphButton
               type="button"
+              loading={siteSaving}
+              loadingLabel="جاري حفظ ونشر التعديلات..."
               onClick={handleSaveSiteSettings}
               className="touch-press main-cta-btn shine-sweep flex-1 py-3.5 text-sm sm:text-base font-black cursor-pointer"
             >
               حفظ ونشر تعديلات الموقع فوراً ✅
-            </button>
+            </ProgressMorphButton>
             <button
               type="button"
               onClick={handleResetSiteSettings}
@@ -3288,18 +3339,15 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
           )}
 
           <div className="flex gap-3 pt-2">
-            <button
+            <ProgressMorphButton
               type="button"
+              loading={qSaving}
+              loadingLabel="جاري الحفظ على السيرفر..."
               onClick={handleSaveQuestion}
-              disabled={qSaving}
-              className="touch-press main-cta-btn shine-sweep flex-1 py-3.5 text-sm sm:text-base font-black cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+              className="touch-press main-cta-btn shine-sweep flex-1 py-3.5 text-sm sm:text-base font-black cursor-pointer"
             >
-              {qSaving
-                ? '⏳ جاري الحفظ على السيرفر...'
-                : editingId
-                  ? 'حفظ التعديلات ✅'
-                  : 'حفظ السؤال في البنك ➕'}
-            </button>
+              {editingId ? 'حفظ التعديلات ✅' : 'حفظ السؤال في البنك ➕'}
+            </ProgressMorphButton>
             {editingId && (
               <button
                 type="button"
@@ -3366,16 +3414,36 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
               <option value="ESSAY">مقال (ESSAY)</option>
             </select>
 
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => {
-                setSearchQuery(e.target.value);
-                setQPage(1);
-              }}
-              className={inputClass}
-              placeholder="ابحث داخل الأسئلة..."
-            />
+            <div
+              className={`relative flex items-center transition-all duration-200 ease-out overflow-hidden ${
+                adminSearchOpen || searchQuery.trim() ? 'w-full sm:w-64' : 'w-11'
+              }`}
+            >
+              <button
+                type="button"
+                onClick={() => setAdminSearchOpen((v) => !v)}
+                aria-label="بحث في الأسئلة"
+                className="w-11 h-10 rounded-xl bg-[#2A0306] border border-[#FF4B4B]/30 flex items-center justify-center text-[#E8D6D6] hover:text-white shrink-0 cursor-pointer z-10"
+              >
+                🔍
+              </button>
+              {(adminSearchOpen || searchQuery.trim()) && (
+                <input
+                  type="search"
+                  autoFocus={adminSearchOpen}
+                  value={searchQuery}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setQPage(1);
+                  }}
+                  onBlur={() => {
+                    if (!searchQuery.trim()) setAdminSearchOpen(false);
+                  }}
+                  className={`${inputClass} -mr-11 pr-12`}
+                  placeholder="ابحث داخل الأسئلة..."
+                />
+              )}
+            </div>
           </div>
 
           {/* Bulk Select / Delete Toolbar */}

@@ -456,7 +456,7 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-5 lg:gap-6 xl:gap-8 text-right" data-kbnav="grid">
-            {gradeItems.map((item) => {
+            {gradeItems.map((item, idx) => {
               const unlocked = isAvailable(item.grade);
               const grade3Subjects = item.grade === '3' ? getSubjectsForGrade(siteSettings, '3') : [];
               const resolvedSubtitle =
@@ -471,7 +471,8 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
                   disabled={!unlocked}
                   onClick={() => unlocked && onSelect(item.grade)}
                   maxTilt={unlocked ? 8 : 0}
-                  className={`grade-card-tile touch-press rounded-2xl lg:rounded-3xl p-5 sm:p-6 lg:p-7 xl:p-8 flex sm:flex-col items-center sm:items-center justify-between sm:justify-between gap-3 lg:gap-5 sm:min-h-[190px] lg:min-h-[230px] text-right sm:text-center transition-all ${
+                  style={{ animationDelay: `${Math.min(idx, 8) * 45}ms` }}
+                  className={`cascade-item grade-card-tile touch-press rounded-2xl lg:rounded-3xl p-5 sm:p-6 lg:p-7 xl:p-8 flex sm:flex-col items-center sm:items-center justify-between sm:justify-between gap-3 lg:gap-5 sm:min-h-[190px] lg:min-h-[230px] text-right sm:text-center transition-all ${
                     unlocked
                       ? 'grade-card-unlocked glass-card holo-border glass-card-hover shine-sweep shine-auto cursor-pointer'
                       : 'grade-card-locked bg-[#2A0306]/55 border border-[#FF4B4B]/20 opacity-90 cursor-not-allowed'

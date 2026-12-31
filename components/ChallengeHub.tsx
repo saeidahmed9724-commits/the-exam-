@@ -12,6 +12,7 @@ import {
   Subject,
 } from '../types';
 import { StudentIdentity } from '../services/registrationService';
+import { CopyCheckButton } from './MotionPrimitives';
 import { validateCommittee, validateName } from '../services/studentValidation';
 import { buildProfileKey, formatDurationAr, recordExamAttemptToProfile } from '../services/profileService';
 import { getSubjectsForGrade } from '../services/siteSettings';
@@ -976,26 +977,20 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
           </div>
 
           <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                void navigator.clipboard?.writeText(room.code);
-                showToast('تم نسخ كود الغرفة 📋');
-              }}
+            <CopyCheckButton
+              text={room.code}
+              label="📋 نسخ الكود"
+              copiedLabel="تم النسخ"
+              onCopied={() => showToast('تم نسخ كود الغرفة 📋')}
               className="px-4 py-2 rounded-xl bg-[#F4F0F0] text-[#8A0A0A] text-xs font-black cursor-pointer"
-            >
-              📋 نسخ الكود
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                void navigator.clipboard?.writeText(inviteUrl);
-                showToast('تم نسخ رابط الدعوة المباشر 🔗');
-              }}
+            />
+            <CopyCheckButton
+              text={inviteUrl}
+              label="🔗 نسخ رابط الانضمام"
+              copiedLabel="تم نسخ الرابط"
+              onCopied={() => showToast('تم نسخ رابط الدعوة المباشر 🔗')}
               className="px-4 py-2 rounded-xl bg-[#2A0306] border border-[#FF4B4B]/35 text-white text-xs font-black cursor-pointer"
-            >
-              🔗 نسخ رابط الانضمام
-            </button>
+            />
             <a
               href={`https://wa.me/?text=${encodeURIComponent(
                 `تحداني في امتحان ${room.subjectTitle} على EXAM COMMUNITY! كود الغرفة: ${room.code}\n${inviteUrl}`

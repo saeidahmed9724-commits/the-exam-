@@ -4,6 +4,7 @@ import { isModalOpen, isTextEntry, useDesktopKeyboard } from '../utils/keyboard'
 import { findMicroeconomicsExplanation } from '../data/microeconomicsExplanations';
 import { REPORT_REASONS, ReportReason, sendQuestionReport } from '../services/questionReportService';
 import { hasParts, isPartsAnswerCorrect } from './QuestionParts';
+import { useMagneticButton } from '../utils/motion';
 
 interface ExamPaperProps {
   questions: Question[];
@@ -29,6 +30,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
   const [viewState, setViewState] = useState<ViewState>('enter');
   const [showExplanation, setShowExplanation] = useState(false);
   const explanationContinueRef = useRef<HTMLButtonElement>(null);
+  const nextBtnMagnetic = useMagneticButton<HTMLButtonElement>(4);
   const [showSolutionModal, setShowSolutionModal] = useState<boolean>(false);
   const [showSolutionModal16, setShowSolutionModal16] = useState<boolean>(false);
   const [showSolutionModal18, setShowSolutionModal18] = useState<boolean>(false);
@@ -1162,6 +1164,10 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
                 />
               </div>
               <button
+                ref={nextBtnMagnetic.ref}
+                style={nextBtnMagnetic.style}
+                onPointerMove={nextBtnMagnetic.onPointerMove}
+                onPointerLeave={nextBtnMagnetic.onPointerLeave}
                 type="button"
                 onClick={handleNextEssay}
                 className="touch-press min-h-[48px] main-cta-btn w-full sm:w-auto sm:self-end px-8 py-3.5 text-sm sm:text-base inline-flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4B4B]"
@@ -1448,7 +1454,13 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
               </div>
             )}
             <button
-              ref={explanationContinueRef}
+              ref={(node) => {
+                (explanationContinueRef as React.MutableRefObject<HTMLButtonElement | null>).current = node;
+                nextBtnMagnetic.ref.current = node;
+              }}
+              style={nextBtnMagnetic.style}
+              onPointerMove={nextBtnMagnetic.onPointerMove}
+              onPointerLeave={nextBtnMagnetic.onPointerLeave}
               type="button"
               onClick={continueAfterExplanation}
               className="touch-press main-cta-btn min-h-[48px] w-full rounded-xl px-5 py-3 font-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"

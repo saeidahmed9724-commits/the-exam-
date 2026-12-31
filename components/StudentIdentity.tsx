@@ -114,7 +114,7 @@ const StudentIdentityGate: React.FC<StudentIdentityGateProps> = ({
                 setCommittee(e.target.value);
                 setCommitteeError('');
               }}
-              placeholder="مثال: 12"
+              placeholder="من 1 لـ 26"
               inputMode="numeric"
               autoComplete="off"
               className={`w-full bg-[#2A0306]/75 border rounded-2xl px-4 py-3.5 text-white placeholder-[#E8D6D6]/45 focus:outline-none transition-all ${
@@ -126,7 +126,7 @@ const StudentIdentityGate: React.FC<StudentIdentityGateProps> = ({
             {committeeError ? (
               <p className="text-[#FF4B4B] text-xs font-bold mt-2">{committeeError}</p>
             ) : (
-              <p className="text-[#E8D6D6]/75 text-[11px] font-bold mt-1.5">أرقام فقط</p>
+              <p className="text-[#E8D6D6]/75 text-[11px] font-bold mt-1.5">رقم اللجنة من 1 لـ 26</p>
             )}
           </div>
 

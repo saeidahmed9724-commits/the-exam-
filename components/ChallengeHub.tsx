@@ -12,6 +12,7 @@ import {
   Subject,
 } from '../types';
 import { StudentIdentity } from '../services/registrationService';
+import { validateCommittee, validateName } from '../services/studentValidation';
 import { buildProfileKey, formatDurationAr, recordExamAttemptToProfile } from '../services/profileService';
 import { getSubjectsForGrade } from '../services/siteSettings';
 import {
@@ -469,8 +470,10 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
 
   const handleSendInvite = async () => {
     if (!room) return;
-    if (!inviteName.trim() || !inviteComm.trim()) {
-      alert('اكتب اسم الطالب ورقم لجنته لإرسال الدعوة');
+    const nameProblem = validateName(inviteName);
+    const committeeProblem = validateCommittee(inviteComm);
+    if (nameProblem || committeeProblem) {
+      alert(nameProblem || committeeProblem);
       return;
     }
     setSendingInvite(true);

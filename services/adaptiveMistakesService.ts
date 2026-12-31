@@ -189,6 +189,48 @@ function shuffleLocal<T>(arr: T[]): T[] {
   return copy;
 }
 
+/**
+ * Two rows in the bank can describe the same question — same wording, same
+ * choices, same answer — under different ids, which is what a bank imported
+ * twice leaves behind. One exam must never serve the same question twice, so
+ * the pool is reduced to one row per distinct question before anything is
+ * picked. Questions that only share a stem but differ in choices or answer are
+ * left alone: they are different questions.
+ */
+function questionContentKey(q: Question): string {
+  const norm = (value: unknown) =>
+    String(value ?? '')
+      .replace(/[\u064B-\u0652\u0670\u06D6-\u06ED]/g, '')
+      .replace(/[أإآٱ]/g, 'ا')
+      .replace(/ى/g, 'ي')
+      .replace(/ة/g, 'ه')
+      .replace(/[^\p{L}\p{N}]+/gu, ' ')
+      .trim();
+  const parts =
+    Array.isArray(q.parts) && q.parts.length > 0
+      ? q.parts
+          .map((part) => `${norm(part.text)}::${(part.options || []).map(norm).join('|')}::${norm(part.correctAnswer)}`)
+          .join('||')
+      : '';
+  const stem = norm(q.text || q.context || '');
+  if (!stem && !parts) return '';
+  return [stem, (q.options || []).map(norm).join('|'), norm(q.correctAnswer), parts].join('§');
+}
+
+function dedupeQuestionsByContent(pool: Question[]): Question[] {
+  const seen = new Set<string>();
+  const out: Question[] = [];
+  for (const q of pool) {
+    const key = questionContentKey(q);
+    if (key) {
+      if (seen.has(key)) continue;
+      seen.add(key);
+    }
+    out.push(q);
+  }
+  return out;
+}
+
 export interface AdaptiveExamBuildResult {
   selectedMcqs: Question[];
   selectedTfs: Question[];
@@ -222,9 +264,10 @@ export function buildAdaptiveExamSelection(params: {
     adaptiveState,
   } = params;
 
-  const allMcqs = pool.filter((q) => q.type === 'MCQ');
-  const allTfs = pool.filter((q) => q.type === 'TF');
-  const allEssays = pool.filter((q) => q.type === 'ESSAY');
+  const uniquePool = dedupeQuestionsByContent(pool);
+  const allMcqs = uniquePool.filter((q) => q.type === 'MCQ');
+  const allTfs = uniquePool.filter((q) => q.type === 'TF');
+  const allEssays = uniquePool.filter((q) => q.type === 'ESSAY');
 
   let targetMcq = 0;
   let targetTf = 0;

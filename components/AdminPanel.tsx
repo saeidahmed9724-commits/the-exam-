@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import ThemeLogo from './ThemeLogo';
 import { QuestionPartsReadOnly } from './QuestionParts';
 import {
@@ -55,6 +55,7 @@ import {
   branchLabel,
   branchSearchTerms,
   matchesBranchFilter,
+  resolveStudentBranch,
 } from '../utils/branchLabels';
 import { sanitizePlainText } from '../utils/sanitize';
 import {
@@ -944,18 +945,34 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
     flashToast('تم حذف بروفايل الطالب');
   };
 
+  /** Subject → شعبة map, so the panel reads a track the same way the console does. */
+  const adminBranchBySubject = useMemo(() => {
+    const map = new Map<string, 'BANKS' | 'PROJECTS'>();
+    const subjectList =
+      siteSettings?.gradeSubjects?.['3'] ?? DEFAULT_SITE_SETTINGS.gradeSubjects?.['3'] ?? [];
+    subjectList.forEach((sub) => {
+      if (sub && sub.branch) map.set(String(sub.id), sub.branch);
+    });
+    return map;
+  }, [siteSettings]);
+
+  const adminBranchOf = useCallback(
+    (profile: StudentProfileData) => resolveStudentBranch(profile, adminBranchBySubject),
+    [adminBranchBySubject]
+  );
+
   const filteredProfiles = useMemo(() => {
     const q = profileSearch.trim().toLowerCase();
     return studentProfiles.filter((p) => {
-      if (!matchesBranchFilter(p.branch, profileBranchFilter)) return false;
+      if (!matchesBranchFilter(adminBranchOf(p), profileBranchFilter)) return false;
       if (!q) return true;
       return (
         p.name.toLowerCase().includes(q) ||
         p.committee.toLowerCase().includes(q) ||
-        branchSearchTerms(p.branch).includes(q)
+        branchSearchTerms(adminBranchOf(p)).includes(q)
       );
     });
-  }, [studentProfiles, profileSearch, profileBranchFilter]);
+  }, [studentProfiles, profileSearch, profileBranchFilter, adminBranchOf]);
 
   const totalQuestionsCount =
     (allQuestions['1']?.length || 0) +
@@ -2359,11 +2376,11 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
                             </span>
                             <span
                               className={`px-2 py-0.5 rounded-lg border text-[11px] font-black ${branchBadgeClass(
-                                p.branch
+                                adminBranchOf(p)
                               )}`}
-                              title="الشعبة اللي الطالب اختارها"
+                              title="شعبة الطالب: اختياره، أو مواد تالتة اللي فتحها"
                             >
-                              {branchLabel(p.branch)}
+                              {branchLabel(adminBranchOf(p))}
                             </span>
                             <span className="text-[11px] text-[#E8D6D6]/65">
                               {p.visits || 1} دخول

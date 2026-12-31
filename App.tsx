@@ -48,8 +48,9 @@ function persistDismissedIdentityFix(id: string): void {
     /* ignore */
   }
 }
-import { loadIdentity, saveIdentity, recordSignin, StudentBranchChoice, StudentIdentity } from './services/registrationService';
+import { loadIdentity, saveIdentity, recordSignin, recordStudentIdentityChange, StudentBranchChoice, StudentIdentity } from './services/registrationService';
 import { logActivity, resumeActivity } from './services/activityService';
+import { isTestName } from './services/testIdentity';
 
 /** Arabic labels for the steps we show in the registrations activity trail. */
 const STEP_ACTIVITY: Partial<Record<AppStep, { label: string; kind: 'nav' | 'challenge' | 'quiz' | 'profile' }>> = {
@@ -758,15 +759,18 @@ const App: React.FC = () => {
     setShowEditIdentity(false);
 
     if (!nameOrCommitteeChanged) return;
+    if (isTestName(nextIdentity.name)) return;
 
     void updateProfileIdentity(prevIdentity, nextIdentity).then((updatedProf) => {
       setStudentProfile(updatedProf);
     });
     void recordSignin(nextIdentity).then((id) => {
-      if (!id) return;
-      const synced = { ...nextIdentity, id };
-      saveIdentity(synced);
-      setStudentIdentity(synced);
+      if (id) {
+        const synced = { ...nextIdentity, id };
+        saveIdentity(synced);
+        setStudentIdentity(synced);
+      }
+      void recordStudentIdentityChange(prevIdentity, nextIdentity);
     });
   };
 

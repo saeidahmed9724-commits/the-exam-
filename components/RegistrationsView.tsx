@@ -33,11 +33,13 @@ import {
   BRANCH_LABELS,
   BRANCH_ORDER,
   BranchFilterValue,
+  BranchKey,
   branchBadgeClass,
   branchLabel,
   branchSearchTerms,
   matchesBranchFilter,
   normalizeBranch,
+  resolveStudentBranch,
 } from '../utils/branchLabels';
 import { fetchAllGeneralVisitors } from '../services/visitorLogService';
 import { fetchSiteRatings, SiteRatingsPayload } from '../services/ratingService';
@@ -358,14 +360,26 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
    * before that was stored, the third-year subjects they actually opened. Nothing
    * is inferred from the committee number: committees are shared by both tracks.
    */
-  const trackStats = useMemo(() => {
-    const branchBySubject = new Map<string, 'BANKS' | 'PROJECTS'>();
+  const branchBySubject = useMemo(() => {
+    const map = new Map<string, 'BANKS' | 'PROJECTS'>();
     const subjectList =
       siteSettings?.gradeSubjects?.['3'] ?? DEFAULT_SITE_SETTINGS.gradeSubjects?.['3'] ?? [];
     subjectList.forEach((s) => {
-      if (s && s.branch) branchBySubject.set(String(s.id), s.branch);
+      if (s && s.branch) map.set(String(s.id), s.branch);
     });
+    return map;
+  }, [siteSettings]);
 
+  /** The شعبة shown next to every student: what they picked, else the track they used. */
+  const resolvedBranchByKey = useMemo(() => {
+    const map: Record<string, BranchKey> = {};
+    enrichedStudents.forEach((item) => {
+      map[item.profileKey] = resolveStudentBranch(item.profile, branchBySubject);
+    });
+    return map;
+  }, [enrichedStudents, branchBySubject]);
+
+  const trackStats = useMemo(() => {
     let banks = 0;
     let projects = 0;
     let other = 0;
@@ -374,43 +388,30 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
     let fromUsage = 0;
 
     enrichedStudents.forEach((item) => {
-      const chosen = item.profile?.branch ?? null;
-      if (chosen === 'BANKS' || chosen === 'PROJECTS') {
-        if (chosen === 'BANKS') banks += 1;
-        else projects += 1;
-        picked += 1;
+      const resolved = resolvedBranchByKey[item.profileKey] ?? 'NONE';
+      const chosen = normalizeBranch(item.profile?.branch);
+      if (resolved === 'BANKS') {
+        banks += 1;
+        if (chosen !== 'BANKS') fromUsage += 1;
+        else picked += 1;
         return;
       }
-      if (chosen === 'OTHER') {
+      if (resolved === 'PROJECTS') {
+        projects += 1;
+        if (chosen !== 'PROJECTS') fromUsage += 1;
+        else picked += 1;
+        return;
+      }
+      if (resolved === 'OTHER') {
         other += 1;
         picked += 1;
         return;
       }
-
-      const subjects = new Set<string>();
-      (item.profile?.attempts ?? []).forEach((a) => {
-        if (String(a.grade) === '3' && a.subject) subjects.add(String(a.subject));
-      });
-      let sawBanks = false;
-      let sawProjects = false;
-      subjects.forEach((s) => {
-        const b = branchBySubject.get(s);
-        if (b === 'BANKS') sawBanks = true;
-        if (b === 'PROJECTS') sawProjects = true;
-      });
-      if (sawBanks && !sawProjects) {
-        banks += 1;
-        fromUsage += 1;
-      } else if (sawProjects && !sawBanks) {
-        projects += 1;
-        fromUsage += 1;
-      } else {
-        unset += 1;
-      }
+      unset += 1;
     });
 
     return { banks, projects, other, unset, picked, fromUsage };
-  }, [enrichedStudents, siteSettings]);
+  }, [enrichedStudents, resolvedBranchByKey]);
 
   const committeeStats: CommitteeStat[] = useMemo(() => {
     const counts = new Map<string, number>();
@@ -676,21 +677,21 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
     const q = searchQuery.trim().toLowerCase();
     const now = Date.now();
 
-    const filtered = enrichedStudents.filter(({ row, profile, stats, challenge, moderation }) => {
+    const filtered = enrichedStudents.filter(({ row, profileKey, profile, stats, challenge, moderation }) => {
       if (q) {
         const matchName = row.name.toLowerCase().includes(q);
         const matchComm = row.committee.toLowerCase().includes(q);
         const matchIp = (profile?.telemetry?.ip || '').toLowerCase().includes(q);
         const matchCity = (profile?.telemetry?.city || '').toLowerCase().includes(q);
         const matchDevice = (profile?.deviceLabel || '').toLowerCase().includes(q);
-        const matchBranch = branchSearchTerms(profile?.branch).includes(q);
+        const matchBranch = branchSearchTerms(resolvedBranchByKey[profileKey]).includes(q);
         if (!matchName && !matchComm && !matchIp && !matchCity && !matchDevice && !matchBranch) {
           return false;
         }
       }
 
       if (committeeFilter && (row.committee || '').trim() !== committeeFilter) return false;
-      if (!matchesBranchFilter(profile?.branch, branchFilter)) return false;
+      if (!matchesBranchFilter(resolvedBranchByKey[profileKey], branchFilter)) return false;
 
       const effExams = Math.max(row.exams || 0, stats?.totalExams || 0);
       const effAvg = row.avg_pct ?? (stats && stats.totalExams > 0 ? stats.avgScorePct : null);
@@ -728,7 +729,15 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
     });
 
     return filtered;
-  }, [enrichedStudents, searchQuery, filterPreset, sortField, committeeFilter, branchFilter]);
+  }, [
+    enrichedStudents,
+    searchQuery,
+    filterPreset,
+    sortField,
+    committeeFilter,
+    branchFilter,
+    resolvedBranchByKey,
+  ]);
 
   const totalPages = Math.max(1, Math.ceil(filteredStudents.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -752,11 +761,11 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
   /** How many students sit in each شعبة, for the filter chips and the summary line. */
   const branchCounts = useMemo(() => {
     const counts: Record<string, number> = { BANKS: 0, PROJECTS: 0, OTHER: 0, NONE: 0 };
-    enrichedStudents.forEach(({ profile }) => {
-      counts[normalizeBranch(profile?.branch)] += 1;
+    enrichedStudents.forEach(({ profileKey }) => {
+      counts[resolvedBranchByKey[profileKey] ?? 'NONE'] += 1;
     });
     return counts;
-  }, [enrichedStudents]);
+  }, [enrichedStudents, resolvedBranchByKey]);
 
   const exportCsv = () => {
     const header = [
@@ -782,7 +791,7 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
       'أول دخول',
       'آخر دخول',
     ];
-    const rows = filteredStudents.map(({ row, stats, profile, challenge }) => {
+    const rows = filteredStudents.map(({ row, profileKey, stats, profile, challenge }) => {
       const effExams = Math.max(row.exams || 0, stats?.totalExams || 0);
       const effAvg = row.avg_pct ?? (stats && stats.totalExams > 0 ? stats.avgScorePct : '');
       const t = profile?.telemetry;
@@ -790,7 +799,7 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
       return [
         `"${(row.name || '').replace(/"/g, '""')}"`,
         `"${(row.committee || '').replace(/"/g, '""')}"`,
-        `"${branchLabel(profile?.branch)}"`,
+        `"${branchLabel(resolvedBranchByKey[profileKey])}"`,
         `"${(profile?.deviceLabel || '—').replace(/"/g, '""')}"`,
         `"${(t?.ip || '—').replace(/"/g, '""')}"`,
         `"${geo.replace(/"/g, '""')}"`,
@@ -1371,15 +1380,15 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
                                   <button
                                     type="button"
                                     onClick={() => {
-                                      setBranchFilter(normalizeBranch(profile?.branch));
+                                      setBranchFilter(resolvedBranchByKey[profileKey] ?? 'NONE');
                                       setPage(1);
                                     }}
                                     title="تصفية طلاب هذه الشعبة"
                                     className={`px-2 py-0.5 rounded-md border font-bold cursor-pointer ${branchBadgeClass(
-                                      profile?.branch
+                                      resolvedBranchByKey[profileKey]
                                     )}`}
                                   >
-                                    {branchLabel(profile?.branch)}
+                                    {branchLabel(resolvedBranchByKey[profileKey])}
                                   </button>
                                   {profile?.deviceLabel && (
                                     <span className="truncate max-w-[140px]">
@@ -1645,15 +1654,15 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
                                     <button
                                       type="button"
                                       onClick={() => {
-                                        setBranchFilter(normalizeBranch(profile?.branch));
+                                        setBranchFilter(resolvedBranchByKey[profileKey] ?? 'NONE');
                                         setPage(1);
                                       }}
                                       title="تصفية طلاب هذه الشعبة"
                                       className={`px-2.5 py-1 rounded-lg border text-xs font-black cursor-pointer transition-colors ${branchBadgeClass(
-                                        profile?.branch
+                                        resolvedBranchByKey[profileKey]
                                       )}`}
                                     >
-                                      {branchLabel(profile?.branch)}
+                                      {branchLabel(resolvedBranchByKey[profileKey])}
                                     </button>
                                   </td>
 

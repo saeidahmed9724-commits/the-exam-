@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import ThemeLogo from './ThemeLogo';
 import { QuestionPartsReadOnly } from './QuestionParts';
 import {
+  AccordionReveal,
   ProgressMorphButton,
   StackedToastItem,
   ToastStack,
@@ -140,6 +141,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
   const [undoDelete, setUndoDelete] = useState<{ label: string; restore: () => Promise<void> | void } | null>(null);
   const [siteSaving, setSiteSaving] = useState(false);
   const [adminSearchOpen, setAdminSearchOpen] = useState(false);
+  const [expandedAdminQIds, setExpandedAdminQIds] = useState<Record<string, boolean>>({});
 
   const flashToast = (msg: string) => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -3423,9 +3425,12 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
                 type="button"
                 onClick={() => setAdminSearchOpen((v) => !v)}
                 aria-label="بحث في الأسئلة"
-                className="w-11 h-10 rounded-xl bg-[#2A0306] border border-[#FF4B4B]/30 flex items-center justify-center text-[#E8D6D6] hover:text-white shrink-0 cursor-pointer z-10"
+                className="w-11 h-11 rounded-xl bg-[#2A0306] border border-[#FF4B4B]/30 flex items-center justify-center text-[#E8D6D6] hover:text-white shrink-0 cursor-pointer z-10"
               >
-                🔍
+                <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <circle cx="11" cy="11" r="8" />
+                  <path d="m21 21-4.3-4.3" />
+                </svg>
               </button>
               {(adminSearchOpen || searchQuery.trim()) && (
                 <input
@@ -3566,6 +3571,28 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
                           {q.correctAnswer === 'true' ? 'صح ✅' : 'خطأ ❌'}
                         </span>
                       </p>
+                    )}
+
+                    {(q.modelAnswer || q.context) && (
+                      <div className="mt-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedAdminQIds((prev) => ({ ...prev, [q.id]: !prev[q.id] }))
+                          }
+                          aria-expanded={Boolean(expandedAdminQIds[q.id])}
+                          className="inline-flex items-center gap-1.5 text-[11px] font-black text-[#FF8D8D] hover:text-white cursor-pointer"
+                        >
+                          <span>{expandedAdminQIds[q.id] ? 'إخفاء التفاصيل' : 'تفاصيل المعطيات والإجابة'}</span>
+                          <span className={`transition-transform duration-150 ${expandedAdminQIds[q.id] ? 'rotate-180' : ''}`}>▾</span>
+                        </button>
+                        <AccordionReveal open={Boolean(expandedAdminQIds[q.id])}>
+                          <div className="mt-1.5 p-2.5 rounded-xl bg-[#0D0102]/65 border border-white/10 text-[11px] text-[#E8D6D6]/85 space-y-1 whitespace-pre-wrap">
+                            {q.context && <div><strong className="text-white">المعطيات:</strong> {q.context}</div>}
+                            {q.modelAnswer && <div><strong className="text-white">الإجابة النموذجية:</strong> {q.modelAnswer}</div>}
+                          </div>
+                        </AccordionReveal>
+                      </div>
                     )}
                     </div>
                   </div>

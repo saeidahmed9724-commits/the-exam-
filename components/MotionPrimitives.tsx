@@ -78,9 +78,10 @@ export const CopyCheckButton: React.FC<{
   text: string;
   label: string;
   copiedLabel?: string;
+  icon?: React.ReactNode;
   className?: string;
   onCopied?: () => void;
-}> = ({ text, label, copiedLabel = 'تم النسخ', className = '', onCopied }) => {
+}> = ({ text, label, copiedLabel = 'تم النسخ', icon, className = '', onCopied }) => {
   const [copied, setCopied] = useState(false);
   const timerRef = useRef<number | null>(null);
 
@@ -118,7 +119,10 @@ export const CopyCheckButton: React.FC<{
             <span>{copiedLabel}</span>
           </>
         ) : (
-          <span>{label}</span>
+          <>
+            {icon}
+            <span>{label}</span>
+          </>
         )}
       </span>
     </button>
@@ -230,9 +234,11 @@ export const ToastStack: React.FC<{
               type="button"
               onClick={() => onDismiss(item.id)}
               aria-label="إغلاق التنبيه"
-              className="text-[#E8D6D6]/70 hover:text-white text-xs px-1 cursor-pointer"
+              className="w-8 h-8 rounded-lg flex items-center justify-center text-[#E8D6D6]/70 hover:text-white cursor-pointer shrink-0"
             >
-              ✕
+              <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+                <path d="M18 6 6 18M6 6l12 12" />
+              </svg>
             </button>
           </div>
         );
@@ -318,17 +324,23 @@ export const UndoCountdownSnackbar: React.FC<{
           <button
             type="button"
             onClick={onUndo}
-            className="touch-press px-3 py-1.5 rounded-xl bg-[#F4F0F0] text-[#8A0A0A] hover:bg-white text-xs font-black cursor-pointer"
+            className="touch-press min-h-[36px] px-3 py-1.5 rounded-xl bg-[#F4F0F0] text-[#8A0A0A] hover:bg-white text-xs font-black inline-flex items-center gap-1.5 cursor-pointer"
           >
-            تراجع ↶
+            <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M9 14 4 9l5-5" />
+              <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11" />
+            </svg>
+            <span>تراجع</span>
           </button>
           <button
             type="button"
             onClick={onDismiss}
             aria-label="إغلاق"
-            className="p-1.5 rounded-lg text-[#E8D6D6]/70 hover:text-white text-xs cursor-pointer"
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-[#E8D6D6]/70 hover:text-white cursor-pointer"
           >
-            ✕
+            <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
           </button>
         </div>
       </div>
@@ -367,7 +379,7 @@ export const LiquidProgressBar: React.FC<{ percent: number }> = ({ percent }) =>
 
   return (
     <div
-      className={`w-full h-2.5 bg-white/[0.09] rounded-full overflow-hidden relative ${
+      className={`liquid-track-bg w-full h-2.5 bg-white/[0.09] rounded-full overflow-hidden relative ${
         tabHidden ? 'liquid-paused' : ''
       }`}
       role="progressbar"

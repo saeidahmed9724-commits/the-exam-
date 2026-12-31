@@ -137,6 +137,7 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
 
   const [searchQuery, setSearchQuery] = useState('');
   const [filterPreset, setFilterPreset] = useState<FilterPreset>('all');
+  const [filtersOpenMobile, setFiltersOpenMobile] = useState(false);
   const [sortField, setSortField] = useState<SortField>('last_seen');
   const [page, setPage] = useState(1);
   const [committeeFilter, setCommitteeFilter] = useState<string | null>(null);
@@ -903,31 +904,31 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
         }
       />
 
-      <div className="relative z-10 max-w-6xl mx-auto p-3 sm:p-5 lg:p-7 space-y-4 sm:space-y-5">
-        {/* Top Command Shell (uses role="banner" so light-mode header override does not clash with .red-glass-panel) */}
+      <div className="relative z-10 max-w-[1400px] mx-auto p-3 sm:p-5 lg:p-6 space-y-4">
+        {/* Top Command Bar (uses role="banner" so light-mode header override does not clash with .red-glass-panel) */}
         <div
           role="banner"
-          className="red-glass-panel holo-border rounded-2xl p-4 sm:p-5 space-y-4"
+          className="red-glass-panel rounded-2xl p-3.5 sm:p-5 space-y-3.5 border border-white/10 shadow-xl"
         >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <ThemeLogo
                 variant="icon"
                 alt="EXAM COMMUNITY"
-                className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl border border-[#FF4B4B]/40 shrink-0 object-contain"
+                className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl border border-white/15 shrink-0 object-contain"
               />
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="text-lg sm:text-2xl font-black text-white truncate">
-                    لوحة متابعة الإدارة
+                  <h1 className="text-base sm:text-xl font-black text-white truncate tracking-tight">
+                    مركز إدارة التسجيلات والطلاب
                   </h1>
-                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-950/70 border border-emerald-500/40 text-emerald-300 text-[10px] font-black">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-950/70 border border-emerald-500/35 text-emerald-300 text-[10px] font-black">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                     مباشر{updatedAt ? ` · ${updatedAt}` : ''}
                   </span>
                 </div>
-                <p className="text-[11px] sm:text-xs text-[#E8D6D6]/75 font-bold mt-0.5 truncate">
-                  متابعة الطلاب، اللجان، الأداء، وسجل الزوار من مكان واحد
+                <p className="text-[11px] sm:text-xs text-[#E8D6D6]/70 font-bold mt-0.5 truncate">
+                  متابعة الطلاب، اللجان، الأداء، وسجل الزوار من لوحة موحدة
                   {!supabaseEnabled ? ' · معاينة محلية' : ''}
                 </p>
               </div>
@@ -938,7 +939,7 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
                 type="button"
                 onClick={() => void load(false)}
                 disabled={refreshing}
-                className="touch-press inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#0D0102]/70 hover:bg-[#2A0306] border border-[#FF4B4B]/30 text-white text-xs font-black cursor-pointer transition-colors disabled:opacity-60"
+                className="touch-press inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/12 text-white text-xs font-black cursor-pointer transition-colors disabled:opacity-60"
               >
                 <IconRefresh className={`size-3.5 ${refreshing ? 'animate-spin' : ''}`} />
                 تحديث
@@ -947,7 +948,7 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
                 <button
                   type="button"
                   onClick={exportCsv}
-                  className="touch-press inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#0D0102]/70 hover:bg-[#2A0306] border border-[#FF4B4B]/30 text-[#F4F0F0] text-xs font-black cursor-pointer transition-colors"
+                  className="touch-press inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/12 text-[#F4F0F0] text-xs font-black cursor-pointer transition-colors"
                 >
                   <IconDownload className="size-3.5" />
                   تصدير CSV
@@ -967,11 +968,11 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
             </div>
           </div>
 
-          {/* Primary Navigation Tabs */}
+          {/* Primary Navigation Pill Rail */}
           {!busy && data && (
             <nav
               aria-label="أقسام لوحة الإدارة"
-              className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 p-1 rounded-xl bg-[#0D0102]/65 border border-[#FF4B4B]/20"
+              className="flex items-center gap-1.5 overflow-x-auto no-scrollbar p-1.5 rounded-xl bg-[#0D0102]/55 border border-white/10"
             >
               {(
                 [
@@ -1017,19 +1018,19 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
                       setOpenMenuKey(null);
                     }}
                     aria-current={isActive ? 'page' : undefined}
-                    className={`touch-press flex items-center justify-center gap-1.5 sm:gap-2 px-2.5 py-2 rounded-lg text-xs sm:text-sm font-black cursor-pointer transition-all ${
+                    className={`touch-press shrink-0 sm:flex-1 flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-black cursor-pointer transition-all whitespace-nowrap ${
                       isActive
                         ? 'bg-[#F4F0F0] text-[#8A0A0A] shadow-sm'
-                        : 'text-[#E8D6D6]/85 hover:text-white hover:bg-[#2A0306]/60'
+                        : 'text-[#E8D6D6]/80 hover:text-white hover:bg-white/[0.06]'
                     }`}
                   >
                     {tab.icon}
-                    <span className="truncate">{tab.label}</span>
+                    <span>{tab.label}</span>
                     <span
                       className={`px-1.5 py-0.5 rounded-md text-[10px] font-black tabular-nums ${
                         isActive
-                          ? 'bg-[#8A0A0A]/10 text-[#8A0A0A]'
-                          : 'bg-[#2A0306] text-[#E8D6D6]/80'
+                          ? 'bg-[#8A0A0A]/12 text-[#8A0A0A]'
+                          : 'bg-white/8 text-[#E8D6D6]/80'
                       }`}
                     >
                       {tab.count}
@@ -1041,92 +1042,77 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
           )}
         </div>
 
-        {/* Track (شعبة) statistic — compact interactive distribution bar */}
+        {/* Track (شعبة) slim interactive bar */}
         {!busy && data && (
           <section
             aria-label="إحصائية الشعب"
-            className="red-glass-panel holo-border rounded-2xl p-3.5 sm:p-4 space-y-2.5"
+            className="red-glass-panel rounded-2xl px-4 py-3 border border-white/10 space-y-2.5"
           >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <h2 className="text-xs sm:text-sm font-black text-white">
-                  توزيع الشعب — تالتة بنوك ومشروعات
-                </h2>
-                <span className="px-2 py-0.5 rounded-full bg-[#0D0102]/70 border border-[#FF4B4B]/20 text-[10px] font-black text-[#E8D6D6]/80 tabular-nums">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2.5 shrink-0">
+                <span className="text-xs font-black text-white">توزيع الشعب</span>
+                <span className="px-2 py-0.5 rounded-full bg-white/8 text-[10px] font-black text-[#E8D6D6]/85 tabular-nums">
                   {totalStudentsCount} طالب
                 </span>
               </div>
-              <span className="text-[10.5px] font-bold text-[#E8D6D6]/60">
-                اضغط على أي شعبة لتصفية القائمة
-              </span>
-            </div>
 
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
-              {(
-                [
-                  {
-                    id: 'BANKS' as BranchFilterValue,
-                    label: '🏦 شعبة بنوك',
-                    count: trackStats.banks,
-                    baseCls: 'border-amber-500/35 bg-amber-950/25 hover:border-amber-400',
-                    activeCls: 'border-amber-300 bg-amber-950/60 ring-1 ring-amber-400/50',
-                    labelCls: 'text-amber-200/90',
-                    numCls: 'text-amber-300',
-                  },
-                  {
-                    id: 'PROJECTS' as BranchFilterValue,
-                    label: '🏭 شعبة مشروعات',
-                    count: trackStats.projects,
-                    baseCls: 'border-sky-500/35 bg-sky-950/25 hover:border-sky-400',
-                    activeCls: 'border-sky-300 bg-sky-950/60 ring-1 ring-sky-400/50',
-                    labelCls: 'text-sky-200/90',
-                    numCls: 'text-sky-300',
-                  },
-                  {
-                    id: 'OTHER_GRADE' as BranchFilterValue,
-                    label: '📚 صف آخر',
-                    count: trackStats.other,
-                    baseCls: 'border-[#FF4B4B]/25 bg-[#0D0102]/65 hover:border-[#FF4B4B]/55',
-                    activeCls: 'border-[#FF4B4B] bg-[#2A0306]/80 ring-1 ring-[#FF4B4B]/50',
-                    labelCls: 'text-[#E8D6D6]/80',
-                    numCls: 'text-white',
-                  },
-                  {
-                    id: 'NONE' as BranchFilterValue,
-                    label: '❔ لسه محددش',
-                    count: trackStats.unset,
-                    baseCls: 'border-dashed border-[#FF4B4B]/30 bg-[#0D0102]/40 hover:border-[#FF4B4B]/60',
-                    activeCls: 'border-[#FF4B4B] bg-[#2A0306]/70 ring-1 ring-[#FF4B4B]/45',
-                    labelCls: 'text-[#E8D6D6]/65',
-                    numCls: 'text-[#E8D6D6]/85',
-                  },
-                ]
-              ).map((card) => {
-                const isSelected = branchFilter === card.id;
-                return (
-                  <button
-                    key={card.id}
-                    type="button"
-                    onClick={() => {
-                      setBranchFilter((prev) => (prev === card.id ? 'ALL' : card.id));
-                      setMainTab('students');
-                      setPage(1);
-                    }}
-                    className={`touch-press text-right rounded-xl border p-2.5 sm:p-3 transition-all cursor-pointer flex items-center justify-between gap-2 ${
-                      isSelected ? card.activeCls : card.baseCls
-                    }`}
-                  >
-                    <span className={`text-[11px] font-bold ${card.labelCls}`}>{card.label}</span>
-                    <span className={`text-lg sm:text-xl font-black tabular-nums leading-none ${card.numCls}`}>
-                      {card.count}
-                    </span>
-                  </button>
-                );
-              })}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    {
+                      id: 'BANKS' as BranchFilterValue,
+                      label: '🏦 بنوك',
+                      count: trackStats.banks,
+                      baseCls: 'border-amber-500/30 bg-amber-950/25 text-amber-200 hover:border-amber-400',
+                      activeCls: 'border-amber-300 bg-amber-500/25 text-white ring-1 ring-amber-400/50',
+                    },
+                    {
+                      id: 'PROJECTS' as BranchFilterValue,
+                      label: '🏭 مشروعات',
+                      count: trackStats.projects,
+                      baseCls: 'border-sky-500/30 bg-sky-950/25 text-sky-200 hover:border-sky-400',
+                      activeCls: 'border-sky-300 bg-sky-500/25 text-white ring-1 ring-sky-400/50',
+                    },
+                    {
+                      id: 'OTHER_GRADE' as BranchFilterValue,
+                      label: '📚 صف آخر',
+                      count: trackStats.other,
+                      baseCls: 'border-white/12 bg-white/[0.03] text-[#E8D6D6]/85 hover:border-white/25',
+                      activeCls: 'border-[#FF4B4B] bg-[#D90D0D]/25 text-white ring-1 ring-[#FF4B4B]/50',
+                    },
+                    {
+                      id: 'NONE' as BranchFilterValue,
+                      label: '❔ لسه محددش',
+                      count: trackStats.unset,
+                      baseCls: 'border-dashed border-white/15 bg-transparent text-[#E8D6D6]/70 hover:border-white/30',
+                      activeCls: 'border-[#FF4B4B] bg-[#D90D0D]/20 text-white ring-1 ring-[#FF4B4B]/45',
+                    },
+                  ]
+                ).map((card) => {
+                  const isSelected = branchFilter === card.id;
+                  return (
+                    <button
+                      key={card.id}
+                      type="button"
+                      onClick={() => {
+                        setBranchFilter((prev) => (prev === card.id ? 'ALL' : card.id));
+                        setMainTab('students');
+                        setPage(1);
+                      }}
+                      className={`touch-press inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1 text-[11px] font-black transition-all cursor-pointer ${
+                        isSelected ? card.activeCls : card.baseCls
+                      }`}
+                    >
+                      <span>{card.label}</span>
+                      <span className="tabular-nums opacity-95">{card.count}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             <div
-              className="h-2 w-full rounded-full overflow-hidden bg-[#0D0102] border border-[#FF4B4B]/20 flex"
+              className="h-1.5 w-full rounded-full overflow-hidden bg-white/[0.06] flex"
               dir="ltr"
             >
               {(() => {
@@ -1135,7 +1121,7 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
                   { n: trackStats.banks, cls: 'bg-amber-400' },
                   { n: trackStats.projects, cls: 'bg-sky-400' },
                   { n: trackStats.other, cls: 'bg-[#E8D6D6]/45' },
-                  { n: trackStats.unset, cls: 'bg-[#FF4B4B]/35' },
+                  { n: trackStats.unset, cls: 'bg-[#FF4B4B]/40' },
                 ];
                 return parts.map((p, i) => (
                   <span
@@ -1211,47 +1197,67 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
                   aria-label="ملخص سريع"
                   className="grid grid-cols-2 lg:grid-cols-4 gap-3"
                 >
-                  <div className="red-glass-panel rounded-2xl p-3.5 sm:p-4 space-y-1">
-                    <div className="text-[11px] font-bold text-[#E8D6D6]/75">إجمالي الطلاب</div>
+                  <div className="red-glass-panel rounded-2xl p-3.5 sm:p-4 border border-white/10 flex flex-col justify-between gap-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold text-[#E8D6D6]/75">إجمالي الطلاب</span>
+                      <span className="w-7 h-7 rounded-lg bg-white/6 flex items-center justify-center text-[#E8D6D6]">
+                        <IconUsers className="size-3.5" />
+                      </span>
+                    </div>
                     <div className="flex items-baseline justify-between gap-2">
                       <span className="text-2xl sm:text-3xl font-black text-white tabular-nums">
                         {totalStudentsCount}
                       </span>
-                      <span className="text-[10px] font-bold text-[#E8D6D6]/65 tabular-nums">
+                      <span className="text-[10.5px] font-bold text-[#E8D6D6]/65 tabular-nums">
                         {data.total_signins ?? 0} دخول
                       </span>
                     </div>
                   </div>
 
-                  <div className="red-glass-panel rounded-2xl p-3.5 sm:p-4 space-y-1">
-                    <div className="text-[11px] font-bold text-[#E8D6D6]/75">نشط اليوم</div>
+                  <div className="red-glass-panel rounded-2xl p-3.5 sm:p-4 border border-white/10 flex flex-col justify-between gap-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold text-[#E8D6D6]/75">نشط اليوم</span>
+                      <span className="w-7 h-7 rounded-lg bg-emerald-500/15 flex items-center justify-center text-emerald-400">
+                        <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                      </span>
+                    </div>
                     <div className="flex items-baseline justify-between gap-2">
                       <span className="text-2xl sm:text-3xl font-black text-emerald-400 tabular-nums">
                         {summary.active24h}
                       </span>
-                      <span className="text-[10px] font-bold text-[#E8D6D6]/65">آخر 24 ساعة</span>
+                      <span className="text-[10.5px] font-bold text-[#E8D6D6]/65">آخر 24 ساعة</span>
                     </div>
                   </div>
 
-                  <div className="red-glass-panel rounded-2xl p-3.5 sm:p-4 space-y-1">
-                    <div className="text-[11px] font-bold text-[#E8D6D6]/75">متوسط الدرجات</div>
+                  <div className="red-glass-panel rounded-2xl p-3.5 sm:p-4 border border-white/10 flex flex-col justify-between gap-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold text-[#E8D6D6]/75">متوسط الدرجات</span>
+                      <span className="w-7 h-7 rounded-lg bg-[#FF4B4B]/15 flex items-center justify-center text-[#FF4B4B]">
+                        <IconChart className="size-3.5" />
+                      </span>
+                    </div>
                     <div className="flex items-baseline justify-between gap-2">
                       <span className="text-2xl sm:text-3xl font-black text-[#FF4B4B] tabular-nums">
                         {summary.overallAvgPct}%
                       </span>
-                      <span className="text-[10px] font-bold text-[#E8D6D6]/65 tabular-nums">
+                      <span className="text-[10.5px] font-bold text-[#E8D6D6]/65 tabular-nums">
                         نجاح {summary.passRatePct}%
                       </span>
                     </div>
                   </div>
 
-                  <div className="red-glass-panel rounded-2xl p-3.5 sm:p-4 space-y-1">
-                    <div className="text-[11px] font-bold text-[#E8D6D6]/75">امتحانات محلولة</div>
+                  <div className="red-glass-panel rounded-2xl p-3.5 sm:p-4 border border-white/10 flex flex-col justify-between gap-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold text-[#E8D6D6]/75">امتحانات محلولة</span>
+                      <span className="w-7 h-7 rounded-lg bg-amber-500/15 flex items-center justify-center text-amber-300">
+                        <IconStar className="size-3.5" />
+                      </span>
+                    </div>
                     <div className="flex items-baseline justify-between gap-2">
                       <span className="text-2xl sm:text-3xl font-black text-white tabular-nums">
                         {summary.totalExamsSolved}
                       </span>
-                      <span className="text-[10px] font-bold text-amber-300 tabular-nums">
+                      <span className="text-[10.5px] font-bold text-amber-300 tabular-nums">
                         {summary.challengers} في التحدي
                       </span>
                     </div>
@@ -1259,41 +1265,39 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
                 </section>
 
                 {/* Unified Search, Committee, Sort & Status Filter Bar */}
-                <section className="red-glass-panel rounded-2xl p-3.5 sm:p-4 space-y-3">
-                  <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5">
-                    <div className="relative md:col-span-6">
-                      <IconSearch className="size-4 text-[#E8D6D6]/60 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <section className="red-glass-panel rounded-2xl p-3.5 sm:p-4 border border-white/10 space-y-3">
+                  <div className="flex flex-col md:flex-row items-stretch md:items-center gap-2.5">
+                    <div className="relative flex-1">
+                      <IconSearch className="size-4 text-[#E8D6D6]/55 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
                         type="search"
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                         placeholder="ابحث بالاسم، رقم اللجنة، IP، المدينة أو الجهاز..."
-                        className="w-full pr-10 pl-3 py-2.5 rounded-xl bg-[#0D0102] border border-[#FF4B4B]/30 text-white placeholder:text-[#E8D6D6]/60 text-xs sm:text-sm focus:outline-none focus:border-[#FF4B4B]"
+                        className="w-full pr-10 pl-3 py-2.5 rounded-xl bg-[#0D0102]/70 border border-white/12 text-white placeholder:text-[#E8D6D6]/50 text-xs sm:text-sm focus:outline-none focus:border-[#FF4B4B]/70"
                       />
                     </div>
 
-                    <div className="md:col-span-3">
+                    <div className="grid grid-cols-2 sm:flex items-center gap-2">
                       <select
                         aria-label="تصفية حسب اللجنة"
                         value={committeeFilter ?? ''}
                         onChange={(e) => setCommitteeFilter(e.target.value || null)}
-                        className="w-full px-3 py-2.5 rounded-xl bg-[#0D0102] border border-[#FF4B4B]/30 text-white text-xs sm:text-sm font-bold focus:outline-none focus:border-[#FF4B4B]"
+                        className="px-3 py-2.5 rounded-xl bg-[#0D0102]/70 border border-white/12 text-white text-xs font-bold focus:outline-none focus:border-[#FF4B4B]/70"
                       >
                         <option value="">كل اللجان ({committeeStats.length})</option>
                         {committeeStats.map((c) => (
                           <option key={c.committee} value={c.committee}>
-                            لجنة #{c.committee} ({c.count} طالب)
+                            لجنة #{c.committee} ({c.count})
                           </option>
                         ))}
                       </select>
-                    </div>
 
-                    <div className="md:col-span-3">
                       <select
                         aria-label="ترتيب الطلاب"
                         value={sortField}
                         onChange={(e) => setSortField(e.target.value as SortField)}
-                        className="w-full px-3 py-2.5 rounded-xl bg-[#0D0102] border border-[#FF4B4B]/30 text-white text-xs sm:text-sm font-bold focus:outline-none focus:border-[#FF4B4B]"
+                        className="px-3 py-2.5 rounded-xl bg-[#0D0102]/70 border border-white/12 text-white text-xs font-bold focus:outline-none focus:border-[#FF4B4B]/70"
                       >
                         <option value="last_seen">الترتيب: آخر ظهور</option>
                         <option value="visits">الترتيب: الأكثر دخولاً</option>
@@ -1301,42 +1305,24 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
                         <option value="exams">الترتيب: الأكثر امتحانات</option>
                         <option value="duration">الترتيب: الأكثر وقتاً</option>
                       </select>
+
+                      <button
+                        type="button"
+                        onClick={() => setFiltersOpenMobile((v) => !v)}
+                        className="col-span-2 sm:hidden inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-white/[0.04] border border-white/12 text-xs font-black text-white cursor-pointer"
+                      >
+                        <span>{filtersOpenMobile ? 'إخفاء الفلاتر' : 'فلاتر الحالة والشعبة'}</span>
+                        {hasActiveFilters && (
+                          <span className="w-2 h-2 rounded-full bg-[#FF4B4B]" />
+                        )}
+                      </button>
                     </div>
                   </div>
 
-                  {/* شعبة filter: بنوك / مشروعات / صف آخر / مش محدد */}
-                  <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                    <span className="text-[11px] font-black text-[#E8D6D6]/70">الشعبة:</span>
-                    {(
-                      [
-                        { id: 'ALL', label: 'الكل' },
-                        ...BRANCH_ORDER.map((id) => ({
-                          id,
-                          label: `${BRANCH_LABELS[id]} (${branchCounts[id] || 0})`,
-                        })),
-                      ] as { id: BranchFilterValue; label: string }[]
-                    ).map((chip) => (
-                      <button
-                        key={chip.id}
-                        type="button"
-                        onClick={() => {
-                          setBranchFilter(chip.id);
-                          setPage(1);
-                        }}
-                        className={`touch-press px-2.5 py-1 rounded-xl text-[11px] font-black cursor-pointer transition-colors border ${
-                          branchFilter === chip.id
-                            ? 'bg-[#F4F0F0] text-[#8A0A0A] border-white'
-                            : 'bg-[#0D0102]/70 border-[#FF4B4B]/20 text-[#E8D6D6] hover:text-white'
-                        }`}
-                      >
-                        {chip.label}
-                      </button>
-                    ))}
-                  </div>
-
-                  {/* Calm Text-First Segmented Filter Strip */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-                    <div className="flex flex-wrap items-center gap-1.5">
+                  {/* Clean Segmented Filter Strip (always visible sm+, collapsible on mobile) */}
+                  <div className={`${filtersOpenMobile ? 'block' : 'hidden'} sm:block space-y-2.5 pt-2.5 border-t border-white/8`}>
+                    <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                      <span className="text-[11px] font-black text-[#E8D6D6]/60 shrink-0 ml-1">الحالة:</span>
                       {(
                         [
                           { id: 'all', label: `الكل (${enrichedStudents.length})` },
@@ -1359,10 +1345,10 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
                           key={pill.id}
                           type="button"
                           onClick={() => setFilterPreset(pill.id)}
-                          className={`touch-press px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-black cursor-pointer transition-colors ${
+                          className={`touch-press shrink-0 px-3 py-1.5 rounded-xl text-[11px] font-black cursor-pointer transition-colors whitespace-nowrap ${
                             filterPreset === pill.id
                               ? 'bg-[#F4F0F0] text-[#8A0A0A]'
-                              : 'bg-[#0D0102]/70 border border-[#FF4B4B]/20 text-[#E8D6D6] hover:text-white'
+                              : 'bg-white/[0.04] border border-white/10 text-[#E8D6D6]/85 hover:text-white hover:bg-white/[0.08]'
                           }`}
                         >
                           {pill.label}
@@ -1370,20 +1356,51 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
                       ))}
                     </div>
 
-                    <div className="flex items-center gap-2 text-[11px] font-bold text-[#E8D6D6]/75">
-                      <span className="tabular-nums">
-                        النتائج: {filteredStudents.length} من {enrichedStudents.length}
-                      </span>
-                      {hasActiveFilters && (
-                        <button
-                          type="button"
-                          onClick={clearFilters}
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#0D0102] border border-[#FF4B4B]/35 text-[#FF4B4B] hover:text-white text-[11px] font-black cursor-pointer"
-                        >
-                          <IconClose className="size-3" />
-                          مسح الفلاتر
-                        </button>
-                      )}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                        <span className="text-[11px] font-black text-[#E8D6D6]/60 shrink-0 ml-1">الشعبة:</span>
+                        {(
+                          [
+                            { id: 'ALL', label: 'الكل' },
+                            ...BRANCH_ORDER.map((id) => ({
+                              id,
+                              label: `${BRANCH_LABELS[id]} (${branchCounts[id] || 0})`,
+                            })),
+                          ] as { id: BranchFilterValue; label: string }[]
+                        ).map((chip) => (
+                          <button
+                            key={chip.id}
+                            type="button"
+                            onClick={() => {
+                              setBranchFilter(chip.id);
+                              setPage(1);
+                            }}
+                            className={`touch-press shrink-0 px-2.5 py-1 rounded-xl text-[11px] font-black cursor-pointer transition-colors border whitespace-nowrap ${
+                              branchFilter === chip.id
+                                ? 'bg-[#F4F0F0] text-[#8A0A0A] border-white'
+                                : 'bg-white/[0.03] border-white/10 text-[#E8D6D6]/80 hover:text-white'
+                            }`}
+                          >
+                            {chip.label}
+                          </button>
+                        ))}
+                      </div>
+
+                      <div className="flex items-center gap-2 text-[11px] font-bold text-[#E8D6D6]/75 shrink-0">
+                        <span className="tabular-nums">
+                          النتائج: {filteredStudents.length} من {enrichedStudents.length}
+                        </span>
+                        {hasActiveFilters && (
+                          <button
+                            type="button"
+                            onClick={clearFilters}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#D90D0D]/20 border border-[#FF4B4B]/40 text-[#FF8D8D] hover:text-white text-[11px] font-black cursor-pointer"
+                          >
+                            <IconClose className="size-3" />
+                            مسح الفلاتر
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </section>
@@ -1669,11 +1686,11 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
                       })}
                     </div>
 
-                    {/* Desktop Table (>= lg): 6 clean columns + overflow action menu */}
-                    <div className="hidden lg:block red-glass-panel rounded-2xl overflow-visible">
+                    {/* Desktop Table (>= lg): clean executive layout with visual score bars */}
+                    <div className="hidden lg:block red-glass-panel rounded-2xl border border-white/10 overflow-visible">
                       <div className="overflow-x-auto overflow-y-visible rounded-2xl">
                         <table className="w-full text-sm">
-                          <thead className="bg-[#0D0102]/85 text-[#F4F0F0] border-b border-[#FF4B4B]/20 text-xs">
+                          <thead className="bg-white/[0.03] text-[#E8D6D6]/85 border-b border-white/10 text-xs">
                             <tr>
                               <th className="p-3.5 text-right font-black">الطالب</th>
                               <th className="p-3.5 text-right font-black">اللجنة</th>
@@ -1713,19 +1730,33 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
                               return (
                                 <tr
                                   key={profileKey}
-                                  className={`border-t border-[#FF4B4B]/12 hover:bg-[#0D0102]/45 transition-colors ${
+                                  className={`border-t border-white/8 hover:bg-white/[0.03] transition-colors ${
                                     blocked ? 'bg-[#D90D0D]/10' : ''
                                   }`}
                                 >
                                   <td className="p-3.5">
-                                    <div className="flex flex-wrap items-center gap-1.5">
-                                      <button
-                                        type="button"
-                                        onClick={() => openInspector(item, 'overview')}
-                                        className="font-black text-white hover:underline text-right cursor-pointer"
+                                    <div className="flex items-start gap-3">
+                                      <span
+                                        aria-hidden="true"
+                                        className={`w-9 h-9 rounded-xl shrink-0 flex items-center justify-center text-xs font-black border ${
+                                          resolvedBranchByKey[profileKey] === 'BANKS'
+                                            ? 'bg-amber-500/15 border-amber-500/35 text-amber-300'
+                                            : resolvedBranchByKey[profileKey] === 'PROJECTS'
+                                            ? 'bg-sky-500/15 border-sky-500/35 text-sky-300'
+                                            : 'bg-white/6 border-white/12 text-[#E8D6D6]'
+                                        }`}
                                       >
-                                        {row.name}
-                                      </button>
+                                        {(row.name || '؟').trim().slice(0, 2)}
+                                      </span>
+                                      <div className="min-w-0">
+                                        <div className="flex flex-wrap items-center gap-1.5">
+                                          <button
+                                            type="button"
+                                            onClick={() => openInspector(item, 'overview')}
+                                            className="font-black text-white hover:underline text-right cursor-pointer"
+                                          >
+                                            {row.name}
+                                          </button>
                                       {isDirectBan && (
                                         <span className="px-2 py-0.5 rounded-full bg-[#D90D0D] text-white text-[10px] font-black">
                                           محظور
@@ -1747,10 +1778,10 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
                                         </span>
                                       )}
                                     </div>
-                                    <div className="flex flex-wrap items-center gap-1.5 mt-0.5 text-[11px] text-[#E8D6D6]/70">
+                                    <div className="flex flex-wrap items-center gap-1.5 mt-0.5 text-[11px] text-[#E8D6D6]/65">
                                       {profile?.deviceLabel && <span>{profile.deviceLabel}</span>}
                                       {profile?.telemetry?.ip && (
-                                        <span className="font-mono text-[#FF4B4B]" dir="ltr">
+                                        <span className="font-mono text-[#FF8D8D]" dir="ltr">
                                           · {profile.telemetry.ip}
                                         </span>
                                       )}
@@ -1762,6 +1793,8 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
                                           · تحدي {challenge.wins}/{challenge.matches}
                                         </span>
                                       )}
+                                    </div>
+                                      </div>
                                     </div>
                                   </td>
 
@@ -1813,15 +1846,29 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
                                   </td>
 
                                   <td className="p-3.5 text-center tabular-nums">
-                                    <div>
+                                    <div className="flex items-center justify-center gap-1.5">
                                       <span className="font-black text-[#FF4B4B]">{pct(effAvg)}</span>
-                                      <span className="text-[#E8D6D6]/40 mx-1">/</span>
+                                      <span className="text-[#E8D6D6]/35">/</span>
                                       <span className="font-bold text-emerald-400">
                                         {pct(effBest)}
                                       </span>
                                     </div>
+                                    {effAvg !== null && effAvg !== undefined && (
+                                      <div className="w-20 mx-auto mt-1 h-1.5 rounded-full bg-white/10 overflow-hidden" dir="ltr">
+                                        <div
+                                          className={`h-full rounded-full ${
+                                            effAvg >= 80
+                                              ? 'bg-emerald-400'
+                                              : effAvg >= 50
+                                              ? 'bg-amber-400'
+                                              : 'bg-[#FF4B4B]'
+                                          }`}
+                                          style={{ width: `${Math.min(100, Math.max(0, Math.round(effAvg)))}%` }}
+                                        />
+                                      </div>
+                                    )}
                                     {stats && stats.totalQuestions > 0 && (
-                                      <div className="text-[11px] text-[#E8D6D6]/75">
+                                      <div className="text-[10.5px] text-[#E8D6D6]/70 mt-0.5">
                                         ✓{stats.totalCorrect} · ✕{stats.totalWrong}
                                       </div>
                                     )}

@@ -104,7 +104,17 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
     onNextRef.current = onNext;
   }, [onNext]);
 
-  // Reset when section title changes
+  // The clock length follows the current question (a multi-statement question
+  // gets one clock per statement), so it must never be a reset trigger: a
+  // parts-count change between two questions used to send the section back to
+  // question 1, and the same questions kept coming back over and over.
+  const questionSecondsRef = useRef(questionSeconds);
+  useEffect(() => {
+    questionSecondsRef.current = questionSeconds;
+  }, [questionSeconds]);
+
+  // Reset when the section (or the exam shown in it) changes — and only then.
+  const firstQuestionId = questions[0]?.id ?? '';
   useEffect(() => {
     clearTransitionTimers();
     if (advanceTimerRef.current) {
@@ -119,10 +129,10 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
     isAnsweredRef.current = false;
     isAdvancingRef.current = false;
     setShowExplanation(false);
-    setTimeLeft(questionSeconds > 0 ? questionSeconds : 0);
+    setTimeLeft(questionSecondsRef.current > 0 ? questionSecondsRef.current : 0);
     setLocalIndex(0);
     setViewState('enter');
-  }, [currentSectionTitle, questionSeconds]);
+  }, [currentSectionTitle, firstQuestionId]);
 
   // 1. Reset Timer, Lock when Question Changes
   useEffect(() => {

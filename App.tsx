@@ -325,7 +325,10 @@ function switchTheme(
  * Asks a student whose track was never recorded to pick their شعبة once.
  * Blocking on purpose: the admin track statistic can only count what students tell it.
  */
-const TrackPrompt: React.FC<{ onPick: (branch: StudentBranchChoice) => void }> = ({ onPick }) => (
+const TrackPrompt: React.FC<{
+  onPick: (branch: StudentBranchChoice) => void;
+  onOpenAdmin: () => void;
+}> = ({ onPick, onOpenAdmin }) => (
   <div
     className="fixed inset-0 z-[210] flex items-end sm:items-center justify-center p-0 sm:p-4"
     dir="rtl"
@@ -362,6 +365,13 @@ const TrackPrompt: React.FC<{ onPick: (branch: StudentBranchChoice) => void }> =
       <p className="text-[10.5px] font-bold text-[#E8D6D6]/55 text-center leading-relaxed">
         تقدر تغيّرها بعدين من تعديل بياناتك، لكن لازم تختارها دلوقتي عشان تفتح الموقع.
       </p>
+      <button
+        type="button"
+        onClick={onOpenAdmin}
+        className="w-full text-[10.5px] font-bold text-[#E8D6D6]/40 hover:text-[#E8D6D6]/80 cursor-pointer transition-colors"
+      >
+        دخول الإدارة
+      </button>
     </div>
   </div>
 );
@@ -2141,7 +2151,12 @@ const App: React.FC = () => {
         !studentBlocked &&
         !unackedWarning &&
         !showWhatsAppPopup &&
-        step !== AppStep.ADMIN && <TrackPrompt onPick={handlePickTrack} />}
+        step !== AppStep.ADMIN && (
+          <TrackPrompt
+            onPick={handlePickTrack}
+            onOpenAdmin={() => setShowAdminLogin(true)}
+          />
+        )}
 
       {!isAndroidBrowserBlocked && !studentIdentity && (
         <StudentIdentityGate

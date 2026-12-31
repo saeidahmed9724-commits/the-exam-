@@ -48,6 +48,10 @@ begin
   if v_comm !~ '^[0-9]+$' then
     raise exception 'committee_not_numeric';
   end if;
+  -- Committees run 1..26: nothing else may be written as a student identity.
+  if length(v_comm) > 3 or v_comm::int < 1 or v_comm::int > 26 then
+    raise exception 'committee_out_of_range';
+  end if;
   insert into public.students (name, committee)
   values (v_name, v_comm)
   on conflict (lower(name), committee) do update

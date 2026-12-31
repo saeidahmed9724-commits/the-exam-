@@ -815,6 +815,13 @@ export default async function handler(req: any, res: any) {
     }
   }
 
+  // Everything left is an admin write. The explicit guard keeps the union
+  // narrowed to 'set' / 'delete', which are the only variants carrying the
+  // session token and the key; the aliased checks above do not narrow for tsc.
+  if (parsed.data.action !== 'set' && parsed.data.action !== 'delete') {
+    return res.status(400).json({ ok: false, error: 'طلب غير صالح' });
+  }
+
   if (!verifyAdminToken(parsed.data.token)) {
     return res.status(401).json({ ok: false, error: 'انتهت جلسة الإدارة، سجل دخول مرة أخرى' });
   }

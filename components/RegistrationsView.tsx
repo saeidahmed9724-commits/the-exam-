@@ -19,14 +19,26 @@ import {
 import { fetchChallengeLeaderboard } from '../services/challengeService';
 import {
   banStudent,
+  describeBlockAr,
   fetchAllModerationRecords,
   formatIdentityFixRemaining,
   getActiveIdentityFix,
+  getStudentBlockKind,
   isStudentBlocked,
   sendIdentityFixWarning,
   sendStudentBanWarning,
   unbanStudent,
 } from '../services/moderationService';
+import {
+  BRANCH_LABELS,
+  BRANCH_ORDER,
+  BranchFilterValue,
+  branchBadgeClass,
+  branchLabel,
+  branchSearchTerms,
+  matchesBranchFilter,
+  normalizeBranch,
+} from '../utils/branchLabels';
 import { fetchAllGeneralVisitors } from '../services/visitorLogService';
 import { fetchSiteRatings, SiteRatingsPayload } from '../services/ratingService';
 import { supabaseEnabled } from '../services/supabaseService';
@@ -117,6 +129,8 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
   const [sortField, setSortField] = useState<SortField>('last_seen');
   const [page, setPage] = useState(1);
   const [committeeFilter, setCommitteeFilter] = useState<string | null>(null);
+  // شعبة filter: بنوك / مشروعات / صف آخر / مش محدد.
+  const [branchFilter, setBranchFilter] = useState<BranchFilterValue>('ALL');
 
   const [inspectState, setInspectState] = useState<{
     student: EnrichedStudent;
@@ -490,6 +504,10 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
           : `تم إرسال تحذير بالحظر إلى "${target.row.name}"`
       );
       setModModal(null);
+    } catch (e) {
+      flashModToast(
+        e instanceof Error && e.message ? `الإجراء لم يتم حفظه: ${e.message}` : 'الإجراء لم يتم حفظه على السيرفر'
+      );
     } finally {
       setModBusy(false);
     }
@@ -500,18 +518,26 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
     if (!window.confirm(`هل تريد إلغاء حظر "${item.row.name}" (لجنة #${item.row.committee})؟`)) {
       return;
     }
-    const updatedRec = await unbanStudent({
-      name: item.row.name,
-      committee: item.row.committee,
-    });
-    setModerationByKey((prev) => ({ ...prev, [updatedRec.profileKey]: updatedRec }));
-    if (inspectState?.student.profileKey === updatedRec.profileKey) {
-      setInspectState({
-        ...inspectState,
-        student: { ...inspectState.student, moderation: updatedRec },
+    try {
+      const updatedRec = await unbanStudent({
+        name: item.row.name,
+        committee: item.row.committee,
       });
+      setModerationByKey((prev) => ({ ...prev, [updatedRec.profileKey]: updatedRec }));
+      if (inspectState?.student.profileKey === updatedRec.profileKey) {
+        setInspectState({
+          ...inspectState,
+          student: { ...inspectState.student, moderation: updatedRec },
+        });
+      }
+      flashModToast(`تم فك الحظر عن "${item.row.name}" بنجاح`);
+    } catch (e) {
+      flashModToast(
+        e instanceof Error && e.message
+          ? `فك الحظر لم يتم حفظه: ${e.message}`
+          : 'فك الحظر لم يتم حفظه على السيرفر — جرّب تاني'
+      );
     }
-    flashModToast(`تم فك الحظر عن "${item.row.name}" بنجاح`);
   };
 
   const handleUnban = (item: EnrichedStudent) => {
@@ -657,10 +683,14 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
         const matchIp = (profile?.telemetry?.ip || '').toLowerCase().includes(q);
         const matchCity = (profile?.telemetry?.city || '').toLowerCase().includes(q);
         const matchDevice = (profile?.deviceLabel || '').toLowerCase().includes(q);
-        if (!matchName && !matchComm && !matchIp && !matchCity && !matchDevice) return false;
+        const matchBranch = branchSearchTerms(profile?.branch).includes(q);
+        if (!matchName && !matchComm && !matchIp && !matchCity && !matchDevice && !matchBranch) {
+          return false;
+        }
       }
 
       if (committeeFilter && (row.committee || '').trim() !== committeeFilter) return false;
+      if (!matchesBranchFilter(profile?.branch, branchFilter)) return false;
 
       const effExams = Math.max(row.exams || 0, stats?.totalExams || 0);
       const effAvg = row.avg_pct ?? (stats && stats.totalExams > 0 ? stats.avgScorePct : null);
@@ -698,7 +728,7 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
     });
 
     return filtered;
-  }, [enrichedStudents, searchQuery, filterPreset, sortField, committeeFilter]);
+  }, [enrichedStudents, searchQuery, filterPreset, sortField, committeeFilter, branchFilter]);
 
   const totalPages = Math.max(1, Math.ceil(filteredStudents.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -707,19 +737,32 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
     safePage * PAGE_SIZE
   );
 
-  const hasActiveFilters = Boolean(searchQuery.trim() || committeeFilter || filterPreset !== 'all');
+  const hasActiveFilters = Boolean(
+    searchQuery.trim() || committeeFilter || branchFilter !== 'ALL' || filterPreset !== 'all'
+  );
 
   const clearFilters = () => {
     setSearchQuery('');
     setCommitteeFilter(null);
+    setBranchFilter('ALL');
     setFilterPreset('all');
     setPage(1);
   };
+
+  /** How many students sit in each شعبة, for the filter chips and the summary line. */
+  const branchCounts = useMemo(() => {
+    const counts: Record<string, number> = { BANKS: 0, PROJECTS: 0, OTHER: 0, NONE: 0 };
+    enrichedStudents.forEach(({ profile }) => {
+      counts[normalizeBranch(profile?.branch)] += 1;
+    });
+    return counts;
+  }, [enrichedStudents]);
 
   const exportCsv = () => {
     const header = [
       'الاسم',
       'رقم اللجنة',
+      'الشعبة',
       'الجهاز',
       'عنوان IP',
       'المدينة / الدولة',
@@ -747,6 +790,7 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
       return [
         `"${(row.name || '').replace(/"/g, '""')}"`,
         `"${(row.committee || '').replace(/"/g, '""')}"`,
+        `"${branchLabel(profile?.branch)}"`,
         `"${(profile?.deviceLabel || '—').replace(/"/g, '""')}"`,
         `"${(t?.ip || '—').replace(/"/g, '""')}"`,
         `"${geo.replace(/"/g, '""')}"`,
@@ -1162,6 +1206,36 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
                     </div>
                   </div>
 
+                  {/* شعبة filter: بنوك / مشروعات / صف آخر / مش محدد */}
+                  <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                    <span className="text-[11px] font-black text-[#E8D6D6]/70">الشعبة:</span>
+                    {(
+                      [
+                        { id: 'ALL', label: 'الكل' },
+                        ...BRANCH_ORDER.map((id) => ({
+                          id,
+                          label: `${BRANCH_LABELS[id]} (${branchCounts[id] || 0})`,
+                        })),
+                      ] as { id: BranchFilterValue; label: string }[]
+                    ).map((chip) => (
+                      <button
+                        key={chip.id}
+                        type="button"
+                        onClick={() => {
+                          setBranchFilter(chip.id);
+                          setPage(1);
+                        }}
+                        className={`touch-press px-2.5 py-1 rounded-xl text-[11px] font-black cursor-pointer transition-colors border ${
+                          branchFilter === chip.id
+                            ? 'bg-[#F4F0F0] text-[#8A0A0A] border-white'
+                            : 'bg-[#0D0102]/70 border-[#FF4B4B]/20 text-[#E8D6D6] hover:text-white'
+                        }`}
+                      >
+                        {chip.label}
+                      </button>
+                    ))}
+                  </div>
+
                   {/* Calm Text-First Segmented Filter Strip */}
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -1293,6 +1367,19 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
                                     className="px-2 py-0.5 rounded-md bg-[#0D0102]/75 border border-[#FF4B4B]/25 text-white font-bold cursor-pointer"
                                   >
                                     لجنة #{row.committee}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setBranchFilter(normalizeBranch(profile?.branch));
+                                      setPage(1);
+                                    }}
+                                    title="تصفية طلاب هذه الشعبة"
+                                    className={`px-2 py-0.5 rounded-md border font-bold cursor-pointer ${branchBadgeClass(
+                                      profile?.branch
+                                    )}`}
+                                  >
+                                    {branchLabel(profile?.branch)}
                                   </button>
                                   {profile?.deviceLabel && (
                                     <span className="truncate max-w-[140px]">
@@ -1451,6 +1538,7 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
                             <tr>
                               <th className="p-3.5 text-right font-black">الطالب</th>
                               <th className="p-3.5 text-right font-black">اللجنة</th>
+                              <th className="p-3.5 text-right font-black">الشعبة</th>
                               <th className="p-3.5 text-center font-black">النشاط</th>
                               <th className="p-3.5 text-center font-black">الأداء</th>
                               <th className="p-3.5 text-right font-black">آخر ظهور</th>
@@ -1550,6 +1638,22 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
                                       }`}
                                     >
                                       #{row.committee}
+                                    </button>
+                                  </td>
+
+                                  <td className="p-3.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setBranchFilter(normalizeBranch(profile?.branch));
+                                        setPage(1);
+                                      }}
+                                      title="تصفية طلاب هذه الشعبة"
+                                      className={`px-2.5 py-1 rounded-lg border text-xs font-black cursor-pointer transition-colors ${branchBadgeClass(
+                                        profile?.branch
+                                      )}`}
+                                    >
+                                      {branchLabel(profile?.branch)}
                                     </button>
                                   </td>
 

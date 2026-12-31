@@ -38,10 +38,24 @@ import {
 import { AuditLogEntry, fetchAuditLogs, recordAdminAuditLog } from '../services/auditService';
 import {
   banStudent,
+  describeBlockAr,
   fetchAllModerationRecords,
+  formatIdentityFixRemaining,
+  getActiveIdentityFix,
+  getStudentBlockKind,
+  isStudentBlocked,
   sendStudentBanWarning,
   unbanStudent,
 } from '../services/moderationService';
+import {
+  BRANCH_LABELS,
+  BRANCH_ORDER,
+  BranchFilterValue,
+  branchBadgeClass,
+  branchLabel,
+  branchSearchTerms,
+  matchesBranchFilter,
+} from '../utils/branchLabels';
 import { sanitizePlainText } from '../utils/sanitize';
 import {
   computeProfileStats,
@@ -851,6 +865,8 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
   const [moderationMap, setModerationMap] = useState<Record<string, StudentModerationRecord>>({});
   const [profilesLoading, setProfilesLoading] = useState(false);
   const [profileSearch, setProfileSearch] = useState('');
+  // شعبة filter in the profiles tab.
+  const [profileBranchFilter, setProfileBranchFilter] = useState<BranchFilterValue>('ALL');
   const [inspectingProfile, setInspectingProfile] = useState<StudentProfileData | null>(null);
   const [modModal, setModModal] = useState<{
     mode: 'warn' | 'ban';
@@ -888,16 +904,29 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
           : `تم إرسال تحذير بالحظر إلى "${target.name}" ⚠️`
       );
       setModModal(null);
+    } catch (e) {
+      flashToast(
+        e instanceof Error && e.message ? `الإجراء لم يتم حفظه: ${e.message}` : 'الإجراء لم يتم حفظه على السيرفر'
+      );
     } finally {
       setModBusy(false);
     }
   };
 
   const handleUnbanProfile = async (p: StudentProfileData) => {
-    if (!confirm(`هل تريد إلغاء حظر الطالب "${p.name}"؟`)) return;
-    const updated = await unbanStudent({ name: p.name, committee: p.committee });
-    setModerationMap((prev) => ({ ...prev, [updated.profileKey]: updated }));
-    flashToast(`تم فك الحظر عن "${p.name}" بنجاح 🔓`);
+    const rec = moderationMap[p.key] || null;
+    const kind = getStudentBlockKind(rec);
+    const what = kind === 'identity_fix_expired' ? 'إيقاف اليومين (مهلة تصحيح البيانات)' : 'الحظر';
+    if (!confirm(`هل تريد فك ${what} عن الطالب "${p.name}"؟`)) return;
+    try {
+      const updated = await unbanStudent({ name: p.name, committee: p.committee });
+      setModerationMap((prev) => ({ ...prev, [updated.profileKey]: updated }));
+      flashToast(`تم فك الحظر عن "${p.name}" بنجاح 🔓`);
+    } catch (e) {
+      flashToast(
+        e instanceof Error && e.message ? `فك الحظر لم يتم حفظه: ${e.message}` : 'فك الحظر لم يتم حفظه على السيرفر'
+      );
+    }
   };
 
   useEffect(() => {
@@ -917,13 +946,16 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
 
   const filteredProfiles = useMemo(() => {
     const q = profileSearch.trim().toLowerCase();
-    if (!q) return studentProfiles;
-    return studentProfiles.filter(
-      (p) =>
+    return studentProfiles.filter((p) => {
+      if (!matchesBranchFilter(p.branch, profileBranchFilter)) return false;
+      if (!q) return true;
+      return (
         p.name.toLowerCase().includes(q) ||
-        p.committee.toLowerCase().includes(q)
-    );
-  }, [studentProfiles, profileSearch]);
+        p.committee.toLowerCase().includes(q) ||
+        branchSearchTerms(p.branch).includes(q)
+      );
+    });
+  }, [studentProfiles, profileSearch, profileBranchFilter]);
 
   const totalQuestionsCount =
     (allQuestions['1']?.length || 0) +
@@ -2266,6 +2298,30 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
                 </button>
               </div>
 
+              {/* شعبة filter */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-black text-[#E8D6D6]/70">الشعبة:</span>
+                {(
+                  [
+                    { id: 'ALL', label: 'الكل' },
+                    ...BRANCH_ORDER.map((id) => ({ id, label: BRANCH_LABELS[id] })),
+                  ] as { id: BranchFilterValue; label: string }[]
+                ).map((chip) => (
+                  <button
+                    key={chip.id}
+                    type="button"
+                    onClick={() => setProfileBranchFilter(chip.id)}
+                    className={`px-2.5 py-1 rounded-xl text-[11px] font-black cursor-pointer border ${
+                      profileBranchFilter === chip.id
+                        ? 'bg-[#F4F0F0] text-[#8A0A0A] border-white'
+                        : 'bg-[#0D0102]/70 border-[#FF4B4B]/20 text-[#E8D6D6] hover:text-white'
+                    }`}
+                  >
+                    {chip.label}
+                  </button>
+                ))}
+              </div>
+
               {profilesLoading && studentProfiles.length === 0 ? (
                 <p className="text-center text-xs text-[#E8D6D6]/70 py-10">
                   جاري تحميل بروفايلات الطلاب...
@@ -2283,11 +2339,14 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
                     const stats = computeProfileStats(p);
                     const mod = moderationMap[p.key];
                     const warnCount = mod?.warnings?.length || 0;
+                    const blockKind = getStudentBlockKind(mod);
+                    const blocked = isStudentBlocked(mod);
+                    const activeFix = getActiveIdentityFix(mod);
                     return (
                       <div
                         key={p.key}
                         className={`bg-[#2A0306]/50 border rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-                          mod?.isBanned ? 'border-[#D90D0D]/80 bg-[#D90D0D]/15' : 'border-[#FF4B4B]/25'
+                          blocked ? 'border-[#D90D0D]/80 bg-[#D90D0D]/15' : 'border-[#FF4B4B]/25'
                         }`}
                       >
                         <div className="space-y-1.5 min-w-0">
@@ -2298,15 +2357,28 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
                             <span className="px-2 py-0.5 rounded-lg bg-[#0D0102] border border-[#FF4B4B]/30 text-[11px] font-black text-[#E8D6D6]">
                               لجنة #{p.committee}
                             </span>
+                            <span
+                              className={`px-2 py-0.5 rounded-lg border text-[11px] font-black ${branchBadgeClass(
+                                p.branch
+                              )}`}
+                              title="الشعبة اللي الطالب اختارها"
+                            >
+                              {branchLabel(p.branch)}
+                            </span>
                             <span className="text-[11px] text-[#E8D6D6]/65">
                               {p.visits || 1} دخول
                             </span>
-                            {mod?.isBanned && (
+                            {blockKind !== 'none' && (
                               <span className="px-2 py-0.5 rounded-full bg-[#D90D0D] text-white text-[10px] font-black">
-                                🚫 محظور
+                                🚫 {describeBlockAr(blockKind)}
                               </span>
                             )}
-                            {!mod?.isBanned && warnCount > 0 && (
+                            {!blocked && activeFix && (
+                              <span className="px-2 py-0.5 rounded-full bg-amber-950/80 border border-amber-500/45 text-amber-300 text-[10px] font-black">
+                                ⏳ تصحيح بيانات · {formatIdentityFixRemaining(activeFix)}
+                              </span>
+                            )}
+                            {!blocked && !activeFix && warnCount > 0 && (
                               <span className="px-2 py-0.5 rounded-full bg-amber-950/80 border border-amber-500/45 text-amber-300 text-[10px] font-black">
                                 ⚠️ {warnCount} تحذير
                               </span>
@@ -2350,11 +2422,16 @@ const AdminPanel: React.FC<AdminPanelProps> = ({
                           >
                             ⚠️ تحذير
                           </button>
-                          {mod?.isBanned ? (
+                          {blocked ? (
                             <button
                               type="button"
                               onClick={() => void handleUnbanProfile(p)}
                               className="px-2.5 py-2 rounded-xl bg-emerald-950/75 border border-emerald-500/45 text-emerald-300 text-xs font-black cursor-pointer"
+                              title={
+                                blockKind === 'identity_fix_expired'
+                                  ? 'فك إيقاف اليومين وإرجاع الطالب للموقع'
+                                  : 'فك الحظر وإرجاع الطالب للموقع'
+                              }
                             >
                               🔓 فك الحظر
                             </button>

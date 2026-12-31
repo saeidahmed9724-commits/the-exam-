@@ -18,10 +18,13 @@ import {
   pct,
 } from './registrationsShared';
 import {
+  describeBlockAr,
   formatIdentityFixRemaining,
   getActiveIdentityFix,
+  getStudentBlockKind,
   isStudentBlocked,
 } from '../services/moderationService';
+import { branchBadgeClass, branchLabel } from '../utils/branchLabels';
 
 export type StudentModalTab = 'overview' | 'identity' | 'history' | 'mistakes' | 'telemetry';
 
@@ -119,14 +122,24 @@ const RegistrationsStudentModal: React.FC<Props> = ({
                 <span className="px-2.5 py-0.5 rounded-lg bg-[#0D0102]/75 border border-[#FF4B4B]/30 text-xs font-black text-white">
                   لجنة #{row.committee}
                 </span>
+                <span
+                  className={`px-2.5 py-0.5 rounded-lg border text-xs font-black ${branchBadgeClass(
+                    profile?.branch
+                  )}`}
+                >
+                  شعبة {branchLabel(profile?.branch)}
+                </span>
                 {moderation?.isBanned && (
                   <span className="px-2 py-0.5 rounded-full bg-[#D90D0D] text-white text-[10px] font-black">
                     محظور
                   </span>
                 )}
                 {!moderation?.isBanned && blocked && (
-                  <span className="px-2 py-0.5 rounded-full bg-[#D90D0D] text-white text-[10px] font-black">
-                    موقوف
+                  <span
+                    className="px-2 py-0.5 rounded-full bg-[#D90D0D] text-white text-[10px] font-black"
+                    title={describeBlockAr(getStudentBlockKind(moderation))}
+                  >
+                    {describeBlockAr(getStudentBlockKind(moderation))}
                   </span>
                 )}
                 {!blocked && activeFix && (

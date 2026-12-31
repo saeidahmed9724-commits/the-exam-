@@ -125,7 +125,7 @@ export interface IdentityChangeRecord {
 async function identityHistoryRequest(
   body: Record<string, unknown>
 ): Promise<Record<string, any>> {
-  const response = await fetch('/api/identity-history', {
+  const response = await fetch('/api/state', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -145,7 +145,7 @@ export async function recordStudentIdentityChange(
   if (isTestName(oldIdentity.name) || isTestName(newIdentity.name)) return false;
   try {
     const result = await identityHistoryRequest({
-      action: 'record',
+      action: 'record_identity_change',
       oldName: oldIdentity.name,
       oldCommittee: oldIdentity.committee,
       newName: newIdentity.name,
@@ -168,7 +168,7 @@ export async function fetchIdentityChanges(
   limit = 200
 ): Promise<{ changes?: IdentityChangeRecord[]; error?: string }> {
   try {
-    const result = await identityHistoryRequest({ action: 'list', accessKey: key });
+    const result = await identityHistoryRequest({ action: 'list_identity_changes', accessKey: key });
     if (result.error) return { error: result.error };
     return { changes: Array.isArray(result.changes) ? result.changes.slice(0, limit) : [] };
   } catch (e) {
@@ -184,7 +184,7 @@ export async function fetchStudentIdentityHistory(
   committee: string
 ): Promise<{ changes?: IdentityChangeRecord[]; error?: string }> {
   try {
-    const result = await identityHistoryRequest({ action: 'history', accessKey: key, name, committee });
+    const result = await identityHistoryRequest({ action: 'student_identity_history', accessKey: key, name, committee });
     if (result.error) return { error: result.error };
     return { changes: Array.isArray(result.changes) ? result.changes : [] };
   } catch (e) {
@@ -199,7 +199,7 @@ async function deleteStudentIdentityHistory(
   committee: string
 ): Promise<number | null> {
   try {
-    const result = await identityHistoryRequest({ action: 'delete-for-identity', accessKey: key, name, committee });
+    const result = await identityHistoryRequest({ action: 'delete_identity_history', accessKey: key, name, committee });
     return result.error ? null : Number(result.deleted || 0);
   } catch {
     return null;

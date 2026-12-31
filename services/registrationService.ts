@@ -1,6 +1,7 @@
 import { Grade3Branch } from '../types';
 import { supabase } from './supabaseService';
 import { isTestName } from './testIdentity';
+import { validateCommittee, validateName } from './studentValidation';
 
 export type StudentBranchChoice = Grade3Branch | 'OTHER';
 
@@ -13,7 +14,12 @@ export interface StudentIdentity {
 
 const IDENTITY_KEY = 'exam_student_identity';
 
-/** Reads the identity saved on this device (null if the student never registered here). */
+/**
+ * Reads the identity saved on this device (null if the student never registered here).
+ * A stored identity only counts when it is one the site accepts today: a real name and a
+ * committee from 1 to 26. Anything else opens the sign-in gate again, so a device that kept
+ * a name-less or out-of-range identity cannot keep using it.
+ */
 export function loadIdentity(): StudentIdentity | null {
   try {
     const raw = localStorage.getItem(IDENTITY_KEY);
@@ -23,8 +29,8 @@ export function loadIdentity(): StudentIdentity | null {
       parsed &&
       typeof parsed.name === 'string' &&
       typeof parsed.committee === 'string' &&
-      parsed.name.trim() &&
-      parsed.committee.trim()
+      !validateName(parsed.name) &&
+      !validateCommittee(parsed.committee)
     ) {
       const validBranch: StudentBranchChoice | null =
         parsed.branch === 'BANKS' || parsed.branch === 'PROJECTS' || parsed.branch === 'OTHER'

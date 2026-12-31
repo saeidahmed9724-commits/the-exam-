@@ -2,6 +2,24 @@ import crypto from 'node:crypto';
 import { z } from 'zod';
 import { readAuthConfig, verifyAdminToken, serviceEnv, restRequest } from './_lib/adminAuth.js';
 import { isTestName } from '../services/testIdentity.js';
+import { validateCommittee, validateName } from '../services/studentValidation.js';
+
+// A student identity written through this endpoint must be one the site accepts:
+// a real name and a committee from 1 to 26. Old values on an identity-change row
+// stay loose, so a student whose stored committee was out of range can still
+// record the correction away from it.
+const StudentNameField = z
+  .string()
+  .trim()
+  .min(1)
+  .max(120)
+  .refine((value) => validateName(value) === null, { message: 'invalid_student_name' });
+const StudentCommitteeField = z
+  .string()
+  .trim()
+  .min(1)
+  .max(20)
+  .refine((value) => validateCommittee(value) === null, { message: 'invalid_committee' });
 
 // Writes to public.app_state.
 //
@@ -74,8 +92,8 @@ const ReportSchema = z.object({
   note: z.string().max(1000).optional(),
   student: z.object({
     id: z.string().max(80).optional().nullable(),
-    name: z.string().min(1).max(80),
-    committee: z.string().min(1).max(20),
+    name: StudentNameField,
+    committee: StudentCommitteeField,
   }),
 });
 
@@ -108,22 +126,22 @@ const DeleteReportSchema = z.object({
 // they send is the same name + committee their report was stored under.
 const MyNoticesSchema = z.object({
   action: z.literal('my_question_notices'),
-  name: z.string().min(1).max(80),
-  committee: z.string().min(1).max(20),
+  name: StudentNameField,
+  committee: StudentCommitteeField,
 });
 
 const DismissNoticeSchema = z.object({
   action: z.literal('dismiss_question_notice'),
-  name: z.string().min(1).max(80),
-  committee: z.string().min(1).max(20),
+  name: StudentNameField,
+  committee: StudentCommitteeField,
   noticeId: z.string().min(1).max(300),
 });
 
 const IdentityFields = z.object({
   oldName: z.string().trim().min(1).max(120),
   oldCommittee: z.string().trim().min(1).max(40),
-  newName: z.string().trim().min(1).max(120),
-  newCommittee: z.string().trim().min(1).max(40),
+  newName: StudentNameField,
+  newCommittee: StudentCommitteeField,
 });
 const RecordIdentityChangeSchema = z.object({
   action: z.literal('record_identity_change'),

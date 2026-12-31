@@ -1,4 +1,4 @@
-/** Validation for the student sign-in form: letters-only name, digits-only committee. */
+/** Validation for the student sign-in form: letters-only name, committee 1..26. */
 
 const AR_DIACRITICS = /[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]/g;
 
@@ -47,6 +47,11 @@ const LETTERS_ONLY = /^[\p{L}\p{M}]+(?:\s+[\p{L}\p{M}]+)*$/u;
 // ASCII digits plus Arabic-Indic and Persian-Indic digits, which Arabic keyboards type.
 const DIGITS_ONLY = /^[0-9\u0660-\u0669\u06F0-\u06F9]+$/;
 
+/** Committee numbers run from 1 to 26 (the institute's committee count, Dec 31 2026). */
+export const COMMITTEE_MIN = 1;
+export const COMMITTEE_MAX = 26;
+export const COMMITTEE_RANGE_AR = `من ${COMMITTEE_MIN} لـ ${COMMITTEE_MAX}`;
+
 /** Turns ٠١٢٣ / ۰۱۲۳ into 0123 so the stored number is always plain digits. */
 export function normalizeDigits(value: string): string {
   return value
@@ -56,7 +61,7 @@ export function normalizeDigits(value: string): string {
 
 /** Returns an Arabic error message, or null when the name is acceptable. */
 export function validateName(raw: string): string | null {
-  const name = raw.trim().replace(/\s+/g, ' ');
+  const name = String(raw ?? '').trim().replace(/\s+/g, ' ');
   if (!name) return 'اكتب اسمك الأول';
   if (/\d/.test(name)) return 'الاسم لازم حروف بس — من غير أرقام';
   if (!LETTERS_ONLY.test(name)) return 'الاسم لازم حروف عربي أو إنجليزي بس — من غير رموز';
@@ -66,11 +71,31 @@ export function validateName(raw: string): string | null {
   return null;
 }
 
+/** The committee as a number, or null when it is not digits at all. */
+export function committeeNumber(raw: string): number | null {
+  const value = normalizeDigits(String(raw ?? '').trim());
+  if (!value || !DIGITS_ONLY.test(value) || value.length > 10) return null;
+  const num = Number(value);
+  return Number.isFinite(num) ? num : null;
+}
+
+/** True only for a committee the site accepts: digits from 1 to 26. */
+export function isValidCommittee(raw: string): boolean {
+  const num = committeeNumber(raw);
+  return num !== null && Number.isInteger(num) && num >= COMMITTEE_MIN && num <= COMMITTEE_MAX;
+}
+
 /** Returns an Arabic error message, or null when the committee number is acceptable. */
 export function validateCommittee(raw: string): string | null {
-  const value = normalizeDigits(raw.trim());
+  const value = normalizeDigits(String(raw ?? '').trim());
   if (!value) return 'اكتب رقم اللجنة الأول';
   if (!DIGITS_ONLY.test(value)) return 'رقم اللجنة لازم أرقام بس — من غير حروف أو رموز';
   if (value.length > 10) return 'رقم اللجنة طويل أوي';
+  if (!isValidCommittee(value)) return `رقم اللجنة لازم يكون ${COMMITTEE_RANGE_AR}`;
   return null;
+}
+
+/** A complete identity the site accepts: a real name plus a committee from 1 to 26. */
+export function validateStudentIdentity(name: string, committee: string): string | null {
+  return validateName(name) ?? validateCommittee(committee);
 }

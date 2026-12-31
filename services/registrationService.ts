@@ -78,6 +78,7 @@ export async function recordSignin(identity: StudentIdentity): Promise<string | 
 }
 
 export interface RegistrationStudent {
+  id?: string;
   name: string;
   committee: string;
   visits: number;
@@ -112,17 +113,112 @@ export async function fetchRegistrations(
   return { data: data as RegistrationsPayload };
 }
 
+export interface IdentityChangeRecord {
+  id: string;
+  old_name: string;
+  old_committee: string;
+  new_name: string;
+  new_committee: string;
+  created_at: string;
+}
+
+async function identityHistoryRequest(
+  body: Record<string, unknown>
+): Promise<Record<string, any>> {
+  const response = await fetch('/api/state', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok || !payload?.ok) {
+    return { error: payload?.error || 'تعذر الاتصال بسجل تعديلات البيانات' };
+  }
+  return payload;
+}
+
+/** Records an edit only after both the old and new registration rows exist. */
+export async function recordStudentIdentityChange(
+  oldIdentity: Pick<StudentIdentity, 'name' | 'committee'>,
+  newIdentity: Pick<StudentIdentity, 'name' | 'committee'>
+): Promise<boolean> {
+  if (isTestName(oldIdentity.name) || isTestName(newIdentity.name)) return false;
+  try {
+    const result = await identityHistoryRequest({
+      action: 'record_identity_change',
+      oldName: oldIdentity.name,
+      oldCommittee: oldIdentity.committee,
+      newName: newIdentity.name,
+      newCommittee: newIdentity.committee,
+    });
+    if (result.error) {
+      console.warn('identity change record failed', result.error);
+      return false;
+    }
+    return result.recorded === true;
+  } catch (e) {
+    console.warn('identity change record failed', e);
+    return false;
+  }
+}
+
+/** Private dashboard: recent identity changes, newest first. */
+export async function fetchIdentityChanges(
+  key: string,
+  limit = 200
+): Promise<{ changes?: IdentityChangeRecord[]; error?: string }> {
+  try {
+    const result = await identityHistoryRequest({ action: 'list_identity_changes', accessKey: key });
+    if (result.error) return { error: result.error };
+    return { changes: Array.isArray(result.changes) ? result.changes.slice(0, limit) : [] };
+  } catch (e) {
+    console.warn('identity changes load failed', e);
+    return { error: 'تعذر تحميل سجل تعديلات البيانات' };
+  }
+}
+
+/** Private dashboard: linked identity changes for one current student identity. */
+export async function fetchStudentIdentityHistory(
+  key: string,
+  name: string,
+  committee: string
+): Promise<{ changes?: IdentityChangeRecord[]; error?: string }> {
+  try {
+    const result = await identityHistoryRequest({ action: 'student_identity_history', accessKey: key, name, committee });
+    if (result.error) return { error: result.error };
+    return { changes: Array.isArray(result.changes) ? result.changes : [] };
+  } catch (e) {
+    console.warn('student identity history load failed', e);
+    return { error: 'تعذر تحميل سجل تعديلات البيانات' };
+  }
+}
+
+async function deleteStudentIdentityHistory(
+  key: string,
+  name: string,
+  committee: string
+): Promise<number | null> {
+  try {
+    const result = await identityHistoryRequest({ action: 'delete_identity_history', accessKey: key, name, committee });
+    return result.error ? null : Number(result.deleted || 0);
+  } catch {
+    return null;
+  }
+}
+
 export interface DeleteStudentResult {
   ok?: boolean;
   error?: string;
   removed?: {
-    students: number;
-    results: number;
-    activity: number;
-    profiles: number;
-    visitors: number;
-    challenges: number;
+    students?: number;
+    results?: number;
+    activity?: number;
+    profiles?: number;
+    visitors?: number;
+    challenges?: number;
+    identity_changes?: number;
   };
+  historyCleanupFailed?: boolean;
 }
 
 /**
@@ -155,7 +251,12 @@ export async function deleteStudent(
         p_committee: committee,
       });
       if (legacy.error) return { error: legacy.error.message || 'فشل الحذف' };
-      return { ok: true };
+      const historyRemoved = await deleteStudentIdentityHistory(key, name, committee);
+      return {
+        ok: true,
+        historyCleanupFailed: historyRemoved === null,
+        removed: { identity_changes: historyRemoved ?? 0 },
+      };
     }
     return { error: msg };
   }
@@ -174,8 +275,10 @@ export async function deleteStudent(
   if (payload && payload.ok === false) {
     return { error: payload.reason === 'missing_fields' ? 'بيانات الطالب ناقصة' : 'الطالب مش موجود' };
   }
+  const historyRemoved = await deleteStudentIdentityHistory(key, name, committee);
   return {
     ok: true,
+    historyCleanupFailed: historyRemoved === null,
     removed: {
       students: payload?.students ?? 0,
       results: payload?.results ?? 0,
@@ -183,6 +286,7 @@ export async function deleteStudent(
       profiles: payload?.profiles ?? 0,
       visitors: payload?.visitors ?? 0,
       challenges: payload?.challenges ?? 0,
+      identity_changes: historyRemoved ?? 0,
     },
   };
 }

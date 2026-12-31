@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { z } from 'zod';
 import { readAuthConfig, verifyAdminToken, serviceEnv, restRequest } from './_lib/adminAuth.js';
+import { isTestName } from '../services/testIdentity.js';
 
 // Writes to public.app_state.
 //
@@ -15,7 +16,12 @@ import { readAuthConfig, verifyAdminToken, serviceEnv, restRequest } from './_li
 
 const KEY_RE = /^[A-Za-z0-9_:.\-]{1,200}$/;
 const MAX_VALUE_BYTES = 4_000_000; // Vercel request body limit is ~4.5 MB
-const RESERVED_PREFIXES = ['webpush:']; // push subscriptions are managed by /api/push-subscribe only
+const RESERVED_PREFIXES = ['webpush:']; // push subscriptions and identity changes are managed by server APIs only
+const IDENTITY_CHANGE_PREFIX = 'webpush:identity_change:';
+const MAX_IDENTITY_CHANGES = 1000;
+const IDENTITY_WRITE_LIMIT = 30;
+const IDENTITY_WRITE_WINDOW_MS = 60_000;
+const identityWrites = new Map<string, { count: number; resetAt: number }>();
 
 const REPORT_PREFIX = 'question_report::';
 const REPORT_REVIEW_PREFIX = 'question_report_review::';
@@ -113,6 +119,33 @@ const DismissNoticeSchema = z.object({
   noticeId: z.string().min(1).max(300),
 });
 
+const IdentityFields = z.object({
+  oldName: z.string().trim().min(1).max(120),
+  oldCommittee: z.string().trim().min(1).max(40),
+  newName: z.string().trim().min(1).max(120),
+  newCommittee: z.string().trim().min(1).max(40),
+});
+const RecordIdentityChangeSchema = z.object({
+  action: z.literal('record_identity_change'),
+  ...IdentityFields.shape,
+});
+const ListIdentityChangesSchema = z.object({
+  action: z.literal('list_identity_changes'),
+  accessKey: z.string().min(8).max(200),
+});
+const StudentIdentityHistorySchema = z.object({
+  action: z.literal('student_identity_history'),
+  accessKey: z.string().min(8).max(200),
+  name: z.string().trim().min(1).max(120),
+  committee: z.string().trim().min(1).max(40),
+});
+const DeleteIdentityHistorySchema = z.object({
+  action: z.literal('delete_identity_history'),
+  accessKey: z.string().min(8).max(200),
+  name: z.string().trim().min(1).max(120),
+  committee: z.string().trim().min(1).max(40),
+});
+
 const RequestSchema = z.discriminatedUnion('action', [
   SetSchema,
   DeleteSchema,
@@ -123,6 +156,10 @@ const RequestSchema = z.discriminatedUnion('action', [
   DeleteReportSchema,
   MyNoticesSchema,
   DismissNoticeSchema,
+  RecordIdentityChangeSchema,
+  ListIdentityChangesSchema,
+  StudentIdentityHistorySchema,
+  DeleteIdentityHistorySchema,
 ]);
 
 function hash(value: string): string {
@@ -243,6 +280,196 @@ async function reportsAuthorized(body: { token?: string; accessKey?: string }): 
   const ok = await registrationsKeyOk(body.accessKey);
   if (!ok) await new Promise((resolve) => setTimeout(resolve, 500));
   return ok;
+}
+
+// ---------------------------------------------------------------------------
+// Private identity-change history in the reserved app_state namespace.
+// ---------------------------------------------------------------------------
+
+type StoredIdentityChange = {
+  id: string;
+  oldStudentId: string;
+  newStudentId: string;
+  oldName: string;
+  oldCommittee: string;
+  newName: string;
+  newCommittee: string;
+  createdAt: string;
+};
+type IdentityChangeRow = { key?: string; value?: StoredIdentityChange };
+
+function identityWriteOverLimit(ip: string): boolean {
+  const now = Date.now();
+  const current = identityWrites.get(ip);
+  if (!current || now >= current.resetAt) {
+    identityWrites.set(ip, { count: 1, resetAt: now + IDENTITY_WRITE_WINDOW_MS });
+    if (identityWrites.size > 5000) identityWrites.clear();
+    return false;
+  }
+  current.count += 1;
+  return current.count > IDENTITY_WRITE_LIMIT;
+}
+
+async function findStudentId(name: string, committee: string): Promise<string | null> {
+  const query = new URLSearchParams({
+    select: 'id',
+    name: `eq.${clean(name, 120)}`,
+    committee: `eq.${clean(committee, 40)}`,
+    limit: '1',
+  });
+  const response = await restRequest(`students?${query.toString()}`, { method: 'GET' });
+  if (!response.ok) throw new Error('identity_student_lookup_failed');
+  const rows = (await response.json().catch(() => [])) as Array<{ id?: string }>;
+  const id = Array.isArray(rows) && rows.length ? String(rows[0]?.id || '') : '';
+  return id || null;
+}
+
+function validStoredIdentityChange(value: unknown): value is StoredIdentityChange {
+  if (!value || typeof value !== 'object') return false;
+  const item = value as Partial<StoredIdentityChange>;
+  return (
+    typeof item.id === 'string' &&
+    typeof item.oldStudentId === 'string' &&
+    typeof item.newStudentId === 'string' &&
+    typeof item.oldName === 'string' &&
+    typeof item.oldCommittee === 'string' &&
+    typeof item.newName === 'string' &&
+    typeof item.newCommittee === 'string' &&
+    typeof item.createdAt === 'string' &&
+    !isTestName(item.oldName) &&
+    !isTestName(item.newName)
+  );
+}
+
+async function readIdentityChangeRows(): Promise<IdentityChangeRow[]> {
+  const query = new URLSearchParams({
+    select: 'key,value',
+    key: `like.${IDENTITY_CHANGE_PREFIX}*`,
+    limit: String(MAX_IDENTITY_CHANGES),
+    order: 'updated_at.desc',
+  });
+  const response = await restRequest(`app_state?${query.toString()}`, { method: 'GET' });
+  if (!response.ok) throw new Error('identity_history_read_failed');
+  const rows = (await response.json().catch(() => [])) as IdentityChangeRow[];
+  return Array.isArray(rows)
+    ? rows.filter((row) => row?.key?.startsWith(IDENTITY_CHANGE_PREFIX) && validStoredIdentityChange(row.value))
+    : [];
+}
+
+function linkedIdentityChangeRows(rows: IdentityChangeRow[], startIds: Set<string>): IdentityChangeRow[] {
+  const linked = new Set<string>();
+  const ids = new Set(startIds);
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const row of rows) {
+      const value = row.value;
+      if (!value || !row.key || linked.has(row.key)) continue;
+      if (!ids.has(value.oldStudentId) && !ids.has(value.newStudentId)) continue;
+      linked.add(row.key);
+      if (value.oldStudentId) ids.add(value.oldStudentId);
+      if (value.newStudentId) ids.add(value.newStudentId);
+      changed = true;
+    }
+  }
+  return rows.filter((row) => row.key && linked.has(row.key));
+}
+
+function publicIdentityChanges(rows: IdentityChangeRow[]) {
+  return rows
+    .map((row) => row.value)
+    .filter((value): value is StoredIdentityChange => validStoredIdentityChange(value))
+    .map((value) => ({
+      id: value.id,
+      old_name: value.oldName,
+      old_committee: value.oldCommittee,
+      new_name: value.newName,
+      new_committee: value.newCommittee,
+      created_at: value.createdAt,
+    }))
+    .sort((a, b) => b.created_at.localeCompare(a.created_at));
+}
+
+async function recordIdentityChange(
+  req: any,
+  res: any,
+  body: z.infer<typeof RecordIdentityChangeSchema>
+) {
+  const oldName = clean(body.oldName, 120);
+  const oldCommittee = clean(body.oldCommittee, 40);
+  const newName = clean(body.newName, 120);
+  const newCommittee = clean(body.newCommittee, 40);
+  if (
+    identityWriteOverLimit(clientIp(req)) ||
+    isTestName(oldName) ||
+    isTestName(newName) ||
+    !oldName || !oldCommittee || !newName || !newCommittee ||
+    /[0-9]/.test(newName) || !/^\d+$/.test(newCommittee) ||
+    (oldName.toLowerCase() === newName.toLowerCase() && oldCommittee === newCommittee)
+  ) {
+    return res.status(200).json({ ok: true, recorded: false });
+  }
+
+  const [oldStudentId, newStudentId] = await Promise.all([
+    findStudentId(oldName, oldCommittee),
+    findStudentId(newName, newCommittee),
+  ]);
+  if (!oldStudentId || !newStudentId) return res.status(200).json({ ok: true, recorded: false });
+
+  const id = crypto.randomUUID();
+  const createdAt = new Date().toISOString();
+  const value: StoredIdentityChange = {
+    id,
+    oldStudentId,
+    newStudentId,
+    oldName,
+    oldCommittee,
+    newName,
+    newCommittee,
+    createdAt,
+  };
+  const saved = await restRequest('app_state?on_conflict=key', {
+    method: 'POST',
+    prefer: 'resolution=merge-duplicates,return=minimal',
+    body: { key: `${IDENTITY_CHANGE_PREFIX}${id}`, value, updated_at: createdAt },
+  });
+  if (!saved.ok) throw new Error('identity_history_write_failed');
+  return res.status(200).json({ ok: true, recorded: true });
+}
+
+async function handleIdentityHistory(res: any, body: z.infer<typeof ListIdentityChangesSchema | typeof StudentIdentityHistorySchema | typeof DeleteIdentityHistorySchema>) {
+  const rows = await readIdentityChangeRows();
+  if (body.action === 'list_identity_changes') {
+    return res.status(200).json({ ok: true, changes: publicIdentityChanges(rows) });
+  }
+  if (body.action === 'student_identity_history') {
+    const studentId = await findStudentId(body.name, body.committee);
+    if (!studentId) return res.status(200).json({ ok: true, changes: [] });
+    return res.status(200).json({ ok: true, changes: publicIdentityChanges(linkedIdentityChangeRows(rows, new Set([studentId]))) });
+  }
+
+  const matching = rows.filter((row) => {
+    const value = row.value;
+    return value && (
+      (value.oldName.toLowerCase() === body.name.trim().toLowerCase() && value.oldCommittee === body.committee.trim()) ||
+      (value.newName.toLowerCase() === body.name.trim().toLowerCase() && value.newCommittee === body.committee.trim())
+    );
+  });
+  const seedIds = new Set<string>();
+  matching.forEach((row) => {
+    if (row.value?.oldStudentId) seedIds.add(row.value.oldStudentId);
+    if (row.value?.newStudentId) seedIds.add(row.value.newStudentId);
+  });
+  const deleting = linkedIdentityChangeRows(rows, seedIds);
+  let deleted = 0;
+  for (const row of deleting) {
+    if (!row.key) continue;
+    const query = new URLSearchParams({ key: `eq.${row.key}` });
+    const response = await restRequest(`app_state?${query.toString()}`, { method: 'DELETE' });
+    if (response.ok) deleted += 1;
+    else throw new Error('identity_history_delete_failed');
+  }
+  return res.status(200).json({ ok: true, deleted });
 }
 
 // ---------------------------------------------------------------------------
@@ -522,6 +749,35 @@ export default async function handler(req: any, res: any) {
     }
   }
 
+  if (parsed.data.action === 'record_identity_change') {
+    try {
+      return await recordIdentityChange(req, res, parsed.data);
+    } catch (e) {
+      console.error('[state] identity change record error', e);
+      return res.status(502).json({ ok: false, error: 'تعذر حفظ سجل تعديلات البيانات' });
+    }
+  }
+
+  const isIdentityHistoryAction =
+    parsed.data.action === 'list_identity_changes' ||
+    parsed.data.action === 'student_identity_history' ||
+    parsed.data.action === 'delete_identity_history';
+  if (isIdentityHistoryAction) {
+    const body = parsed.data as z.infer<
+      typeof ListIdentityChangesSchema | typeof StudentIdentityHistorySchema | typeof DeleteIdentityHistorySchema
+    >;
+    if (!(await registrationsKeyOk(body.accessKey))) {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      return res.status(401).json({ ok: false, error: 'الرابط مش صح' });
+    }
+    try {
+      return await handleIdentityHistory(res, body);
+    } catch (e) {
+      console.error('[state] identity history request failed', e);
+      return res.status(502).json({ ok: false, error: 'تعذر تحميل أو حذف سجل تعديلات البيانات' });
+    }
+  }
+
   // Question reports live on the private registrations dashboard: the link's own
   // key authorises them, so no second passcode is needed there. The admin panel
   // keeps working with its session token.
@@ -557,6 +813,13 @@ export default async function handler(req: any, res: any) {
       console.error('[state] reports error', e);
       return res.status(502).json({ ok: false, error: 'تعذر الاتصال بقاعدة البيانات' });
     }
+  }
+
+  // Everything left is an admin write. The explicit guard keeps the union
+  // narrowed to 'set' / 'delete', which are the only variants carrying the
+  // session token and the key; the aliased checks above do not narrow for tsc.
+  if (parsed.data.action !== 'set' && parsed.data.action !== 'delete') {
+    return res.status(400).json({ ok: false, error: 'طلب غير صالح' });
   }
 
   if (!verifyAdminToken(parsed.data.token)) {

@@ -1,4 +1,8 @@
 import React, { useEffect, useState } from 'react';
+import {
+  fetchStudentIdentityHistory,
+  IdentityChangeRecord,
+} from '../services/registrationService';
 import { formatDurationAr } from '../services/profileService';
 import { getActiveMistakes, getMasteredMistakesCount } from '../services/adaptiveMistakesService';
 import StudentActivityTrail from './StudentActivityTrail';
@@ -19,7 +23,7 @@ import {
   isStudentBlocked,
 } from '../services/moderationService';
 
-export type StudentModalTab = 'overview' | 'history' | 'mistakes' | 'telemetry';
+export type StudentModalTab = 'overview' | 'identity' | 'history' | 'mistakes' | 'telemetry';
 
 interface Props {
   student: EnrichedStudent;
@@ -49,10 +53,28 @@ const RegistrationsStudentModal: React.FC<Props> = ({
   onClose,
 }) => {
   const [tab, setTab] = useState<StudentModalTab>(initialTab);
+  const [identityHistory, setIdentityHistory] = useState<IdentityChangeRecord[]>([]);
+  const [identityHistoryLoading, setIdentityHistoryLoading] = useState(false);
+  const [identityHistoryError, setIdentityHistoryError] = useState('');
 
   useEffect(() => {
     setTab(initialTab);
   }, [initialTab, student.profileKey]);
+
+  useEffect(() => {
+    if (tab !== 'identity' || !accessKey) return;
+    let cancelled = false;
+    setIdentityHistoryLoading(true);
+    void fetchStudentIdentityHistory(accessKey, student.row.name, student.row.committee).then((result) => {
+      if (cancelled) return;
+      setIdentityHistory(result.changes ?? []);
+      setIdentityHistoryError(result.error ?? '');
+      setIdentityHistoryLoading(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [tab, accessKey, student.profileKey, student.row.name, student.row.committee]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -139,7 +161,8 @@ const RegistrationsStudentModal: React.FC<Props> = ({
           <div className="flex items-center gap-1.5 bg-[#0D0102]/65 p-1 rounded-xl border border-[#FF4B4B]/20">
             {(
               [
-                { id: 'overview', label: 'نظرة عامة والأداء' },
+                { id: 'overview', label: 'نظرة عامة' },
+                { id: 'identity', label: 'تعديلات البيانات' },
                 { id: 'history', label: 'المحاولات والخطوات' },
                 { id: 'mistakes', label: 'الأخطاء المتكررة' },
                 { id: 'telemetry', label: 'الجهاز والشبكة' },
@@ -282,6 +305,35 @@ const RegistrationsStudentModal: React.FC<Props> = ({
                 </div>
               )}
             </>
+          )}
+
+          {tab === 'identity' && (
+            <section className="space-y-3">
+              <div>
+                <h3 className="text-sm font-black text-white">سجل تعديلات بيانات الطالب</h3>
+                <p className="text-[10px] text-[#E8D6D6]/60 mt-1">التغييرات المسجلة للاسم واللجنة، الأحدث أولاً.</p>
+              </div>
+              {identityHistoryLoading ? (
+                <p className="text-xs text-[#E8D6D6]/70 py-5 text-center">جاري تحميل السجل...</p>
+              ) : identityHistoryError ? (
+                <p role="status" className="text-xs text-amber-200 py-4 text-center">{identityHistoryError}</p>
+              ) : identityHistory.length === 0 ? (
+                <p className="text-xs text-[#E8D6D6]/65 py-5 text-center bg-[#0D0102]/55 rounded-xl border border-[#FF4B4B]/15">
+                  لا توجد تعديلات بيانات مسجلة لهذا الطالب.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {identityHistory.map((change) => (
+                    <article key={change.id} className="p-3 rounded-xl bg-[#0D0102]/70 border border-[#FF4B4B]/20 space-y-1.5">
+                      <div className="text-[10px] text-[#E8D6D6]/70">{fmtDate(change.created_at)}</div>
+                      <div className="text-xs text-[#E8D6D6]/85">من {change.old_name} · لجنة #{change.old_committee}</div>
+                      <div className="text-xs font-black text-white">إلى {change.new_name} · لجنة #{change.new_committee}</div>
+                    </article>
+                  ))}
+                </div>
+              )}
+              <p className="text-[10px] text-[#E8D6D6]/50">السجل يوضح التغيير ووقته، لكنه لا يثبت هوية الشخص الذي أجراه.</p>
+            </section>
           )}
 
           {tab === 'history' && (

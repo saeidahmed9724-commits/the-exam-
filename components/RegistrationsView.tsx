@@ -3,7 +3,9 @@ import ThemeLogo from './ThemeLogo';
 import { getSavedAdminToken, loginAdminServer } from '../services/adminAuthService';
 import {
   deleteStudent,
+  fetchIdentityChanges,
   fetchRegistrations,
+  IdentityChangeRecord,
   RegistrationsPayload,
   RegistrationStudent,
 } from '../services/registrationService';
@@ -42,6 +44,7 @@ import RegistrationsAnalyticsTab from './RegistrationsAnalyticsTab';
 import RegistrationsRatingsTab from './RegistrationsRatingsTab';
 import RegistrationsReportsTab from './RegistrationsReportsTab';
 import RegistrationsVisitorsTab from './RegistrationsVisitorsTab';
+import RegistrationsIdentityChangesPanel from './RegistrationsIdentityChangesPanel';
 import RegistrationsStudentModal, { StudentModalTab } from './RegistrationsStudentModal';
 import {
   CommitteeStat,
@@ -93,6 +96,9 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
   const [moderationByKey, setModerationByKey] = useState<Record<string, StudentModerationRecord>>({});
   const [generalVisitors, setGeneralVisitors] = useState<GeneralVisitorRecord[]>([]);
   const [siteRatings, setSiteRatings] = useState<SiteRatingsPayload | null>(null);
+  const [identityChanges, setIdentityChanges] = useState<IdentityChangeRecord[]>([]);
+  const [identityChangesError, setIdentityChangesError] = useState('');
+  const [identityChangesLoading, setIdentityChangesLoading] = useState(false);
   const [mainTab, setMainTab] = useState<MainTab>('students');
   // How many question reports are still open («لسه»), for the tab badge.
   const [openReportsCount, setOpenReportsCount] = useState<number>(0);
@@ -129,6 +135,7 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
       if (!accessKey) return;
       if (showSpinner) setBusy(true);
       else setRefreshing(true);
+      setIdentityChangesLoading(true);
 
       let payload: RegistrationsPayload | null = null;
       if (supabaseEnabled) {
@@ -143,7 +150,7 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
         payload = res.data ?? null;
       }
 
-      const [profilesList, leaderboard, modMap, visitorsList, ratingsPayload] = await Promise.all([
+      const [profilesList, leaderboard, modMap, visitorsList, ratingsPayload, changesResult] = await Promise.all([
         fetchAllStudentProfilesForAdmin().catch(() => [] as StudentProfileData[]),
         fetchChallengeLeaderboard().catch(() => [] as ChallengeLeaderboardRow[]),
         fetchAllModerationRecords().catch(() => ({} as Record<string, StudentModerationRecord>)),
@@ -151,6 +158,10 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
         fetchSiteRatings(accessKey)
           .then((r) => r.data ?? null)
           .catch(() => null as SiteRatingsPayload | null),
+        fetchIdentityChanges(accessKey).catch(() => ({
+          changes: [] as IdentityChangeRecord[],
+          error: 'تعذر تحميل سجل تعديلات البيانات',
+        })),
       ]);
 
       if (!mounted.current) return;
@@ -181,6 +192,9 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
       setModerationByKey(modMap);
       setGeneralVisitors(visitorsList);
       setSiteRatings(ratingsPayload ?? null);
+      setIdentityChanges(changesResult.changes ?? []);
+      setIdentityChangesError(changesResult.error ?? '');
+      setIdentityChangesLoading(false);
       setBusy(false);
       setRefreshing(false);
       setUpdatedAt(
@@ -262,12 +276,15 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
           removed.profiles ? 'البروفايل' : '',
           removed.visitors ? 'سجل الزيارة' : '',
           removed.challenges ? 'سجل التحدي' : '',
+          removed.identity_changes ? `${removed.identity_changes} تعديل بيانات` : '',
         ].filter(Boolean)
       : [];
     flashModToast(
-      parts.length
-        ? `اتمسح ${s.name}: ${parts.join(' + ')}`
-        : `اتمسح ${s.name} — مفيش بيانات تانية كانت متبقية`
+      res.historyCleanupFailed
+        ? `اتمسح ${s.name}، لكن تعذر حذف سجل تعديلات البيانات`
+        : parts.length
+          ? `اتمسح ${s.name}: ${parts.join(' + ')}`
+          : `اتمسح ${s.name} — مفيش بيانات تانية كانت متبقية`
     );
     if (inspectState?.student.profileKey === item.profileKey) {
       setInspectState(null);
@@ -1042,6 +1059,11 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
 
             {mainTab === 'students' && (
               <div className="space-y-4">
+                <RegistrationsIdentityChangesPanel
+                  changes={identityChanges}
+                  loading={identityChangesLoading}
+                  error={identityChangesError}
+                />
                 {/* Concise 4-KPI Summary Strip */}
                 <section
                   aria-label="ملخص سريع"

@@ -1362,9 +1362,8 @@ const App: React.FC = () => {
     [eventsForStudent]
   );
 
-  /** Home means the subjects screen once the grade is known; the picker only
-   *  shows for a student who has not chosen one yet. */
-  const goHome = () => setStep(selectedGrade ? AppStep.SUBJECT_SELECTION : AppStep.GRADE_SELECTION);
+  /** Home is the original home screen: the grade cards and the quick launcher. */
+  const goHome = () => setStep(AppStep.GRADE_SELECTION);
 
   const handleGradeSelect = (grade: Grade) => {
     const current = studentIdentity ?? loadIdentity();
@@ -2229,7 +2228,7 @@ const App: React.FC = () => {
             type="button"
             onClick={goHome}
             className="touch-press flex items-center gap-2.5 select-none cursor-pointer group shrink-0"
-            title="العودة للرئيسية"
+            title="الصفحة الرئيسية"
           >
             <ThemeLogo
               variant="full"
@@ -2244,6 +2243,17 @@ const App: React.FC = () => {
           {/* Center: Clean Ghost Nav Links (Desktop) */}
           {step !== AppStep.ADMIN && (
             <nav className="hidden md:flex items-center gap-1 lg:gap-2" aria-label="التنقل السريع">
+              <button
+                type="button"
+                onClick={goHome}
+                className={`px-3 lg:px-4 py-1.5 lg:py-2 rounded-lg text-xs lg:text-sm font-bold transition-colors cursor-pointer ${
+                  step === AppStep.GRADE_SELECTION
+                    ? 'bg-white/[0.08] text-white'
+                    : 'text-[#E8D6D6]/70 hover:text-white hover:bg-white/[0.05]'
+                }`}
+              >
+                الصفحة الرئيسية
+              </button>
               <button
                 type="button"
                 onClick={() => setStep(AppStep.QUIZ_ANSWERS)}

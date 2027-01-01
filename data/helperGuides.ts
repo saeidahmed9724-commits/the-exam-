@@ -135,7 +135,6 @@ function normalizeArabic(input: string): string {
 
 const PAYMENT_PATTERN = /نوع\s*الدفع|تقسيم\s*الدفعات|انواع\s*الدفعات/;
 const CONTRACT_PATTERN = /نوع\s*العقد|انواع\s*العقود/;
-const INSURANCE_PATTERN = /risk|تامين/;
 
 /**
  * Which helper (if any) belongs on this question. Looks at the question text
@@ -148,11 +147,6 @@ export function findQuestionHelper(question: Question | null | undefined): Quest
   const statements = question.parts?.length
     ? question.parts.map((part) => part.text || '')
     : [question.text || ''];
-
-  const cardText = normalizeArabic(
-    [question.subject || '', question.context || '', question.text || '', ...statements].join(' ')
-  );
-  if (!INSURANCE_PATTERN.test(cardText)) return null;
 
   for (const statement of statements) {
     if (PAYMENT_PATTERN.test(normalizeArabic(statement))) {

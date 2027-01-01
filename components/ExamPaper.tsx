@@ -3,6 +3,8 @@ import { Question, UserAnswer } from '../types';
 import { isModalOpen, isTextEntry, useDesktopKeyboard } from '../utils/keyboard';
 import { findMicroeconomicsExplanation } from '../data/microeconomicsExplanations';
 import QuestionReportSheet from './QuestionReportSheet';
+import QuestionHelperSheet from './QuestionHelperSheet';
+import { findQuestionHelper } from '../data/helperGuides';
 import { hasParts, isPartsAnswerCorrect } from './QuestionParts';
 import { LiquidProgressBar, StreakIgnitionFlame } from './MotionPrimitives';
 import { useMagneticButton } from '../utils/motion';
@@ -65,6 +67,9 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
   // «السؤال ده غلط؟» sheet. Purely additive: it never touches the answer,
   // the progress or the order of questions, and the clock waits while it is open.
   const [reportOpen, setReportOpen] = useState(false);
+  // «أساعدك؟» — how to decide this kind of question. The clock waits while it
+  // is open, exactly like the report sheet, and resumes where it stopped.
+  const [helperOpen, setHelperOpen] = useState(false);
   const [reportedQuestionIds, setReportedQuestionIds] = useState<string[]>([]);
   
   // Locks
@@ -139,6 +144,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
     isAdvancingRef.current = false;
     setShowExplanation(false);
     setReportOpen(false);
+    setHelperOpen(false);
     setPartPicks({});
     setTimeLeft(questionSeconds > 0 ? questionSeconds : 0);
 
@@ -165,8 +171,9 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
     // Disable ticking if the card has no clock
     if (questionSeconds === 0) return;
 
-    // The student is reading the report sheet, not answering: hold the clock.
-    if (reportOpen) return;
+    // The student is reading the report sheet or the helper, not answering:
+    // hold the clock and hand it back the moment it closes.
+    if (reportOpen || helperOpen) return;
 
     const currentQ = questions[localIndex];
     if (currentQ?.type === 'ESSAY' || isAnsweredRef.current || (viewState !== 'idle' && viewState !== 'enter')) {
@@ -185,7 +192,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
         timerRef.current = null;
       }
     };
-  }, [localIndex, viewState, questions[localIndex]?.id, questionSeconds, reportOpen]); 
+  }, [localIndex, viewState, questions[localIndex]?.id, questionSeconds, reportOpen, helperOpen]); 
 
   // 3. Timeout Trigger Effect
   useEffect(() => {
@@ -471,6 +478,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
   const isFeedbackPhase = viewState === 'feedback' || viewState === 'exit';
   const currentAnswer = answers.find(a => a.questionId === currentQ.id)?.answer;
   const parts = hasParts(currentQ) ? currentQ.parts! : null;
+  const helperMatch = findQuestionHelper(currentQ);
   const allPartsPicked = Boolean(parts && parts.every((_, i) => partPicks[i] !== undefined));
   const explanationInfo = findMicroeconomicsExplanation(currentQ);
   const explanation = explanationInfo?.reason;
@@ -767,6 +775,27 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
           <h3 className="text-base sm:text-xl md:text-[22px] font-black text-white leading-[1.7] text-right whitespace-pre-wrap">
             {currentQ.text}
           </h3>
+
+          {/* «أساعدك؟» — sits right under the given data and the question, and
+              only shows where a guide exists for this kind of question. */}
+          {!blindMode && helperMatch && (
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setHelperOpen(true)}
+                aria-haspopup="dialog"
+                className="touch-press min-h-[44px] inline-flex items-center gap-2 rounded-full border border-[#FF4B4B]/45 bg-[#2A0306] hover:bg-[#3A0409] hover:border-[#FF4B4B]/80 px-4 py-2 text-xs sm:text-sm font-black text-[#FFE0E0] hover:text-white cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4B4B]"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0">
+                  <path d="M9 18h6" />
+                  <path d="M10 22h4" />
+                  <path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.4 1 2.3h6c0-.9.4-1.8 1-2.3A7 7 0 0 0 12 2Z" />
+                </svg>
+                <span>أساعدك؟</span>
+                <span className="text-[10px] sm:text-[11px] font-bold text-[#D9C2C2]/70">الوقت بيقف</span>
+              </button>
+            </div>
+          )}
 
           {/* Unified Step-by-Step Solution Modal Trigger (hidden in blind mode) */}
           {!blindMode && openCurrentSolutionModal && (
@@ -1135,6 +1164,12 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
           )}
         </div>
       </main>
+
+      <QuestionHelperSheet
+        open={helperOpen}
+        match={helperMatch}
+        onClose={() => setHelperOpen(false)}
+      />
 
       <QuestionReportSheet
         open={reportOpen}

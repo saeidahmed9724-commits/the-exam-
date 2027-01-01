@@ -2569,6 +2569,7 @@ const App: React.FC = () => {
             onSelectBranch={setSelectedBranch}
             onSelect={handleSubjectSelect}
             onBack={() => setStep(AppStep.GRADE_SELECTION)}
+            onChangeGrade={() => setStep(AppStep.GRADE_SELECTION)}
             subjectCounts={subjectCountsForSelectedGrade}
             siteSettings={siteSettings}
             gradeTitle={siteSettings.gradesSection.items.find(g => g.grade === (selectedGrade || '2'))?.title}

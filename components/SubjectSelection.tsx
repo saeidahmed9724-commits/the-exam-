@@ -10,6 +10,8 @@ interface SubjectSelectionProps {
   onSelectBranch?: (branch: Grade3Branch | null) => void;
   onSelect: (subject: Subject) => void;
   onBack: () => void;
+  /** Opens the grade picker. The grade is asked once, so this is the way back. */
+  onChangeGrade?: () => void;
   subjectCounts?: Record<string, number>;
   siteSettings?: SiteSettings;
   gradeTitle?: string;
@@ -168,6 +170,7 @@ const SubjectSelection: React.FC<SubjectSelectionProps> = ({
   onSelectBranch,
   onSelect,
   onBack,
+  onChangeGrade,
   subjectCounts = {},
   siteSettings = DEFAULT_SITE_SETTINGS,
   gradeTitle,
@@ -360,6 +363,16 @@ const SubjectSelection: React.FC<SubjectSelectionProps> = ({
             </svg>
             <span>{grade === '3' && branch ? 'تغيير الشعبة' : 'الرئيسية'}</span>
           </button>
+
+          {onChangeGrade && (
+            <button
+              type="button"
+              onClick={onChangeGrade}
+              className="touch-press px-3 py-2 rounded-2xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.14] text-[#E8D6D6] hover:text-white text-[11px] sm:text-xs font-black cursor-pointer shrink-0"
+            >
+              تغيير الصف
+            </button>
+          )}
 
           <div className="text-center flex-1 space-y-0.5 sm:space-y-1">
             <p className="text-xs sm:text-sm font-medium text-[#E8D6D6]">

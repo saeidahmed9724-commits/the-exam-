@@ -2246,17 +2246,6 @@ const App: React.FC = () => {
             <nav className="hidden md:flex items-center gap-1 lg:gap-2" aria-label="التنقل السريع">
               <button
                 type="button"
-                onClick={goHome}
-                className={`px-3 lg:px-4 py-1.5 lg:py-2 rounded-lg text-xs lg:text-sm font-bold transition-colors cursor-pointer ${
-                  step === AppStep.GRADE_SELECTION || step === AppStep.SUBJECT_SELECTION
-                    ? 'bg-white/[0.08] text-white'
-                    : 'text-[#E8D6D6]/70 hover:text-white hover:bg-white/[0.05]'
-                }`}
-              >
-                الرئيسية
-              </button>
-              <button
-                type="button"
                 onClick={() => setStep(AppStep.QUIZ_ANSWERS)}
                 className={`px-3 lg:px-4 py-1.5 lg:py-2 rounded-lg text-xs lg:text-sm font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${
                   step === AppStep.QUIZ_ANSWERS

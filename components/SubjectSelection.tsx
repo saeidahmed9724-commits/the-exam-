@@ -364,16 +364,6 @@ const SubjectSelection: React.FC<SubjectSelectionProps> = ({
             <span>{grade === '3' && branch ? 'تغيير الشعبة' : 'الرئيسية'}</span>
           </button>
 
-          {onChangeGrade && (
-            <button
-              type="button"
-              onClick={onChangeGrade}
-              className="touch-press px-3 py-2 rounded-2xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.14] text-[#E8D6D6] hover:text-white text-[11px] sm:text-xs font-black cursor-pointer shrink-0"
-            >
-              تغيير الصف
-            </button>
-          )}
-
           <div className="text-center flex-1 space-y-0.5 sm:space-y-1">
             <p className="text-xs sm:text-sm font-medium text-[#E8D6D6]">
               {resolvedGradeTitle}
@@ -383,6 +373,15 @@ const SubjectSelection: React.FC<SubjectSelectionProps> = ({
               {subjectsSection.titleStart}{' '}
               <span className="red-glow-underline">{subjectsSection.titleHighlight}</span>
             </h2>
+            {onChangeGrade && (
+              <button
+                type="button"
+                onClick={onChangeGrade}
+                className="touch-press mt-1 inline-flex items-center gap-1 text-[11px] sm:text-xs font-black text-[#E8D6D6]/70 hover:text-white underline decoration-dotted underline-offset-4 cursor-pointer"
+              >
+                تغيير الصف
+              </button>
+            )}
           </div>
 
           <div className="hidden sm:block w-24" />

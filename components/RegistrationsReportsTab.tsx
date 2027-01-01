@@ -6,7 +6,14 @@ import {
   reportReasonLabel,
   setQuestionReportsReviewed,
 } from '../services/questionReportService';
-import { fmtDate, formatRelativeAr, IconRefresh, IconTrash } from './registrationsShared';
+import QuestionEditForm from './QuestionEditForm';
+import {
+  fmtDate,
+  formatRelativeAr,
+  IconPencil,
+  IconRefresh,
+  IconTrash,
+} from './registrationsShared';
 
 interface Props {
   /** The private dashboard link's key: it authorises the reports tools. */
@@ -34,23 +41,28 @@ const RegistrationsReportsTab: React.FC<Props> = ({ accessKey, onOpenCountChange
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [showReviewed, setShowReviewed] = useState(true);
+  /** The report whose question is open in the in-place editor. */
+  const [editReportId, setEditReportId] = useState<string | null>(null);
 
   const flash = (msg: string) => {
     setToast(msg);
     window.setTimeout(() => setToast((current) => (current === msg ? null : current)), 3200);
   };
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    const result = await fetchQuestionReports({ accessKey });
-    if (result.ok) {
-      setReports(result.reports);
-    } else {
-      setError(result.error || 'تعذر تحميل البلاغات');
-    }
-    setLoading(false);
-  }, [accessKey]);
+  const load = useCallback(
+    async (silent = false) => {
+      if (!silent) setLoading(true);
+      setError('');
+      const result = await fetchQuestionReports({ accessKey });
+      if (result.ok) {
+        setReports(result.reports);
+      } else {
+        setError(result.error || 'تعذر تحميل البلاغات');
+      }
+      setLoading(false);
+    },
+    [accessKey]
+  );
 
   useEffect(() => {
     void load();
@@ -103,6 +115,16 @@ const RegistrationsReportsTab: React.FC<Props> = ({ accessKey, onOpenCountChange
     }
     setReports((prev) => prev.filter((item) => item.reportId !== reportId));
     flash('اتمسح البلاغ 🗑️');
+  };
+
+  const handleQuestionSaved = (deletedReports: number) => {
+    setEditReportId(null);
+    flash(
+      deletedReports > 0
+        ? `اتحفظ التعديل ✅ — واتشال ${deletedReports} بلاغ عنه، والطالب هيتشوف تنبيه إن السؤال اتعدّل`
+        : 'اتحفظ التعديل في بنك الأسئلة ✅'
+    );
+    void load(true);
   };
 
   const renderCard = (report: QuestionReportRow) => {
@@ -167,6 +189,23 @@ const RegistrationsReportsTab: React.FC<Props> = ({ accessKey, onOpenCountChange
             <button
               type="button"
               disabled={busy}
+              onClick={() => {
+                setConfirmId(null);
+                setEditReportId((current) => (current === reportId ? null : reportId));
+              }}
+              className={`touch-press inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-black cursor-pointer border transition-colors disabled:opacity-60 ${
+                editReportId === reportId
+                  ? 'bg-[#FF4B4B] border-[#FF4B4B] text-white'
+                  : 'bg-[#2A0306]/80 border-[#FF4B4B]/35 text-[#F4F0F0]'
+              }`}
+              title="عدّل السؤال ده من هنا"
+            >
+              <IconPencil className="size-3.5" />
+              {editReportId === reportId ? 'قفل التعديل' : 'عدّل السؤال'}
+            </button>
+            <button
+              type="button"
+              disabled={busy}
               onClick={() => void toggleReviewed(report)}
               className={`touch-press px-3 py-1.5 rounded-xl text-[11px] font-black cursor-pointer border transition-colors disabled:opacity-60 ${
                 report.reviewed
@@ -198,6 +237,15 @@ const RegistrationsReportsTab: React.FC<Props> = ({ accessKey, onOpenCountChange
             </button>
           </span>
         </div>
+
+        {editReportId === reportId && (
+          <QuestionEditForm
+            accessKey={accessKey}
+            report={report}
+            onCancel={() => setEditReportId(null)}
+            onSaved={handleQuestionSaved}
+          />
+        )}
       </article>
     );
   };
@@ -211,7 +259,8 @@ const RegistrationsReportsTab: React.FC<Props> = ({ accessKey, onOpenCountChange
             <p className="text-[11px] text-[#E8D6D6]/70">
               كل بلاغ بيوصل من الطلاب من زر «السؤال ده غلط؟» — إما وهو بيمتحن تحت السؤال، أو من
               صفحة النتيجة في «عرض أخطائك» أو «بلّغ عن سؤال في الامتحان». علّم البلاغ بـ«اتُراجع»
-              أول ما تشوفه، والباقي يفضل في «لسه».
+              أول ما تشوفه، والباقي يفضل في «لسه». ولو السؤال نفسه غلط، دوس «عدّل السؤال» وحلّه من
+              هنا على طول.
             </p>
           </div>
           <button

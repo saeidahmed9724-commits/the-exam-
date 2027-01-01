@@ -299,3 +299,94 @@ export async function deleteQuestionReport(
     return { ok: false };
   }
 }
+
+/** The question as it sits in the bank right now, for the reports-page editor. */
+export interface EditableQuestion {
+  questionId: string;
+  grade: string;
+  type: string;
+  text: string;
+  context: string;
+  options: string[];
+  correctAnswer: string;
+  modelAnswer: string;
+  /** A multi-statement card: only its text can be edited from here. */
+  hasParts: boolean;
+}
+
+/** What «حفظ التعديل» sends. Only the fields he touched are included. */
+export interface QuestionEditPatch {
+  questionId: string;
+  text?: string;
+  context?: string;
+  options?: string[];
+  correctAnswer?: string;
+  modelAnswer?: string;
+}
+
+/**
+ * Reads the reported question from the shared bank, so the editor shows what
+ * students actually get now, not the copy frozen inside the report.
+ */
+export async function fetchQuestionForEdit(
+  auth: ReportsAuth,
+  questionId: string
+): Promise<{ ok: boolean; question?: EditableQuestion; error?: string }> {
+  if (!hasAuth(auth) || !questionId) return { ok: false, error: 'محتاج تفتح الصفحة من رابط الإدارة' };
+  try {
+    const res = await fetch('/api/state', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'get_question', ...authBody(auth), questionId }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data?.ok || !data.question) {
+      return { ok: false, error: data?.error || 'تعذر تحميل السؤال من البنك' };
+    }
+    const q = data.question;
+    return {
+      ok: true,
+      question: {
+        questionId: String(q.questionId || ''),
+        grade: String(q.grade || ''),
+        type: String(q.type || 'MCQ'),
+        text: String(q.text || ''),
+        context: String(q.context || ''),
+        options: Array.isArray(q.options) ? q.options.map((o: unknown) => String(o ?? '')) : [],
+        correctAnswer: String(q.correctAnswer ?? ''),
+        modelAnswer: String(q.modelAnswer || ''),
+        hasParts: Boolean(q.hasParts),
+      },
+    };
+  } catch {
+    return { ok: false, error: 'تعذر الاتصال بالسيرفر' };
+  }
+}
+
+/**
+ * Saves the fix straight into the shared question bank (the same bank the admin
+ * panel writes), then closes the reports about that question — which is what
+ * leaves each reporter the «اتعدّل السؤال» notice on their next visit.
+ */
+export async function saveQuestionEdit(
+  auth: ReportsAuth,
+  patch: QuestionEditPatch
+): Promise<{ ok: boolean; deletedReports: number; error?: string }> {
+  if (!hasAuth(auth) || !patch.questionId) {
+    return { ok: false, deletedReports: 0, error: 'محتاج تفتح الصفحة من رابط الإدارة' };
+  }
+  try {
+    const res = await fetch('/api/state', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'edit_question', ...authBody(auth), ...patch }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data?.ok) {
+      return { ok: false, deletedReports: 0, error: data?.error || 'مقدرناش نحفظ التعديل' };
+    }
+    return { ok: true, deletedReports: Number(data.deletedReports) || 0 };
+  } catch {
+    return { ok: false, deletedReports: 0, error: 'تعذر الاتصال بالسيرفر' };
+  }
+}

@@ -242,3 +242,16 @@ export const IconStar: React.FC<IconProps> = ({ className }) => (
     <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
   </SvgBase>
 );
+
+export const IconPencil: React.FC<IconProps> = ({ className }) => (
+  <SvgBase className={className}>
+    <path d="M12 20h9" />
+    <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z" />
+  </SvgBase>
+);
+
+export const IconCheck: React.FC<IconProps> = ({ className }) => (
+  <SvgBase className={className}>
+    <polyline points="20 6 9 17 4 12" />
+  </SvgBase>
+);

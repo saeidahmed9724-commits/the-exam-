@@ -124,6 +124,27 @@ const DeleteReportSchema = z.object({
   reportId: z.string().min(1).max(300),
 });
 
+// «عدّل السؤال» from the reports page: he reads the reported question as it is
+// in the bank right now, then saves the fix without opening the admin panel.
+const GetQuestionSchema = z.object({
+  action: z.literal('get_question'),
+  token: z.string().min(10).max(256).optional(),
+  accessKey: z.string().min(8).max(200).optional(),
+  questionId: z.string().min(1).max(120),
+});
+
+const EditQuestionSchema = z.object({
+  action: z.literal('edit_question'),
+  token: z.string().min(10).max(256).optional(),
+  accessKey: z.string().min(8).max(200).optional(),
+  questionId: z.string().min(1).max(120),
+  text: z.string().max(4000).optional(),
+  context: z.string().max(2500).optional(),
+  options: z.array(z.string().max(600)).min(2).max(8).optional(),
+  correctAnswer: z.string().max(600).optional(),
+  modelAnswer: z.string().max(4000).optional(),
+});
+
 // Public, like 'report_question': a student has no admin session. The identity
 // they send is the same name + committee their report was stored under.
 const MyNoticesSchema = z.object({
@@ -174,6 +195,8 @@ const RequestSchema = z.discriminatedUnion('action', [
   ClearReportsSchema,
   SetReportReviewSchema,
   DeleteReportSchema,
+  GetQuestionSchema,
+  EditQuestionSchema,
   MyNoticesSchema,
   DismissNoticeSchema,
   RecordIdentityChangeSchema,
@@ -595,15 +618,13 @@ async function dismissStudentNotice(
   return res.status(200).json({ ok: true });
 }
 
-async function clearQuestionReports(res: any, questionIds: string[]) {
+async function deleteReportsForQuestions(questionIds: string[]): Promise<number> {
   const pattern = encodeURIComponent(`${REPORT_PREFIX}*`);
   const response = await restRequest(
     `app_state?select=key,value&key=like.${pattern}&limit=${MAX_REPORTS}`,
     { method: 'GET' }
   );
-  if (!response.ok) {
-    return res.status(502).json({ ok: false, error: 'تعذر تحميل البلاغات' });
-  }
+  if (!response.ok) throw new Error('reports_read_failed');
   const rows = (await response.json()) as Array<{ key?: string; value?: any }>;
   // Match on the stored question id: it does not depend on the grade/subject the
   // student's device happened to send. `id_*` also catches a card that used to be
@@ -636,7 +657,172 @@ async function clearQuestionReports(res: any, questionIds: string[]) {
       });
     }
   }
-  return res.status(200).json({ ok: true, deleted });
+  return deleted;
+}
+
+async function clearQuestionReports(res: any, questionIds: string[]) {
+  try {
+    const deleted = await deleteReportsForQuestions(questionIds);
+    return res.status(200).json({ ok: true, deleted });
+  } catch (e) {
+    console.error('[state] clear reports failed', e);
+    return res.status(502).json({ ok: false, error: 'تعذر تحميل البلاغات' });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// «عدّل السؤال» on the reports page
+// ---------------------------------------------------------------------------
+
+const QUESTION_BANK_KEY = 'custom_grade_questions';
+const BANK_GRADES = ['1', '2', '3'] as const;
+
+type BankQuestion = Record<string, any>;
+
+/**
+ * Finds the question a report points at inside the shared bank, exactly as it
+ * is stored now (not the copy the student's report froze). A report about a
+ * card that used to be split into numbered rows carries `id_I`, so the base id
+ * is matched too.
+ */
+async function locateBankQuestion(
+  questionId: string
+): Promise<{ bank: Record<string, any>; grade: string; index: number; question: BankQuestion } | null> {
+  const read = await restRequest(
+    `app_state?select=key,value&key=eq.${encodeURIComponent(QUESTION_BANK_KEY)}`,
+    { method: 'GET' }
+  );
+  if (!read.ok) throw new Error('bank_read_failed');
+  const rows = (await read.json().catch(() => [])) as Array<{ key?: string; value?: any }>;
+  const bank = Array.isArray(rows) && rows[0]?.value && typeof rows[0].value === 'object'
+    ? (rows[0].value as Record<string, any>)
+    : null;
+  if (!bank) return null;
+
+  for (const grade of BANK_GRADES) {
+    const list: BankQuestion[] = Array.isArray(bank[grade]) ? bank[grade] : [];
+    const index = list.findIndex((q) => {
+      const id = String(q?.id || '');
+      if (!id) return false;
+      return id === questionId || questionId.startsWith(`${id}_`);
+    });
+    if (index >= 0) return { bank, grade, index, question: list[index] };
+  }
+  return null;
+}
+
+/** The editable shape the dashboard needs: never the whole bank. */
+function publicQuestion(question: BankQuestion, grade: string) {
+  return {
+    questionId: String(question.id || ''),
+    grade,
+    type: String(question.type || 'MCQ'),
+    text: String(question.text || ''),
+    context: String(question.context || ''),
+    options: Array.isArray(question.options) ? question.options.map((o: any) => String(o ?? '')) : [],
+    correctAnswer: String(question.correctAnswer ?? ''),
+    modelAnswer: String(question.modelAnswer || ''),
+    hasParts: Array.isArray(question.parts) && question.parts.length > 0,
+  };
+}
+
+async function readBankQuestion(res: any, questionId: string) {
+  try {
+    const found = await locateBankQuestion(questionId);
+    if (!found) {
+      return res.status(404).json({ ok: false, error: 'السؤال ده مش موجود في البنك — يمكن اتمسح' });
+    }
+    return res.status(200).json({ ok: true, question: publicQuestion(found.question, found.grade) });
+  } catch (e) {
+    console.error('[state] read question failed', e);
+    return res.status(502).json({ ok: false, error: 'تعذر تحميل السؤال من البنك' });
+  }
+}
+
+async function editBankQuestion(res: any, body: z.infer<typeof EditQuestionSchema>) {
+  let found: Awaited<ReturnType<typeof locateBankQuestion>>;
+  try {
+    found = await locateBankQuestion(body.questionId);
+  } catch (e) {
+    console.error('[state] edit question read failed', e);
+    return res.status(502).json({ ok: false, error: 'تعذر تحميل بنك الأسئلة' });
+  }
+  if (!found) {
+    return res.status(404).json({ ok: false, error: 'السؤال ده مش موجود في البنك — يمكن اتمسح' });
+  }
+
+  const { bank, grade, index, question } = found;
+  const next: BankQuestion = { ...question };
+
+  if (typeof body.text === 'string') {
+    const text = body.text.trim().slice(0, 4000);
+    if (!text) return res.status(400).json({ ok: false, error: 'نص السؤال مش ممكن يفضل فاضي' });
+    next.text = text;
+  }
+  if (typeof body.context === 'string') {
+    const context = body.context.trim().slice(0, 2500);
+    if (context) next.context = context;
+    else delete next.context;
+  }
+
+  // A multi-statement card keeps its own per-statement choices and answers; the
+  // flat editor cannot describe it, so only the text/context change there.
+  const hasParts = Array.isArray(question.parts) && question.parts.length > 0;
+  const type = String(next.type || 'MCQ');
+
+  if (!hasParts && type === 'MCQ' && Array.isArray(body.options)) {
+    const options = body.options.map((option) => String(option ?? '').trim().slice(0, 600));
+    if (options.length < 2 || options.some((option) => !option)) {
+      return res.status(400).json({ ok: false, error: 'كل الاختيارات لازم تكون مكتوبة (٢ على الأقل)' });
+    }
+    const answer = Number(typeof body.correctAnswer === 'string' ? body.correctAnswer.trim() : next.correctAnswer);
+    if (!Number.isInteger(answer) || answer < 0 || answer >= options.length) {
+      return res.status(400).json({ ok: false, error: 'اختار الإجابة الصح من الاختيارات' });
+    }
+    next.options = options;
+    next.correctAnswer = String(answer);
+  } else if (!hasParts && type === 'TF' && typeof body.correctAnswer === 'string') {
+    const answer = body.correctAnswer.trim();
+    if (answer !== 'true' && answer !== 'false') {
+      return res.status(400).json({ ok: false, error: 'اختار صح أو خطأ' });
+    }
+    next.correctAnswer = answer;
+  } else if (type === 'ESSAY' && typeof body.modelAnswer === 'string') {
+    const model = body.modelAnswer.trim().slice(0, 4000);
+    next.modelAnswer = model;
+    next.correctAnswer = model;
+  }
+
+  const list: BankQuestion[] = Array.isArray(bank[grade]) ? [...bank[grade]] : [];
+  list[index] = next;
+  const nextBank = { ...bank, [grade]: list };
+
+  const saved = await restRequest('app_state?on_conflict=key', {
+    method: 'POST',
+    prefer: 'resolution=merge-duplicates,return=minimal',
+    body: { key: QUESTION_BANK_KEY, value: nextBank, updated_at: new Date().toISOString() },
+  });
+  if (!saved.ok) {
+    console.error('[state] question save failed', saved.status);
+    return res.status(502).json({ ok: false, error: 'مقدرناش نحفظ التعديل في بنك الأسئلة' });
+  }
+
+  // The fix is in the bank: close the reports about it. Each reporter also gets
+  // the «السؤال اللي بلّغت عنه اتعدّل» notice on their next visit.
+  let deletedReports = 0;
+  try {
+    deletedReports = await deleteReportsForQuestions(
+      [body.questionId, String(question.id || '')].filter(Boolean)
+    );
+  } catch (e) {
+    console.error('[state] reports clear after edit failed', e);
+  }
+
+  return res.status(200).json({
+    ok: true,
+    question: publicQuestion(next, grade),
+    deletedReports,
+  });
 }
 
 /** Deletes one report by its exact stored key (no id matching involved). */
@@ -806,7 +992,9 @@ export default async function handler(req: any, res: any) {
     parsed.data.action === 'list_reports' ||
     parsed.data.action === 'clear_question_reports' ||
     parsed.data.action === 'set_report_review' ||
-    parsed.data.action === 'delete_report';
+    parsed.data.action === 'delete_report' ||
+    parsed.data.action === 'get_question' ||
+    parsed.data.action === 'edit_question';
 
   if (isReportAction) {
     const body = parsed.data as {
@@ -817,6 +1005,7 @@ export default async function handler(req: any, res: any) {
       reportIds?: string[];
       reviewed?: boolean;
       reportId?: string;
+      questionId?: string;
     };
     if (!(await reportsAuthorized(body))) {
       return res.status(401).json({ ok: false, error: 'محتاج تفتح الصفحة من رابط الإدارة' });
@@ -828,6 +1017,12 @@ export default async function handler(req: any, res: any) {
       }
       if (body.action === 'set_report_review') {
         return await setReportReview(res, body.reportIds || [], Boolean(body.reviewed));
+      }
+      if (body.action === 'get_question') {
+        return await readBankQuestion(res, String(body.questionId || ''));
+      }
+      if (body.action === 'edit_question') {
+        return await editBankQuestion(res, parsed.data as z.infer<typeof EditQuestionSchema>);
       }
       return await deleteOneReport(res, String(body.reportId || ''));
     } catch (e) {

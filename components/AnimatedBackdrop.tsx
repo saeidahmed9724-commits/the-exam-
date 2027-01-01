@@ -20,6 +20,15 @@ interface AnimatedBackdropProps {
   theme?: 'dark' | 'light';
 }
 
+/**
+ * iOS Safari gets no canvas at all: the particle canvas is the single most
+ * expensive thing on the first screen there (a 30fps full-screen repaint under
+ * the panels), and iOS kills the page when the graphics budget runs out.
+ * The static gradient below looks the same behind the content.
+ */
+const isIosStatic = (): boolean =>
+  typeof document !== 'undefined' && document.documentElement.classList.contains('ios-mobile');
+
 const AnimatedBackdrop: React.FC<AnimatedBackdropProps> = ({ paused = false, theme = 'dark' }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const pausedRef = useRef(paused);
@@ -203,6 +212,20 @@ const AnimatedBackdrop: React.FC<AnimatedBackdropProps> = ({ paused = false, the
   }, []);
 
   const isLight = theme === 'light';
+
+  if (isIosStatic()) {
+    return (
+      <div
+        className="fixed inset-0 pointer-events-none z-0 overflow-hidden transition-colors duration-300"
+        style={{
+          background: isLight
+            ? 'linear-gradient(155deg, #BDF8EE 0%, #A4EEE2 48%, #8CE3D5 100%)'
+            : 'radial-gradient(120% 80% at 50% 0%, #2A0306 0%, #140304 45%, #0D0102 100%)',
+        }}
+        aria-hidden="true"
+      />
+    );
+  }
 
   return (
     <div

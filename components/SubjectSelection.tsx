@@ -179,7 +179,7 @@ const SubjectSelection: React.FC<SubjectSelectionProps> = ({
   const tabListRef = useRef<HTMLDivElement | null>(null);
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const [tabDir, setTabDir] = useState<'left' | 'right'>('left');
-  const [pillStyle, setPillStyle] = useState<{ left: number; right: number; dir: 'forward' | 'backward' } | null>(null);
+  const [pillStyle, setPillStyle] = useState<{ left: number; width: number; dir: 'forward' | 'backward' } | null>(null);
 
   const resolvedGradeTitle =
     gradeTitle ||
@@ -331,11 +331,15 @@ const SubjectSelection: React.FC<SubjectSelectionProps> = ({
         setPillStyle(null);
         return;
       }
-      const left = btn.offsetLeft;
-      const right = parent.clientWidth - (btn.offsetLeft + btn.offsetWidth);
+      // Measure from the real boxes: offsetLeft is unreliable in RTL and left
+      // the pill hanging over the tab next door.
+      const parentRect = parent.getBoundingClientRect();
+      const btnRect = btn.getBoundingClientRect();
+      const border = parseFloat(window.getComputedStyle(parent).borderLeftWidth || '0') || 0;
+      const left = btnRect.left - parentRect.left - border;
       setPillStyle((prev) => ({
         left,
-        right,
+        width: btnRect.width,
         dir: prev && left < prev.left ? 'forward' : 'backward',
       }));
     };
@@ -404,7 +408,7 @@ const SubjectSelection: React.FC<SubjectSelectionProps> = ({
               <span
                 aria-hidden="true"
                 data-dir={pillStyle.dir}
-                style={{ left: `${pillStyle.left}px`, right: `${pillStyle.right}px` }}
+                style={{ left: `${pillStyle.left}px`, width: `${pillStyle.width}px` }}
                 className="tap-pill-guide pointer-events-none absolute top-1.5 bottom-1.5 rounded-full bg-[#F4F0F0] shadow-[0_8px_22px_rgba(217,13,13,0.3)]"
               />
             )}

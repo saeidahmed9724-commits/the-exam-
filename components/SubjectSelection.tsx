@@ -314,16 +314,34 @@ const SubjectSelection: React.FC<SubjectSelectionProps> = ({
   ];
 
   useEffect(() => {
-    const parent = tabListRef.current;
-    const btn = tabRefs.current[selectedTerm];
-    if (!parent || !btn) return;
-    const left = btn.offsetLeft;
-    const right = parent.clientWidth - (btn.offsetLeft + btn.offsetWidth);
-    setPillStyle((prev) => ({
-      left,
-      right,
-      dir: prev && left < prev.left ? 'forward' : 'backward',
-    }));
+    const measure = () => {
+      const parent = tabListRef.current;
+      const btn = tabRefs.current[selectedTerm];
+      if (!parent || !btn) return;
+      // The sliding pill only makes sense while the tabs sit on one row. Once
+      // they wrap (a narrow phone), an absolutely placed pill stretches over
+      // both rows and covers the labels, so the active tab paints itself.
+      const rows = new Set(
+        termTabs
+          .map((t) => tabRefs.current[t.id])
+          .filter(Boolean)
+          .map((el) => (el as HTMLButtonElement).offsetTop)
+      );
+      if (rows.size > 1) {
+        setPillStyle(null);
+        return;
+      }
+      const left = btn.offsetLeft;
+      const right = parent.clientWidth - (btn.offsetLeft + btn.offsetWidth);
+      setPillStyle((prev) => ({
+        left,
+        right,
+        dir: prev && left < prev.left ? 'forward' : 'backward',
+      }));
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
   }, [selectedTerm, configuredSubjects.length]);
 
   const handleTermChange = (nextTerm: AcademicTerm | 'ALL') => {
@@ -378,7 +396,7 @@ const SubjectSelection: React.FC<SubjectSelectionProps> = ({
         <div className="flex justify-center">
           <div
             ref={tabListRef}
-            className="relative inline-flex flex-wrap items-center justify-center gap-1.5 p-1.5 rounded-full bg-[#160305]/95 border border-white/[0.1]"
+            className="relative inline-flex flex-wrap items-center justify-center gap-1 sm:gap-1.5 p-1 sm:p-1.5 rounded-full bg-[#160305]/95 border border-white/[0.1]"
             role="tablist"
             aria-label="تصفية المواد حسب الفصل الدراسي"
           >
@@ -402,8 +420,10 @@ const SubjectSelection: React.FC<SubjectSelectionProps> = ({
                   role="tab"
                   aria-selected={active}
                   onClick={() => handleTermChange(t.id)}
-                  className={`relative z-10 touch-press min-h-[38px] px-4 py-1.5 rounded-full text-xs sm:text-sm font-black inline-flex items-center gap-2 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4B4B] ${
-                    active ? 'text-[#8A0A0A]' : 'text-[#E8D6D6] hover:text-white'
+                  className={`relative z-10 touch-press min-h-[38px] px-2.5 sm:px-4 py-1.5 rounded-full text-[11px] sm:text-sm font-black inline-flex items-center gap-1.5 sm:gap-2 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4B4B] ${
+                    active
+                      ? `text-[#8A0A0A] ${pillStyle ? '' : 'bg-[#F4F0F0] shadow-[0_8px_22px_rgba(217,13,13,0.3)]'}`
+                      : 'text-[#E8D6D6] hover:text-white'
                   }`}
                 >
                   <span>{t.label}</span>

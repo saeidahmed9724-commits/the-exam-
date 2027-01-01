@@ -426,9 +426,7 @@ const App: React.FC = () => {
   });
   const [selectedSubject, setSelectedSubject] = useState<Subject | null>(null);
   const [showInfoModal, setShowInfoModal] = useState(false);
-  const [showWhatsAppPopup, setShowWhatsAppPopup] = useState(false);
   const [showPdfModal, setShowPdfModal] = useState(false);
-  const [popupDismissed, setPopupDismissed] = useState(false);
 
   // Toggle for English grade 2 settings
   const [includeCancelledQuestions, setIncludeCancelledQuestions] = useState<boolean>(false);
@@ -1307,19 +1305,6 @@ const App: React.FC = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [step]);
 
-  useEffect(() => {
-    let timer: NodeJS.Timeout;
-    if (step === AppStep.GRADE_SELECTION && !popupDismissed && siteSettings.whatsappPopup.enabled) {
-      timer = setTimeout(() => {
-        setShowWhatsAppPopup(true);
-      }, 3000);
-    } else {
-      setShowWhatsAppPopup(false);
-    }
-    return () => {
-      if (timer) clearTimeout(timer);
-    };
-  }, [step, popupDismissed, siteSettings.whatsappPopup.enabled]);
 
   // Anonymous "students today" counter for the home page. Never shows names.
   useEffect(() => {
@@ -2167,7 +2152,6 @@ const App: React.FC = () => {
         !showEditIdentity &&
         !studentBlocked &&
         !unackedWarning &&
-        !showWhatsAppPopup &&
         step !== AppStep.ADMIN && (
           <TrackPrompt
             onPick={handlePickTrack}
@@ -3222,75 +3206,6 @@ const App: React.FC = () => {
             onClose={() => setShowCalendarModal(false)}
           />
         </Suspense>
-      )}
-
-      {/* WhatsApp Interactive Popup Modal (Mobile Bottom Sheet / Desktop Centered) */}
-      {!isAndroidBrowserBlocked && showWhatsAppPopup && !studentBlocked && !unackedWarning && (
-        <div id="whatsapp-popup-overlay" className="fixed inset-0 bg-[#0D0102]/90 backdrop-blur-md flex items-end sm:items-center justify-center z-[100] p-0 sm:p-4 animate-fade-in">
-          <div
-            id="whatsapp-popup-card"
-            className="w-full max-w-md red-glass-panel holo-border rounded-t-2xl sm:rounded-2xl p-6 sm:p-7 pb-safe sm:pb-7 relative text-right flex flex-col items-center justify-center animate-sheet-up sm:animate-card-3d-in"
-          >
-            <div className="sm:hidden w-12 h-1.5 rounded-full bg-[#FF4B4B]/45 mb-4" />
-            <button
-              id="whatsapp-close-btn"
-              onClick={() => {
-                setPopupDismissed(true);
-                setShowWhatsAppPopup(false);
-              }}
-              className="touch-press absolute top-4 left-4 p-2 rounded-2xl bg-[#2A0306] hover:bg-[#D90D0D] border border-[#FF4B4B]/30 text-white transition-all cursor-pointer"
-              aria-label="إغلاق"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <line x1="18" y1="6" x2="6" y2="18"></line>
-                <line x1="6" y1="6" x2="18" y2="18"></line>
-              </svg>
-            </button>
-
-            <div className="relative mb-4 sm:mb-5 flex items-center justify-center">
-              <div className="absolute inset-0 bg-[#D90D0D]/45 rounded-full blur-xl w-20 h-20 sm:w-24 sm:h-24 animate-pulse" />
-              <ThemeLogo
-                variant="icon"
-                alt="EXAM COMMUNITY"
-                className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl object-contain z-10 border border-[#FF4B4B]/55 shadow-[0_0_25px_rgba(217,13,13,0.55)]"
-              />
-            </div>
-
-            <h3 className="text-xl sm:text-2xl font-black text-white mb-2 text-center">
-              {siteSettings.whatsappPopup.title}
-            </h3>
-            <p className="text-[#E8D6D6] text-xs sm:text-sm leading-relaxed text-center mb-5 sm:mb-6">
-              {siteSettings.whatsappPopup.description}
-            </p>
-
-            <div className="flex flex-col gap-2.5 sm:gap-3 w-full">
-              <a
-                id="whatsapp-join-btn"
-                href={communityGroupUrl(siteSettings.whatsappPopup.link)}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => {
-                  setPopupDismissed(true);
-                  setShowWhatsAppPopup(false);
-                }}
-                className="touch-press w-full main-cta-btn shine-sweep font-black text-center py-3.5 px-6 flex items-center justify-center gap-2 text-sm"
-              >
-                <span>{siteSettings.whatsappPopup.buttonText}</span>
-                <span>←</span>
-              </a>
-              <button
-                id="whatsapp-skip-btn"
-                onClick={() => {
-                  setPopupDismissed(true);
-                  setShowWhatsAppPopup(false);
-                }}
-                className="w-full text-[#E8D6D6]/75 hover:text-white py-2 text-xs font-bold transition-colors text-center cursor-pointer"
-              >
-                تخطي لاحقاً
-              </button>
-            </div>
-          </div>
-        </div>
       )}
 
       {/* Admin Password Login Modal */}

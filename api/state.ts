@@ -88,6 +88,8 @@ const ReportSchema = z.object({
   subjectTitle: z.string().max(160).optional(),
   track: z.string().max(40).optional(),
   section: z.string().max(80).optional(),
+  // «exam» while the paper is open, «results» from the results page review.
+  source: z.enum(['exam', 'results']).optional(),
   reason: z.enum(['answer', 'unclear', 'incomplete', 'other']).optional(),
   note: z.string().max(1000).optional(),
   student: z.object({
@@ -248,6 +250,7 @@ async function saveQuestionReport(req: any, res: any, body: z.infer<typeof Repor
     subjectTitle: clean(body.subjectTitle, 160),
     track: clean(body.track, 40),
     section: clean(body.section, 80),
+    source: body.source === 'results' ? 'results' : 'exam',
     reason: body.reason || 'other',
     note: clean(body.note, 1000),
     studentId: body.student.id ? String(body.student.id).slice(0, 80) : '',

@@ -1,11 +1,12 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { ExamResult } from '../types';
+import { ExamResult, Question, UserAnswer } from '../types';
 import { hasParts, partsAnswerSummary, QuestionPartsReadOnly } from './QuestionParts';
 import ConfettiBurst from './ConfettiBurst';
 import Glossy3DObject from './Glossy3DObject';
 import { AccordionReveal } from './MotionPrimitives';
 import { prefersReducedMotion } from '../utils/motion';
+import QuestionReportSheet from './QuestionReportSheet';
 
 interface ResultCardProps {
   result: ExamResult;
@@ -13,6 +14,17 @@ interface ResultCardProps {
   onStartMistakesExam: () => void;
   isMistakesExam?: boolean;
   mistakesPoolCount?: number;
+  /** Every question of the exam, so a student can report any one of them. */
+  examQuestions?: Question[];
+  /** What the student answered, to mark each question in the report list. */
+  userAnswers?: UserAnswer[];
+}
+
+/** The section a question was shown in, for the report the admin reads. */
+function sectionTitleFor(question: Question): string {
+  if (question.type === 'MCQ') return 'أسئلة الاختيار من متعدد';
+  if (question.type === 'TF') return 'أسئلة الصواب والخطأ';
+  return 'الأسئلة المقالية';
 }
 
 const SOUNDS = {
@@ -27,6 +39,8 @@ const ResultCard: React.FC<ResultCardProps> = ({
   onStartMistakesExam,
   isMistakesExam = false,
   mistakesPoolCount = 0,
+  examQuestions = [],
+  userAnswers = [],
 }) => {
   const [displayScore, setDisplayScore] = useState(0);
   const [countingDone, setCountingDone] = useState(false);
@@ -141,6 +155,11 @@ const ResultCard: React.FC<ResultCardProps> = ({
   const mood = getMoodConfig(actualPercentage);
   const [showMistakes, setShowMistakes] = useState(false);
   const [showBreakdown, setShowBreakdown] = useState(false);
+  // «بلّغ عن سؤال» from the results page: pick a question, then the same report
+  // sheet the exam uses.
+  const [showReportPicker, setShowReportPicker] = useState(false);
+  const [reportQuestion, setReportQuestion] = useState<Question | null>(null);
+  const [reportedIds, setReportedIds] = useState<string[]>([]);
 
   const radius = 84;
   const circumference = 2 * Math.PI * radius;
@@ -217,6 +236,30 @@ const ResultCard: React.FC<ResultCardProps> = ({
                           </span>
                         </div>
                       </div>
+
+                      {/* Reporting a question right from the review list */}
+                      <div className="pr-9 sm:pr-11 pt-2 flex justify-end">
+                        {reportedIds.includes(wq.question.id) ? (
+                          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-300/90">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                              <polyline points="20 6 9 17 4 12" />
+                            </svg>
+                            <span>وصلنا بلاغك عن السؤال ده</span>
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setReportQuestion(wq.question)}
+                            className="touch-press inline-flex items-center gap-1.5 min-h-[36px] px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-[#D9C2C2]/70 hover:text-[#FF8D8D] hover:bg-white/[0.04] border border-transparent hover:border-[#FF4B4B]/25 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4B4B]"
+                          >
+                            <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                              <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
+                              <line x1="4" x2="4" y1="22" y2="15" />
+                            </svg>
+                            <span>السؤال ده غلط؟</span>
+                          </button>
+                        )}
+                      </div>
                     </div>
                   ))
                 ) : (
@@ -241,6 +284,117 @@ const ResultCard: React.FC<ResultCardProps> = ({
           </div>,
           document.body
         )}
+
+      {/* Report picker: every question of the exam, so any one can be reported */}
+      {showReportPicker &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[130] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[#0D0102]/90 backdrop-blur-md animate-fade-in text-right"
+            dir="rtl"
+            role="presentation"
+            onClick={() => setShowReportPicker(false)}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="report-picker-title"
+              className="red-glass-panel holo-border rounded-t-2xl sm:rounded-2xl w-full max-w-2xl max-h-[88dvh] sm:max-h-[85vh] overflow-hidden flex flex-col shadow-2xl animate-sheet-up sm:animate-card-3d-in pb-safe sm:pb-0"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <div className="sm:hidden flex justify-center pt-2.5 pb-1 bg-[#2A0306]/90">
+                <span className="w-12 h-1.5 rounded-full bg-[#FF4B4B]/45" />
+              </div>
+              <div className="p-4 sm:p-6 border-b border-[#FF4B4B]/25 flex justify-between items-center gap-3 bg-[#2A0306]/90">
+                <div className="space-y-1">
+                  <h3 id="report-picker-title" className="text-lg sm:text-2xl font-black text-white flex items-center gap-2.5">
+                    <span className="text-[#FF4B4B] inline-flex">
+                      <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
+                      <line x1="4" x2="4" y1="22" y2="15" />
+                    </svg>
+                    </span>
+                    <span>بلّغ عن سؤال</span>
+                  </h3>
+                  <p className="text-[11px] sm:text-xs font-bold text-[#E8D6D6]/70">
+                    اختار السؤال اللي فيه غلط، والبلاغ بيوصل للإدارة على طول.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  aria-label="إغلاق"
+                  onClick={() => setShowReportPicker(false)}
+                  className="touch-press p-2 sm:p-2.5 bg-[#0D0102]/70 hover:bg-[#D90D0D] border border-[#FF4B4B]/30 rounded-2xl text-white transition-all cursor-pointer shrink-0"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-2 custom-scrollbar">
+                {examQuestions.length === 0 ? (
+                  <p className="text-center text-xs font-bold text-[#E8D6D6]/70 py-10">
+                    مفيش أسئلة متسجلة للامتحان ده.
+                  </p>
+                ) : (
+                  examQuestions.map((question, idx) => {
+                    const wasWrong = Boolean(
+                      result.details.wrongQuestions?.some((item) => item.question.id === question.id)
+                    );
+                    const alreadyReported = reportedIds.includes(question.id);
+                    return (
+                      <button
+                        key={`${question.id}-${idx}`}
+                        type="button"
+                        onClick={() => {
+                          setReportQuestion(question);
+                          setShowReportPicker(false);
+                        }}
+                        className="touch-press w-full text-right bg-[#2A0306]/65 hover:bg-[#2A0306] rounded-2xl p-3 sm:p-3.5 border border-[#FF4B4B]/25 hover:border-[#FF4B4B]/50 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4B4B]"
+                      >
+                        <div className="flex items-start gap-2.5">
+                          <span className="bg-[#F4F0F0] text-[#8A0A0A] w-7 h-7 sm:w-8 sm:h-8 rounded-xl flex items-center justify-center font-black shrink-0 text-xs sm:text-sm">
+                            {idx + 1}
+                          </span>
+                          <span className="text-xs sm:text-sm font-bold text-white leading-relaxed line-clamp-2 flex-1">
+                            {question.text || question.context || '—'}
+                          </span>
+                          <span className="shrink-0 text-[10px] font-black">
+                            {alreadyReported ? (
+                              <span className="text-emerald-300">وصلنا بلاغك ✓</span>
+                            ) : (
+                              <span className="text-[#FF8D8D]">بلّغ ←</span>
+                            )}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5 mt-2 pr-9 sm:pr-10">
+                          <span className="px-1.5 py-0.5 rounded bg-[#0D0102]/70 border border-[#FF4B4B]/20 text-[10px] font-bold text-[#E8D6D6]/80">
+                            {sectionTitleFor(question)}
+                          </span>
+                          {wasWrong && (
+                            <span className="px-1.5 py-0.5 rounded bg-[#D90D0D]/30 border border-[#FF4B4B]/30 text-[10px] font-bold text-white">
+                              إجابتك غلط
+                            </span>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      <QuestionReportSheet
+        open={Boolean(reportQuestion)}
+        question={reportQuestion}
+        sectionTitle={reportQuestion ? sectionTitleFor(reportQuestion) : ''}
+        source="results"
+        onClose={() => setReportQuestion(null)}
+        onReported={(questionId) =>
+          setReportedIds((prev) => (prev.includes(questionId) ? prev : [...prev, questionId]))
+        }
+      />
 
       {/* Main Result Card */}
       <div className="red-glass-panel holo-border rounded-2xl p-5 sm:p-8 md:p-10 relative overflow-hidden">
@@ -418,6 +572,21 @@ const ResultCard: React.FC<ResultCardProps> = ({
                   <span>✕</span>
                 </button>
               </div>
+            )}
+
+            {examQuestions.length > 0 && (
+              <button
+                onClick={() => setShowReportPicker(true)}
+                className="touch-press py-3 px-6 rounded-2xl bg-[#2A0306]/60 hover:bg-[#6E0508]/50 border border-[#FF4B4B]/25 text-[#E8D6D6] hover:text-white font-black text-sm sm:text-base transition-all flex justify-center items-center gap-2 w-full cursor-pointer"
+              >
+                <span className="inline-flex text-[#FF8D8D]">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
+                      <line x1="4" x2="4" y1="22" y2="15" />
+                    </svg>
+                </span>
+                <span>بلّغ عن سؤال في الامتحان</span>
+              </button>
             )}
 
             <button

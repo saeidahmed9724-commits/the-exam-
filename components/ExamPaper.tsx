@@ -2,7 +2,7 @@ import React, { useEffect, useState, useRef } from 'react';
 import { Question, UserAnswer } from '../types';
 import { isModalOpen, isTextEntry, useDesktopKeyboard } from '../utils/keyboard';
 import { findMicroeconomicsExplanation } from '../data/microeconomicsExplanations';
-import { REPORT_REASONS, ReportReason, sendQuestionReport } from '../services/questionReportService';
+import QuestionReportSheet from './QuestionReportSheet';
 import { hasParts, isPartsAnswerCorrect } from './QuestionParts';
 import { LiquidProgressBar, StreakIgnitionFlame } from './MotionPrimitives';
 import { useMagneticButton } from '../utils/motion';
@@ -65,11 +65,6 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
   // «السؤال ده غلط؟» sheet. Purely additive: it never touches the answer,
   // the progress or the order of questions, and the clock waits while it is open.
   const [reportOpen, setReportOpen] = useState(false);
-  const [reportReason, setReportReason] = useState<ReportReason | null>(null);
-  const [reportNote, setReportNote] = useState('');
-  const [reportBusy, setReportBusy] = useState(false);
-  const [reportSent, setReportSent] = useState(false);
-  const [reportError, setReportError] = useState('');
   const [reportedQuestionIds, setReportedQuestionIds] = useState<string[]>([]);
   
   // Locks
@@ -144,11 +139,6 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
     isAdvancingRef.current = false;
     setShowExplanation(false);
     setReportOpen(false);
-    setReportSent(false);
-    setReportNote('');
-    setReportReason(null);
-    setReportError('');
-    setReportBusy(false);
     setPartPicks({});
     setTimeLeft(questionSeconds > 0 ? questionSeconds : 0);
 
@@ -385,25 +375,6 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
       setViewState('enter');
     }
   }, [questions, answers]);
-
-  const submitQuestionReport = async () => {
-    const question = questions[localIndex];
-    if (!question || reportBusy) return;
-    setReportBusy(true);
-    setReportError('');
-    const result = await sendQuestionReport(question, currentSectionTitle, reportNote, reportReason);
-    setReportBusy(false);
-    if (result.ok) {
-      setReportedQuestionIds((prev) => (prev.includes(question.id) ? prev : [...prev, question.id]));
-      setReportSent(true);
-      return;
-    }
-    setReportError(
-      result.queued
-        ? 'مقدرناش نوصل للسيرفر دلوقتي. البلاغ محفوظ على جهازك وهيتحاول يتبعت تاني.'
-        : 'مقدرناش نبعت البلاغ، جرّب تاني.'
-    );
-  };
 
   // --- RENDER ---
   const currentQ = questions[localIndex];
@@ -830,11 +801,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
             ) : (
               <button
                 type="button"
-                onClick={() => {
-                  setReportSent(false);
-                  setReportError('');
-                  setReportOpen(true);
-                }}
+                onClick={() => setReportOpen(true)}
                 className="touch-press inline-flex items-center gap-1.5 min-h-[36px] px-2 py-1 rounded-lg text-[11px] sm:text-xs font-bold text-[#D9C2C2]/60 hover:text-[#FF8D8D] hover:bg-white/[0.04] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4B4B]"
               >
                 <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -1169,115 +1136,16 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
         </div>
       </main>
 
-      {reportOpen && (
-        <div
-          className="fixed inset-0 z-[150] bg-[#0D0102]/90 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in text-right"
-          dir="rtl"
-          role="presentation"
-          onClick={() => setReportOpen(false)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="question-report-title"
-            className="w-full sm:max-w-md rounded-t-[24px] sm:rounded-[24px] border border-white/15 bg-[#190507] p-4 sm:p-6 shadow-2xl space-y-4 max-h-[90dvh] overflow-y-auto"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div className="space-y-1">
-                <h2 id="question-report-title" className="text-base sm:text-lg font-black text-white">
-                  السؤال ده غلط؟
-                </h2>
-                <p className="text-[11px] sm:text-xs text-[#D9C2C2]/80 font-bold">
-                  إيه الغلط؟ (اختياري) — البلاغ بيوصل للإدارة، والامتحان شغال زي ما هو.
-                </p>
-              </div>
-              <button
-                type="button"
-                aria-label="إغلاق"
-                onClick={() => setReportOpen(false)}
-                className="touch-press shrink-0 w-9 h-9 rounded-xl bg-[#2A0306] border border-[#FF4B4B]/35 text-white text-sm font-black cursor-pointer"
-              >
-                ✕
-              </button>
-            </div>
-
-            {reportSent ? (
-              <div className="space-y-4">
-                <p className="text-sm font-black text-emerald-300 inline-flex items-center gap-2">
-                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <polyline points="20 6 9 17 4 12" />
-                  </svg>
-                  <span>تم الإرسال، شكراً — كمل امتحانك عادي</span>
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setReportOpen(false)}
-                  className="touch-press w-full min-h-[44px] rounded-xl bg-[#F4F0F0] text-[#8A0A0A] text-sm font-black cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4B4B]"
-                >
-                  تمام
-                </button>
-              </div>
-            ) : (
-              <>
-                <div className="flex flex-wrap gap-2" role="group" aria-label="نوع الغلط">
-                  {REPORT_REASONS.map((option) => {
-                    const active = reportReason === option.id;
-                    return (
-                      <button
-                        key={option.id}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => setReportReason(active ? null : option.id)}
-                        className={`touch-press min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-black border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4B4B] ${
-                          active
-                            ? 'bg-[#F4F0F0] text-[#8A0A0A] border-white'
-                            : 'bg-[#2A0306]/80 border-[#FF4B4B]/30 text-[#E8D6D6] hover:text-white'
-                        }`}
-                      >
-                        {option.label}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <label className="block space-y-1.5">
-                  <span className="text-[11px] font-bold text-[#D9C2C2]/80">اكتب التفاصيل (اختياري)</span>
-                  <textarea
-                    autoFocus
-                    value={reportNote}
-                    onChange={(event) => setReportNote(event.target.value.slice(0, 600))}
-                    rows={3}
-                    maxLength={600}
-                    placeholder="مثال: الاختيار (ب) هو الصح والإجابة المسجلة غلط..."
-                    className="w-full p-3 bg-[#0D0102] border border-[#FF4B4B]/30 text-white rounded-xl focus:outline-none focus:border-[#FF4B4B] placeholder:text-[#E8D6D6]/50 text-sm resize-none"
-                  />
-                </label>
-
-                {reportError && <p className="text-[11px] font-bold text-[#FF8D8D]">{reportError}</p>}
-
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={reportBusy}
-                    onClick={() => void submitQuestionReport()}
-                    className="touch-press flex-1 min-h-[44px] rounded-xl bg-[#D90D0D] hover:bg-[#FF4B4B] disabled:opacity-60 text-white text-sm font-black cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4B4B]"
-                  >
-                    {reportBusy ? 'بيتبعت...' : 'إرسال البلاغ'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setReportOpen(false)}
-                    className="touch-press min-h-[44px] px-4 rounded-xl bg-[#2A0306] border border-[#FF4B4B]/25 text-[#E8D6D6] text-sm font-bold cursor-pointer"
-                  >
-                    إلغاء
-                  </button>
-                </div>
-              </>
-            )}
-          </div>
-        </div>
-      )}
+      <QuestionReportSheet
+        open={reportOpen}
+        question={currentQ || null}
+        sectionTitle={currentSectionTitle}
+        source="exam"
+        onClose={() => setReportOpen(false)}
+        onReported={(questionId) =>
+          setReportedQuestionIds((prev) => (prev.includes(questionId) ? prev : [...prev, questionId]))
+        }
+      />
 
       {showExplanation && explanation && (
         <div

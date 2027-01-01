@@ -3153,6 +3153,8 @@ const App: React.FC = () => {
               onStartMistakesExam={startMistakesExam}
               isMistakesExam={isMistakesExam}
               mistakesPoolCount={mistakesExamPool.length}
+              examQuestions={examQuestions}
+              userAnswers={userAnswers}
             />
             <Suspense fallback={null}>
               <SiteRating studentId={studentIdentity?.id ?? null} />

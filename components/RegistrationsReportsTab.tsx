@@ -120,6 +120,15 @@ const RegistrationsReportsTab: React.FC<Props> = ({ accessKey, onOpenCountChange
           <span className="px-2 py-0.5 rounded-lg bg-[#0D0102]/80 border border-[#FF4B4B]/30 text-[10px] font-black text-[#E8D6D6]">
             {reportReasonLabel(report.reason)}
           </span>
+          <span
+            className={`px-2 py-0.5 rounded-lg text-[10px] font-black border ${
+              report.source === 'results'
+                ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-100'
+                : 'bg-[#2A0306]/80 border-[#FF4B4B]/25 text-[#E8D6D6]/80'
+            }`}
+          >
+            {report.source === 'results' ? 'من صفحة النتيجة' : 'أثناء الامتحان'}
+          </span>
           {report.subjectTitle && (
             <span className="text-[11px] font-black text-white">{report.subjectTitle}</span>
           )}
@@ -200,8 +209,9 @@ const RegistrationsReportsTab: React.FC<Props> = ({ accessKey, onOpenCountChange
           <div>
             <h2 className="text-sm sm:text-base font-black text-white">🚩 بلاغات الأسئلة</h2>
             <p className="text-[11px] text-[#E8D6D6]/70">
-              كل بلاغ بيوصل من الطلاب وهو بيمتحن، من زر «السؤال ده غلط؟» تحت السؤال. علّم البلاغ
-              بـ«اتُراجع» أول ما تشوفه، والباقي يفضل في «لسه».
+              كل بلاغ بيوصل من الطلاب من زر «السؤال ده غلط؟» — إما وهو بيمتحن تحت السؤال، أو من
+              صفحة النتيجة في «عرض أخطائك» أو «بلّغ عن سؤال في الامتحان». علّم البلاغ بـ«اتُراجع»
+              أول ما تشوفه، والباقي يفضل في «لسه».
             </p>
           </div>
           <button

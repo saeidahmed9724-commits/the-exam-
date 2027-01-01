@@ -42,6 +42,8 @@ export interface QuestionReportRow {
   reportId?: string;
   /** True when he has already looked at this report («اتُراجع»). */
   reviewed?: boolean;
+  /** «exam» = sent mid-exam, «results» = sent from the results page. */
+  source?: string;
 }
 
 /** Either an admin session token or the private dashboard link's key. */
@@ -115,7 +117,13 @@ function resolveSubjectTitle(subjectId: string | null): string {
   return subjectId;
 }
 
-function buildPayload(question: Question, sectionTitle: string, note: string, reason: ReportReason | null) {
+function buildPayload(
+  question: Question,
+  sectionTitle: string,
+  note: string,
+  reason: ReportReason | null,
+  source: 'exam' | 'results'
+) {
   const identity = loadIdentity();
   if (!identity) return null;
 
@@ -135,6 +143,7 @@ function buildPayload(question: Question, sectionTitle: string, note: string, re
     subjectTitle: resolveSubjectTitle(subjectId),
     track,
     section: sectionTitle,
+    source,
     reason: reason || undefined,
     note: note.trim(),
     student: {
@@ -179,9 +188,10 @@ export async function sendQuestionReport(
   question: Question,
   sectionTitle: string,
   note: string,
-  reason: ReportReason | null
+  reason: ReportReason | null,
+  source: 'exam' | 'results' = 'exam'
 ): Promise<{ ok: boolean; queued?: boolean }> {
-  const payload = buildPayload(question, sectionTitle, note, reason);
+  const payload = buildPayload(question, sectionTitle, note, reason, source);
   if (!payload) return { ok: false };
 
   void flushQueue();

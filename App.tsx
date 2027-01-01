@@ -23,19 +23,20 @@ import {
   getActiveMistakes,
   recordExamOutcomesToAdaptiveState,
 } from './services/adaptiveMistakesService';
+import { lazyWithRetry } from './utils/lazyWithRetry';
 
-const ExamPaper = React.lazy(() => import('./components/ExamPaper'));
-const ResultCard = React.lazy(() => import('./components/ResultCard'));
-const AdminPanel = React.lazy(() => import('./components/AdminPanel'));
-const InfoModal = React.lazy(() => import('./components/InfoModal'));
-const QuestionsViewer = React.lazy(() => import('./components/QuestionsViewer'));
-const RegistrationsView = React.lazy(() => import('./components/RegistrationsView'));
-const StudentProfileView = React.lazy(() => import('./components/StudentProfileView'));
-const MistakesQueueView = React.lazy(() => import('./components/MistakesQueueView'));
-const ChallengeHub = React.lazy(() => import('./components/ChallengeHub'));
-const CalendarModal = React.lazy(() => import('./components/CalendarModal'));
-const QuizAnswersView = React.lazy(() => import('./components/QuizAnswersView'));
-const SiteRating = React.lazy(() => import('./components/SiteRating'));
+const ExamPaper = lazyWithRetry(() => import('./components/ExamPaper'));
+const ResultCard = lazyWithRetry(() => import('./components/ResultCard'));
+const AdminPanel = lazyWithRetry(() => import('./components/AdminPanel'));
+const InfoModal = lazyWithRetry(() => import('./components/InfoModal'));
+const QuestionsViewer = lazyWithRetry(() => import('./components/QuestionsViewer'));
+const RegistrationsView = lazyWithRetry(() => import('./components/RegistrationsView'));
+const StudentProfileView = lazyWithRetry(() => import('./components/StudentProfileView'));
+const MistakesQueueView = lazyWithRetry(() => import('./components/MistakesQueueView'));
+const ChallengeHub = lazyWithRetry(() => import('./components/ChallengeHub'));
+const CalendarModal = lazyWithRetry(() => import('./components/CalendarModal'));
+const QuizAnswersView = lazyWithRetry(() => import('./components/QuizAnswersView'));
+const SiteRating = lazyWithRetry(() => import('./components/SiteRating'));
 
 // The identity-correction popup is dismissed per device (the moderation row itself is
 // admin-only to write, so the "seen it" flag lives in localStorage on this device).
@@ -418,8 +419,12 @@ const App: React.FC = () => {
     );
   };
 
-  const [step, setStep] = useState<AppStep>(AppStep.GRADE_SELECTION);
-  const [selectedGrade, setSelectedGrade] = useState<Grade | null>(null);
+  // The grade is asked once and stored with the identity: a returning student
+  // lands on their subjects instead of picking the grade again every visit.
+  const [step, setStep] = useState<AppStep>(() =>
+    loadIdentity()?.grade ? AppStep.SUBJECT_SELECTION : AppStep.GRADE_SELECTION
+  );
+  const [selectedGrade, setSelectedGrade] = useState<Grade | null>(() => loadIdentity()?.grade ?? null);
   const [selectedBranch, setSelectedBranch] = useState<Grade3Branch | null>(() => {
     const saved = loadIdentity();
     return saved?.branch === 'BANKS' || saved?.branch === 'PROJECTS' ? saved.branch : null;
@@ -773,6 +778,8 @@ const App: React.FC = () => {
     }
 
     const prevIdentity = studentIdentity;
+    // Editing the name/branch must not throw away the grade picked once.
+    nextIdentity = { ...nextIdentity, grade: studentIdentity.grade ?? null };
     saveIdentity(nextIdentity);
     setStudentIdentity(nextIdentity);
     if (nextIdentity.branch === 'BANKS' || nextIdentity.branch === 'PROJECTS') {
@@ -893,7 +900,9 @@ const App: React.FC = () => {
 
   // --- EFFECTS ---
   useEffect(() => {
-    const savedGrade = localStorage.getItem('selectedGrade') as Grade | null;
+    // The identity is the source of truth: a grade picked once there wins over
+    // whatever an older build left in localStorage.
+    const savedGrade = (loadIdentity()?.grade ?? (localStorage.getItem('selectedGrade') as Grade | null));
     const savedSubject = localStorage.getItem('selectedSubject') as Subject | null;
     
     if (savedGrade && allQuestions[savedGrade]) {
@@ -928,6 +937,22 @@ const App: React.FC = () => {
       // IndexedDB handles large storage gracefully when localStorage quota is reached
     }
   }, [allQuestions]);
+
+  // Warm the screens a student is most likely to need next. If a deploy lands
+  // while they are browsing, the exam code is already here and their session
+  // never has to fetch a file that the new build replaced.
+  useEffect(() => {
+    const warm = () => {
+      void import('./components/ExamPaper');
+      void import('./components/ResultCard');
+    };
+    const w = window as any;
+    const id = typeof w.requestIdleCallback === 'function' ? w.requestIdleCallback(warm) : window.setTimeout(warm, 2500);
+    return () => {
+      if (typeof w.cancelIdleCallback === 'function') w.cancelIdleCallback(id);
+      else clearTimeout(id);
+    };
+  }, []);
 
   // Recover active solo exam session across refreshes / brief disconnects
   useEffect(() => {
@@ -1337,7 +1362,17 @@ const App: React.FC = () => {
     [eventsForStudent]
   );
 
+  /** Home means the subjects screen once the grade is known; the picker only
+   *  shows for a student who has not chosen one yet. */
+  const goHome = () => setStep(selectedGrade ? AppStep.SUBJECT_SELECTION : AppStep.GRADE_SELECTION);
+
   const handleGradeSelect = (grade: Grade) => {
+    const current = studentIdentity ?? loadIdentity();
+    if (current) {
+      const nextIdentity = { ...current, grade };
+      saveIdentity(nextIdentity);
+      setStudentIdentity(nextIdentity);
+    }
     startSharedViewTransition(() => {
       setSelectedGrade(grade);
       setSelectedBranch(
@@ -1688,7 +1723,7 @@ const App: React.FC = () => {
   const handleRestart = () => {
     setIsMistakesExam(false);
     setMistakesExamPool([]);
-    setStep(AppStep.GRADE_SELECTION);
+    goHome();
   };
 
   const startMistakesExam = () => {
@@ -2192,7 +2227,7 @@ const App: React.FC = () => {
           {/* Right (RTL Start): Clean Brand Mark */}
           <button
             type="button"
-            onClick={() => setStep(AppStep.GRADE_SELECTION)}
+            onClick={goHome}
             className="touch-press flex items-center gap-2.5 select-none cursor-pointer group shrink-0"
             title="العودة للرئيسية"
           >
@@ -2211,9 +2246,9 @@ const App: React.FC = () => {
             <nav className="hidden md:flex items-center gap-1 lg:gap-2" aria-label="التنقل السريع">
               <button
                 type="button"
-                onClick={() => setStep(AppStep.GRADE_SELECTION)}
+                onClick={goHome}
                 className={`px-3 lg:px-4 py-1.5 lg:py-2 rounded-lg text-xs lg:text-sm font-bold transition-colors cursor-pointer ${
-                  step === AppStep.GRADE_SELECTION
+                  step === AppStep.GRADE_SELECTION || step === AppStep.SUBJECT_SELECTION
                     ? 'bg-white/[0.08] text-white'
                     : 'text-[#E8D6D6]/70 hover:text-white hover:bg-white/[0.05]'
                 }`}
@@ -2488,7 +2523,7 @@ const App: React.FC = () => {
               if (typeof window !== 'undefined' && window.location.search.includes('challenge=')) {
                 window.history.replaceState({}, '', window.location.pathname);
               }
-              setStep(AppStep.GRADE_SELECTION);
+              goHome();
             }}
             onProfileAttemptAdded={() => {
               setStudentProfile(loadLocalStudentProfile(studentIdentity));
@@ -2499,8 +2534,8 @@ const App: React.FC = () => {
         {step === AppStep.STUDENT_PROFILE && studentIdentity && (
           <StudentProfileView
             profile={studentProfile || loadLocalStudentProfile(studentIdentity)}
-            onBack={() => setStep(AppStep.GRADE_SELECTION)}
-            onStartExam={() => setStep(AppStep.GRADE_SELECTION)}
+            onBack={goHome}
+            onStartExam={goHome}
             onOpenMistakesQueue={() => setStep(AppStep.MISTAKES_QUEUE)}
             onEditIdentity={() => setShowEditIdentity(true)}
           />
@@ -2510,8 +2545,8 @@ const App: React.FC = () => {
           <MistakesQueueView
             adaptiveState={(studentProfile || loadLocalStudentProfile(studentIdentity)).adaptiveMistakes}
             questionBank={Object.values(allQuestions).flat()}
-            onBack={() => setStep(AppStep.GRADE_SELECTION)}
-            onStartExam={() => setStep(AppStep.GRADE_SELECTION)}
+            onBack={goHome}
+            onStartExam={goHome}
             onPracticeMistakes={startMistakesPractice}
           />
         )}
@@ -2519,7 +2554,7 @@ const App: React.FC = () => {
         {step === AppStep.QUIZ_ANSWERS && (
           <QuizAnswersView
             quizzes={quizzes}
-            onBack={() => setStep(AppStep.GRADE_SELECTION)}
+            onBack={goHome}
             initialGrade={selectedGrade}
             initialBranch={selectedBranch}
             studentBranch={studentIdentity?.branch ?? null}
@@ -3120,7 +3155,7 @@ const App: React.FC = () => {
               }
               setIsMistakesExam(false);
               setMistakesExamPool([]);
-              setStep(AppStep.GRADE_SELECTION);
+              goHome();
             }}
           />
         )}
@@ -3186,7 +3221,7 @@ const App: React.FC = () => {
             onUpdateQuizzes={handleUpdateQuizzes}
             notifications={notifications}
             onNotificationsChange={setNotifications}
-            onClose={() => setStep(AppStep.GRADE_SELECTION)}
+            onClose={goHome}
           />
         )}
 

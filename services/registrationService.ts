@@ -1,4 +1,4 @@
-import { Grade3Branch } from '../types';
+import { Grade, Grade3Branch } from '../types';
 import { supabase } from './supabaseService';
 import { isTestName } from './testIdentity';
 import { validateCommittee, validateName } from './studentValidation';
@@ -9,6 +9,8 @@ export interface StudentIdentity {
   name: string;
   committee: string;
   branch?: StudentBranchChoice | null;
+  /** The grade the student picked once; the site stops asking after this. */
+  grade?: Grade | null;
   id?: string | null;
 }
 
@@ -36,10 +38,13 @@ export function loadIdentity(): StudentIdentity | null {
         parsed.branch === 'BANKS' || parsed.branch === 'PROJECTS' || parsed.branch === 'OTHER'
           ? parsed.branch
           : null;
+      const validGrade: Grade | null =
+        parsed.grade === '1' || parsed.grade === '2' || parsed.grade === '3' ? parsed.grade : null;
       return {
         name: parsed.name.trim(),
         committee: parsed.committee.trim(),
         branch: validBranch,
+        grade: validGrade,
         id: typeof parsed.id === 'string' ? parsed.id : null,
       };
     }

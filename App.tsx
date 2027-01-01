@@ -3154,7 +3154,6 @@ const App: React.FC = () => {
               isMistakesExam={isMistakesExam}
               mistakesPoolCount={mistakesExamPool.length}
               examQuestions={examQuestions}
-              userAnswers={userAnswers}
             />
             <Suspense fallback={null}>
               <SiteRating studentId={studentIdentity?.id ?? null} />

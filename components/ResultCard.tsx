@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { ExamResult, Question, UserAnswer } from '../types';
+import { ExamResult, Question } from '../types';
 import { hasParts, partsAnswerSummary, QuestionPartsReadOnly } from './QuestionParts';
 import ConfettiBurst from './ConfettiBurst';
 import Glossy3DObject from './Glossy3DObject';
@@ -16,8 +16,6 @@ interface ResultCardProps {
   mistakesPoolCount?: number;
   /** Every question of the exam, so a student can report any one of them. */
   examQuestions?: Question[];
-  /** What the student answered, to mark each question in the report list. */
-  userAnswers?: UserAnswer[];
 }
 
 /** The section a question was shown in, for the report the admin reads. */
@@ -40,7 +38,6 @@ const ResultCard: React.FC<ResultCardProps> = ({
   isMistakesExam = false,
   mistakesPoolCount = 0,
   examQuestions = [],
-  userAnswers = [],
 }) => {
   const [displayScore, setDisplayScore] = useState(0);
   const [countingDone, setCountingDone] = useState(false);

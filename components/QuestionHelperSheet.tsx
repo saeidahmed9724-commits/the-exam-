@@ -103,23 +103,6 @@ const QuestionHelperSheet: React.FC<QuestionHelperSheetProps> = ({ open, match, 
                 <p className="text-xs sm:text-sm font-black leading-relaxed text-white">{guide.lead}</p>
               )}
 
-              {guide.rows && (
-                <ul className="space-y-1.5">
-                  {guide.rows.map((row) => (
-                    <li
-                      key={row.when}
-                      className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-lg border border-white/[0.08] bg-[#0D0102]/60 px-2.5 py-1.5"
-                    >
-                      <span className="text-[11px] sm:text-[13px] font-bold leading-relaxed text-[#E8D6D6]">{row.when}</span>
-                      <span aria-hidden="true" className="text-[#FF4B4B] text-xs">←</span>
-                      <span className="rounded-md bg-[#F4F0F0] px-1.5 py-0.5 text-[11px] sm:text-xs font-black text-[#8A0A0A]">
-                        {row.result}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-
               {guide.steps && (
               <ol className="space-y-3">
                 {guide.steps.map((step, index) => (
@@ -148,6 +131,24 @@ const QuestionHelperSheet: React.FC<QuestionHelperSheetProps> = ({ open, match, 
                 ))}
               </ol>
               )}
+
+              {guide.rows && (
+                <ul className="space-y-1.5">
+                  {guide.rows.map((row) => (
+                    <li
+                      key={row.when}
+                      className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-lg border border-white/[0.08] bg-[#0D0102]/60 px-2.5 py-1.5"
+                    >
+                      <span className="text-[11px] sm:text-[13px] font-bold leading-relaxed text-[#E8D6D6]">{row.when}</span>
+                      <span aria-hidden="true" className="text-[#FF4B4B] text-xs">←</span>
+                      <span className="rounded-md bg-[#F4F0F0] px-1.5 py-0.5 text-[11px] sm:text-xs font-black text-[#8A0A0A]">
+                        {row.result}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
 
               {guide.note && (
                 <p className="rounded-xl border border-white/[0.1] bg-white/[0.04] px-3 py-2 text-[11px] sm:text-xs font-bold leading-relaxed text-[#D9C2C2]">

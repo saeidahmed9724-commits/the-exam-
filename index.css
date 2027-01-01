@@ -1409,3 +1409,53 @@ html[data-theme="light"] .shimmer-skeleton {
     transform: none !important;
   }
 }
+
+/* ==========================================================================
+   iOS Safari: light-rendering mode  (html.ios-mobile, set in index.html)
+
+   Why this exists: on iPhone Safari the page was being killed on open and
+   Safari showed "A problem repeatedly occurred on https://the-exam-six.vercel.app/".
+   iOS gives a web page a much smaller graphics budget than Android or desktop,
+   and this screen stacked ~10 backdrop-filter layers (blur 12–24px) at 3x
+   device pixel ratio on top of a canvas that repaints 30 times a second. Every
+   frame the GPU had to re-blur the whole viewport, several times over, and once
+   it ran out of headroom iOS terminated the web process. Safari then reloaded
+   the page, which hit the same wall, and after a few rounds it gave up with that
+   screen.
+
+   The panels already carry a near-opaque gradient, so dropping the blur costs
+   almost nothing visually, and the animated backdrop draws one still frame
+   instead of animating (see components/AnimatedBackdrop.tsx).
+   ========================================================================== */
+html.ios-mobile *,
+html.ios-mobile *::before,
+html.ios-mobile *::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* Keep the panels readable now that nothing is blurred behind them. */
+html.ios-mobile .red-glass-panel,
+html.ios-mobile .glass-panel {
+  background: linear-gradient(
+    155deg,
+    rgba(42, 3, 6, 0.94) 0%,
+    rgba(13, 1, 2, 0.96) 55%,
+    rgba(110, 5, 8, 0.66) 100%
+  );
+}
+
+html.ios-mobile .glass-card {
+  background: linear-gradient(155deg, rgba(42, 3, 6, 0.92) 0%, rgba(110, 5, 8, 0.6) 100%) !important;
+}
+
+html[data-theme="light"].ios-mobile .red-glass-panel,
+html[data-theme="light"].ios-mobile .glass-panel,
+html[data-theme="light"].ios-mobile .glass-card {
+  background: #FFFFFF !important;
+}
+
+/* Modal scrims stay dark and solid instead of blurring the page behind them. */
+html.ios-mobile div.fixed[class*="backdrop-blur"] {
+  background-color: rgba(13, 1, 2, 0.9);
+}

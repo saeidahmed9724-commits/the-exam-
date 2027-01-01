@@ -33,7 +33,11 @@ const AnimatedBackdrop: React.FC<AnimatedBackdropProps> = ({ paused = false, the
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const prefersReducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    // iOS Safari gets a still frame: a 30fps canvas under a stack of blur layers
+    // is what got the page killed on iPhones (see index.css, html.ios-mobile).
+    const prefersReducedMotion =
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ||
+      document.documentElement.classList.contains('ios-mobile');
     let width = (canvas.width = window.innerWidth);
     let height = (canvas.height = window.innerHeight);
     let isMobileViewport = width < 640;

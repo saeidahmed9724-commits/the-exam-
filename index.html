@@ -23,6 +23,20 @@
         } catch (e) {}
       })();
     </script>
+    <script>
+      // iPhone/iPad get the light-rendering mode (see index.css: html.ios-mobile).
+      // iOS Safari kills the page when too many blur layers sit over a moving
+      // background, so the class is set before the first paint, not after.
+      (function () {
+        try {
+          var ua = navigator.userAgent || '';
+          var isIos =
+            /iPhone|iPad|iPod/i.test(ua) ||
+            (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1);
+          if (isIos) document.documentElement.classList.add('ios-mobile');
+        } catch (e) {}
+      })();
+    </script>
     <title>EXAM COMMUNITY — الامتحان</title>
     <style>
       body {
@@ -135,15 +149,10 @@
 
         function attemptRecover() {
           if (resolved || markHealthy()) return;
-          try {
-            if (!sessionStorage.getItem('exam_boot_retry')) {
-              sessionStorage.setItem('exam_boot_retry', '1');
-              var u = new URL(window.location.href);
-              u.searchParams.set('_r', String(Date.now()));
-              window.location.replace(u.toString());
-              return;
-            }
-          } catch (e) {}
+          // Never reload the page from here. A script-triggered reload on top of
+          // iOS reloading a killed page is what turns one slow iPhone load into
+          // Safari's "A problem repeatedly occurred" screen. A slow phone now
+          // keeps waiting; a real failure shows the card.
           showFallback(bootErr || 'لم يبدأ تشغيل الواجهة (Module script failed to execute)');
         }
 
@@ -151,7 +160,7 @@
           if (!markHealthy()) {
             attemptRecover();
           }
-        }, 4500);
+        }, 12000);
 
         setTimeout(markHealthy, 600);
         setTimeout(markHealthy, 1500);

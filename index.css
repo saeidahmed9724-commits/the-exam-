@@ -1459,3 +1459,25 @@ html[data-theme="light"].ios-mobile .glass-card {
 html.ios-mobile div.fixed[class*="backdrop-blur"] {
   background-color: rgba(13, 1, 2, 0.9);
 }
+
+/* iOS: no CSS filters at all.
+   The screen carries several decorative glow blobs sized 400-520px with
+   filter: blur(95px-130px) (plus blur-xl accents). At 3x device pixel ratio each
+   one makes iOS rasterise a multi-thousand-pixel layer with a huge blur radius,
+   and a handful of them together is enough for the system to terminate the web
+   process. The blobs are radial gradients, so they still fade out softly without
+   the blur; only the hard-edged halo is lost. */
+html.ios-mobile *,
+html.ios-mobile *::before,
+html.ios-mobile *::after {
+  filter: none !important;
+  -webkit-filter: none !important;
+}
+
+/* Belt and braces: the animated-glow keyframes re-apply filters on a loop. */
+@media (prefers-reduced-motion: no-preference) {
+  html.ios-mobile .theme-ambient-glow {
+    animation: none !important;
+    filter: none !important;
+  }
+}

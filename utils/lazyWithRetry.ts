@@ -40,21 +40,27 @@ function reloadOnce(): boolean {
   return true;
 }
 
-const UpdateNote: React.FC = () => (
-  <div className="w-full max-w-md mx-auto my-8 rounded-2xl border border-white/15 bg-[#190507] p-5 text-center space-y-2">
-    <p className="text-sm font-black text-white">في تحديث جديد للموقع</p>
-    <p className="text-xs font-bold text-[#E8D6D6]/80 leading-relaxed">
-      كمّل اللي في إيدك عادي، والشاشة دي هتفتح بعد ما تعمل تحديث للصفحة.
-    </p>
-    <button
-      type="button"
-      onClick={() => window.location.reload()}
-      className="main-cta-btn px-5 py-2.5 text-xs font-black cursor-pointer"
-    >
-      تحديث الصفحة ↻
-    </button>
-  </div>
-);
+/** Shown in place of one screen when its file cannot be fetched at all. */
+const UpdateNote: React.FC = () =>
+  React.createElement(
+    'div',
+    { className: 'w-full max-w-md mx-auto my-8 rounded-2xl border border-white/15 bg-[#190507] p-5 text-center space-y-2' },
+    React.createElement('p', { className: 'text-sm font-black text-white' }, 'في تحديث جديد للموقع'),
+    React.createElement(
+      'p',
+      { className: 'text-xs font-bold text-[#E8D6D6]/80 leading-relaxed' },
+      'كمّل اللي في إيدك عادي، والشاشة دي هتفتح بعد ما تعمل تحديث للصفحة.'
+    ),
+    React.createElement(
+      'button',
+      {
+        type: 'button',
+        onClick: () => window.location.reload(),
+        className: 'main-cta-btn px-5 py-2.5 text-xs font-black cursor-pointer',
+      },
+      'تحديث الصفحة ↻'
+    )
+  );
 
 export function lazyWithRetry<T extends React.ComponentType<any>>(loader: () => Promise<{ default: T }>) {
   return React.lazy(async () => {

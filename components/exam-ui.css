@@ -112,5 +112,48 @@ button.xb-opt:not(:disabled):active { transform: scale(.99); }
 .xb-item .xb-bubble { width: 30px; height: 30px; font-size: .8rem; }
 .xb-item h4 { font-size: 1rem; font-weight: 800; line-height: 1.85; white-space: pre-wrap; }
 .xb-panel footer { padding: .75rem 1rem calc(.75rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--xb-line); }
-@media (prefers-reduced-motion: reduce) { .xb * { transition: none !important; animation: none !important; } }
 html[data-theme="light"] .xb .xb-write textarea { background: transparent !important; border: 0 !important; box-shadow: none !important; }
+
+/* ---- Motion (LottieFiles motion-design principles) ----
+   Personality: corporate/calm while answering, one celebratory beat on the result.
+   One signature curve; entrances longer than exits; transform + opacity only. */
+.xb { --xb-ease: cubic-bezier(.2,0,0,1); --xb-exit: cubic-bezier(.3,0,1,1); }
+@keyframes xbRise { from { opacity: 0; transform: translateY(14px); } }
+@keyframes xbNext { from { opacity: 0; transform: translateX(-24px); } }
+@keyframes xbLeave { to { opacity: 0; transform: translateX(24px); } }
+@keyframes xbPop { 0% { transform: scale(.8); } 60% { transform: scale(1.14); } 100% { transform: scale(1); } }
+@keyframes xbShake { 20% { transform: translateX(-9px); } 40% { transform: translateX(7px); } 60% { transform: translateX(-5px); } 80% { transform: translateX(2px); } }
+@keyframes xbBeat { 40% { transform: scale(1.1); } }
+@keyframes xbDot { from { opacity: 0; transform: scale(.5); } }
+@keyframes xbSheetUp { from { transform: translateY(40px); opacity: 0; } }
+@keyframes xbFade { from { opacity: 0; } }
+@keyframes xbGrow { from { transform: scaleX(0); } }
+
+/* question: sheet first (hero), then options cascade, <200ms of stagger */
+.xb-in .xb-sheet { animation: xbNext .24s var(--xb-ease) backwards; }
+.xb-in :is(.xb-options, .xb-tf) > * { animation: xbRise .24s var(--xb-ease) backwards; animation-delay: calc(60ms + var(--i, 0) * 35ms); }
+.xb-out { animation: xbLeave .18s var(--xb-exit) forwards; }
+
+/* press, then answer feedback */
+.xb button.xb-opt:not(:disabled):active, .xb .xb-btn:not(:disabled):active, .xb .xb-cell:active, .xb .xb-icon-btn:active { transform: scale(.97); transition-duration: 60ms; }
+.xb .xb-btn { transition: transform .1s var(--xb-ease), border-color .15s; }
+.xb .xb-opt[data-state="picked"] .xb-bubble { animation: xbPop .22s var(--xb-ease); }
+.xb .xb-opt[data-state="good"] .xb-bubble { animation: xbPop .34s var(--xb-ease); }
+.xb :is(.xb-options, .xb-tf) .xb-opt[data-state="bad"] { animation: xbShake .36s ease-in-out; }
+.xb .xb-opt .xb-tag { animation: xbFade .18s ease-out .08s backwards; }
+.xb-ticks i { transition: height .24s var(--xb-ease), background-color .24s; }
+.xb-clock[data-low="true"] span { animation: xbBeat .35s ease-in-out; }
+
+/* result: score block, then the answer sheet fills in (max 450ms stagger) */
+.xb-result > * { animation: xbRise .34s var(--xb-ease) backwards; animation-delay: calc(var(--i, 0) * 70ms); }
+.xb-result .xb-cell { animation: xbDot .22s cubic-bezier(.175,.885,.32,1.275) backwards; animation-delay: calc(220ms + var(--d, 0ms)); transition: transform .1s; }
+.xb-meter i { transform-origin: right; animation: xbGrow .7s var(--xb-ease) backwards; }
+
+/* review sheet */
+.xb-overlay { animation: xbFade .2s ease-out backwards; }
+.xb-panel { animation: xbSheetUp .32s var(--xb-ease) backwards; }
+.xb-list > * { animation: xbRise .24s var(--xb-ease) backwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  .xb, .xb *, .xb-overlay { animation: none !important; transition: none !important; }
+}

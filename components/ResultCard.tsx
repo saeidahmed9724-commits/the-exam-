@@ -153,7 +153,7 @@ const ResultCard: React.FC<ResultCardProps> = ({
   const allQuestions = examQuestions.length ? examQuestions : wrongList.map((w) => w.question);
 
   return (
-    <div className="xb animate-pop-spring py-2 sm:py-4 px-1 sm:px-2 pb-safe">
+    <div className="xb py-2 sm:py-4 px-1 sm:px-2 pb-safe">
       <ConfettiBurst
         active={countingDone && actualPercentage >= 50}
         intensity={actualPercentage >= 85 ? 'high' : 'normal'}
@@ -285,7 +285,7 @@ const ResultCard: React.FC<ResultCardProps> = ({
         }
       />
 
-      <div className="flex flex-col gap-3">
+      <div className="xb-result flex flex-col gap-3">
         <section className="xb-sheet xb-score">
           <div>
             <h2>{mood.title}</h2>
@@ -315,7 +315,7 @@ const ResultCard: React.FC<ResultCardProps> = ({
         )}
 
         {examQuestions.length > 0 && (
-          <section className="xb-sheet">
+          <section className="xb-sheet" style={{ '--i': 1 } as React.CSSProperties}>
             <div>
               <h3 className="font-black">ورقة إجابتك</h3>
               <p className="xb-muted">دوس على رقم السؤال تشوف إجابته</p>
@@ -329,6 +329,7 @@ const ResultCard: React.FC<ResultCardProps> = ({
                     type="button"
                     className="xb-cell"
                     data-wrong={wrong}
+                    style={{ '--d': `${Math.min(i * 18, 450)}ms` } as React.CSSProperties}
                     aria-label={`سؤال ${i + 1}: ${wrong ? 'غلط' : 'صح'}`}
                     onClick={() => setReview({ filter: wrong ? 'wrong' : 'all', focusId: q.id })}
                   >

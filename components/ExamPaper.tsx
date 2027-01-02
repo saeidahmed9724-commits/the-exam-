@@ -473,8 +473,8 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
   }
 
   let animClass = "";
-  if (viewState === 'enter') animClass = "animate-card-3d-in";
-  else if (viewState === 'exit') animClass = "animate-card-3d-out";
+  if (viewState === 'enter') animClass = "xb-in";
+  else if (viewState === 'exit') animClass = "xb-out";
   
   const isFeedbackPhase = viewState === 'feedback' || viewState === 'exit';
   const currentAnswer = answers.find(a => a.questionId === currentQ.id)?.answer;
@@ -563,7 +563,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
               title="الوقت المتبقي للسؤال"
               aria-label={questionSeconds === 0 ? 'وقت مفتوح' : `الوقت المتبقي ${timeLeft} ثانية`}
             >
-              {questionSeconds === 0 ? 'مفتوح' : timeLeft}
+              <span key={lowTime ? timeLeft : 'calm'}>{questionSeconds === 0 ? 'مفتوح' : timeLeft}</span>
             </span>
           )}
         </div>
@@ -608,7 +608,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
         )}
       </div>
 
-      <main className={`flex-1 pb-6 sm:pb-8 ${animClass} motion-reduce:animate-none`}>
+      <main className={`flex-1 pb-6 sm:pb-8 ${animClass}`}>
         <section className="xb-sheet">
           {(currentQ.isImportant || currentSectionTitle === 'الترجمة إلى العربية') && (
             <div className="flex gap-2">
@@ -685,7 +685,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
         {currentQ.type === 'MCQ' && parts && (
           <div className="xb-options" style={{ gap: '1rem' }}>
             {parts.map((part, partIndex) => (
-              <div key={`${part.label}-${partIndex}`} className="xb-sheet" style={{ gap: '.6rem' }}>
+              <div key={`${part.label}-${partIndex}`} className="xb-sheet" style={{ gap: '.6rem', '--i': partIndex } as React.CSSProperties}>
                 <p className="font-extrabold leading-relaxed whitespace-pre-wrap">({part.label}) {part.text}</p>
                 {part.options.map((optText, optIdx) => {
                   const valStr = optIdx.toString();
@@ -716,7 +716,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
               const isSelected = currentAnswer === valStr;
               const state = optionState(isSelected, valStr === currentQ.correctAnswer);
               return (
-                <button key={valStr} type="button" className={`xb-opt ${state === 'bad' ? 'animate-shake motion-reduce:animate-none' : ''}`} data-state={state} disabled={isFeedbackPhase} aria-pressed={isSelected} onClick={() => handleOptionClick(currentQ, valStr)}>
+                <button key={valStr} type="button" className="xb-opt" style={{ '--i': optIdx } as React.CSSProperties} data-state={state} disabled={isFeedbackPhase} aria-pressed={isSelected} onClick={() => handleOptionClick(currentQ, valStr)}>
                   <span className="xb-bubble">{letters[optIdx] || optIdx + 1}</span>
                   <span>{optText}</span>
                   <span className="xb-tag">{stateTag(state, isSelected)}</span>
@@ -732,7 +732,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
               const isSelected = currentAnswer === valStr;
               const state = optionState(isSelected, valStr === currentQ.correctAnswer);
               return (
-                <button key={valStr} type="button" className="xb-opt" data-state={state} disabled={isFeedbackPhase} aria-pressed={isSelected} onClick={() => handleOptionClick(currentQ, valStr)}>
+                <button key={valStr} type="button" className="xb-opt" style={{ '--i': valStr === 'true' ? 0 : 1 } as React.CSSProperties} data-state={state} disabled={isFeedbackPhase} aria-pressed={isSelected} onClick={() => handleOptionClick(currentQ, valStr)}>
                   <span className="xb-bubble">{valStr === 'true' ? <CheckIcon /> : <CrossIcon />}</span>
                   <span>{valStr === 'true' ? 'صح' : 'خطأ'}</span>
                   {stateTag(state, isSelected) && <span className="xb-tag">{stateTag(state, isSelected)}</span>}

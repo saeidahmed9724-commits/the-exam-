@@ -50,6 +50,12 @@ export function loadIdentity(): StudentIdentity | null {
       return {
         name: parsed.name.trim(),
         committee: parsed.committee.trim(),
+        // Kept across reloads: without it every page load would fall back to a
+        // name-derived key and an edit would look like a new person again.
+        profileKey:
+          typeof parsed.profileKey === 'string' && parsed.profileKey.trim()
+            ? parsed.profileKey.trim()
+            : null,
         branch: validBranch,
         grade: validGrade,
         id: typeof parsed.id === 'string' ? parsed.id : null,

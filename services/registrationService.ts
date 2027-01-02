@@ -169,6 +169,9 @@ export async function recordSignin(identity: StudentIdentity): Promise<string | 
       p_committee: identity.committee,
       // The stable key minted at registration: an edit keeps the same row.
       p_profile_key: identity.profileKey || buildProfileKey(identity.name, identity.committee),
+      // The student id this device already holds: the row follows it through an
+      // edit even when the row predates profile keys.
+      p_student_id: identity.id || null,
     });
     if (error) {
       console.warn('signin record failed', error.message);

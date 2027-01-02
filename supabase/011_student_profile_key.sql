@@ -16,7 +16,8 @@ create unique index if not exists students_profile_key_uidx
 create or replace function public.register_signin(
   p_name text,
   p_committee text,
-  p_profile_key text default null
+  p_profile_key text default null,
+  p_student_id uuid default null
 )
 returns uuid
 language plpgsql
@@ -42,7 +43,24 @@ begin
     raise exception 'committee_out_of_range';
   end if;
 
-  -- The same person coming back after an edit: one row, new name.
+  -- The same person coming back after an edit: the device already holds the
+  -- student id, which is the most durable link a row can have. A row that
+  -- predates profile keys is claimed here instead of being duplicated.
+  if p_student_id is not null then
+    select id into v_id from public.students where id = p_student_id;
+    if v_id is not null then
+      update public.students
+         set name = v_name,
+             committee = v_comm,
+             profile_key = coalesce(public.students.profile_key, v_key),
+             visits = public.students.visits + 1,
+             last_seen = now()
+       where id = v_id;
+      return v_id;
+    end if;
+  end if;
+
+  -- Otherwise the stable key minted at registration.
   if v_key is not null then
     select id into v_id from public.students where profile_key = v_key;
     if v_id is not null then
@@ -72,6 +90,7 @@ $fn$;
 -- Only the three-argument form stays, so a two-argument call still resolves
 -- (the third defaults) instead of becoming ambiguous.
 drop function if exists public.register_signin(text, text);
+drop function if exists public.register_signin(text, text, text);
 
-revoke all on function public.register_signin(text, text, text) from public;
-grant execute on function public.register_signin(text, text, text) to anon;
+revoke all on function public.register_signin(text, text, text, uuid) from public;
+grant execute on function public.register_signin(text, text, text, uuid) to anon;

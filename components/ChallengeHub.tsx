@@ -12,6 +12,8 @@ import {
   Subject,
 } from '../types';
 import { StudentIdentity } from '../services/registrationService';
+import { shareResultImage } from '../utils/shareResultImage';
+import { addFriend, loadFriends, removeFriend, subscribeToPresence, type FriendEntry } from '../services/friendsService';
 import { CopyCheckButton, StreakIgnitionFlame } from './MotionPrimitives';
 import { validateCommittee, validateName } from '../services/studentValidation';
 import { buildProfileKey, formatDurationAr, recordExamAttemptToProfile } from '../services/profileService';
@@ -43,6 +45,7 @@ import {
   updateParticipantProgress,
   getChallengeQuestionClock,
   publishParticipantAnswers,
+  getPlayerPaper,
 } from '../services/challengeService';
 import ConfettiBurst from './ConfettiBurst';
 import Glossy3DObject from './Glossy3DObject';
@@ -118,6 +121,10 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
   // Invite form inside Lobby
   const [inviteName, setInviteName] = useState('');
   const [inviteComm, setInviteComm] = useState('');
+  const [friends, setFriends] = useState<FriendEntry[]>([]);
+  const [onlineKeys, setOnlineKeys] = useState<string[]>([]);
+  const [friendName, setFriendName] = useState('');
+  const [friendComm, setFriendComm] = useState('');
   const [sendingInvite, setSendingInvite] = useState(false);
 
   // Invitations inbox & History & Leaderboard
@@ -290,6 +297,46 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
     }
   }, [room?.status, room?.code, room?.round, myKey]);
 
+  // Friends live on this device; presence comes from the same Realtime socket.
+  useEffect(() => {
+    setFriends(loadFriends(myKey));
+  }, [myKey]);
+
+  useEffect(() => {
+    if (!identity?.name) return;
+    const off = subscribeToPresence({
+      profileKey: myKey,
+      name: identity.name,
+      onOnlineChange: setOnlineKeys,
+    });
+    return off;
+  }, [myKey, identity?.name]);
+
+  const handleAddFriend = () => {
+    const next = addFriend(myKey, friendName, friendComm);
+    setFriends(next);
+    setFriendName('');
+    setFriendComm('');
+    showToast('اتضاف لصحابك — هتشوفه أونلاين لما يفتح الموقع');
+  };
+
+  const handleInviteFriend = async (friend: FriendEntry) => {
+    if (!room) {
+      showToast('اعمل غرفة الأول وبعدين ابعت الدعوة من هنا');
+      return;
+    }
+    await sendChallengeInvitation({
+      targetName: friend.name,
+      targetCommittee: friend.committee,
+      fromName: identity.name,
+      fromCommittee: identity.committee,
+      roomCode: room.code,
+      subjectTitle: room.subjectTitle,
+      gradeTitle: room.gradeTitle,
+    });
+    showToast(`اتبعتت دعوة لـ ${friend.name} 📨`);
+  };
+
   // ---------- Handlers ----------
   const handleCreateRoom = async () => {
     setErrorMsg(null);
@@ -457,6 +504,21 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
     setShowReview(false);
   };
 
+  const handleShareResult = async (players: number, myRank: number, myScore: number, myMax: number) => {
+    if (!room) return;
+    const firstName = (identity.name || '').trim().split(' ')[0] || 'طالب';
+    const outcome = await shareResultImage({
+      firstName,
+      score: myScore,
+      total: myMax,
+      rank: myRank,
+      players,
+      subjectTitle: room.subjectTitle,
+    });
+    if (outcome === 'downloaded') showToast('الصورة اتحملت على جهازك — ابعتها لصحابك');
+    else if (outcome === 'text') showToast('الصورة مش متاحة على المتصفح ده، فنسخنا النتيجة كنص');
+  };
+
   const handleRematch = async () => {
     if (!room) return;
     setErrorMsg(null);
@@ -608,6 +670,21 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
 
             <button
               type="button"
+              onClick={() =>
+                void handleShareResult(
+                  standings.filter((s) => s.phase !== 'WITHDRAWN').length,
+                  me?.rank ?? 1,
+                  me?.score ?? 0,
+                  me?.maxScore ?? room.questionCount
+                )
+              }
+              className="touch-press px-5 py-3 rounded-2xl bg-[#D90D0D] hover:bg-[#FF4B4B] text-white text-xs sm:text-sm font-black cursor-pointer"
+            >
+              📸 شارك نتيجتك كصورة
+            </button>
+
+            <button
+              type="button"
               onClick={() => setShowReview((v) => !v)}
               className="touch-press px-5 py-3 rounded-2xl bg-[#2A0306] border border-[#FF4B4B]/40 text-white text-xs sm:text-sm font-black cursor-pointer"
             >
@@ -636,14 +713,29 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
             if (q.type === 'MCQ') return q.options?.[Number(val)] ?? val;
             return val;
           };
-          const rows = room.questionsSnapshot.map((q, idx) => {
-            const entries = players.map((p) => ({
-              name: p.name,
-              value: p.answers?.[q.id],
-              right: (p.answers?.[q.id] || '').trim() === (q.correctAnswer || '').trim(),
-            }));
+          // Papers differ per player, so the comparison runs over every question
+          // anyone actually had, and only counts the players who had it.
+          const papers = new Map(players.map((p) => [p.profileKey, getPlayerPaper(room, p.profileKey)]));
+          const seen: Question[] = [];
+          const seenIds = new Set<string>();
+          papers.forEach((paper) => {
+            paper.forEach((q) => {
+              if (!seenIds.has(q.id)) {
+                seenIds.add(q.id);
+                seen.push(q);
+              }
+            });
+          });
+          const rows = seen.map((q, idx) => {
+            const entries = players
+              .filter((p) => (papers.get(p.profileKey) || []).some((x) => x.id === q.id))
+              .map((p) => ({
+                name: p.name,
+                value: p.answers?.[q.id],
+                right: (p.answers?.[q.id] || '').trim() === (q.correctAnswer || '').trim(),
+              }));
             const wrong = entries.filter((e) => !e.right).length;
-            return { q, idx, entries, wrong, allWrong: entries.length > 0 && wrong === entries.length };
+            return { q, idx, entries, wrong, allWrong: entries.length >= 2 && wrong === entries.length };
           });
           const shared = rows.filter((r) => r.wrong >= 2);
           const allWrong = rows.filter((r) => r.allWrong);
@@ -657,15 +749,16 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
 
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1">
                 {players.map((p) => {
-                  const right = rows.filter(
-                    (r) => (p.answers?.[r.q.id] || '').trim() === (r.q.correctAnswer || '').trim()
+                  const myRows = (papers.get(p.profileKey) || []);
+                  const right = myRows.filter(
+                    (q) => (p.answers?.[q.id] || '').trim() === (q.correctAnswer || '').trim()
                   ).length;
                   return (
                     <div key={p.profileKey} className="rounded-xl border border-[#FF4B4B]/25 bg-[#0D0102]/70 p-2.5 text-xs">
                       <p className="font-black text-white truncate">{p.name}</p>
-                      <p className="font-bold text-[#E8D6D6]/85">صح {right} من {rows.length}</p>
+                      <p className="font-bold text-[#E8D6D6]/85">صح {right} من {myRows.length}</p>
                       <p className="font-bold text-[#E8D6D6]/60">
-                        غلط/متروك {rows.length - right}
+                        غلط/متروك {myRows.length - right}
                       </p>
                     </div>
                   );
@@ -713,7 +806,7 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
             <h3 className="text-base sm:text-lg font-black text-white">
               الإجابات الصحيحة وإجاباتك
             </h3>
-            {room.questionsSnapshot.map((q, idx) => {
+            {getPlayerPaper(room, myKey).map((q, idx) => {
               const myAns = answers[q.id];
               const isCorrect =
                 Boolean(myAns) && myAns.trim() === (q.correctAnswer || '').trim();
@@ -776,10 +869,11 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
   // ==================== VIEW 3: LIVE MULTIPLAYER MATCH ====================
   if (room && room.status === 'PLAYING') {
     const me = room.participants.find((p) => p.profileKey === myKey);
-    const totalQ = room.questionsSnapshot.length;
+    const myPaper = getPlayerPaper(room, myKey);
+    const totalQ = myPaper.length;
     const clock = getChallengeQuestionClock(room, nowMs);
     const qIdx = Math.min(clock.index, Math.max(0, totalQ - 1));
-    const currentQ = room.questionsSnapshot[qIdx];
+    const currentQ = myPaper[qIdx];
     const remainingSeconds = Math.ceil(clock.remainingMs / 1000);
     const isUrgent = remainingSeconds <= 10;
     const answeredCount = Object.keys(answers).filter((k) => Boolean(answers[k])).length;
@@ -1216,6 +1310,80 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
               مغادرة الغرفة
             </button>
           </div>
+        </div>
+
+        {/* Friends: who is online, invite with one tap, no code */}
+        <div className="red-glass-panel rounded-2xl p-4 sm:p-5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h4 className="text-sm font-black text-white">👥 أصحابي</h4>
+            <span className="text-[11px] font-bold text-[#E8D6D6]/70">
+              {onlineKeys.filter((k) => friends.some((f) => f.profileKey === k)).length} أونلاين
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <input
+              type="text"
+              value={friendName}
+              onChange={(e) => setFriendName(e.target.value)}
+              placeholder="اسم صاحبك"
+              className={inputClass}
+            />
+            <input
+              type="text"
+              value={friendComm}
+              onChange={(e) => setFriendComm(e.target.value)}
+              placeholder="رقم اللجنة"
+              inputMode="numeric"
+              className={inputClass}
+            />
+            <button
+              type="button"
+              onClick={handleAddFriend}
+              disabled={Boolean(validateName(friendName)) || Boolean(validateCommittee(friendComm))}
+              className="touch-press px-4 py-2.5 rounded-xl bg-[#2A0306] border border-[#FF4B4B]/40 text-white text-xs font-black cursor-pointer disabled:opacity-40"
+            >
+              ضيف صاحبك ＋
+            </button>
+          </div>
+
+          {friends.length === 0 ? (
+            <p className="text-[11px] font-bold text-[#E8D6D6]/60">
+              ضيف أصحابك مرة واحدة، وبعد كده تدعوهم بضغطة من غير كود.
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {friends.map((f) => {
+                const online = onlineKeys.includes(f.profileKey);
+                return (
+                  <div
+                    key={f.profileKey}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#FF4B4B]/25 bg-[#0D0102]/70 p-2.5"
+                  >
+                    <span className="text-xs font-black text-white">
+                      {online ? '🟢' : '⚪'} {f.name} <span className="text-[#E8D6D6]/60">#{f.committee}</span>
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => void handleInviteFriend(f)}
+                        className="touch-press px-3 py-1.5 rounded-lg bg-[#D90D0D] hover:bg-[#FF4B4B] text-white text-[11px] font-black cursor-pointer"
+                      >
+                        دعوة ⚔️
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setFriends(removeFriend(myKey, f.profileKey))}
+                        className="touch-press px-2.5 py-1.5 rounded-lg bg-[#2A0306] border border-[#FF4B4B]/25 text-[#E8D6D6] text-[11px] font-black cursor-pointer"
+                      >
+                        حذف
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {/* Send Direct Notification Invitation */}

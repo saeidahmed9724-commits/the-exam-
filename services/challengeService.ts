@@ -96,6 +96,17 @@ export function seededShuffle<T>(items: T[], seedStr: string): T[] {
 }
 
 /**
+ * Each player's own paper: the same pool, a different order, and a few
+ * different questions — overlapping but not identical, as he asked.
+ */
+export function getPlayerPaper(room: ChallengeRoom, profileKey: string): Question[] {
+  const pool = room.questionsSnapshot || [];
+  const count = Math.min(room.questionCount || pool.length, pool.length);
+  if (count >= pool.length) return seededShuffle(pool, `${room.code}:${room.round}:${profileKey}`);
+  return seededShuffle(pool, `${room.code}:${room.round}:${profileKey}`).slice(0, count);
+}
+
+/**
  * Randomizes MCQ option display order uniquely for each participant while preserving
  * the mapped canonical option index so grading stays 100% consistent and cheat-resistant.
  */
@@ -271,7 +282,9 @@ export async function createChallengeRoom(params: {
     subjectId: params.subjectId,
     lessonFilter: params.lessonFilter,
     difficulty: params.difficulty,
-    count: params.questionCount,
+    // A few extra questions ride along so each player's paper can differ a
+    // little while still overlapping.
+    count: params.questionCount + 4,
   });
 
   if (questions.length < 2) {
@@ -319,7 +332,7 @@ export async function createChallengeRoom(params: {
     subjectTitle: params.subjectTitle,
     lessonFilter: params.lessonFilter,
     difficulty: params.difficulty,
-    questionCount: questions.length,
+    questionCount: Math.min(params.questionCount, questions.length),
     durationSeconds: Math.max(60, Math.round(params.durationMinutes * 60)),
     questionSeconds: Math.max(10, Math.round(params.questionSeconds ?? 30)),
     questionStartAtMs: null,

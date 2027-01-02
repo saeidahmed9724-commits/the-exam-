@@ -447,6 +447,10 @@ export default function FriendsPage({
           onClose={() => setNotifOpen(false)}
           onRead={(id) => void friends.markRead(id)}
           onOpenRoom={onEnterRoom}
+          onAnswerJoin={async (requestId, accept) => {
+            const res = await friends.answerJoin(requestId, accept);
+            setToast(res?.ok ? (accept ? 'اتقبل الطلب — هيقدر يدخل الغرفة' : 'اترفض الطلب') : 'مش قادر أرد على الطلب دلوقتي');
+          }}
         />
       )}
 
@@ -881,7 +885,8 @@ const NotificationsSheet: React.FC<{
   onClose: () => void;
   onRead: (id?: string) => void;
   onOpenRoom: (code: string) => void;
-}> = ({ items, onClose, onRead, onOpenRoom }) => {
+  onAnswerJoin: (requestId: string, accept: boolean) => Promise<void>;
+}> = ({ items, onClose, onRead, onOpenRoom, onAnswerJoin }) => {
   const text = (n: FriendNotification) => {
     const from = n.payload?.from?.name || 'حد';
     switch (n.type) {
@@ -927,6 +932,30 @@ const NotificationsSheet: React.FC<{
               >
                 افتح الغرفة
               </button>
+            )}
+            {n.type === 'join_request' && n.payload?.requestId && (
+              <>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await onAnswerJoin(String(n.payload.requestId), true);
+                    onRead(n.id);
+                  }}
+                  className="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-[10px] font-black cursor-pointer"
+                >
+                  قبول
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await onAnswerJoin(String(n.payload.requestId), false);
+                    onRead(n.id);
+                  }}
+                  className="px-2.5 py-1.5 rounded-lg bg-[#2A0306] border border-[#FF4B4B]/40 text-[#FFB3B3] text-[10px] font-black cursor-pointer"
+                >
+                  رفض
+                </button>
+              </>
             )}
             {!n.read && (
               <button

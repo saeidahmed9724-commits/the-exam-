@@ -359,20 +359,55 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
   };
 
   const handleInviteFriend = async (friend: FriendEntry) => {
-    if (!room) {
-      showToast('اعمل غرفة الأول وبعدين ابعت الدعوة من هنا');
-      return;
+    setBusy(true);
+    try {
+      let activeRoom = room;
+      if (!activeRoom) {
+        // No room yet: open one with the settings picked on this screen, so a
+        // friend can be invited straight from the challenge page.
+        const gradeTitle =
+          siteSettings.gradesSection.items.find((g) => g.grade === createGrade)?.title ||
+          GRADE_LABELS[createGrade];
+        const subjectTitle =
+          createSubject === 'ALL'
+            ? 'كل مواد الصف'
+            : createSubjectsList.find((s) => s.id === createSubject)?.title || String(createSubject);
+        const created = await createChallengeRoom({
+          hostIdentity: identity,
+          maxPlayers: 4,
+          grade: createGrade,
+          gradeTitle,
+          subjectId: createSubject,
+          subjectTitle,
+          lessonFilter: createLessonFilter,
+          difficulty: createDifficulty,
+          questionCount: createCount,
+          durationMinutes: createDurationMin,
+          allQuestions,
+        });
+        if (created.error || !created.room) {
+          setErrorMsg(created.error || 'مش قادر أفتح غرفة دلوقتي — جرّب تاني');
+          return;
+        }
+        activeRoom = created.room;
+        setAnswers({});
+        setCurrentQIdx(0);
+        setShowReview(false);
+        setRoom(created.room);
+      }
+      await sendChallengeInvitation({
+        targetName: friend.name,
+        targetCommittee: friend.committee,
+        fromName: identity.name,
+        fromCommittee: identity.committee,
+        roomCode: activeRoom.code,
+        subjectTitle: activeRoom.subjectTitle,
+        gradeTitle: activeRoom.gradeTitle,
+      });
+      showToast(`غرفة ${activeRoom.code} اتفتحت واتبعتت دعوة لـ ${friend.name} 📨`);
+    } finally {
+      setBusy(false);
     }
-    await sendChallengeInvitation({
-      targetName: friend.name,
-      targetCommittee: friend.committee,
-      fromName: identity.name,
-      fromCommittee: identity.committee,
-      roomCode: room.code,
-      subjectTitle: room.subjectTitle,
-      gradeTitle: room.gradeTitle,
-    });
-    showToast(`اتبعتت دعوة لـ ${friend.name} 📨`);
   };
 
   // ---------- Handlers ----------
@@ -643,6 +678,82 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
 
   const inputClass =
     'w-full p-2.5 sm:p-3 bg-[#0D0102] border border-[#FF4B4B]/30 text-white rounded-xl focus:outline-none focus:border-[#FF4B4B] placeholder:text-[#E8D6D6]/65 text-sm';
+
+  const friendsPanel = (
+        <div className="red-glass-panel rounded-2xl p-4 sm:p-5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h4 className="text-sm font-black text-white">👥 أصحابي</h4>
+            <span className="text-[11px] font-bold text-[#E8D6D6]/70">
+              {onlineKeys.filter((k) => friends.some((f) => f.profileKey === k)).length} أونلاين
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <input
+              type="text"
+              value={friendName}
+              onChange={(e) => setFriendName(e.target.value)}
+              placeholder="اسم صاحبك"
+              className={inputClass}
+            />
+            <input
+              type="text"
+              value={friendComm}
+              onChange={(e) => setFriendComm(e.target.value)}
+              placeholder="رقم اللجنة"
+              inputMode="numeric"
+              className={inputClass}
+            />
+            <button
+              type="button"
+              onClick={handleAddFriend}
+              disabled={Boolean(validateName(friendName)) || Boolean(validateCommittee(friendComm))}
+              className="touch-press px-4 py-2.5 rounded-xl bg-[#2A0306] border border-[#FF4B4B]/40 text-white text-xs font-black cursor-pointer disabled:opacity-40"
+            >
+              ضيف صاحبك ＋
+            </button>
+          </div>
+
+          {friends.length === 0 ? (
+            <p className="text-[11px] font-bold text-[#E8D6D6]/60">
+              ضيف أصحابك مرة واحدة، وبعد كده تدعوهم بضغطة من غير كود.
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {friends.map((f) => {
+                const online = onlineKeys.includes(f.profileKey);
+                return (
+                  <div
+                    key={f.profileKey}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#FF4B4B]/25 bg-[#0D0102]/70 p-2.5"
+                  >
+                    <span className="text-xs font-black text-white">
+                      {online ? '🟢' : '⚪'} {f.name} <span className="text-[#E8D6D6]/60">#{f.committee}</span>
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => void handleInviteFriend(f)}
+                        className="touch-press px-3 py-1.5 rounded-lg bg-[#D90D0D] hover:bg-[#FF4B4B] text-white text-[11px] font-black cursor-pointer"
+                      >
+                        دعوة ⚔️
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setFriends(removeFriend(myKey, f.profileKey))}
+                        className="touch-press px-2.5 py-1.5 rounded-lg bg-[#2A0306] border border-[#FF4B4B]/25 text-[#E8D6D6] text-[11px] font-black cursor-pointer"
+                      >
+                        حذف
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+  );
+
 
   // ==================== VIEW 1: CHALLENGE RESULTS & PODIUM ====================
   if (room && room.status === 'FINISHED') {
@@ -1414,79 +1525,7 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
           </div>
         </div>
 
-        {/* Friends: who is online, invite with one tap, no code */}
-        <div className="red-glass-panel rounded-2xl p-4 sm:p-5 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <h4 className="text-sm font-black text-white">👥 أصحابي</h4>
-            <span className="text-[11px] font-bold text-[#E8D6D6]/70">
-              {onlineKeys.filter((k) => friends.some((f) => f.profileKey === k)).length} أونلاين
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            <input
-              type="text"
-              value={friendName}
-              onChange={(e) => setFriendName(e.target.value)}
-              placeholder="اسم صاحبك"
-              className={inputClass}
-            />
-            <input
-              type="text"
-              value={friendComm}
-              onChange={(e) => setFriendComm(e.target.value)}
-              placeholder="رقم اللجنة"
-              inputMode="numeric"
-              className={inputClass}
-            />
-            <button
-              type="button"
-              onClick={handleAddFriend}
-              disabled={Boolean(validateName(friendName)) || Boolean(validateCommittee(friendComm))}
-              className="touch-press px-4 py-2.5 rounded-xl bg-[#2A0306] border border-[#FF4B4B]/40 text-white text-xs font-black cursor-pointer disabled:opacity-40"
-            >
-              ضيف صاحبك ＋
-            </button>
-          </div>
-
-          {friends.length === 0 ? (
-            <p className="text-[11px] font-bold text-[#E8D6D6]/60">
-              ضيف أصحابك مرة واحدة، وبعد كده تدعوهم بضغطة من غير كود.
-            </p>
-          ) : (
-            <div className="space-y-2">
-              {friends.map((f) => {
-                const online = onlineKeys.includes(f.profileKey);
-                return (
-                  <div
-                    key={f.profileKey}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#FF4B4B]/25 bg-[#0D0102]/70 p-2.5"
-                  >
-                    <span className="text-xs font-black text-white">
-                      {online ? '🟢' : '⚪'} {f.name} <span className="text-[#E8D6D6]/60">#{f.committee}</span>
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => void handleInviteFriend(f)}
-                        className="touch-press px-3 py-1.5 rounded-lg bg-[#D90D0D] hover:bg-[#FF4B4B] text-white text-[11px] font-black cursor-pointer"
-                      >
-                        دعوة ⚔️
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setFriends(removeFriend(myKey, f.profileKey))}
-                        className="touch-press px-2.5 py-1.5 rounded-lg bg-[#2A0306] border border-[#FF4B4B]/25 text-[#E8D6D6] text-[11px] font-black cursor-pointer"
-                      >
-                        حذف
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
+        {friendsPanel}
 
         {/* Send Direct Notification Invitation */}
         <div className="red-glass-panel rounded-2xl p-4 sm:p-5 space-y-3">
@@ -1626,6 +1665,8 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
               ))}
             </div>
           )}
+
+          {friendsPanel}
 
           {/* Join By 6-Digit Code Card */}
           <div className="red-glass-panel rounded-2xl p-4 sm:p-6 space-y-3">

@@ -121,6 +121,29 @@ export default function FriendsPage({
     return () => window.clearTimeout(t);
   }, [toast]);
 
+  // Sitting on this page while a room is waiting must not cost the player their
+  // seat: the room engine hands the host over, or closes the room, when a seat
+  // goes quiet for a minute. So this page keeps that seat alive too.
+  useEffect(() => {
+    if (!roomCode) return;
+    let beating = false;
+    const beat = () => {
+      if (beating) return;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      const seat = loadSeat(roomCode);
+      if (!seat?.session) return;
+      beating = true;
+      void roomApi({ action: 'heartbeat', code: roomCode, playerId: challengePlayerId(identity), session: seat.session })
+        .catch(() => undefined)
+        .finally(() => {
+          beating = false;
+        });
+    };
+    beat();
+    const timer = window.setInterval(beat, 15000);
+    return () => window.clearInterval(timer);
+  }, [roomCode, identity.name, identity.committee]);
+
   const friendsList = friends.friends;
   const incoming = friends.incoming;
   const outgoing = friends.outgoing;

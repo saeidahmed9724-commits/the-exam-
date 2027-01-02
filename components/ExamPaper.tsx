@@ -38,6 +38,18 @@ function streakHeat(streak: number): number {
 }
 
 /**
+ * The wrong-streak badge is the cold mirror of the same badge: pale grey-blue
+ * at 2, then cooler blue, then deep violet/indigo from 8. Same thresholds and
+ * the same contrast rule: only the mark and the number take the colour.
+ */
+function wrongStreakHeat(streak: number): number {
+  if (streak >= 8) return 4;
+  if (streak >= 6) return 3;
+  if (streak >= 4) return 2;
+  return 1;
+}
+
+/**
  * «معطيات المسألة» is for the given data of a problem. A correction note
  * («التصحيح: …») is the answer, not premises: it must never render here,
  * especially not before the student answers.
@@ -81,6 +93,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
   const [timeLeft, setTimeLeft] = useState(timerSeconds);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [streak, setStreak] = useState(0);
+  const [wrongStreak, setWrongStreak] = useState(0);
 
   // Multi-statement questions (one numbered مذكرة question with statements
   // I / II / III, each with its own choices): the picks live here until the
@@ -265,8 +278,10 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
     if (!blindMode && q.type !== 'ESSAY') {
       if (isCorrectAnswer) {
         setStreak(prev => prev + 1);
+        setWrongStreak(0);
       } else {
         setStreak(0);
+        setWrongStreak(prev => prev + 1);
       }
     }
 
@@ -312,7 +327,9 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
 
     onAnswer(q.id, combined);
     if (!blindMode) {
-      setStreak((prev) => (isPartsAnswerCorrect(q, combined) ? prev + 1 : 0));
+      const partsCorrect = isPartsAnswerCorrect(q, combined);
+      setStreak((prev) => (partsCorrect ? prev + 1 : 0));
+      setWrongStreak((prev) => (partsCorrect ? 0 : prev + 1));
     }
 
     setViewState('feedback');
@@ -574,6 +591,18 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
             <p>سؤال {localIndex + 1} من {questions.length} · {progressPercent}% من الامتحان</p>
           </div>
           {blindMode && <span className="xb-chip">وضع أعمى</span>}
+          {!blindMode && wrongStreak >= 2 && (
+            <span
+              className="xb-chip xb-streak xb-streak-cold"
+              data-heat={wrongStreakHeat(wrongStreak)}
+              aria-label={`${wrongStreak} إجابات غلط ورا بعض`}
+            >
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+                <path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9" />
+              </svg>
+              {wrongStreak}
+            </span>
+          )}
           {!blindMode && streak >= 2 && (
             <span
               className="xb-chip xb-streak"

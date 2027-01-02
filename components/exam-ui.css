@@ -33,6 +33,14 @@ html[data-theme="light"] .xb {
 .xb-streak[data-heat="2"] { --xb-heat-ink: #FFE9A8; background: #2A1D0F; border-color: #6E5420; }
 .xb-streak[data-heat="3"] { --xb-heat-ink: #FFA033; background: #2A1408; border-color: #7E3C12; }
 .xb-streak[data-heat="4"] { --xb-heat-ink: #FF5A4A; background: #190505; border-color: #8E1410; box-shadow: 0 0 12px rgba(255, 74, 58, .5); }
+.xb-streak-cold { --xb-heat-ink: #B9CBDD; background: #121B25; border-color: #2C3D4F; }
+.xb-streak-cold[data-heat="2"] { --xb-heat-ink: #7FB3E8; background: #0F1A27; border-color: #29527F; }
+.xb-streak-cold[data-heat="3"] { --xb-heat-ink: #5C8CF5; background: #0C1322; border-color: #2F3F86; }
+.xb-streak-cold[data-heat="4"] { --xb-heat-ink: #A48BFF; background: #0A0A1E; border-color: #4B3AA8; box-shadow: 0 0 12px rgba(124, 92, 255, .5); }
+html[data-theme="light"] .xb .xb-streak-cold { --xb-heat-ink: #44586B; background: #EDF1F5; border-color: #C6D3DF; box-shadow: none; }
+html[data-theme="light"] .xb .xb-streak-cold[data-heat="2"] { --xb-heat-ink: #1B5590; background: #E6EFF9; border-color: #A9C6E4; }
+html[data-theme="light"] .xb .xb-streak-cold[data-heat="3"] { --xb-heat-ink: #25399F; background: #E8EBFA; border-color: #B4BCEC; }
+html[data-theme="light"] .xb .xb-streak-cold[data-heat="4"] { --xb-heat-ink: #452B9E; background: #ECE8FB; border-color: #BFB2EE; box-shadow: none; }
 .xb-clock { min-width: 58px; height: 44px; justify-content: center; font-size: 1.05rem; }
 .xb-clock[data-low="true"] { background: var(--xb-bad-tint); border-color: var(--xb-bad-fill); color: var(--xb-bad); }
 

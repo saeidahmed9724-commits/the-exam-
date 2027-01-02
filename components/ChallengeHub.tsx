@@ -67,6 +67,7 @@ import {
   getChallengeQuestionClock,
   publishParticipantAnswers,
   getPlayerPaper,
+  pickChallengeQuestions,
 } from '../services/challengeService';
 import ConfettiBurst from './ConfettiBurst';
 import Glossy3DObject from './Glossy3DObject';
@@ -177,6 +178,23 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
   const [createLessonFilter, setCreateLessonFilter] = useState<'ALL' | 'IMPORTANT'>('ALL');
   const [createDifficulty, setCreateDifficulty] = useState<ChallengeDifficulty>('medium');
   const [createCount, setCreateCount] = useState<number>(10);
+  // How many questions this grade + subject can actually serve: the ceiling for
+  // the question count the host types. Same filters the room uses to build the pool.
+  const challengePoolSize = useMemo(() => {
+    try {
+      return pickChallengeQuestions({
+        allQuestions,
+        grade: createGrade,
+        subjectId: createSubject,
+        lessonFilter: createLessonFilter,
+        difficulty: createDifficulty,
+        count: 100000,
+      }).length;
+    } catch {
+      return 0;
+    }
+  }, [allQuestions, createGrade, createSubject, createLessonFilter, createDifficulty]);
+  const challengeCountMax = Math.max(2, challengePoolSize || 30);
   const [createDurationMin, setCreateDurationMin] = useState<number>(5);
 
   // Invite form inside Lobby
@@ -2846,18 +2864,40 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-xs font-bold text-[#E8D6D6] mb-1">الأسئلة</label>
-                  <select
+                  <label className="block text-xs font-bold text-[#E8D6D6] mb-1">
+                    الأسئلة{challengePoolSize > 0 ? ` (لحد ${challengePoolSize})` : ''}
+                  </label>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={2}
+                    max={challengeCountMax}
                     value={createCount}
-                    onChange={(e) => setCreateCount(+e.target.value)}
+                    onChange={(e) => {
+                      const raw = e.target.value.replace(/[^0-9]/g, '');
+                      setCreateCount(raw === '' ? 0 : Math.min(challengeCountMax, Math.max(0, +raw)));
+                    }}
+                    onBlur={() => {
+                      setCreateCount((prev) => Math.min(challengeCountMax, Math.max(2, prev || 2)));
+                    }}
                     className={inputClass}
-                  >
+                  />
+                  <div className="mt-1 flex flex-wrap gap-1">
                     {[5, 10, 15, 20, 30].map((c) => (
-                      <option key={c} value={c}>
-                        {c} سؤال
-                      </option>
+                      <button
+                        key={c}
+                        type="button"
+                        onClick={() => setCreateCount(Math.min(challengeCountMax, c))}
+                        className={`touch-press px-2 py-1 rounded-lg text-[10px] font-black border cursor-pointer ${
+                          createCount === Math.min(challengeCountMax, c)
+                            ? 'bg-[#F4F0F0] text-[#8A0A0A] border-white'
+                            : 'bg-[#0D0102] text-[#E8D6D6] border-[#FF4B4B]/25'
+                        }`}
+                      >
+                        {c}
+                      </button>
                     ))}
-                  </select>
+                  </div>
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-[#E8D6D6] mb-1">المدة</label>

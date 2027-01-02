@@ -27,6 +27,17 @@ interface ExamPaperProps {
 type ViewState = 'enter' | 'idle' | 'feedback' | 'exit' | 'gap';
 
 /**
+ * The streak badge heats up with the run: 1 pale, 2 pale yellow, 3 orange,
+ * 4 deep fire red. Only the mark and the number take the colour.
+ */
+function streakHeat(streak: number): number {
+  if (streak >= 8) return 4;
+  if (streak >= 6) return 3;
+  if (streak >= 4) return 2;
+  return 1;
+}
+
+/**
  * «معطيات المسألة» is for the given data of a problem. A correction note
  * («التصحيح: …») is the answer, not premises: it must never render here,
  * especially not before the student answers.
@@ -564,7 +575,11 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
           </div>
           {blindMode && <span className="xb-chip">وضع أعمى</span>}
           {!blindMode && streak >= 2 && (
-            <span className="xb-chip" aria-label={`${streak} إجابات صح ورا بعض`}>
+            <span
+              className="xb-chip xb-streak"
+              data-heat={streakHeat(streak)}
+              aria-label={`${streak} إجابات صح ورا بعض`}
+            >
               <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6z" /></svg>
               {streak}
             </span>

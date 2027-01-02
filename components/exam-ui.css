@@ -28,6 +28,11 @@ html[data-theme="light"] .xb {
 .xb-title h2 { font-size: .9rem; font-weight: 800; line-height: 1.5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .xb-title p, .xb-muted { font-size: .75rem; font-weight: 700; color: var(--xb-muted); font-variant-numeric: tabular-nums; }
 .xb-chip { min-height: 32px; display: inline-flex; align-items: center; gap: .3rem; padding-inline: .65rem; border-radius: 999px; border: 1px solid var(--xb-line); background: var(--xb-surface); font-size: .75rem; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.xb-streak { --xb-heat-ink: #FFFDF6; color: var(--xb-heat-ink); background: #241A14; border-color: #3E2C1E; }
+.xb-streak svg { color: var(--xb-heat-ink); }
+.xb-streak[data-heat="2"] { --xb-heat-ink: #FFE9A8; background: #2A1D0F; border-color: #6E5420; }
+.xb-streak[data-heat="3"] { --xb-heat-ink: #FFA033; background: #2A1408; border-color: #7E3C12; }
+.xb-streak[data-heat="4"] { --xb-heat-ink: #FF5A4A; background: #190505; border-color: #8E1410; box-shadow: 0 0 12px rgba(255, 74, 58, .5); }
 .xb-clock { min-width: 58px; height: 44px; justify-content: center; font-size: 1.05rem; }
 .xb-clock[data-low="true"] { background: var(--xb-bad-tint); border-color: var(--xb-bad-fill); color: var(--xb-bad); }
 

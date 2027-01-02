@@ -246,6 +246,17 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
     return () => clearInterval(t);
   }, [room, myKey]);
 
+  // A hidden tab has its timers throttled, so coming back to the screen asks the
+  // room for a fresh snapshot at once instead of waiting for the next tick.
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') subRef.current?.notifyPeers('visible');
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, []);
+
   // The countdown is a clock, not an event: the moment its start time passes the
   // screen moves itself to the match, so a missed update can never freeze it on
   // «استعد! يبدأ التحدي الآن...».

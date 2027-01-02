@@ -115,8 +115,8 @@ const AnswersReview: React.FC<AnswersReviewProps> = ({
 
         <div className="xb-list custom-scrollbar">
           {shown.length === 0 && <p className="text-center font-black py-12">ماشاء الله.. مفيش أي أخطاء!</p>}
-          {shown.map(({ question, index }) => (
-            <article key={`${question.id}-${index}`} className="xb-item" ref={question.id === focusId ? focusRef : undefined}>
+          {shown.map(({ question, index }, row) => (
+            <article key={`${question.id}-${index}`} className={row < 6 ? 'xb-item xb-stagger' : 'xb-item'} style={{ '--n': row } as React.CSSProperties} ref={question.id === focusId ? focusRef : undefined}>
               <p className="xb-muted">
                 سؤال {index + 1} · <span className={wrongById.has(question.id) ? 'xb-bad' : 'xb-good'}>{wrongById.has(question.id) ? 'غلط' : 'صح'}</span>
               </p>

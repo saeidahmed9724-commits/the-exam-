@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { ExamResult, Question } from '../types';
 import ConfettiBurst from './ConfettiBurst';
 import AnswersReview from './AnswersReview';
-import { FlagIcon } from './ExamIcons';
+import { CheckIcon, CrossIcon, FlagIcon } from './ExamIcons';
 import './exam-ui.css';
 import { prefersReducedMotion } from '../utils/motion';
 import QuestionReportSheet from './QuestionReportSheet';
@@ -84,17 +84,14 @@ const ResultCard: React.FC<ResultCardProps> = ({
       return;
     }
 
-    // 18. Grade Gauge Reveal: 850ms sweep with slight overshoot settling flat
-    const totalDuration = 850;
+    // Numbers count up over 800ms and slow down at the end.
+    const totalDuration = 800;
     const startTs = performance.now();
     let rafId = 0;
 
     const tick = (now: number) => {
       const t = Math.min(1, (now - startTs) / totalDuration);
-      // Slight overshoot around t=0.82 then settle cleanly at 1.0
-      const c1 = 1.15;
-      const c3 = c1 + 1;
-      const eased = 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+      const eased = 1 - Math.pow(1 - t, 3);
       const current = Math.max(0, Math.min(100, Math.round(end * eased)));
       setDisplayScore(t >= 1 ? end : current);
 
@@ -154,10 +151,8 @@ const ResultCard: React.FC<ResultCardProps> = ({
 
   return (
     <div className="xb py-2 sm:py-4 px-1 sm:px-2 pb-safe">
-      <ConfettiBurst
-        active={countingDone && actualPercentage >= 50}
-        intensity={actualPercentage >= 85 ? 'high' : 'normal'}
-      />
+      {/* Passing only, once, about 1.5s. Failing gets no celebration. */}
+      <ConfettiBurst active={countingDone && result.isPassed && !prefersReducedMotion()} fade={0.0145} />
 
       {review &&
         createPortal(
@@ -285,26 +280,34 @@ const ResultCard: React.FC<ResultCardProps> = ({
         }
       />
 
-      <div className="xb-result flex flex-col gap-3">
+      <div className="flex flex-col gap-3">
         <section className="xb-sheet xb-score">
-          <div>
+          <div className={result.isPassed ? undefined : 'xb-fade'}>
             <h2>{mood.title}</h2>
             <p className="xb-muted">{mood.msg}</p>
           </div>
-          <div>
-            <div className="xb-pct">{displayScore}<small>%</small></div>
-            <p className="xb-muted">{result.totalScore} من {result.maxScore}</p>
+          <div
+            className="xb-ring"
+            data-level={actualPercentage > 75 ? 'high' : actualPercentage >= 50 ? 'mid' : 'low'}
+            role="img"
+            aria-label={`نتيجتك ${actualPercentage}%، ${result.totalScore} من ${result.maxScore}`}
+          >
+            <svg viewBox="0 0 120 120" aria-hidden="true">
+              <circle className="track" cx="60" cy="60" r="52" />
+              {actualPercentage > 0 && (
+                <circle className="arc" cx="60" cy="60" r="52" pathLength={1} style={{ '--xb-left': 1 - actualPercentage / 100 } as React.CSSProperties} />
+              )}
+            </svg>
+            <div aria-hidden="true">
+              <span className="xb-pct">{displayScore}<small>%</small></span>
+              <span className="xb-muted">
+                {actualPercentage ? Math.round((result.totalScore * displayScore) / actualPercentage) : result.totalScore} من {result.maxScore}
+              </span>
+            </div>
           </div>
-          <div>
-            <div className="xb-meter" role="img" aria-label={`نتيجتك ${actualPercentage}% والنجاح من 50%`}>
-              <i style={{ width: `${displayScore}%` }} />
-              <b aria-hidden="true" />
-            </div>
-            <p className="xb-muted mt-2">العلامة في النص: النجاح 50%</p>
-            <div className="xb-counts">
-              <span className="xb-good"><strong>{result.details.correctCount}</strong>صح</span>
-              <span className="xb-bad"><strong>{result.details.wrongCount}</strong>غلط</span>
-            </div>
+          <div className="xb-counts">
+            <span className="xb-good" style={{ '--i': 0 } as React.CSSProperties}><CheckIcon /><strong>{result.details.correctCount}</strong>صح</span>
+            <span className="xb-bad" style={{ '--i': 1 } as React.CSSProperties}><CrossIcon /><strong>{result.details.wrongCount}</strong>غلط</span>
           </div>
         </section>
 
@@ -315,7 +318,7 @@ const ResultCard: React.FC<ResultCardProps> = ({
         )}
 
         {examQuestions.length > 0 && (
-          <section className="xb-sheet" style={{ '--i': 1 } as React.CSSProperties}>
+          <section className="xb-sheet">
             <div>
               <h3 className="font-black">ورقة إجابتك</h3>
               <p className="xb-muted">دوس على رقم السؤال تشوف إجابته</p>
@@ -327,9 +330,9 @@ const ResultCard: React.FC<ResultCardProps> = ({
                   <button
                     key={`${q.id}-${i}`}
                     type="button"
-                    className="xb-cell"
+                    className={i < 6 ? 'xb-cell xb-stagger' : 'xb-cell'}
                     data-wrong={wrong}
-                    style={{ '--d': `${Math.min(i * 18, 450)}ms` } as React.CSSProperties}
+                    style={{ '--n': i } as React.CSSProperties}
                     aria-label={`سؤال ${i + 1}: ${wrong ? 'غلط' : 'صح'}`}
                     onClick={() => setReview({ filter: wrong ? 'wrong' : 'all', focusId: q.id })}
                   >

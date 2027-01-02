@@ -6,7 +6,7 @@ import QuestionReportSheet from './QuestionReportSheet';
 import QuestionHelperSheet from './QuestionHelperSheet';
 import { findQuestionHelper } from '../data/helperGuides';
 import { hasParts, isPartsAnswerCorrect } from './QuestionParts';
-import { CheckIcon, CrossIcon, FlagIcon } from './ExamIcons';
+import { CheckIcon, CrossIcon, DrawnCheck, FlagIcon } from './ExamIcons';
 import './exam-ui.css';
 import { useMagneticButton } from '../utils/motion';
 
@@ -500,7 +500,9 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
     answerToExplain = 'السعر ١٥ والكمية ٧٠ (الاختيارات فيها خطأ)';
   }
 
-  const lowTime = questionSeconds > 0 && timeLeft <= Math.max(5, Math.floor(questionSeconds / 4));
+  const lowTime = questionSeconds > 0 && timeLeft <= 10;
+  // Colour warms from ink to red across the last ten seconds.
+  const heat = lowTime ? `${Math.min(100, (11 - timeLeft) * 10)}%` : '0%';
   const timerFraction = questionSeconds > 0 ? Math.max(0, timeLeft / questionSeconds) : 1;
   const answeredIds = new Set(answers.map((a) => a.questionId));
   const letters = ['أ', 'ب', 'ج', 'د', 'هـ', 'و'];
@@ -560,6 +562,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
             <span
               className="xb-chip xb-clock"
               data-low={lowTime}
+              style={{ '--xb-heat': heat } as React.CSSProperties}
               title="الوقت المتبقي للسؤال"
               aria-label={questionSeconds === 0 ? 'وقت مفتوح' : `الوقت المتبقي ${timeLeft} ثانية`}
             >
@@ -609,7 +612,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
       </div>
 
       <main className={`flex-1 pb-6 sm:pb-8 ${animClass}`}>
-        <section className="xb-sheet">
+        <section className="xb-sheet" style={{ '--xb-in-ms': localIndex === 0 ? '.22s' : '.26s' } as React.CSSProperties}>
           {(currentQ.isImportant || currentSectionTitle === 'الترجمة إلى العربية') && (
             <div className="flex gap-2">
               {currentQ.isImportant && (
@@ -693,7 +696,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
                   const state = optionState(isSelected, valStr === String(part.correctAnswer));
                   return (
                     <button key={valStr} type="button" className="xb-opt" data-state={state} disabled={isFeedbackPhase} aria-pressed={isSelected} onClick={() => pickPart(partIndex, valStr)}>
-                      <span className="xb-bubble">{letters[optIdx] || optIdx + 1}</span>
+                      <span className="xb-bubble">{state === 'good' ? <DrawnCheck /> : letters[optIdx] || optIdx + 1}</span>
                       <span>{optText}</span>
                       <span className="xb-tag">{stateTag(state, isSelected)}</span>
                     </button>
@@ -717,7 +720,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
               const state = optionState(isSelected, valStr === currentQ.correctAnswer);
               return (
                 <button key={valStr} type="button" className="xb-opt" style={{ '--i': optIdx } as React.CSSProperties} data-state={state} disabled={isFeedbackPhase} aria-pressed={isSelected} onClick={() => handleOptionClick(currentQ, valStr)}>
-                  <span className="xb-bubble">{letters[optIdx] || optIdx + 1}</span>
+                  <span className="xb-bubble">{state === 'good' ? <DrawnCheck /> : letters[optIdx] || optIdx + 1}</span>
                   <span>{optText}</span>
                   <span className="xb-tag">{stateTag(state, isSelected)}</span>
                 </button>
@@ -733,7 +736,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
               const state = optionState(isSelected, valStr === currentQ.correctAnswer);
               return (
                 <button key={valStr} type="button" className="xb-opt" style={{ '--i': valStr === 'true' ? 0 : 1 } as React.CSSProperties} data-state={state} disabled={isFeedbackPhase} aria-pressed={isSelected} onClick={() => handleOptionClick(currentQ, valStr)}>
-                  <span className="xb-bubble">{valStr === 'true' ? <CheckIcon /> : <CrossIcon />}</span>
+                  <span className="xb-bubble">{state === 'good' ? <DrawnCheck /> : valStr === 'true' ? <CheckIcon /> : <CrossIcon />}</span>
                   <span>{valStr === 'true' ? 'صح' : 'خطأ'}</span>
                   {stateTag(state, isSelected) && <span className="xb-tag">{stateTag(state, isSelected)}</span>}
                 </button>

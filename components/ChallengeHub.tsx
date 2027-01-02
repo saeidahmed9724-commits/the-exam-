@@ -1208,6 +1208,27 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
           : ''
       : '';
     const pickedRight = Boolean(myPick) && myPick === currentQ?.correctAnswer;
+    const meParticipant = room.participants.find((p) => p.profileKey === myKey);
+    const iFinishedPaper = meParticipant?.phase === 'FINISHED';
+
+    // Answered every question: no submit button, so show the waiting card instead
+    // of the paper until the rest of the room finishes.
+    if (iFinishedPaper) {
+      return (
+        <div className="w-full max-w-xl mx-auto py-10 px-3 text-center">
+          <div className="red-glass-panel holo-border rounded-2xl p-8 space-y-4 animate-pop-spring">
+            <div className="text-5xl">🏁</div>
+            <p className="text-lg font-black text-white">خلصت كل الأسئلة!</p>
+            <p className="text-xs font-bold text-[#E8D6D6]/85">
+              إجاباتك اتسلمت — مستنيين باقي اللاعبين يخلصوا عشان تظهر النتيجة.
+            </p>
+            <p className="text-sm font-black text-white">
+              أجبت {answeredCount} من {totalQ}
+            </p>
+          </div>
+        </div>
+      );
+    }
 
     return (
       <div className="w-full max-w-4xl mx-auto flex flex-col gap-4 py-2 px-1 sm:px-2 pb-safe text-right">

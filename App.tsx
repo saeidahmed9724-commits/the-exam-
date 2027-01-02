@@ -2566,7 +2566,12 @@ const App: React.FC = () => {
           </div>
         )}
 
-      {challengeIdentity && step !== AppStep.CHALLENGE && step !== AppStep.FRIENDS && (
+      {challengeIdentity &&
+        step !== AppStep.CHALLENGE &&
+        step !== AppStep.FRIENDS &&
+        step !== AppStep.EXAM_MCQ &&
+        step !== AppStep.EXAM_TF &&
+        step !== AppStep.EXAM_ESSAY && (
         <FriendRequestsCard identity={challengeIdentity} onOpenFriends={() => setStep(AppStep.FRIENDS)} />
       )}
 

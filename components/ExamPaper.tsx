@@ -558,23 +558,28 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
               {streak}
             </span>
           )}
-          {currentQ.type !== 'ESSAY' && (
+          {currentQ.type !== 'ESSAY' && questionSeconds > 0 && (
             <span
               className="xb-chip xb-clock"
               data-low={lowTime}
               style={{ '--xb-heat': heat } as React.CSSProperties}
               title="الوقت المتبقي للسؤال"
-              aria-label={questionSeconds === 0 ? 'وقت مفتوح' : `الوقت المتبقي ${timeLeft} ثانية`}
+              aria-label={`الوقت المتبقي ${timeLeft} ثانية`}
             >
-              <span key={lowTime ? timeLeft : 'calm'}>{questionSeconds === 0 ? 'مفتوح' : timeLeft}</span>
+              <span key={lowTime ? timeLeft : 'calm'}>{timeLeft}</span>
             </span>
           )}
         </div>
 
-        <div className="xb-ticks" aria-hidden="true">
-          {questions.map((q, i) => (
-            <i key={`${q.id}-${i}`} data-s={i === localIndex ? 'now' : answeredIds.has(q.id) ? 'done' : undefined} />
-          ))}
+        <div
+          className="xb-progress"
+          role="progressbar"
+          aria-valuenow={progressPercent}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-label="تقدم الامتحان"
+        >
+          <i style={{ '--xb-fill': `${Math.max(progressPercent, 2)}%` } as React.CSSProperties} />
         </div>
         {currentQ.type !== 'ESSAY' && questionSeconds > 0 && (
           <div className="xb-time" aria-hidden="true">
@@ -677,7 +682,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
             {reportedQuestionIds.includes(currentQ.id) ? (
               <span className="xb-link">وصلنا بلاغك عن السؤال ده</span>
             ) : (
-              <button type="button" className="xb-link" onClick={() => setReportOpen(true)}>
+              <button type="button" className="xb-link is-report" onClick={() => setReportOpen(true)}>
                 <FlagIcon />
                 السؤال ده غلط؟
               </button>

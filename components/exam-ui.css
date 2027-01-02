@@ -31,11 +31,12 @@ html[data-theme="light"] .xb {
 .xb-clock { min-width: 58px; height: 44px; justify-content: center; font-size: 1.05rem; }
 .xb-clock[data-low="true"] { background: var(--xb-bad-tint); border-color: var(--xb-bad-fill); color: var(--xb-bad); }
 
-/* progress: one tick per question, then the draining clock line */
-.xb-ticks { display: flex; gap: 2px; margin-top: .85rem; height: 8px; align-items: flex-end; }
-.xb-ticks i { flex: 1; height: 4px; border-radius: 2px; background: var(--xb-line); transition: height .2s, background-color .2s; }
-.xb-ticks i[data-s="done"] { background: var(--xb-muted); }
-.xb-ticks i[data-s="now"] { background: var(--xb-accent); height: 8px; }
+/* progress: one continuous red liquid bar that fills as the paper advances */
+.xb-progress { position: relative; margin-top: .85rem; height: 9px; border-radius: 999px; overflow: hidden; background: var(--xb-line); }
+.xb-progress > i { display: block; position: relative; height: 100%; width: var(--xb-fill, 0%); border-radius: 999px; overflow: hidden; background: linear-gradient(90deg, #7A0606, #C40B0B 45%, #FF4B4B); transition: width .8s cubic-bezier(.22, 1, .36, 1); }
+.xb-progress > i::before { content: ''; position: absolute; inset: 0; background-image: repeating-radial-gradient(circle at 50% 130%, rgba(255, 255, 255, .38) 0 2px, rgba(255, 255, 255, 0) 2px 8px); background-size: 30px 100%; opacity: .5; animation: xbLiquid 3.4s linear infinite; }
+.xb-progress > i::after { content: ''; position: absolute; top: 0; bottom: 0; right: 0; width: 16px; border-radius: 999px; background: radial-gradient(circle at 70% 50%, rgba(255, 255, 255, .55), rgba(255, 140, 140, .18) 60%, rgba(255, 140, 140, 0) 72%); }
+@keyframes xbLiquid { from { background-position: 0 0; } to { background-position: 30px 0; } }
 .xb-time { height: 3px; margin-top: 6px; border-radius: 3px; overflow: hidden; }
 .xb-time i { display: block; height: 100%; background: var(--xb-accent); transform-origin: right; transition: transform .9s linear; }
 
@@ -48,6 +49,8 @@ html[data-theme="light"] .xb {
 .xb-link { min-height: 44px; display: inline-flex; align-items: center; gap: .4rem; padding-inline: .25rem; background: none; border: 0; color: var(--xb-muted); font-size: .78rem; font-weight: 800; }
 .xb-link:hover { color: var(--xb-ink); }
 .xb-link.is-help { color: var(--xb-accent); }
+.xb-link.is-report { min-height: 26px; padding-inline: 0; gap: .3rem; font-size: .66rem; }
+.xb-link.is-report svg { width: 12px; height: 12px; }
 
 /* options: answer-sheet bubbles */
 .xb-options { display: flex; flex-direction: column; gap: .6rem; margin-top: .9rem; }
@@ -144,7 +147,6 @@ html[data-theme="light"] .xb .xb-write textarea { background: transparent !impor
 .xb :is(.xb-options, .xb-tf) .xb-opt[data-state="bad"] { background: color-mix(in srgb, var(--xb-bad-fill) 12%, var(--xb-surface)); animation: xbShake .18s linear; }
 
 /* 5: last 10 seconds only */
-.xb-ticks i { transition: height .24s, background-color .24s; }
 .xb-clock[data-low="true"] { color: color-mix(in srgb, var(--xb-bad) var(--xb-heat), var(--xb-ink)); border-color: color-mix(in srgb, var(--xb-bad-fill) var(--xb-heat), var(--xb-line)); background: color-mix(in srgb, var(--xb-bad-tint) var(--xb-heat), var(--xb-surface)); }
 .xb-clock[data-low="true"] span { animation: xbBeat .4s ease-in-out; }
 

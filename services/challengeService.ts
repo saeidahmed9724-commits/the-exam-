@@ -897,8 +897,18 @@ export function subscribeToChallengeRoom(params: {
     })),
   });
 
+  // One snapshot request at a time. Before this, a slow network let the 2.2s
+  // poll stack up requests faster than they resolved, which is what made the
+  // challenge screen hang on phones.
+  let pulling = false;
+  let pullAgain = false;
   const pullAndEmit = async () => {
     if (!active) return;
+    if (pulling) {
+      pullAgain = true;
+      return;
+    }
+    pulling = true;
     try {
       const res = await roomApi({ action: 'snapshot', code: params.code });
       if (!active) return;
@@ -917,6 +927,12 @@ export function subscribeToChallengeRoom(params: {
         params.onConnectionState?.({ online: false, roomFound: false });
       } else {
         params.onConnectionState?.({ online: true, roomFound: false });
+      }
+    } finally {
+      pulling = false;
+      if (pullAgain && active) {
+        pullAgain = false;
+        void pullAndEmit();
       }
     }
   };
@@ -957,9 +973,18 @@ export function subscribeToChallengeRoom(params: {
     void pullAndEmit();
   }, 2200);
   // Keep this player's seat alive so the room is not mistaken for empty.
+  // One beat at a time, and none while the tab is hidden.
+  let beating = false;
   const beatTimer = setInterval(() => {
-    void roomMutation('heartbeat', params.code, params.myParticipant.profileKey).catch(() => undefined);
-  }, 10000);
+    if (beating) return;
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+    beating = true;
+    void roomMutation('heartbeat', params.code, params.myParticipant.profileKey)
+      .catch(() => undefined)
+      .finally(() => {
+        beating = false;
+      });
+  }, 12000);
 
   return {
     notifyPeers: (event = 'updated', data = {}) => {

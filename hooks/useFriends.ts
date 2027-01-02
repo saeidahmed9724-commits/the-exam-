@@ -38,19 +38,28 @@ export function useFriends(identity: StudentIdentity | null, presence?: { state:
   const [offline, setOffline] = useState(false);
   const alive = useRef(true);
 
+  const inFlight = useRef(false);
   const refresh = useCallback(async () => {
-    if (!me) return;
-    const [listRes, meRes] = await Promise.all([friendsApi.list(me), friendsApi.me(me, presence?.state, presence?.room)]);
-    if (!alive.current) return;
-    if (listRes) {
-      setList(listRes);
-      setOffline(false);
-    } else {
-      setOffline(true);
+    if (!me || inFlight.current) return;
+    inFlight.current = true;
+    try {
+      const [listRes, meRes] = await Promise.all([
+        friendsApi.list(me),
+        friendsApi.me(me, presence?.state, presence?.room),
+      ]);
+      if (!alive.current) return;
+      if (listRes) {
+        setList(listRes);
+        setOffline(false);
+      } else {
+        setOffline(true);
+      }
+      if (meRes?.user) setProfile(meRes.user);
+      if (meRes?.counts) setCounts(meRes.counts);
+      setLoading(false);
+    } finally {
+      inFlight.current = false;
     }
-    if (meRes?.user) setProfile(meRes.user);
-    if (meRes?.counts) setCounts(meRes.counts);
-    setLoading(false);
   }, [me?.profileKey, presence?.state, presence?.room]);
 
   const refreshNotifications = useCallback(async () => {
@@ -71,8 +80,9 @@ export function useFriends(identity: StudentIdentity | null, presence?: { state:
     }
     void refresh();
     const timer = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       void refresh();
-    }, 6000);
+    }, 8000);
     return () => {
       alive.current = false;
       window.clearInterval(timer);

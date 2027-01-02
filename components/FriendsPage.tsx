@@ -124,6 +124,15 @@ export default function FriendsPage({
   const incoming = friends.incoming;
   const outgoing = friends.outgoing;
 
+  // On a phone the request list is the reason people open this page, so it is
+  // the first thing shown when something is waiting.
+  const [autoSwitched, setAutoSwitched] = useState(false);
+  useEffect(() => {
+    if (autoSwitched || incoming.length === 0) return;
+    setTab('requests');
+    setAutoSwitched(true);
+  }, [incoming.length, autoSwitched]);
+
   const activeProfile = useMemo(
     () => friendsList.find((f) => f.profileKey === profileKey) || null,
     [friendsList, profileKey]

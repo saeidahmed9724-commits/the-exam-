@@ -19,7 +19,7 @@ import {
 } from '../services/studentSearchService';
 import { shareResultImage } from '../utils/shareResultImage';
 import { friendsApi } from '../services/friendsApi';
-import { loadSeat } from '../services/roomApi';
+import { loadSeat, sweepDeadRooms } from '../services/roomApi';
 import type { FriendCardRow, FriendRequestRow } from '../services/friendsApi';
 
 /** What the lobby needs to draw a friend row; filled from the server list. */
@@ -465,6 +465,16 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
     }
   }, [room?.status, room?.code, room?.round, myKey]);
 
+  // A room nobody is sitting in is closed by the server, not left hanging.
+  useEffect(() => {
+    void sweepDeadRooms();
+    const t = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      void sweepDeadRooms();
+    }, 60000);
+    return () => clearInterval(t);
+  }, []);
+
   // Friends live on the server (so they follow the student between devices);
   // presence comes from the same Realtime socket.
   useEffect(() => {
@@ -496,7 +506,12 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
       });
     };
     load();
-    const t = setInterval(load, 12000);
+    // The challenge screen is the one that must stay light: a friends refresh
+    // every half minute is enough here, and never while the tab is hidden.
+    const t = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      load();
+    }, 30000);
     return () => {
       active = false;
       clearInterval(t);
@@ -508,10 +523,11 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
   useEffect(() => {
     if (!identity?.name) return;
     const beat = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       void friendsApi.presence({ name: identity.name, committee: identity.committee, profileKey: myKey }, room ? 'lobby' : 'online', room?.code || '');
     };
     beat();
-    const t = setInterval(beat, 20000);
+    const t = setInterval(beat, 30000);
     return () => clearInterval(t);
   }, [myKey, identity?.name, room?.code]);
 

@@ -125,13 +125,37 @@ export function identityOf(identity: StudentIdentity | null | undefined): Friend
   };
 }
 
+/** Same rule as the room engine: give up rather than leave the page waiting. */
+const FRIENDS_TIMEOUT_MS = 9000;
+
+function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('timeout')), ms);
+    work.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      }
+    );
+  });
+}
+
 async function call<T>(action: string, payload: Record<string, unknown>): Promise<T | null> {
   if (!supabaseEnabled || !supabase) return null;
   try {
-    const { data, error } = await supabase.rpc('friends_api', {
-      p_action: action,
-      p_payload: payload,
-    });
+    const { data, error } = await withTimeout(
+      Promise.resolve(
+        supabase.rpc('friends_api', {
+          p_action: action,
+          p_payload: payload,
+        }) as unknown as Promise<{ data: unknown; error: { message?: string } | null }>
+      ),
+      FRIENDS_TIMEOUT_MS
+    );
     if (error) {
       if (typeof console !== 'undefined') console.warn('[friends]', action, error.message);
       return null;

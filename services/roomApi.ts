@@ -128,12 +128,43 @@ export class RoomApiError extends Error {
   }
 }
 
+/**
+ * A request that never comes back is what froze the challenge screen on weak
+ * mobile networks: the poll kept firing, requests piled up on the same
+ * connection pool, and the UI waited on a promise that would never settle.
+ * Every call now gives up after ROOM_API_TIMEOUT_MS and reports a plain
+ * "offline" error the screen can recover from.
+ */
+const ROOM_API_TIMEOUT_MS = 9000;
+
+function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new RoomApiError('offline', 'timeout')), ms);
+    work.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      }
+    );
+  });
+}
+
 export async function roomApi(payload: Record<string, unknown>): Promise<RoomApiResponse> {
   if (!supabaseEnabled || !supabase) throw new RoomApiError('offline');
   const { action, ...rest } = payload as { action: string } & Record<string, unknown>;
   let data: unknown;
   try {
-    const result = await supabase.rpc('room_apply', { p_action: action, p_payload: rest });
+    const result = await withTimeout(
+      Promise.resolve(supabase.rpc('room_apply', { p_action: action, p_payload: rest }) as unknown as Promise<{
+        data: unknown;
+        error: { message?: string } | null;
+      }>),
+      ROOM_API_TIMEOUT_MS
+    );
     if (result.error) {
       const message = String(result.error.message || '');
       const offline = /fetch|network|timeout|Failed/i.test(message);
@@ -149,4 +180,23 @@ export async function roomApi(payload: Record<string, unknown>): Promise<RoomApi
     throw new RoomApiError(res.error || 'server_error', res.detail ?? undefined, res);
   }
   return res;
+}
+
+
+/**
+ * Closes rooms nobody is sitting in any more. Called from the challenge hub and
+ * from the room screen so a dead room never keeps showing as active.
+ */
+export async function sweepDeadRooms(): Promise<number> {
+  if (!supabaseEnabled || !supabase) return 0;
+  try {
+    const { data, error } = await withTimeout(
+      Promise.resolve(supabase.rpc('room_gc') as unknown as Promise<{ data: unknown; error: unknown }>),
+      ROOM_API_TIMEOUT_MS
+    );
+    if (error) return 0;
+    return typeof data === 'number' ? data : 0;
+  } catch {
+    return 0;
+  }
 }

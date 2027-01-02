@@ -12,6 +12,7 @@ import {
 import { ProgressMorphButton, SkeletonHandoff } from './components/MotionPrimitives';
 import StudentIdentityGate from './components/StudentIdentity';
 import FriendsPage from './components/FriendsPage';
+import FriendRequestsCard from './components/FriendRequestsCard';
 import { useFriendsBadge } from './hooks/useFriends';
 import AnimatedBackdrop from './components/AnimatedBackdrop';
 import TiltCard from './components/TiltCard';
@@ -2528,6 +2529,10 @@ const App: React.FC = () => {
             </button>
           </div>
         )}
+
+      {challengeIdentity && step !== AppStep.CHALLENGE && step !== AppStep.FRIENDS && (
+        <FriendRequestsCard identity={challengeIdentity} onOpenFriends={() => setStep(AppStep.FRIENDS)} />
+      )}
 
       <main className="flex-1 flex flex-col items-center justify-center p-2.5 sm:p-5 lg:px-8 lg:py-6 relative z-10 min-h-[82dvh]">
         <Suspense fallback={<LoadingSpinner />}>

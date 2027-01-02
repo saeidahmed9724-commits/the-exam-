@@ -284,7 +284,7 @@ export default function FriendsPage({
                         setToast('الغرفة مش متاحة دلوقتي');
                         return;
                       }
-                      if (info.joined) {
+                      if (info.joined || info.request?.status === 'approved') {
                         onEnterRoom(f.room);
                         return;
                       }
@@ -973,14 +973,33 @@ const NotificationsSheet: React.FC<{
   );
 };
 
+const NOTIFY_TYPES: [string, string][] = [
+  ['friend_request', 'طلبات الصداقة'],
+  ['friend_accept', 'قبول الصداقة'],
+  ['challenge_invite', 'دعوات التحديات'],
+  ['join_request', 'طلبات الانضمام لغرفتي'],
+];
+
 const PrivacySheet: React.FC<{
   profile: any;
-  onSave: (patch: { allowRequests?: string; allowInvites?: string; presenceVisible?: boolean }) => Promise<void>;
+  onSave: (patch: {
+    allowRequests?: string;
+    allowInvites?: string;
+    presenceVisible?: boolean;
+    notifyPrefs?: Record<string, boolean>;
+  }) => Promise<void>;
   onClose: () => void;
 }> = ({ profile, onSave, onClose }) => {
   const [allowRequests, setAllowRequests] = useState<string>(profile?.allowRequests || 'everyone');
   const [allowInvites, setAllowInvites] = useState<string>(profile?.allowInvites || 'everyone');
   const [visible, setVisible] = useState<boolean>(profile?.presenceVisible !== false);
+  const [prefs, setPrefs] = useState<Record<string, boolean>>(() => {
+    const base: Record<string, boolean> = {};
+    NOTIFY_TYPES.forEach(([key]) => {
+      base[key] = profile?.notifyPrefs?.[key] !== false;
+    });
+    return base;
+  });
   return (
     <Sheet title="الخصوصية" onClose={onClose}>
       <div className="space-y-3">
@@ -1033,10 +1052,26 @@ const PrivacySheet: React.FC<{
         >
           {visible ? 'حالة الاتصال ظاهرة لأصحابك' : 'حالة الاتصال مخفية'}
         </button>
+        <div className="space-y-1.5">
+          <p className="text-[11px] font-bold text-[#E8D6D6]/70">أنواع الإشعارات</p>
+          {NOTIFY_TYPES.map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setPrefs((prev) => ({ ...prev, [key]: !prev[key] }))}
+              className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-[11px] font-black cursor-pointer ${
+                prefs[key] ? 'bg-emerald-950/50 border border-emerald-400/70 text-emerald-200' : 'bg-[#0D0102] border border-[#FF4B4B]/25 text-[#E8D6D6]/70'
+              }`}
+            >
+              <span>{label}</span>
+              <span>{prefs[key] ? '🔔 شغال' : '🔕 مكتوم'}</span>
+            </button>
+          ))}
+        </div>
         <button
           type="button"
           onClick={async () => {
-            await onSave({ allowRequests, allowInvites, presenceVisible: visible });
+            await onSave({ allowRequests, allowInvites, presenceVisible: visible, notifyPrefs: prefs });
             onClose();
           }}
           className="w-full py-2.5 rounded-xl bg-[#D90D0D] text-white text-xs font-black cursor-pointer"

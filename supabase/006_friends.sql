@@ -859,3 +859,18 @@ $$;
 
 grant execute on function public.friends_api(text, jsonb) to anon, authenticated;
 grant execute on function public.friends_migrate_legacy() to anon, authenticated;
+
+-- --------------------------------------------------------------- muting ----
+-- A muted notification type is not stored at all: muting has to stop the row,
+-- not just hide it, or it comes back the moment the client forgets the filter.
+create or replace function public.friend_notify(p_user text, p_type text, p_payload jsonb)
+returns void language plpgsql volatile security definer set search_path = public as $$
+declare v_prefs jsonb;
+begin
+  select notify_prefs into v_prefs from public.friend_users where profile_key = p_user;
+  if v_prefs is not null and (v_prefs ->> p_type) = 'false' then
+    return;
+  end if;
+  insert into public.friend_notifications (user_key, type, payload, created_ms)
+  values (p_user, p_type, coalesce(p_payload, '{}'::jsonb), public.friend_now());
+end $$;

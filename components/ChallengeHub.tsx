@@ -1083,8 +1083,8 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
   // Dropped connection: said out loud, and the room pulls itself back together
   // (same question, same answers) as soon as the network returns.
   const connectionBanner = connectionLost ? (
-    <div className="fixed top-16 left-0 right-0 z-[130] flex justify-center px-3 pointer-events-none">
-      <div className="rounded-xl bg-[#2A0306] border border-[#FF4B4B]/70 px-4 py-2.5 text-center shadow-[0_8px_30px_rgba(0,0,0,0.55)]">
+    <div className="fixed bottom-4 left-0 right-0 z-[130] flex justify-center px-3 pointer-events-none">
+      <div className="rounded-xl bg-[#2A0306] border border-[#FF4B4B]/70 px-4 py-2.5 text-center shadow-[0_8px_30px_rgba(0,0,0,0.75)]">
         <p className="text-xs font-black text-white">📴 انقطع الاتصال — برجعك…</p>
         <p className="text-[11px] font-bold text-[#E8D6D6]/80">
           إجاباتك محفوظة، وهترجع لنفس السؤال أول ما النت يرجع.

@@ -86,6 +86,14 @@ const GRADE_LABELS: Record<Grade, string> = {
   '3': 'الصف الثالث',
 };
 
+/** Who can walk into the room, in the room's own words. */
+const PRIVACY_BADGE: Record<string, string> = {
+  open: '🔓 غرفة مفتوحة لأي حد معاه الكود',
+  friends: '👥 غرفة للأصدقاء بس',
+  approval: '✋ الدخول بموافقة صاحب الغرفة',
+  invite: '🔒 غرفة بالدعوات بس',
+};
+
 const DIFF_LABELS: Record<ChallengeDifficulty, string> = {
   easy: 'سهل',
   medium: 'متوازن',
@@ -1063,18 +1071,20 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
 
   // Room privacy: who can walk in. Read from the server row, written through
   // the room engine so the rule is enforced there, not in the browser.
-  const [roomPrivacy, setRoomPrivacy] = useState<string>('open');
+  // '' until the server answers: the header must not claim a rule the room
+  // does not have, so an unknown setting shows a plain room badge.
+  const [roomPrivacy, setRoomPrivacy] = useState<string>('');
   const iAmHost = !!room && room.hostKey === myKey;
   useEffect(() => {
-    if (!room || !iAmHost) return;
+    if (!room) return;
     let alive = true;
     void friendsApi.roomInfo(meIdent, room.code).then((res) => {
-      if (alive && res?.ok) setRoomPrivacy(res.room.privacy);
+      if (alive && res?.ok) setRoomPrivacy(res.room.privacy || 'open');
     });
     return () => {
       alive = false;
     };
-  }, [room?.code, iAmHost]);
+  }, [room?.code]);
 
   const setPrivacy = async (value: string) => {
     if (!room) return;
@@ -2131,7 +2141,7 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <span className="px-2.5 py-0.5 rounded-xl bg-[#D90D0D]/30 border border-[#FF4B4B]/50 text-[11px] font-black text-white">
-                🔒 غرفة تحدي خاصة • الجولة {room.round}
+                {PRIVACY_BADGE[roomPrivacy] || '⚔️ غرفة تحدي'} • الجولة {room.round}
               </span>
               <h2 className="text-xl sm:text-3xl font-black text-white mt-2">
                 {room.subjectTitle}

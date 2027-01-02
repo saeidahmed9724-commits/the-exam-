@@ -334,6 +334,35 @@ begin
   end if;
   v_room := v_row.value;
 
+  -- ---------------------------------------------------------- invite respond
+  if p_action = 'invite_respond' then
+    if not exists (select 1 from jsonb_array_elements(coalesce(v_room->'invites','[]'::jsonb)) i
+                   where i->>'id' = (p_payload->>'inviteId') and i->>'targetId' = v_player) then
+      return jsonb_build_object('ok', false, 'error', 'invite_not_found');
+    end if;
+    if exists (select 1 from jsonb_array_elements(v_room->'invites') i
+               where i->>'id' = (p_payload->>'inviteId')
+                 and coalesce((i->>'expiresAtMs')::bigint,0) < v_now) then
+      return jsonb_build_object('ok', false, 'error', 'invite_expired');
+    end if;
+    v_new := jsonb_set(v_room, '{invites}', coalesce((
+      select jsonb_agg(case when i->>'id' = (p_payload->>'inviteId')
+        then jsonb_set(i, '{status}', to_jsonb(case when coalesce((p_payload->>'accept')::boolean,false)
+             then 'accepted' else 'declined' end)) else i end)
+      from jsonb_array_elements(v_room->'invites') i), '[]'::jsonb));
+    update app_state set value = v_new, updated_at = now() where key = v_key;
+    -- keep the target's inbox in step with the room
+    update app_state set value = jsonb_set(value, '{invites}', coalesce((
+        select jsonb_agg(case when i->>'id' = (p_payload->>'inviteId')
+          then jsonb_set(i, '{status}', to_jsonb(case when coalesce((p_payload->>'accept')::boolean,false)
+               then 'accepted' else 'declined' end)) else i end)
+        from jsonb_array_elements(coalesce(value->'invites','[]'::jsonb)) i), '[]'::jsonb)),
+      updated_at = now()
+      where key = 'challenge_inbox::'||v_player;
+    return jsonb_build_object('ok', true, 'room', public.room_view(v_new),
+      'accepted', coalesce((p_payload->>'accept')::boolean,false));
+  end if;
+
   select p into v_me from jsonb_array_elements(v_room->'players') p where p->>'id' = v_player;
   if v_me is null then
     return jsonb_build_object('ok', false, 'error', 'not_in_room');
@@ -579,38 +608,16 @@ begin
       values ('challenge_inbox::'||(v_other->>'id'),
         jsonb_build_object('invites', jsonb_build_array(v_new->'invites'->-1)), now())
       on conflict (key) do update set
-        value = jsonb_build_object('invites', (
-          select coalesce(jsonb_agg(x), '[]'::jsonb) from (
-            select jsonb_array_elements(coalesce(app_state.value->'invites','[]'::jsonb)) x
-            where (x->>'id') <> (v_new->'invites'->-1->>'id')
-            union all
-            select v_new->'invites'->-1
-          ) merged)),
+        value = jsonb_build_object('invites',
+          coalesce((
+            select jsonb_agg(e)
+            from jsonb_array_elements(coalesce(app_state.value->'invites','[]'::jsonb)) e
+            where (e->>'id') <> (v_new->'invites'->-1->>'id')
+          ), '[]'::jsonb) || jsonb_build_array(v_new->'invites'->-1)),
         updated_at = now();
     end loop;
     update app_state set value = v_new, updated_at = now() where key = v_key;
     return jsonb_build_object('ok', true, 'room', public.room_view(v_new));
-  end if;
-
-  -- ---------------------------------------------------------- invite respond
-  if p_action = 'invite_respond' then
-    if not exists (select 1 from jsonb_array_elements(coalesce(v_room->'invites','[]'::jsonb)) i
-                   where i->>'id' = (p_payload->>'inviteId') and i->>'targetId' = v_player) then
-      return jsonb_build_object('ok', false, 'error', 'invite_not_found');
-    end if;
-    if exists (select 1 from jsonb_array_elements(v_room->'invites') i
-               where i->>'id' = (p_payload->>'inviteId')
-                 and coalesce((i->>'expiresAtMs')::bigint,0) < v_now) then
-      return jsonb_build_object('ok', false, 'error', 'invite_expired');
-    end if;
-    v_new := jsonb_set(v_room, '{invites}', coalesce((
-      select jsonb_agg(case when i->>'id' = (p_payload->>'inviteId')
-        then jsonb_set(i, '{status}', to_jsonb(case when coalesce((p_payload->>'accept')::boolean,false)
-             then 'accepted' else 'declined' end)) else i end)
-      from jsonb_array_elements(v_room->'invites') i), '[]'::jsonb));
-    update app_state set value = v_new, updated_at = now() where key = v_key;
-    return jsonb_build_object('ok', true, 'room', public.room_view(v_new),
-      'accepted', coalesce((p_payload->>'accept')::boolean,false));
   end if;
 
   -- ----------------------------------------------------------------- submit

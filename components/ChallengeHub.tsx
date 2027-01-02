@@ -2100,14 +2100,9 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
                     type="button"
                     onClick={() => {
                       void dismissChallengeInvitation(myKey, inv.id).then(setInvitations);
-                      // Leaving the room you are in has to be your decision, and it
-                      // has to work from this screen: ask, then join with force.
-                      const ok =
-                        typeof window === 'undefined' ||
-                        window.confirm(
-                          `انت في غرفة ${room.code}. تسيبها وتدخل غرفة ${inv.roomCode}؟`
-                        );
-                      if (ok) void handleJoinByCode(inv.roomCode, true);
+                      // «اقبل وبدّل الغرفة» already means yes: take the invite
+                      // and switch rooms in one step, from this screen too.
+                      void handleJoinByCode(inv.roomCode, true);
                     }}
                     className="px-3 py-1.5 rounded-lg bg-[#F4F0F0] text-[#8A0A0A] text-[11px] font-black cursor-pointer"
                   >

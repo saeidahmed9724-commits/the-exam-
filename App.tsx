@@ -11,6 +11,8 @@ import {
 } from './utils/motion';
 import { ProgressMorphButton, SkeletonHandoff } from './components/MotionPrimitives';
 import StudentIdentityGate from './components/StudentIdentity';
+import FriendsPage from './components/FriendsPage';
+import { useFriendsBadge } from './hooks/useFriends';
 import AnimatedBackdrop from './components/AnimatedBackdrop';
 import TiltCard from './components/TiltCard';
 import Glossy3DObject from './components/Glossy3DObject';
@@ -518,6 +520,7 @@ const App: React.FC = () => {
   );
   const [guestJoinDismissed, setGuestJoinDismissed] = useState(false);
   const challengeIdentity = studentIdentity ?? guestIdentity;
+  const friendsBadge = useFriendsBadge(challengeIdentity);
   const [studentProfile, setStudentProfile] = useState<StudentProfileData | null>(() => {
     const id = loadIdentity();
     return id ? loadLocalStudentProfile(id) : null;
@@ -877,6 +880,19 @@ const App: React.FC = () => {
     return null;
   });
   const [pendingChallengeInvite, setPendingChallengeInvite] = useState<ChallengeInvitation | null>(null);
+
+  // A friend link (?friend=EX-123456) opens the friends page so the visitor can
+  // add the person who sent it without typing anything.
+  const [friendDeepLink, setFriendDeepLink] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const qp = new URLSearchParams(window.location.search).get('friend');
+    return qp && /^EX-?[A-Za-z0-9]{4,8}$/i.test(qp) ? qp.toUpperCase() : null;
+  });
+
+  useEffect(() => {
+    if (!friendDeepLink || !challengeIdentity) return;
+    setStep(AppStep.FRIENDS);
+  }, [friendDeepLink, challengeIdentity]);
 
   useEffect(() => {
     if (challengeJoinCode && challengeIdentity) {
@@ -2344,6 +2360,24 @@ const App: React.FC = () => {
                   تحدي الأصدقاء
                 </button>
               )}
+              {studentIdentity && (
+                <button
+                  type="button"
+                  onClick={() => setStep(AppStep.FRIENDS)}
+                  className={`px-3 lg:px-4 py-1.5 lg:py-2 rounded-lg text-xs lg:text-sm font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${
+                    step === AppStep.FRIENDS
+                      ? 'bg-white/[0.08] text-white'
+                      : 'text-[#E8D6D6]/70 hover:text-white hover:bg-white/[0.05]'
+                  }`}
+                >
+                  <span>الأصدقاء</span>
+                  {friendsBadge.incoming + friendsBadge.unread > 0 && (
+                    <span className="px-1.5 py-0.5 rounded-full bg-[#D90D0D]/35 text-[#FFD6D6] text-[10px] lg:text-[11px] font-black leading-none">
+                      {friendsBadge.incoming + friendsBadge.unread}
+                    </span>
+                  )}
+                </button>
+              )}
             </nav>
           )}
 
@@ -2556,6 +2590,20 @@ const App: React.FC = () => {
             onProfileAttemptAdded={() => {
               if (studentIdentity) setStudentProfile(loadLocalStudentProfile(studentIdentity));
             }}
+          />
+        )}
+
+        {step === AppStep.FRIENDS && challengeIdentity && (
+          <FriendsPage
+            identity={challengeIdentity}
+            initialFriendQuery={friendDeepLink}
+            allQuestions={allQuestions}
+            siteSettings={siteSettings}
+            onEnterRoom={(code) => {
+              setChallengeJoinCode(code);
+              setStep(AppStep.CHALLENGE);
+            }}
+            onExit={goHome}
           />
         )}
 

@@ -18,17 +18,13 @@ import {
   type StudentSearchHit,
 } from '../services/studentSearchService';
 import { shareResultImage } from '../utils/shareResultImage';
-import {
-  acceptFriendRequest,
-  declineFriendRequest,
-  fetchFriends,
-  fetchIncomingRequests,
-  removeFriend,
-  sendFriendRequest,
-  subscribeToPresence,
-  type FriendEntry,
-  type FriendRequest,
-} from '../services/friendsService';
+import { friendsApi } from '../services/friendsApi';
+import { loadSeat } from '../services/roomApi';
+import type { FriendCardRow, FriendRequestRow } from '../services/friendsApi';
+
+/** What the lobby needs to draw a friend row; filled from the server list. */
+type FriendEntry = { name: string; committee: string; profileKey: string; addedAt: number };
+type FriendRequest = { id: string; fromName: string; fromCommittee: string; fromProfileKey: string; createdAt: string };
 import { CopyCheckButton, StreakIgnitionFlame } from './MotionPrimitives';
 import { validateCommittee, validateName } from '../services/studentValidation';
 import { buildProfileKey, formatDurationAr, recordExamAttemptToProfile } from '../services/profileService';
@@ -473,12 +469,30 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
   // presence comes from the same Realtime socket.
   useEffect(() => {
     let active = true;
+    const meFriend = { name: identity.name, committee: identity.committee, profileKey: myKey };
     const load = () => {
-      void fetchFriends(myKey).then((list) => {
-        if (active) setFriends(list);
-      });
-      void fetchIncomingRequests(myKey).then((list) => {
-        if (active) setFriendRequests(list);
+      void friendsApi.list(meFriend).then((res) => {
+        if (!active || !res) return;
+        setFriends(
+          res.friends.map((f: FriendCardRow) => ({
+            name: f.name,
+            committee: f.committee,
+            profileKey: f.profileKey,
+            addedAt: f.lastSeenMs,
+          }))
+        );
+        setFriendRequests(
+          res.incoming.map((r: FriendRequestRow) => ({
+            id: r.id,
+            fromName: r.name,
+            fromCommittee: r.committee,
+            fromProfileKey: r.profileKey,
+            createdAt: new Date(r.createdMs).toISOString(),
+          }))
+        );
+        setOnlineKeys(
+          res.friends.filter((f: FriendCardRow) => f.presence !== 'offline' && f.presence !== 'hidden').map((f: FriendCardRow) => f.profileKey)
+        );
       });
     };
     load();
@@ -489,20 +503,24 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
     };
   }, [myKey]);
 
+  // Presence now comes from the friends API: the room a player is sitting in is
+  // part of their server row, so the list above is the only source.
   useEffect(() => {
     if (!identity?.name) return;
-    const off = subscribeToPresence({
-      profileKey: myKey,
-      name: identity.name,
-      onOnlineChange: setOnlineKeys,
-    });
-    return off;
-  }, [myKey, identity?.name]);
+    const beat = () => {
+      void friendsApi.presence({ name: identity.name, committee: identity.committee, profileKey: myKey }, room ? 'lobby' : 'online', room?.code || '');
+    };
+    beat();
+    const t = setInterval(beat, 20000);
+    return () => clearInterval(t);
+  }, [myKey, identity?.name, room?.code]);
 
   const meIdent = { name: identity.name, committee: identity.committee, profileKey: myKey };
 
   const handleAddFriend = async () => {
-    const result = await sendFriendRequest(meIdent, friendName, friendComm);
+    const targetKey = buildProfileKey(friendName, friendComm);
+    const res = await friendsApi.request(meIdent, targetKey);
+    const result = !res ? 'error' : res.ok ? res.status : res.error || 'error';
     if (result === 'sent') {
       setFriendName('');
       setFriendComm('');
@@ -538,7 +556,8 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
   };
 
   const handleAddFoundStudent = async (hit: StudentSearchHit) => {
-    const result = await sendFriendRequest(meIdent, hit.name, hit.committee);
+    const hitRes = await friendsApi.request(meIdent, buildProfileKey(hit.name, hit.committee));
+    const result = !hitRes ? 'error' : hitRes.ok ? hitRes.status : hitRes.error || 'error';
     if (result === 'sent') {
       setSearchResults(null);
       setFriendName('');
@@ -555,15 +574,18 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
   };
 
   const handleAcceptFriend = async (req: FriendRequest) => {
-    const list = await acceptFriendRequest(meIdent, req);
-    setFriends(list);
+    await friendsApi.respond(meIdent, req.id, true);
     setFriendRequests((prev) => prev.filter((r) => r.id !== req.id));
+    const fresh = await friendsApi.list(meIdent);
+    if (fresh) {
+      setFriends(fresh.friends.map((f: FriendCardRow) => ({ name: f.name, committee: f.committee, profileKey: f.profileKey, addedAt: f.lastSeenMs })));
+    }
     showToast(`${req.fromName} بقى صاحبك ✅`);
   };
 
   const handleDeclineFriend = async (req: FriendRequest) => {
-    const list = await declineFriendRequest(myKey, req.id);
-    setFriendRequests(list);
+    await friendsApi.respond(meIdent, req.id, false);
+    setFriendRequests((prev) => prev.filter((r) => r.id !== req.id));
     showToast('اترفض الطلب');
   };
 
@@ -614,7 +636,7 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
         gradeTitle: activeRoom.gradeTitle,
       });
       // An invitation is also a friendship nudge: they get a request to accept.
-      void sendFriendRequest(meIdent, friend.name, friend.committee);
+      void friendsApi.request(meIdent, friend.profileKey);
       showToast(`غرفة ${activeRoom.code} اتفتحت واتبعتت دعوة لـ ${friend.name} 📨`);
     } finally {
       setBusy(false);
@@ -912,6 +934,27 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
     }
   };
 
+  // Room privacy: who can walk in. Read from the server row, written through
+  // the room engine so the rule is enforced there, not in the browser.
+  const [roomPrivacy, setRoomPrivacy] = useState<string>('friends');
+  const iAmHost = !!room && room.hostKey === myKey;
+  useEffect(() => {
+    if (!room || !iAmHost) return;
+    let alive = true;
+    void friendsApi.roomInfo(meIdent, room.code).then((res) => {
+      if (alive && res?.ok) setRoomPrivacy(res.room.privacy);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [room?.code, iAmHost]);
+
+  const setPrivacy = async (value: string) => {
+    if (!room) return;
+    setRoomPrivacy(value);
+    await roomAction('update_settings', room.code, myKey, { settings: { privacy: value } });
+  };
+
   const handleInvitePicked = async () => {
     if (!room || invitePicked.length === 0) return;
     setInviteBusy(true);
@@ -919,7 +962,9 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
       const targets = friends
         .filter((f) => invitePicked.includes(f.profileKey))
         .map((f) => ({ id: f.profileKey, name: f.name, committee: f.committee }));
-          const res = await roomAction('invite', room.code, myKey, { targets });
+      const seat = loadSeat(room.code);
+      const inv = await friendsApi.invite(meIdent, room.code, seat?.session || '', targets);
+      const res = inv?.ok ? { room: undefined as any, error: undefined as string | undefined } : { room: undefined as any, error: inv?.error || 'error' };
       if (res.room) setRoom(res.room);
       if (res.error) {
         showToast(res.error === 'full' ? 'الغرفة كاملة — مفيش مكان لحد جديد' : 'مش قادر أبعت الدعوات دلوقتي');
@@ -1142,7 +1187,11 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
                       </button>
                       <button
                         type="button"
-                        onClick={() => void removeFriend(meIdent, f.profileKey).then(setFriends)}
+                        onClick={async () => {
+                          await friendsApi.remove(meIdent, f.profileKey);
+                          const fresh = await friendsApi.list(meIdent);
+                          if (fresh) setFriends(fresh.friends.map((x: FriendCardRow) => ({ name: x.name, committee: x.committee, profileKey: x.profileKey, addedAt: x.lastSeenMs })));
+                        }}
                         className="touch-press px-2.5 py-1.5 rounded-lg bg-[#2A0306] border border-[#FF4B4B]/25 text-[#E8D6D6] text-[11px] font-black cursor-pointer"
                       >
                         حذف
@@ -2075,6 +2124,30 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
             <p className="text-xs font-black text-[#FF4B4B] bg-[#2A0306] p-3 rounded-xl">
               {errorMsg}
             </p>
+          )}
+
+          {isHost && (
+            <div className="flex flex-wrap items-center gap-2 rounded-xl bg-[#0D0102]/60 border border-[#FF4B4B]/25 p-2.5">
+              <span className="text-[11px] font-black text-[#E8D6D6]/70">مين يدخل الغرفة:</span>
+              {[
+                ['friends', 'الأصدقاء يدخلوا على طول'],
+                ['approval', 'بموافقتي'],
+                ['invite', 'بالدعوات بس'],
+              ].map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => void setPrivacy(value)}
+                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-black cursor-pointer ${
+                    roomPrivacy === value
+                      ? 'bg-[#F4F0F0] text-[#8A0A0A]'
+                      : 'bg-[#0D0102] border border-[#FF4B4B]/25 text-[#E8D6D6]'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           )}
 
           {/* Lobby Controls */}

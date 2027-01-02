@@ -2735,6 +2735,24 @@ const App: React.FC = () => {
                   <span>تغيير المادة</span>
                 </button>
 
+                {/* A secondary offer, not the main action: straight to the
+                    challenge page from the exam setup screen. */}
+                {challengeIdentity && (
+                  <button
+                    onClick={() => {
+                      setChallengeJoinCode(null);
+                      setStep(AppStep.CHALLENGE);
+                    }}
+                    title="افتح صفحة التحدي"
+                    className="touch-press flex items-center gap-1.5 bg-transparent hover:bg-[#2A0306] text-[#E8D6D6] hover:text-white border border-[#FF4B4B]/30 px-3 sm:px-4 py-2 sm:py-2.5 rounded-2xl cursor-pointer shrink-0 text-[11px] sm:text-xs font-black transition-all"
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M13 2 4 14h6l-1 8 9-12h-6z" />
+                    </svg>
+                    <span>تحدي الأصدقاء</span>
+                  </button>
+                )}
+
                 <div className="text-right min-w-0">
                   <span className="text-[11px] font-medium text-[#E8D6D6] block">إعداد الامتحان</span>
                   <h2 className="text-lg sm:text-2xl font-black text-white truncate">

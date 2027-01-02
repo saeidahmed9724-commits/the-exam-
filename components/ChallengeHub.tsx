@@ -2540,7 +2540,9 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
           </p>
           {joinPreview.status !== 'LOBBY' && (
             <p className="text-[11px] font-black text-[#FF8D8D]">
-              الغرفة دي بدأت التحدي بالفعل — مينفعش تنضم دلوقتي.
+              {joinPreview.status === 'CLOSED'
+                ? 'الغرفة دي اتقفلت — مينفعش تنضم دلوقتي.'
+                : 'الغرفة دي بدأت التحدي بالفعل — مينفعش تنضم دلوقتي.'}
             </p>
           )}
           <div className="flex flex-wrap gap-2">
@@ -2605,7 +2607,7 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
               <p className="text-xs font-bold text-[#E8D6D6]/85 mt-1">
                 {CHALLENGE_JOIN_ERRORS[joinError.code].body}
               </p>
-              {joinError.detail && (
+              {joinError.detail && joinError.detail !== CHALLENGE_JOIN_ERRORS[joinError.code].body && (
                 <p className="text-[11px] font-bold text-[#E8D6D6]/55 mt-1">{joinError.detail}</p>
               )}
             </div>

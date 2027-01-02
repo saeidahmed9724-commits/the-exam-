@@ -99,7 +99,9 @@ export default function FriendsPage({
     }
     let alive = true;
     void roomApi({ action: 'my_room', playerId: challengePlayerId(identity) }).then((res: any) => {
-      if (alive && res?.code) setRoomCode(String(res.code));
+      // Only reuse a room this browser still holds a seat in; a stale pointer
+      // would send invites to a room the player cannot act in.
+      if (alive && res?.code && loadSeat(String(res.code))?.session) setRoomCode(String(res.code));
     });
     return () => {
       alive = false;
@@ -1188,12 +1190,38 @@ const QuickChallengeSheet: React.FC<{
         }
         code = created.room.code;
       }
-      const seat = loadSeat(code);
-      const res = await friends.inviteToRoom(
-        code,
-        seat?.session || '',
-        targets.map((t) => ({ id: t.profileKey, name: t.name, committee: t.committee }))
-      );
+      const targetList = targets.map((t) => ({ id: t.profileKey, name: t.name, committee: t.committee }));
+      let seat = loadSeat(code);
+      let res = await friends.inviteToRoom(code, seat?.session || '', targetList);
+      // The old room is not ours any more (seat gone): open a fresh one instead
+      // of failing in the player's face.
+      if (!res.ok && (res.error === 'not_in_room' || res.error === 'not_yours' || res.error === 'not_found')) {
+        code = '';
+        setError(null);
+      }
+      if (!code) {
+        const created = await createChallengeRoom({
+          hostIdentity: identity,
+          maxPlayers: Math.min(4, Math.max(2, targets.length + 1)) as 2 | 3 | 4,
+          grade,
+          gradeTitle,
+          subjectId: subject,
+          subjectTitle: subject === 'ALL' ? 'كل مواد الصف' : subjects.find((s) => s.id === subject)?.title || String(subject),
+          lessonFilter: 'ALL',
+          difficulty: 'medium',
+          questionCount: count,
+          durationMinutes: minutes,
+          allQuestions,
+        });
+        if (created.error || !created.room) {
+          setError(created.error || 'مش قادر أفتح غرفة دلوقتي');
+          setBusy(false);
+          return;
+        }
+        code = created.room.code;
+        seat = loadSeat(code);
+        res = await friends.inviteToRoom(code, seat?.session || '', targetList);
+      }
       if (!res.ok) {
         setError(res.error === 'started' ? 'التحدي بدأ في الغرفة دي' : 'مش قادر أبعت الدعوات');
         setBusy(false);

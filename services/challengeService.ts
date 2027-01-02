@@ -1297,12 +1297,47 @@ export async function sendChallengeInvitation(params: {
   }
 }
 
+/**
+ * Invitations the player has not answered yet.
+ *
+ * Two places hold them: the room engine writes a real invite into the player's
+ * server inbox (challenge_inbox::), and the older in-hub invite flow keeps a
+ * local list (challenge_invite::). Both are read and merged by id, so an invite
+ * sent from inside a room is visible on every screen.
+ */
 export async function fetchMyChallengeInvitations(
   myProfileKey: string
 ): Promise<ChallengeInvitation[]> {
   if (!supabaseEnabled) return [];
-  const items = await loadAppState<ChallengeInvitation[]>(`${INVITE_PREFIX}${myProfileKey}`);
-  return Array.isArray(items) ? items : [];
+  const [local, server] = await Promise.all([
+    loadAppState<ChallengeInvitation[]>(`${INVITE_PREFIX}${myProfileKey}`).catch(() => []),
+    roomApi({ action: 'invites', playerId: myProfileKey }).catch(() => null),
+  ]);
+  const merged = new Map<string, ChallengeInvitation>();
+  const fromServer = Array.isArray((server as { invites?: unknown[] } | null)?.invites)
+    ? ((server as { invites: Record<string, unknown>[] }).invites)
+    : [];
+  for (const raw of fromServer) {
+    const id = String(raw.id || '');
+    if (!id) continue;
+    const status = String(raw.status || 'sent');
+    if (status !== 'sent' && status !== 'pending') continue;
+    const expires = Number(raw.expiresAtMs || 0);
+    if (expires && expires < Date.now()) continue;
+    merged.set(id, {
+      id,
+      roomCode: String(raw.code || raw.roomCode || ''),
+      fromName: String(raw.fromName || ''),
+      fromCommittee: String(raw.fromCommittee || ''),
+      subjectTitle: String(raw.subjectTitle || ''),
+      gradeTitle: String(raw.gradeTitle || ''),
+      createdAt: new Date(Number(raw.createdAtMs || Date.now())).toISOString(),
+    });
+  }
+  for (const inv of Array.isArray(local) ? local : []) {
+    if (inv?.id && !merged.has(inv.id)) merged.set(inv.id, inv);
+  }
+  return [...merged.values()].filter((inv) => Boolean(inv.roomCode));
 }
 
 export async function dismissChallengeInvitation(

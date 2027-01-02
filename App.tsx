@@ -132,6 +132,7 @@ import {
 import { loadAppState, saveAppState, saveExamResult, supabase, supabaseEnabled, getSupabaseCredentials } from './services/supabaseService';
 import { DEFAULT_SITE_SETTINGS, getSubjectsForGrade, mergeSiteSettings } from './services/siteSettings';
 import { adminContactUrl, communityGroupUrl } from './services/communityLinks';
+import FriendsCard from './components/FriendsCard';
 import {
   loadLocalStudyResources,
   resolveStudyResourceUrl,
@@ -2506,6 +2507,19 @@ const App: React.FC = () => {
             siteSettings={siteSettings}
             studentsToday={todayStudents}
             nextExam={nextExamEvent}
+            friendsSlot={
+              studentIdentity ? (
+                <FriendsCard
+                  identity={studentIdentity}
+                  siteSettings={siteSettings}
+                  allQuestions={allQuestions}
+                  onEnterRoom={(code) => {
+                    setChallengeJoinCode(code);
+                    setStep(AppStep.CHALLENGE);
+                  }}
+                />
+              ) : undefined
+            }
           />
         )}
 

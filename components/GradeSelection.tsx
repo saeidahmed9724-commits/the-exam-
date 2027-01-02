@@ -34,6 +34,8 @@ interface GradeSelectionProps {
   studentsToday?: number | null;
   /** Nearest upcoming calendar event, any category. */
   nextExam?: CalendarEventItem | null;
+  /** «أصحابي» block rendered under the «اختر وجهتك» launcher. */
+  friendsSlot?: React.ReactNode;
 }
 
 const QuickSvgIcon: React.FC<{ name: 'exam' | 'quiz' | 'calendar' | 'challenge' | 'profile' | 'mistakes' | 'info' | 'quick' }> = ({
@@ -376,6 +378,8 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
 
           {/* Inverted Semi-Circle Arc Quick Launcher */}
           <ArcQuickLauncher items={quickActions} dir="rtl" />
+
+          {friendsSlot}
         </div>
       </section>
 

@@ -609,6 +609,20 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
       if (updated) setRoom(updated);
       subRef.current?.notifyPeers('progress');
     });
+
+    // Answering moves this player straight to the next question — no waiting for
+    // anyone else and no next/submit buttons. A short beat lets them see the
+    // correction before the paper moves on.
+    const paper = getPlayerPaper(room, myKey);
+    const answeredIdx = paper.findIndex((q) => q.id === qId);
+    if (answeredIdx >= 0 && answeredIdx >= paper.length - 1) {
+      window.setTimeout(() => {
+        void handleSubmitMatch(true);
+      }, 900);
+    } else {
+      const targetIdx = Math.min(paper.length - 1, Math.max(currentQIdx, answeredIdx + 1));
+      window.setTimeout(() => setCurrentQIdx(targetIdx), 700);
+    }
   };
 
   const handleSubmitMatch = async (isTimeout = false) => {
@@ -1169,7 +1183,7 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
     const myPaper = getPlayerPaper(room, myKey);
     const totalQ = myPaper.length;
     const clock = getChallengeQuestionClock(room, nowMs);
-    const qIdx = Math.min(clock.index, Math.max(0, totalQ - 1));
+    const qIdx = Math.min(Math.max(currentQIdx, clock.index), Math.max(0, totalQ - 1));
     const currentQ = myPaper[qIdx];
     const remainingSeconds = Math.ceil(clock.remainingMs / 1000);
     const isUrgent = remainingSeconds <= 10;
@@ -1393,35 +1407,10 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
                 </div>
               )}
 
-              {/* Navigation & Submit */}
-              <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-[#FF4B4B]/15">
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={currentQIdx === 0}
-                    onClick={() => setCurrentQIdx((i) => Math.max(0, i - 1))}
-                    className="px-4 py-2.5 rounded-xl bg-[#2A0306] border border-[#FF4B4B]/30 text-white text-xs font-black disabled:opacity-40 cursor-pointer"
-                  >
-                    → السابق
-                  </button>
-                  <button
-                    type="button"
-                    disabled={currentQIdx >= totalQ - 1}
-                    onClick={() => setCurrentQIdx((i) => Math.min(totalQ - 1, i + 1))}
-                    className="px-4 py-2.5 rounded-xl bg-[#2A0306] border border-[#FF4B4B]/30 text-white text-xs font-black disabled:opacity-40 cursor-pointer"
-                  >
-                    التالي ←
-                  </button>
-                </div>
-
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void handleSubmitMatch(false)}
-                  className="touch-press main-cta-btn shine-sweep px-6 py-3 text-xs sm:text-sm font-black cursor-pointer"
-                >
-                  🏁 تسليم إجاباتي ({answeredCount}/{totalQ})
-                </button>
+              <div className="pt-2 border-t border-[#FF4B4B]/15">
+                <p className="text-[11px] font-bold text-[#E8D6D6]/70 text-center">
+                  بمجرد ما تجاوب بتنتقل للسؤال اللي بعده على طول — مش مستني حد، والوقت بيمشي لوحده.
+                </p>
               </div>
             </div>
           )
@@ -1749,8 +1738,6 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
               ))}
             </div>
           )}
-
-          {friendsPanel}
 
           {/* Join By 6-Digit Code Card */}
           <div className="red-glass-panel rounded-2xl p-4 sm:p-6 space-y-3">

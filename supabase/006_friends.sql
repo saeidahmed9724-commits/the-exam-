@@ -348,7 +348,11 @@ begin
         'friends', (select count(*) from public.friend_edges where user_key = v_me_key),
         'incoming', (select count(*) from public.friend_requests where to_key = v_me_key and status = 'pending'),
         'outgoing', (select count(*) from public.friend_requests where from_key = v_me_key and status = 'pending'),
-        'unread', (select count(*) from public.friend_notifications where user_key = v_me_key and read_ms is null)));
+        'unread', (select count(*) from public.friend_notifications where user_key = v_me_key and read_ms is null),
+        'invites', (select count(*) from public.friend_invites i
+                      join public.app_state r on r.key = 'challenge_room::' || i.room_code
+                     where i.to_key = v_me_key and i.status = 'pending'
+                       and coalesce(r.value->>'status','') = 'LOBBY')));
   end if;
 
   -- --------------------------------------------------------------- search

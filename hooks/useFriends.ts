@@ -18,6 +18,7 @@ export interface FriendCounts {
   incoming: number;
   outgoing: number;
   unread: number;
+  invites: number;
 }
 
 const EMPTY: FriendListPayload = { ok: true, friends: [], incoming: [], outgoing: [], invites: [] };
@@ -32,7 +33,7 @@ export function useFriends(identity: StudentIdentity | null, presence?: { state:
   const me: FriendIdentity | null = useMemo(() => identityOf(identity), [identity?.name, identity?.committee]);
   const [list, setList] = useState<FriendListPayload>(EMPTY);
   const [profile, setProfile] = useState<FriendUser | null>(null);
-  const [counts, setCounts] = useState<FriendCounts>({ friends: 0, incoming: 0, outgoing: 0, unread: 0 });
+  const [counts, setCounts] = useState<FriendCounts>({ friends: 0, incoming: 0, outgoing: 0, unread: 0, invites: 0 });
   const [notifications, setNotifications] = useState<FriendNotification[]>([]);
   const [loading, setLoading] = useState(true);
   const [offline, setOffline] = useState(false);
@@ -55,7 +56,15 @@ export function useFriends(identity: StudentIdentity | null, presence?: { state:
         setOffline(true);
       }
       if (meRes?.user) setProfile(meRes.user);
-      if (meRes?.counts) setCounts(meRes.counts);
+      if (meRes?.counts) {
+        setCounts({
+          friends: meRes.counts.friends || 0,
+          incoming: meRes.counts.incoming || 0,
+          outgoing: meRes.counts.outgoing || 0,
+          unread: meRes.counts.unread || 0,
+          invites: meRes.counts.invites || 0,
+        });
+      }
       setLoading(false);
     } finally {
       inFlight.current = false;
@@ -210,9 +219,14 @@ export function useFriends(identity: StudentIdentity | null, presence?: { state:
 }
 
 /** The small counter the nav needs, without mounting the whole page. */
-export function useFriendsBadge(identity: StudentIdentity | null): { incoming: number; unread: number; friendId: string } {
+export function useFriendsBadge(identity: StudentIdentity | null): {
+  incoming: number;
+  unread: number;
+  invites: number;
+  friendId: string;
+} {
   const me = useMemo(() => identityOf(identity), [identity?.name, identity?.committee]);
-  const [state, setState] = useState({ incoming: 0, unread: 0, friendId: '' });
+  const [state, setState] = useState({ incoming: 0, unread: 0, invites: 0, friendId: '' });
   useEffect(() => {
     if (!me) return;
     let alive = true;
@@ -222,11 +236,17 @@ export function useFriendsBadge(identity: StudentIdentity | null): { incoming: n
       setState({
         incoming: res.counts?.incoming || 0,
         unread: res.counts?.unread || 0,
+        invites: res.counts?.invites || 0,
         friendId: res.user?.friendId || '',
       });
     };
     void tick();
-    const timer = window.setInterval(() => void tick(), 25000);
+    // Requests arrive from other phones, so the badge refreshes on its own even
+    // when the page is left open.
+    const timer = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      void tick();
+    }, 15000);
     return () => {
       alive = false;
       window.clearInterval(timer);

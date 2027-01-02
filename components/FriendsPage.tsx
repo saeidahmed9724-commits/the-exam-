@@ -15,6 +15,7 @@ import {
   presenceLabel,
 } from '../services/friendsApi';
 import { useFriends } from '../hooks/useFriends';
+import InboxSheet from './InboxSheet';
 
 interface FriendsPageProps {
   identity: StudentIdentity;
@@ -166,7 +167,6 @@ export default function FriendsPage({
               type="button"
               onClick={() => {
                 setNotifOpen(true);
-                void friends.refreshNotifications();
               }}
               className="touch-press relative px-3 py-2.5 rounded-xl bg-[#0D0102] border border-[#FF4B4B]/30 text-[#E8D6D6] text-xs font-black cursor-pointer"
             >
@@ -451,6 +451,15 @@ export default function FriendsPage({
       )}
 
       {notifOpen && (
+        <InboxSheet
+          identity={identity}
+          onClose={() => setNotifOpen(false)}
+          onEnterRoom={onEnterRoom}
+          onOpenFriends={() => setNotifOpen(false)}
+        />
+      )}
+
+      {false && (
         <NotificationsSheet
           items={friends.notifications}
           onClose={() => setNotifOpen(false)}

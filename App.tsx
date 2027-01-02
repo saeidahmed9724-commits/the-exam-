@@ -13,6 +13,7 @@ import { ProgressMorphButton, SkeletonHandoff } from './components/MotionPrimiti
 import StudentIdentityGate from './components/StudentIdentity';
 import FriendsPage from './components/FriendsPage';
 import FriendRequestsCard from './components/FriendRequestsCard';
+import InboxSheet from './components/InboxSheet';
 import { useFriendsBadge } from './hooks/useFriends';
 import AnimatedBackdrop from './components/AnimatedBackdrop';
 import TiltCard from './components/TiltCard';
@@ -522,6 +523,7 @@ const App: React.FC = () => {
   const [guestJoinDismissed, setGuestJoinDismissed] = useState(false);
   const challengeIdentity = studentIdentity ?? guestIdentity;
   const friendsBadge = useFriendsBadge(challengeIdentity);
+  const [inboxOpen, setInboxOpen] = useState(false);
   const [studentProfile, setStudentProfile] = useState<StudentProfileData | null>(() => {
     const id = loadIdentity();
     return id ? loadLocalStudentProfile(id) : null;
@@ -2431,6 +2433,23 @@ const App: React.FC = () => {
               </svg>
             </a>
 
+            {challengeIdentity && (
+              <button
+                type="button"
+                onClick={() => setInboxOpen(true)}
+                className="touch-press relative w-9 h-9 rounded-full flex items-center justify-center text-[#E8D6D6]/75 hover:text-white hover:bg-white/[0.07] transition-colors cursor-pointer"
+                title="الطلبات"
+                aria-label="الطلبات"
+              >
+                <span className="text-base leading-none">📥</span>
+                {friendsBadge.incoming + friendsBadge.invites > 0 && (
+                  <span className="absolute -top-0.5 -left-0.5 min-w-[16px] h-4 px-1 rounded-full bg-[#D90D0D] text-white text-[9px] font-black flex items-center justify-center">
+                    {friendsBadge.incoming + friendsBadge.invites}
+                  </span>
+                )}
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => {
@@ -2595,6 +2614,19 @@ const App: React.FC = () => {
             onProfileAttemptAdded={() => {
               if (studentIdentity) setStudentProfile(loadLocalStudentProfile(studentIdentity));
             }}
+          />
+        )}
+
+        {inboxOpen && challengeIdentity && (
+          <InboxSheet
+            identity={challengeIdentity}
+            onClose={() => setInboxOpen(false)}
+            onEnterRoom={(code) => {
+              setInboxOpen(false);
+              setChallengeJoinCode(code);
+              setStep(AppStep.CHALLENGE);
+            }}
+            onOpenFriends={() => setStep(AppStep.FRIENDS)}
           />
         )}
 

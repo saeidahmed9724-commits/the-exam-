@@ -171,7 +171,7 @@ const base = (me: FriendIdentity) => ({ me: me.profileKey, name: me.name, commit
 export const friendsApi = {
   /** Registers the caller and returns their profile plus the counters. */
   me(me: FriendIdentity, state?: PresenceState, room?: string) {
-    return call<{ ok: boolean; user: FriendUser; counts: { friends: number; incoming: number; outgoing: number; unread: number } }>(
+    return call<{ ok: boolean; user: FriendUser; counts: { friends: number; incoming: number; outgoing: number; unread: number; invites: number } }>(
       'me',
       { ...base(me), state: state ?? '', room: room ?? '' }
     );

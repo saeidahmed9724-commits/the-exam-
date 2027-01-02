@@ -2080,6 +2080,41 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
       <div className="w-full max-w-4xl mx-auto flex flex-col gap-5 py-2 px-1 sm:px-2 pb-safe text-right">
         {connectionBanner}
         {roomOverlays}
+        {/* An invite can arrive while you are sitting in another room: show it here
+            so accepting it is possible without leaving the screen first. */}
+        {invitations.length > 0 && (
+          <div className="rounded-2xl border border-emerald-400/40 bg-emerald-950/25 p-3 space-y-2">
+            <p className="text-[11px] font-black text-emerald-300">
+              📨 عندك {invitations.length} دعوة تحدي — لو قبلت هتسيب الغرفة دي وتدخل الغرفة التانية.
+            </p>
+            {invitations.map((inv) => (
+              <div key={inv.id} className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[11px] font-bold text-white">
+                  {inv.fromName} · {inv.subjectTitle} · <span className="font-mono">{inv.roomCode}</span>
+                </p>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void dismissChallengeInvitation(myKey, inv.id).then(setInvitations);
+                      void handleJoinByCode(inv.roomCode);
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-[#F4F0F0] text-[#8A0A0A] text-[11px] font-black cursor-pointer"
+                  >
+                    اقبل وبدّل الغرفة ←
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void dismissChallengeInvitation(myKey, inv.id).then(setInvitations)}
+                    className="px-2.5 py-1.5 rounded-lg bg-[#0D0102] text-[#E8D6D6] text-[11px] font-bold cursor-pointer"
+                  >
+                    تجاهل
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
         {infoToast && (
           <div className="px-4 py-3 rounded-xl bg-[#D90D0D]/30 border border-[#FF4B4B]/60 text-white text-xs font-black">
             {infoToast}

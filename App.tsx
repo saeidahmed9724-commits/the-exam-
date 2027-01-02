@@ -2594,6 +2594,7 @@ const App: React.FC = () => {
 
         {step === AppStep.CHALLENGE && challengeIdentity && (
           <ChallengeHub
+            key={challengeJoinCode || 'hub'}
             identity={challengeIdentity}
             allQuestions={allQuestions}
             siteSettings={siteSettings}

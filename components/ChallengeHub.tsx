@@ -245,14 +245,17 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
     }
   }, []);
 
-  // Refresh invites periodically when in Hub
+  // Invites are refreshed in the hub and inside a room alike: an invite that
+  // arrives while you are sitting in another room has to show up there.
   useEffect(() => {
-    if (room) return;
-    const t = setInterval(() => {
+    const load = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       void fetchMyChallengeInvitations(myKey).then(setInvitations);
-    }, 10000);
+    };
+    load();
+    const t = setInterval(load, 10000);
     return () => clearInterval(t);
-  }, [room, myKey]);
+  }, [room?.code, myKey]);
 
   // The asker waits here: approved -> walk in, refused -> say so.
   useEffect(() => {

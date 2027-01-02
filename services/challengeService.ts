@@ -68,7 +68,11 @@ export type ChallengeJoinErrorCode =
   | 'kicked'
   | 'duplicate'
   | 'rate_limited'
-  | 'network';
+  | 'network'
+  | 'pending_approval'
+  | 'invite_only'
+  | 'not_friend'
+  | 'refused';
 
 export const CHALLENGE_JOIN_ERRORS: Record<ChallengeJoinErrorCode, { title: string; body: string }> = {
   invalid_code: {
@@ -106,6 +110,22 @@ export const CHALLENGE_JOIN_ERRORS: Record<ChallengeJoinErrorCode, { title: stri
   network: {
     title: 'النت قطع',
     body: 'مش قادر أوصل للسيرفر دلوقتي. اتأكد من النت وجرّب تاني.',
+  },
+  pending_approval: {
+    title: 'مستني موافقة صاحب الغرفة',
+    body: 'الغرفة دي بتفتح بموافقة صاحبها. طلبك وصل، وأول ما يوافق هتدخل على طول — سيب الصفحة مفتوحة.',
+  },
+  invite_only: {
+    title: 'الغرفة بالدعوات بس',
+    body: 'صاحب الغرفة قافل الدخول بالكود. اطلب منه يبعتلك دعوة من جوه الغرفة.',
+  },
+  not_friend: {
+    title: 'الغرفة لأصدقاء صاحبها',
+    body: 'الدخول بالكود مقفول هنا. ابعتله طلب صداقة، وبعد ما يقبله هتقدر تدخل.',
+  },
+  refused: {
+    title: 'صاحب الغرفة رفض الطلب',
+    body: 'مش هتقدر تدخل الغرفة دي. تقدر تعمل غرفة بنفسك وتدعو أصحابك.',
   },
   not_yours: {
     title: 'المقعد مش مقعدك',
@@ -369,6 +389,7 @@ export async function createChallengeRoom(params: {
   questionCount: number;
   durationMinutes: number;
   questionSeconds?: number;
+  privacy?: 'open' | 'friends' | 'approval' | 'invite';
   allQuestions: Record<Grade, Question[]>;
 }): Promise<{ room?: ChallengeRoom; error?: string; errorCode?: string }> {
   await syncServerClockOffset();
@@ -412,6 +433,8 @@ export async function createChallengeRoom(params: {
         questionCount: Math.min(params.questionCount, questions.length),
         durationMinutes: params.durationMinutes,
         questionSeconds: Math.max(10, Math.round(params.questionSeconds ?? 30)),
+        // Anyone with the code by default: the invite link has to keep working.
+        privacy: params.privacy ?? 'open',
       },
       questions,
     });
@@ -442,6 +465,7 @@ export async function joinChallengeRoom(params: {
   error?: string;
   errorCode?: ChallengeJoinErrorCode;
   otherRoom?: { code: string; subjectTitle: string; status: string };
+  requestId?: string;
 }> {
   const nowAttempt = Date.now();
   while (recentJoinAttempts.length > 0 && nowAttempt - recentJoinAttempts[0] > 60_000) {
@@ -494,6 +518,7 @@ export async function joinChallengeRoom(params: {
     return {
       error: errorText(errCode),
       errorCode: errCode,
+      requestId: extra.requestId ? String(extra.requestId) : undefined,
       otherRoom: extra.otherCode
         ? {
             code: String(extra.otherCode),
@@ -582,6 +607,48 @@ export async function startChallengeCountdown(
     return { error: errorText(res.error), errorCode: res.error };
   }
   return { room: res.room };
+}
+
+
+/** Pending join requests for rooms this player hosts (privacy = بموافقتي). */
+export interface PendingJoinRequest {
+  id: string;
+  roomCode: string;
+  fromKey: string;
+  fromName: string;
+  fromFriendId?: string;
+  createdMs: number;
+}
+
+export async function fetchJoinRequests(hostKey: string): Promise<PendingJoinRequest[]> {
+  if (!supabase || !hostKey) return [];
+  try {
+    const { data, error } = await supabase.rpc('room_join_requests', { p_host: hostKey });
+    if (error) return [];
+    const rows = (data as { requests?: PendingJoinRequest[] } | null)?.requests;
+    return Array.isArray(rows) ? rows : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Where the asker stands: none, waiting, let in, or refused. */
+export async function fetchJoinStatus(
+  code: string,
+  playerKey: string
+): Promise<'none' | 'pending' | 'approved' | 'refused'> {
+  if (!supabase || !code || !playerKey) return 'none';
+  try {
+    const { data, error } = await supabase.rpc('room_join_status', {
+      p_code: normalizeRoomCode(code),
+      p_player: playerKey,
+    });
+    if (error) return 'none';
+    const status = (data as { status?: string } | null)?.status;
+    return status === 'pending' || status === 'approved' || status === 'refused' ? status : 'none';
+  } catch {
+    return 'none';
+  }
 }
 
 /** COUNTDOWN → PLAYING is a clock fact, so it is derived locally, never written. */

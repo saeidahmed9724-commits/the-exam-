@@ -42,6 +42,8 @@ import {
   computeChallengeStandings,
   computeMyChallengeMetrics,
   createChallengeRoom,
+  fetchJoinRequests,
+  fetchJoinStatus,
   dismissChallengeInvitation,
   fetchChallengeLeaderboard,
   fetchMyChallengeInvitations,
@@ -122,6 +124,12 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [infoToast, setInfoToast] = useState<string | null>(null);
   /** A join failure with a code, so each case gets its own message + button. */
+  /** Waiting for the host of an approval-only room to let this player in. */
+  const [pendingJoin, setPendingJoin] = useState<{ code: string; requestId?: string } | null>(null);
+  /** Join requests waiting for this host's answer. */
+  const [joinRequests, setJoinRequests] = useState<
+    { id: string; roomCode: string; fromName: string; fromFriendId?: string }[]
+  >([]);
   const [joinError, setJoinError] = useState<{
     code: ChallengeJoinErrorCode;
     detail?: string;
@@ -245,6 +253,71 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
     }, 10000);
     return () => clearInterval(t);
   }, [room, myKey]);
+
+  // The asker waits here: approved -> walk in, refused -> say so.
+  useEffect(() => {
+    if (!pendingJoin) return;
+    let active = true;
+    let busy = false;
+    const check = async () => {
+      if (busy) return;
+      busy = true;
+      try {
+        const status = await fetchJoinStatus(pendingJoin.code, myKey);
+        if (!active) return;
+        if (status === 'approved') {
+          setPendingJoin(null);
+          void handleJoinByCode(pendingJoin.code, true);
+        } else if (status === 'refused') {
+          setPendingJoin(null);
+          setJoinError({ code: 'refused' });
+        }
+      } finally {
+        busy = false;
+      }
+    };
+    const t = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      void check();
+    }, 4000);
+    void check();
+    return () => {
+      active = false;
+      clearInterval(t);
+    };
+  }, [pendingJoin?.code, myKey]);
+
+  // The host sees who is knocking on an approval-only room.
+  useEffect(() => {
+    if (!room || room.hostKey !== myKey) {
+      setJoinRequests([]);
+      return;
+    }
+    let active = true;
+    const load = async () => {
+      const rows = await fetchJoinRequests(myKey);
+      if (!active) return;
+      setJoinRequests(
+        rows
+          .filter((r) => r.roomCode === room.code)
+          .map((r) => ({
+            id: r.id,
+            roomCode: r.roomCode,
+            fromName: r.fromName,
+            fromFriendId: r.fromFriendId,
+          }))
+      );
+    };
+    void load();
+    const t = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      void load();
+    }, 4000);
+    return () => {
+      active = false;
+      clearInterval(t);
+    };
+  }, [room?.code, room?.hostKey, myKey]);
 
   // A hidden tab has its timers throttled, so coming back to the screen asks the
   // room for a fresh snapshot at once instead of waiting for the next tick.
@@ -743,13 +816,20 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
         setErrorMsg(null);
         setJoinError(null);
         setOtherRoom({ ...res.otherRoom, targetCode: normalizeRoomCode(target) });
+      } else if (res.errorCode === 'pending_approval') {
+        // The room asks the host first: hold the player here and watch for the answer.
+        setErrorMsg(null);
+        setJoinError(null);
+        setPendingJoin({ code: normalizeRoomCode(target), requestId: res.requestId });
       } else if (res.error) {
         setErrorMsg(null);
+        setPendingJoin(null);
         setJoinError({ code: res.errorCode ?? 'network', detail: res.error });
       } else if (res.room) {
         setOtherRoom(null);
         setJoinPreview(null);
         setJoinError(null);
+        setPendingJoin(null);
         setResumeRoom(null);
         const saved = loadActiveChallengeSession();
         if (saved && saved.code === res.room.code && saved.round === res.room.round) {
@@ -955,6 +1035,12 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
     else if (outcome === 'text') showToast('الصورة مش متاحة على المتصفح ده، فنسخنا النتيجة كنص');
   };
 
+  const answerJoinRequest = async (id: string, accept: boolean) => {
+    setJoinRequests((prev) => prev.filter((r) => r.id !== id));
+    await friendsApi.joinRequestRespond(meIdent, id, accept);
+    if (accept) subRef.current?.notifyPeers('joined');
+  };
+
   const handleRematch = async () => {
     if (!room) return;
     setErrorMsg(null);
@@ -974,7 +1060,7 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
 
   // Room privacy: who can walk in. Read from the server row, written through
   // the room engine so the rule is enforced there, not in the browser.
-  const [roomPrivacy, setRoomPrivacy] = useState<string>('friends');
+  const [roomPrivacy, setRoomPrivacy] = useState<string>('open');
   const iAmHost = !!room && room.hostKey === myKey;
   useEffect(() => {
     if (!room || !iAmHost) return;
@@ -2164,11 +2250,46 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
             </p>
           )}
 
+          {isHost && joinRequests.length > 0 && (
+            <div className="rounded-xl border border-emerald-400/40 bg-emerald-950/30 p-2.5 space-y-2">
+              <p className="text-[11px] font-black text-emerald-300">
+                طلبات دخول مستنية موافقتك ({joinRequests.length})
+              </p>
+              {joinRequests.map((r) => (
+                <div key={r.id} className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="min-w-0">
+                    <p className="text-xs font-black text-white truncate">{r.fromName}</p>
+                    {r.fromFriendId && (
+                      <p className="text-[10px] font-bold text-[#E8D6D6]/60">{r.fromFriendId}</p>
+                    )}
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void answerJoinRequest(r.id, true)}
+                      className="px-3 py-1.5 rounded-lg bg-emerald-500 text-emerald-950 text-[11px] font-black cursor-pointer"
+                    >
+                      موافقة
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void answerJoinRequest(r.id, false)}
+                      className="px-3 py-1.5 rounded-lg bg-[#2A0306] border border-[#FF4B4B]/40 text-[#FFB4B4] text-[11px] font-black cursor-pointer"
+                    >
+                      رفض
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
           {isHost && (
             <div className="flex flex-wrap items-center gap-2 rounded-xl bg-[#0D0102]/60 border border-[#FF4B4B]/25 p-2.5">
               <span className="text-[11px] font-black text-[#E8D6D6]/70">مين يدخل الغرفة:</span>
               {[
-                ['friends', 'الأصدقاء يدخلوا على طول'],
+                ['open', 'أي حد معاه الكود'],
+                ['friends', 'الأصدقاء بس'],
                 ['approval', 'بموافقتي'],
                 ['invite', 'بالدعوات بس'],
               ].map(([value, label]) => (
@@ -2385,6 +2506,25 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
         </div>
       )}
 
+
+      {pendingJoin && (
+        <div className="red-glass-panel holo-border rounded-2xl p-4 sm:p-5 space-y-2 border border-emerald-400/40">
+          <h3 className="text-sm sm:text-base font-black text-white">
+            {CHALLENGE_JOIN_ERRORS.pending_approval.title}
+          </h3>
+          <p className="text-xs font-bold text-[#E8D6D6]/85">
+            {CHALLENGE_JOIN_ERRORS.pending_approval.body}
+          </p>
+          <p className="text-[11px] font-bold text-[#E8D6D6]/60">كود الغرفة: {pendingJoin.code}</p>
+          <button
+            type="button"
+            onClick={() => setPendingJoin(null)}
+            className="px-4 py-2.5 rounded-xl bg-[#F4F0F0] text-[#8A0A0A] text-xs font-black cursor-pointer"
+          >
+            إلغاء الطلب
+          </button>
+        </div>
+      )}
 
       {joinError && (
         <div className="red-glass-panel holo-border rounded-2xl p-4 sm:p-5 space-y-3 border border-[#FF4B4B]/50">

@@ -3,6 +3,8 @@ import React, { useEffect, useRef } from 'react';
 interface ConfettiBurstProps {
   active: boolean;
   intensity?: 'normal' | 'high';
+  /** Opacity lost per frame; higher ends the burst sooner. */
+  fade?: number;
 }
 
 interface Piece {
@@ -20,7 +22,7 @@ interface Piece {
 
 const COLORS = ['#FF4B4B', '#D90D0D', '#F4F0F0', '#FFFFFF', '#8A0A0A'];
 
-const ConfettiBurst: React.FC<ConfettiBurstProps> = ({ active, intensity = 'normal' }) => {
+const ConfettiBurst: React.FC<ConfettiBurstProps> = ({ active, intensity = 'normal', fade = 0.0075 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -83,7 +85,7 @@ const ConfettiBurst: React.FC<ConfettiBurstProps> = ({ active, intensity = 'norm
         p.vy += 0.24; // gravity
         p.vx *= 0.985; // drag
         p.rotation += p.vRot;
-        p.alpha -= 0.0075;
+        p.alpha -= fade;
 
         ctx.save();
         ctx.translate(p.x, p.y);
@@ -119,7 +121,7 @@ const ConfettiBurst: React.FC<ConfettiBurstProps> = ({ active, intensity = 'norm
       cancelAnimationFrame(animId);
       window.removeEventListener('resize', handleResize);
     };
-  }, [active, intensity]);
+  }, [active, intensity, fade]);
 
   if (!active) return null;
 

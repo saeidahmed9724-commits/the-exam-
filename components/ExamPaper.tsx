@@ -6,7 +6,8 @@ import QuestionReportSheet from './QuestionReportSheet';
 import QuestionHelperSheet from './QuestionHelperSheet';
 import { findQuestionHelper } from '../data/helperGuides';
 import { hasParts, isPartsAnswerCorrect } from './QuestionParts';
-import { LiquidProgressBar, StreakIgnitionFlame } from './MotionPrimitives';
+import { CheckIcon, CrossIcon, DrawnCheck, FlagIcon } from './ExamIcons';
+import './exam-ui.css';
 import { useMagneticButton } from '../utils/motion';
 
 interface ExamPaperProps {
@@ -472,8 +473,8 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
   }
 
   let animClass = "";
-  if (viewState === 'enter') animClass = "animate-card-3d-in";
-  else if (viewState === 'exit') animClass = "animate-card-3d-out";
+  if (viewState === 'enter') animClass = "xb-in";
+  else if (viewState === 'exit') animClass = "xb-out";
   
   const isFeedbackPhase = viewState === 'feedback' || viewState === 'exit';
   const currentAnswer = answers.find(a => a.questionId === currentQ.id)?.answer;
@@ -499,35 +500,22 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
     answerToExplain = 'السعر ١٥ والكمية ٧٠ (الاختيارات فيها خطأ)';
   }
 
-  const getTimerTheme = () => {
-    if (questionSeconds === 0) {
-      return {
-        stroke: '#E8D6D6',
-        text: 'text-[#E8D6D6]',
-        ringBg: 'border-white/10 bg-[#160305]',
-      };
-    }
-    const quarterTime = Math.max(5, Math.floor(questionSeconds / 4));
-    if (timeLeft > quarterTime) {
-      return {
-        stroke: '#FF4B4B',
-        text: 'text-white',
-        ringBg: 'border-white/10 bg-[#160305]',
-      };
-    }
-    return {
-      stroke: '#FF4B4B',
-      text: 'text-[#FF4B4B]',
-      ringBg: 'border-[#FF4B4B]/60 bg-[#2A0306]',
-    };
-  };
-
-  const timerTheme = getTimerTheme();
-  const timerRadius = 15;
-  const timerCircumference = 2 * Math.PI * timerRadius;
+  const lowTime = questionSeconds > 0 && timeLeft <= 10;
+  // Colour warms from ink to red across the last ten seconds.
+  const heat = lowTime ? `${Math.min(100, (11 - timeLeft) * 10)}%` : '0%';
   const timerFraction = questionSeconds > 0 ? Math.max(0, timeLeft / questionSeconds) : 1;
-  const timerDashOffset = timerCircumference * (1 - timerFraction);
+  const answeredIds = new Set(answers.map((a) => a.questionId));
+  const letters = ['أ', 'ب', 'ج', 'د', 'هـ', 'و'];
 
+  // One rule for how any option looks, shared by MCQ, parts and صح/خطأ.
+  const optionState = (isSelected: boolean, isCorrect: boolean): string => {
+    if (!isFeedbackPhase) return isSelected ? 'picked' : 'idle';
+    if (blindMode) return isSelected ? 'picked' : 'dim';
+    if (isCorrect) return 'good';
+    return isSelected ? 'bad' : 'dim';
+  };
+  const stateTag = (state: string, isSelected: boolean) =>
+    state === 'good' ? (isSelected ? 'صح' : 'الصح') : state === 'bad' ? 'خطأ' : null;
   const solutionModalOpeners: Record<string, () => void> = {
     fa_mcq_16: () => setShowSolutionModal16(true),
     fa_mcq_18: () => setShowSolutionModal18(true),
@@ -553,94 +541,46 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
   const essayValue = answers.find((a) => a.questionId === currentQ.id)?.answer || '';
 
   return (
-    <div
-      className="w-full max-w-2xl mx-auto flex flex-col min-h-[74vh] relative text-right px-1 sm:px-2 pb-safe"
-      dir="rtl"
-    >
-      {/* Focused Exam HUD (Clean hierarchy, >=44px touch targets, SVG-only status) */}
-      <header className="pt-1 pb-4 sm:pb-5 space-y-3">
-        <div className="flex items-center justify-between gap-3">
-          {/* Exit & Section Info */}
-          <div className="flex items-center gap-3 min-w-0">
-            <button
-              type="button"
-              onClick={onExit}
-              className="touch-press min-h-[44px] px-3.5 rounded-full bg-[#190507] hover:bg-[#2A070B] border border-white/[0.12] hover:border-white/30 text-xs font-black text-[#F4E6E6] hover:text-white inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4B4B]"
-              title="إنهاء الامتحان"
-              aria-label="خروج من الامتحان"
+    <div className="xb flex flex-col min-h-[74vh] relative px-1 sm:px-2 pb-safe" dir="rtl">
+      <div className="pt-1 pb-4">
+        <div className="xb-bar">
+          <button type="button" onClick={onExit} className="xb-icon-btn" title="إنهاء الامتحان" aria-label="خروج من الامتحان">
+            <CrossIcon />
+          </button>
+          <div className="xb-title">
+            <h2>{currentSectionTitle}</h2>
+            <p>سؤال {localIndex + 1} من {questions.length} · {progressPercent}% من الامتحان</p>
+          </div>
+          {blindMode && <span className="xb-chip">وضع أعمى</span>}
+          {!blindMode && streak >= 2 && (
+            <span className="xb-chip" aria-label={`${streak} إجابات صح ورا بعض`}>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6z" /></svg>
+              {streak}
+            </span>
+          )}
+          {currentQ.type !== 'ESSAY' && (
+            <span
+              className="xb-chip xb-clock"
+              data-low={lowTime}
+              style={{ '--xb-heat': heat } as React.CSSProperties}
+              title="الوقت المتبقي للسؤال"
+              aria-label={questionSeconds === 0 ? 'وقت مفتوح' : `الوقت المتبقي ${timeLeft} ثانية`}
             >
-              <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                <polyline points="16 17 21 12 16 7" />
-                <line x1="21" y1="12" x2="9" y2="12" />
-              </svg>
-              <span>خروج</span>
-            </button>
-
-            <div className="min-w-0">
-              <h2 className="text-xs sm:text-sm font-black text-white truncate">
-                {currentSectionTitle}
-              </h2>
-              <div className="flex items-center gap-2 text-xs font-bold text-[#D9C2C2] tabular-nums">
-                <span>
-                  سؤال <strong className="text-white">{localIndex + 1}</strong> / {questions.length}
-                </span>
-                <span aria-hidden="true">·</span>
-                <span>{progressPercent}%</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Streak Pill + Countdown Ring */}
-          <div className="flex items-center gap-2 shrink-0">
-            {blindMode && (
-              <span className="inline-flex min-h-[34px] items-center gap-1.5 px-2.5 rounded-full bg-white/[0.08] border border-white/20 text-[#E8D6D6] text-[11px] font-black">
-                وضع أعمى
-              </span>
-            )}
-            {!blindMode && (
-              <StreakIgnitionFlame streak={streak} className="hidden sm:inline-flex" />
-            )}
-
-            {currentQ.type !== 'ESSAY' && (
-              <div
-                className={`min-h-[42px] px-3 rounded-full border inline-flex items-center gap-2 transition-colors ${timerTheme.ringBg}`}
-                title="الوقت المتبقي للسؤال"
-                aria-label={questionSeconds === 0 ? 'وقت مفتوح' : `الوقت المتبقي ${timeLeft} ثانية`}
-              >
-                <svg className="w-6 h-6 -rotate-90 shrink-0" viewBox="0 0 36 36" aria-hidden="true">
-                  <circle
-                    cx="18"
-                    cy="18"
-                    r={timerRadius}
-                    stroke="rgba(255, 255, 255, 0.14)"
-                    strokeWidth="3"
-                    fill="transparent"
-                  />
-                  <circle
-                    cx="18"
-                    cy="18"
-                    r={timerRadius}
-                    stroke={timerTheme.stroke}
-                    strokeWidth="3"
-                    strokeLinecap="round"
-                    fill="transparent"
-                    strokeDasharray={timerCircumference}
-                    strokeDashoffset={timerDashOffset}
-                    style={{ transition: 'stroke-dashoffset 0.9s linear, stroke 0.3s ease' }}
-                  />
-                </svg>
-                <span className={`text-xs sm:text-sm font-black tabular-nums ${timerTheme.text}`}>
-                  {questionSeconds === 0 ? 'مفتوح' : `${timeLeft}ث`}
-                </span>
-              </div>
-            )}
-          </div>
+              <span key={lowTime ? timeLeft : 'calm'}>{questionSeconds === 0 ? 'مفتوح' : timeLeft}</span>
+            </span>
+          )}
         </div>
 
-        {/* 16. Liquid Progress Bar */}
-        <LiquidProgressBar percent={progressPercent} />
-
+        <div className="xb-ticks" aria-hidden="true">
+          {questions.map((q, i) => (
+            <i key={`${q.id}-${i}`} data-s={i === localIndex ? 'now' : answeredIds.has(q.id) ? 'done' : undefined} />
+          ))}
+        </div>
+        {currentQ.type !== 'ESSAY' && questionSeconds > 0 && (
+          <div className="xb-time" aria-hidden="true">
+            <i style={{ transform: `scaleX(${timerFraction})` }} />
+          </div>
+        )}
         {/* Keyboard hint: desktop only (never on a phone) */}
         {showKeyboardHint && currentQ.type !== 'ESSAY' && (
           <div
@@ -669,62 +609,21 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
             <span className="inline-flex items-center gap-1">مفيش رجوع لسؤال فات</span>
           </div>
         )}
-      </header>
+      </div>
 
-      {/* Main Question Stage */}
-      <main className={`flex-1 pb-6 sm:pb-8 flex flex-col justify-center ${animClass} motion-reduce:animate-none`}>
-        {/* Architectural Editorial Question Surface */}
-        <section className="relative overflow-hidden bg-[#150305] border border-white/[0.11] rounded-[24px] p-5 sm:p-7 mb-4 sm:mb-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.07),0_22px_52px_rgba(0,0,0,0.58)] space-y-4">
-          {/* Hairline Top Accent Beam */}
-          <div
-            aria-hidden="true"
-            className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-l from-transparent via-[#FF4B4B]/70 to-transparent"
-          />
-
-          {/* Card Metadata Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/[0.08]">
-            <div className="flex items-center gap-2">
-              <span className="px-3 py-1 rounded-full bg-[#F4F0F0] text-[#8A0A0A] text-xs font-black tabular-nums">
-                سؤال {String(localIndex + 1).padStart(2, '0')}
-              </span>
-              <span className="text-xs font-bold text-[#D9C2C2] tabular-nums">
-                ({Math.min(answeredCount, totalQuestionsCount)} / {totalQuestionsCount} إجمالي)
-              </span>
-            </div>
-
-            <div className="flex items-center gap-1.5">
-              {streak >= 2 && (
-                <span className="sm:hidden inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#F4F0F0] text-[#8A0A0A] text-[11px] font-black tabular-nums">
-                  <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                    <path d="M12.7 2.3a1 1 0 0 0-1.5.7c-.2 2.2-1.2 3.8-2.8 5.2C6.8 9.6 5.5 11.4 5.5 14a6.5 6.5 0 0 0 13 0c0-3.2-1.8-5.9-3.7-8.2-.7-.8-1.4-2.1-2.1-3.5Zm-.7 15.7a2.5 2.5 0 0 1-2.5-2.5c0-1.1.6-2 1.5-2.8.6-.5 1.1-1.1 1.4-1.8.8 1.1 2.1 2.6 2.1 4.6a2.5 2.5 0 0 1-2.5 2.5Z" />
-                  </svg>
-                  <span>{streak}</span>
-                </span>
-              )}
+      <main className={`flex-1 pb-6 sm:pb-8 ${animClass}`}>
+        <section className="xb-sheet" style={{ '--xb-in-ms': localIndex === 0 ? '.22s' : '.26s' } as React.CSSProperties}>
+          {(currentQ.isImportant || currentSectionTitle === 'الترجمة إلى العربية') && (
+            <div className="flex gap-2">
               {currentQ.isImportant && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#D90D0D]/30 border border-[#FF4B4B]/55 text-[#FFE0E0] text-[11px] font-black">
-                  <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                    <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-                  </svg>
-                  <span>سؤال مهم</span>
+                <span className="xb-chip">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" /></svg>
+                  سؤال مهم
                 </span>
               )}
-              {currentSectionTitle === 'الترجمة إلى العربية' && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/[0.08] border border-white/[0.12] text-[#F4E6E6] text-[11px] font-bold">
-                  <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="m5 8 6 6" />
-                    <path d="m4 14 6-6 2-3" />
-                    <path d="M2 5h12" />
-                    <path d="M7 2h1" />
-                    <path d="m22 22-5-10-5 10" />
-                    <path d="M14 18h6" />
-                  </svg>
-                  <span>ترجم للعربية</span>
-                </span>
-              )}
+              {currentSectionTitle === 'الترجمة إلى العربية' && <span className="xb-chip">ترجم للعربية</span>}
             </div>
-          </div>
-
+          )}
           {/* Media Display Frame */}
           {currentQ.media && (
             <div className="flex justify-center w-full">
@@ -753,416 +652,120 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
             </div>
           )}
 
-          {/* Context / Given Data Inset */}
           {currentQ.context && (
-            <div className="p-3.5 sm:p-4 bg-[#0D0102]/85 border border-white/[0.1] border-r-2 border-r-[#FF4B4B] rounded-2xl text-[#F4E6E6] space-y-1.5 overflow-y-auto max-h-44 sm:max-h-none custom-scrollbar">
-              <div className="flex items-center gap-1.5 text-xs font-black text-[#FF6B6B]">
-                <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                  <polyline points="14 2 14 8 20 8" />
-                  <line x1="16" x2="8" y1="13" y2="13" />
-                  <line x1="16" x2="8" y1="17" y2="17" />
-                </svg>
-                <span>معطيات المسألة</span>
-              </div>
-              <div className="text-xs sm:text-sm md:text-base font-medium leading-relaxed whitespace-pre-wrap text-[#F4E6E6]">
-                {currentQ.context}
-              </div>
+            <div className="xb-context custom-scrollbar">
+              <b>معطيات المسألة</b>
+              {currentQ.context}
             </div>
           )}
 
-          {/* Main Question Prompt */}
-          <h3 className="text-base sm:text-xl md:text-[22px] font-black text-white leading-[1.7] text-right whitespace-pre-wrap">
-            {currentQ.text}
-          </h3>
+          <h3 className="xb-question">{currentQ.text}</h3>
 
-          {/* «أساعدك؟» — sits right under the given data and the question, and
-              only shows where a guide exists for this kind of question. */}
-          {!blindMode && helperMatch && (
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setHelperOpen(true)}
-                aria-haspopup="dialog"
-                className="touch-press min-h-[44px] inline-flex items-center gap-2 rounded-full border border-[#FF4B4B]/45 bg-[#2A0306] hover:bg-[#3A0409] hover:border-[#FF4B4B]/80 px-4 py-2 text-xs sm:text-sm font-black text-[#FFE0E0] hover:text-white cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4B4B]"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0">
-                  <path d="M9 18h6" />
-                  <path d="M10 22h4" />
-                  <path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.4 1 2.3h6c0-.9.4-1.8 1-2.3A7 7 0 0 0 12 2Z" />
-                </svg>
-                <span>أساعدك؟</span>
-                <span className="text-[10px] sm:text-[11px] font-bold text-[#D9C2C2]/70">الوقت بيقف</span>
-              </button>
-            </div>
-          )}
-
-          {/* Unified Step-by-Step Solution Modal Trigger (hidden in blind mode) */}
           {!blindMode && openCurrentSolutionModal && (
-            <div className="pt-2 flex justify-center relative z-10">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  openCurrentSolutionModal();
-                }}
-                className="touch-press min-h-[44px] inline-flex items-center gap-2 main-cta-btn shine-sweep text-xs sm:text-sm px-5 py-2.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4B4B]"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" />
-                  <path d="M9 18h6" />
-                  <path d="M10 22h4" />
-                </svg>
-                <span>شرح الحل بالخطوات (اضغط هنا)</span>
-              </button>
-            </div>
+            <button type="button" className="xb-btn" onClick={(e) => { e.stopPropagation(); openCurrentSolutionModal(); }}>
+              شرح الحل بالخطوات
+            </button>
           )}
 
-          {/* Quiet report affordance: one tap, no effect on the answer or progress */}
-          <div className="pt-1 flex justify-end">
+          <div className="xb-tools">
+            {!blindMode && helperMatch ? (
+              <button type="button" className="xb-link is-help" onClick={() => setHelperOpen(true)} aria-haspopup="dialog">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 18h6" /><path d="M10 22h4" /><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.4 1 2.3h6c0-.9.4-1.8 1-2.3A7 7 0 0 0 12 2Z" /></svg>
+                أساعدك؟ <span className="xb-muted">الوقت بيقف</span>
+              </button>
+            ) : <span />}
             {reportedQuestionIds.includes(currentQ.id) ? (
-              <span className="inline-flex items-center gap-1.5 px-1 py-1 text-[11px] sm:text-xs font-bold text-emerald-300/90">
-                <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <polyline points="20 6 9 17 4 12" />
-                </svg>
-                <span>وصلنا بلاغك عن السؤال ده</span>
-              </span>
+              <span className="xb-link">وصلنا بلاغك عن السؤال ده</span>
             ) : (
-              <button
-                type="button"
-                onClick={() => setReportOpen(true)}
-                className="touch-press inline-flex items-center gap-1.5 min-h-[36px] px-2 py-1 rounded-lg text-[11px] sm:text-xs font-bold text-[#D9C2C2]/60 hover:text-[#FF8D8D] hover:bg-white/[0.04] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4B4B]"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
-                  <line x1="4" x2="4" y1="22" y2="15" />
-                </svg>
-                <span>السؤال ده غلط؟</span>
+              <button type="button" className="xb-link" onClick={() => setReportOpen(true)}>
+                <FlagIcon />
+                السؤال ده غلط؟
               </button>
             )}
           </div>
         </section>
 
-        {/* --- OPTIONS (Accessible SelectionCards with Crisp Semantic States) --- */}
-        <div className="flex flex-col gap-2.5 sm:gap-3 relative">
-          {/* Multi-statement MCQ: one numbered question, statements I / II / III */}
-          {currentQ.type === 'MCQ' && parts && (
-            <div className="flex flex-col gap-3 sm:gap-3.5">
-              {parts.map((part, partIndex) => {
-                const picked = partPicks[partIndex];
-                const partKey = String(part.correctAnswer);
-                return (
-                  <div
-                    key={`${part.label}-${partIndex}`}
-                    className="rounded-2xl border border-white/[0.1] bg-[#120204]/70 p-3 sm:p-3.5 space-y-2.5"
-                  >
-                    <div className="flex items-start gap-2">
-                      <span className="shrink-0 mt-0.5 inline-flex h-7 min-w-7 items-center justify-center rounded-lg bg-[#D90D0D]/30 border border-[#FF4B4B]/50 px-1.5 text-[11px] font-black text-white tabular-nums">
-                        {part.label}
-                      </span>
-                      <p className="text-sm sm:text-base font-black text-white leading-relaxed whitespace-pre-wrap">
-                        {part.text}
-                      </p>
-                    </div>
-                    <div className="flex flex-col gap-2">
-                      {part.options.map((optText, optIdx) => {
-                        const valStr = optIdx.toString();
-                        const isSelected = picked === valStr;
-                        const isCorrect = valStr === partKey;
-                        const letters = ['أ', 'ب', 'ج', 'د', 'هـ', 'و'];
-                        const letter = letters[optIdx] || String(optIdx + 1);
+        {currentQ.type === 'MCQ' && parts && (
+          <div className="xb-options" style={{ gap: '1rem' }}>
+            {parts.map((part, partIndex) => (
+              <div key={`${part.label}-${partIndex}`} className="xb-sheet" style={{ gap: '.6rem', '--i': partIndex } as React.CSSProperties}>
+                <p className="font-extrabold leading-relaxed whitespace-pre-wrap">({part.label}) {part.text}</p>
+                {part.options.map((optText, optIdx) => {
+                  const valStr = optIdx.toString();
+                  const isSelected = partPicks[partIndex] === valStr;
+                  const state = optionState(isSelected, valStr === String(part.correctAnswer));
+                  return (
+                    <button key={valStr} type="button" className="xb-opt" data-state={state} disabled={isFeedbackPhase} aria-pressed={isSelected} onClick={() => pickPart(partIndex, valStr)}>
+                      <span className="xb-bubble">{state === 'good' ? <DrawnCheck /> : letters[optIdx] || optIdx + 1}</span>
+                      <span>{optText}</span>
+                      <span className="xb-tag">{stateTag(state, isSelected)}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
+            {!isFeedbackPhase && (
+              <button type="button" className="xb-btn is-primary" onClick={() => submitParts(currentQ)} disabled={!allPartsPicked}>
+                {allPartsPicked ? 'تأكيد الإجابة' : `اختار إجابة لكل عبارة (${parts.length})`}
+              </button>
+            )}
+          </div>
+        )}
 
-                        let cardClass =
-                          'touch-press group relative w-full p-3 sm:p-3.5 rounded-2xl border flex items-center justify-between gap-3 transition-colors duration-200 select-none min-h-[54px] text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4B4B] ';
-                        let badgeClass =
-                          'exam-opt-badge w-9 h-9 rounded-xl flex items-center justify-center font-black text-sm shrink-0 transition-colors border ';
-                        let statusBadge: React.ReactNode = null;
-
-                        if (viewState === 'idle' || viewState === 'enter') {
-                          cardClass += isSelected
-                            ? 'bg-[#2A070B] border-[#FF4B4B]/70 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_6px_18px_rgba(0,0,0,0.4)]'
-                            : 'bg-[#180406] border-white/[0.12] hover:bg-[#24060A] hover:border-[#FF4B4B]/60 cursor-pointer text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_6px_18px_rgba(0,0,0,0.4)]';
-                          badgeClass += isSelected
-                            ? 'bg-[#F4F0F0] border-white text-[#8A0A0A]'
-                            : 'bg-white/[0.08] border-white/[0.14] text-[#F4E6E6] group-hover:bg-[#F4F0F0] group-hover:text-[#8A0A0A] group-hover:border-white';
-                        } else if (isFeedbackPhase) {
-                          if (blindMode) {
-                            cardClass += isSelected
-                              ? 'bg-white/[0.12] border-white/60 text-white z-10'
-                              : 'opacity-80 border-white/[0.08] bg-[#120204]/80 text-[#E8D6D6]';
-                            badgeClass += isSelected
-                              ? 'bg-[#F4F0F0] border-white text-[#8A0A0A]'
-                              : 'bg-white/[0.08] border-white/[0.12] text-[#E8D6D6]';
-                          } else if (isSelected && isCorrect) {
-                            cardClass += 'exam-opt-correct bg-emerald-950/90 border-emerald-400 text-white z-10';
-                            badgeClass += 'bg-emerald-700 border-emerald-300 text-white';
-                            statusBadge = (
-                              <span className="exam-opt-status px-2.5 py-1 rounded-full bg-emerald-700 border border-emerald-300/70 text-white text-xs font-black shrink-0">صح</span>
-                            );
-                          } else if (isSelected && !isCorrect) {
-                            cardClass += 'exam-opt-wrong bg-[#3D060B] border-[#FF4B4B] text-white animate-shake motion-reduce:animate-none z-10';
-                            badgeClass += 'bg-[#B91C1C] border-[#FF7070] text-white';
-                            statusBadge = (
-                              <span className="exam-opt-status px-2.5 py-1 rounded-full bg-[#B91C1C]/90 border border-[#FF7070]/80 text-white text-xs font-black shrink-0">خطأ</span>
-                            );
-                          } else if (isCorrect) {
-                            cardClass += 'exam-opt-correct bg-emerald-950/75 border-emerald-400/80 text-white';
-                            badgeClass += 'bg-emerald-700 border-emerald-300 text-white';
-                            statusBadge = (
-                              <span className="exam-opt-status px-2.5 py-1 rounded-full bg-emerald-700 border border-emerald-300/65 text-white text-xs font-black shrink-0">الصح</span>
-                            );
-                          } else {
-                            cardClass += 'exam-opt-dimmed opacity-85 border-white/[0.08] bg-[#120204]/80 text-[#E8D6D6]';
-                            badgeClass += 'bg-white/[0.08] border-white/[0.12] text-[#E8D6D6]';
-                          }
-                        }
-
-                        return (
-                          <button
-                            key={valStr}
-                            type="button"
-                            disabled={isFeedbackPhase}
-                            aria-pressed={isSelected}
-                            className={cardClass}
-                            onClick={() => pickPart(partIndex, valStr)}
-                          >
-                            <div className="flex items-center gap-3 flex-1 min-w-0">
-                              <span className={badgeClass}>{letter}</span>
-                              <span className="text-sm sm:text-base font-bold leading-snug">{optText}</span>
-                            </div>
-                            {statusBadge}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })}
-
-              {!isFeedbackPhase && (
-                <button
-                  type="button"
-                  onClick={() => submitParts(currentQ)}
-                  disabled={!allPartsPicked}
-                  className={`touch-press w-full min-h-[52px] rounded-2xl px-5 py-3 text-sm sm:text-base font-black transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4B4B] ${
-                    allPartsPicked
-                      ? 'main-cta-btn shine-sweep text-white cursor-pointer'
-                      : 'bg-white/[0.06] border border-white/[0.12] text-[#D9C2C2]/55 cursor-not-allowed'
-                  }`}
-                >
-                  {allPartsPicked ? 'تأكيد الإجابة' : `اختار إجابة لكل عبارة (${parts.length})`}
-                </button>
-              )}
-            </div>
-          )}
-
-          {/* MCQ Options */}
-          {currentQ.type === 'MCQ' && !parts &&
-            currentQ.options?.map((optText, optIdx) => {
+        {currentQ.type === 'MCQ' && !parts && (
+          <div className="xb-options">
+            {currentQ.options?.map((optText, optIdx) => {
               const valStr = optIdx.toString();
               const isSelected = currentAnswer === valStr;
-              const isCorrect = valStr === currentQ.correctAnswer;
-              const letters = ['أ', 'ب', 'ج', 'د', 'هـ', 'و'];
-              const letter = letters[optIdx] || String(optIdx + 1);
-
-              let cardClass =
-                'touch-press group relative w-full p-3.5 sm:p-4 rounded-2xl border flex items-center justify-between gap-3 transition-colors duration-200 select-none min-h-[60px] text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4B4B] ';
-              let badgeClass =
-                'exam-opt-badge w-10 h-10 rounded-xl flex items-center justify-center font-black text-sm shrink-0 transition-colors border ';
-              let statusBadge: React.ReactNode = null;
-
-              if (viewState === 'idle' || viewState === 'enter') {
-                cardClass +=
-                  'bg-[#180406] border-white/[0.12] hover:bg-[#24060A] hover:border-[#FF4B4B]/60 cursor-pointer text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_6px_18px_rgba(0,0,0,0.4)]';
-                badgeClass +=
-                  'bg-white/[0.08] border-white/[0.14] text-[#F4E6E6] group-hover:bg-[#F4F0F0] group-hover:text-[#8A0A0A] group-hover:border-white';
-              } else if (isFeedbackPhase) {
-                if (blindMode) {
-                  if (isSelected) {
-                    cardClass +=
-                      'bg-white/[0.12] border-white/60 text-white z-10';
-                    badgeClass += 'bg-[#F4F0F0] border-white text-[#8A0A0A]';
-                  } else {
-                    cardClass += 'opacity-80 border-white/[0.08] bg-[#120204]/80 text-[#E8D6D6]';
-                    badgeClass += 'bg-white/[0.08] border-white/[0.12] text-[#E8D6D6]';
-                  }
-                } else if (isSelected && isCorrect) {
-                  cardClass +=
-                    'exam-opt-correct bg-emerald-950/90 border-emerald-400 text-white z-10 shadow-[0_8px_24px_rgba(16,185,129,0.28)]';
-                  badgeClass += 'bg-emerald-700 border-emerald-300 text-white';
-                  statusBadge = (
-                    <span className="exam-opt-status px-2.5 py-1 rounded-full bg-emerald-700 border border-emerald-300/70 text-white text-xs font-black inline-flex items-center gap-1 shrink-0">
-                      <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                        <polyline points="20 6 9 17 4 12" />
-                      </svg>
-                      <span>صح</span>
-                    </span>
-                  );
-                } else if (isSelected && !isCorrect) {
-                  cardClass +=
-                    'exam-opt-wrong bg-[#3D060B] border-[#FF4B4B] text-white animate-shake motion-reduce:animate-none z-10 shadow-[0_8px_24px_rgba(255,75,75,0.3)]';
-                  badgeClass += 'bg-[#B91C1C] border-[#FF7070] text-white';
-                  statusBadge = (
-                    <span className="exam-opt-status px-2.5 py-1 rounded-full bg-[#B91C1C]/90 border border-[#FF7070]/80 text-white text-xs font-black inline-flex items-center gap-1 shrink-0">
-                      <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                        <line x1="18" y1="6" x2="6" y2="18" />
-                        <line x1="6" y1="6" x2="18" y2="18" />
-                      </svg>
-                      <span>خطأ</span>
-                    </span>
-                  );
-                } else if (isCorrect) {
-                  cardClass += 'exam-opt-correct bg-emerald-950/75 border-emerald-400/80 text-white';
-                  badgeClass += 'bg-emerald-700 border-emerald-300 text-white';
-                  statusBadge = (
-                    <span className="exam-opt-status px-2.5 py-1 rounded-full bg-emerald-700 border border-emerald-300/65 text-white text-xs font-black inline-flex items-center gap-1 shrink-0">
-                      <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                        <polyline points="20 6 9 17 4 12" />
-                      </svg>
-                      <span>الصح</span>
-                    </span>
-                  );
-                } else {
-                  cardClass += 'exam-opt-dimmed opacity-85 border-white/[0.08] bg-[#120204]/80 text-[#E8D6D6]';
-                  badgeClass += 'bg-white/[0.08] border-white/[0.12] text-[#E8D6D6]';
-                }
-              }
-
+              const state = optionState(isSelected, valStr === currentQ.correctAnswer);
               return (
-                <button
-                  key={valStr}
-                  type="button"
-                  disabled={isFeedbackPhase}
-                  aria-pressed={isSelected}
-                  className={cardClass}
-                  onClick={() => handleOptionClick(currentQ, valStr)}
-                >
-                  <div className="flex items-center gap-3 flex-1 min-w-0">
-                    <span className={badgeClass}>{letter}</span>
-                    <span className="text-sm sm:text-base font-bold leading-snug">{optText}</span>
-                  </div>
-                  {statusBadge}
+                <button key={valStr} type="button" className="xb-opt" style={{ '--i': optIdx } as React.CSSProperties} data-state={state} disabled={isFeedbackPhase} aria-pressed={isSelected} onClick={() => handleOptionClick(currentQ, valStr)}>
+                  <span className="xb-bubble">{state === 'good' ? <DrawnCheck /> : letters[optIdx] || optIdx + 1}</span>
+                  <span>{optText}</span>
+                  <span className="xb-tag">{stateTag(state, isSelected)}</span>
                 </button>
               );
             })}
+          </div>
+        )}
 
-          {/* TF Options (Unbiased symmetric SelectionCards) */}
-          {currentQ.type === 'TF' && (
-            <div className="grid grid-cols-2 gap-3.5 items-stretch w-full pt-1">
-              {(['true', 'false'] as const).map((valStr) => {
-                const label = valStr === 'true' ? 'صح' : 'خطأ';
-                const isSelected = currentAnswer === valStr;
-                const isCorrect = valStr === currentQ.correctAnswer;
+        {currentQ.type === 'TF' && (
+          <div className="xb-tf">
+            {(['true', 'false'] as const).map((valStr) => {
+              const isSelected = currentAnswer === valStr;
+              const state = optionState(isSelected, valStr === currentQ.correctAnswer);
+              return (
+                <button key={valStr} type="button" className="xb-opt" style={{ '--i': valStr === 'true' ? 0 : 1 } as React.CSSProperties} data-state={state} disabled={isFeedbackPhase} aria-pressed={isSelected} onClick={() => handleOptionClick(currentQ, valStr)}>
+                  <span className="xb-bubble">{state === 'good' ? <DrawnCheck /> : valStr === 'true' ? <CheckIcon /> : <CrossIcon />}</span>
+                  <span>{valStr === 'true' ? 'صح' : 'خطأ'}</span>
+                  {stateTag(state, isSelected) && <span className="xb-tag">{stateTag(state, isSelected)}</span>}
+                </button>
+              );
+            })}
+          </div>
+        )}
 
-                let btnClass =
-                  'touch-press group relative min-h-[124px] py-6 sm:py-7 px-4 rounded-[22px] border font-black text-lg sm:text-2xl flex flex-col items-center justify-center gap-3 transition-colors duration-200 select-none cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4B4B] ';
-                let iconWell =
-                  'exam-opt-badge w-12 h-12 rounded-2xl flex items-center justify-center border transition-colors ';
-
-                if (viewState === 'idle' || viewState === 'enter') {
-                  btnClass +=
-                    'bg-[#180406] border-white/[0.12] text-white hover:bg-[#24060A] hover:border-[#FF4B4B]/60 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_10px_26px_rgba(0,0,0,0.45)]';
-                  iconWell +=
-                    valStr === 'true'
-                      ? 'bg-white/[0.08] border-white/[0.14] text-emerald-400 group-hover:bg-emerald-500/20 group-hover:border-emerald-400/60'
-                      : 'bg-white/[0.08] border-white/[0.14] text-[#FF4B4B] group-hover:bg-[#D90D0D]/25 group-hover:border-[#FF4B4B]/60';
-                } else if (isFeedbackPhase) {
-                  if (blindMode) {
-                    if (isSelected) {
-                      btnClass += 'bg-white/[0.12] border-white/60 text-white';
-                      iconWell += 'bg-[#F4F0F0] border-white text-[#8A0A0A]';
-                    } else {
-                      btnClass += 'opacity-80 border-white/[0.08] bg-[#120204]/80 text-[#E8D6D6]';
-                      iconWell += 'bg-white/[0.08] border-white/[0.12] text-[#E8D6D6]';
-                    }
-                  } else if (isSelected && isCorrect) {
-                    btnClass +=
-                      'exam-opt-correct bg-emerald-950/90 border-emerald-400 text-white shadow-[0_10px_30px_rgba(16,185,129,0.3)]';
-                    iconWell += 'bg-emerald-700 border-emerald-300 text-white';
-                  } else if (isSelected && !isCorrect) {
-                    btnClass +=
-                      'exam-opt-wrong bg-[#3D060B] border-[#FF4B4B] text-white animate-shake motion-reduce:animate-none shadow-[0_10px_30px_rgba(255,75,75,0.32)]';
-                    iconWell += 'bg-[#B91C1C] border-[#FF7070] text-white';
-                  } else if (isCorrect) {
-                    btnClass += 'exam-opt-correct bg-emerald-950/75 border-emerald-400/80 text-white';
-                    iconWell += 'bg-emerald-700 border-emerald-300 text-white';
-                  } else {
-                    btnClass += 'exam-opt-dimmed opacity-85 border-white/[0.08] bg-[#120204]/80 text-[#E8D6D6]';
-                    iconWell += 'bg-white/[0.08] border-white/[0.12] text-[#E8D6D6]';
-                  }
-                }
-
-                return (
-                  <button
-                    key={valStr}
-                    type="button"
-                    disabled={isFeedbackPhase}
-                    aria-pressed={isSelected}
-                    className={btnClass}
-                    onClick={() => handleOptionClick(currentQ, valStr)}
-                  >
-                    <span className={iconWell}>
-                      {valStr === 'true' ? (
-                        <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                          <polyline points="20 6 9 17 4 12" />
-                        </svg>
-                      ) : (
-                        <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                          <line x1="18" y1="6" x2="6" y2="18" />
-                          <line x1="6" y1="6" x2="18" y2="18" />
-                        </svg>
-                      )}
-                    </span>
-                    <span>{label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
-          {/* Essay Input */}
-          {currentQ.type === 'ESSAY' && (
-            <div className="flex flex-col gap-3.5 animate-card-3d-in motion-reduce:animate-none w-full">
-              <div className="bg-[#150305] rounded-2xl border border-white/[0.12] focus-within:border-[#FF4B4B] focus-within:ring-2 focus-within:ring-[#FF4B4B]/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-colors overflow-hidden">
-                <div className="flex items-center justify-between px-4 pt-3 pb-1 border-b border-white/[0.06] text-[11px] font-bold text-[#D9C2C2]">
-                  <label htmlFor={`essay-input-${currentQ.id}`}>
-                    {currentSectionTitle === 'الترجمة إلى العربية'
-                      ? 'الترجمة المطلوبة'
-                      : 'إجابتك المقالية'}
-                  </label>
-                  <span className="tabular-nums">{essayValue.length} حرف</span>
-                </div>
-                <textarea
-                  id={`essay-input-${currentQ.id}`}
-                  className="w-full bg-transparent p-4 sm:p-5 text-sm sm:text-base md:text-lg min-h-[165px] sm:min-h-[200px] focus:outline-none text-white placeholder:text-[#B89B9B] leading-relaxed text-right"
-                  placeholder={
-                    currentSectionTitle === 'الترجمة إلى العربية'
-                      ? 'اكتب الترجمة العربية للعبارة هنا...'
-                      : 'اكتب إجابتك هنا...'
-                  }
-                  onChange={(e) => handleEssayAnswer(currentQ.id, e.target.value)}
-                  value={essayValue}
-                />
+        {currentQ.type === 'ESSAY' && (
+          <div className="xb-options">
+            <div className="xb-write">
+              <div className="xb-muted">
+                <label htmlFor={`essay-input-${currentQ.id}`}>
+                  {currentSectionTitle === 'الترجمة إلى العربية' ? 'الترجمة المطلوبة' : 'إجابتك المقالية'}
+                </label>
+                <span>{essayValue.length} حرف</span>
               </div>
-              <button
-                ref={nextBtnMagnetic.ref}
-                style={nextBtnMagnetic.style}
-                onPointerMove={nextBtnMagnetic.onPointerMove}
-                onPointerLeave={nextBtnMagnetic.onPointerLeave}
-                type="button"
-                onClick={handleNextEssay}
-                className="touch-press min-h-[48px] main-cta-btn w-full sm:w-auto sm:self-end px-8 py-3.5 text-sm sm:text-base inline-flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4B4B]"
-              >
-                <span>
-                  {localIndex + 1 >= questions.length && isLastSection ? 'إنهاء الامتحان' : 'السؤال التالي'}
-                </span>
-                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="m15 18-6-6 6-6" />
-                </svg>
-              </button>
+              <textarea
+                id={`essay-input-${currentQ.id}`}
+                placeholder={currentSectionTitle === 'الترجمة إلى العربية' ? 'اكتب الترجمة العربية للعبارة هنا...' : 'اكتب إجابتك هنا...'}
+                onChange={(e) => handleEssayAnswer(currentQ.id, e.target.value)}
+                value={essayValue}
+              />
             </div>
-          )}
-        </div>
+            <button type="button" className="xb-btn is-primary" onClick={handleNextEssay}>
+              {localIndex + 1 >= questions.length && isLastSection ? 'إنهاء الامتحان' : 'السؤال التالي'}
+            </button>
+          </div>
+        )}
       </main>
 
       <QuestionHelperSheet

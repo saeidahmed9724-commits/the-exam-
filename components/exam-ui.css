@@ -1,0 +1,177 @@
+/* Exam flow (questions, result, answers): one "answer sheet" system.
+   Own tokens and xb- classes so light mode needs no class-substring overrides. */
+.xb {
+  --xb-surface: #170608; --xb-raised: #22090C; --xb-sheet-bg: #120406;
+  --xb-ink: #FFF8F8; --xb-muted: #CDB3B3; --xb-line: rgba(255,255,255,.14);
+  --xb-accent: #FF6B6B; --xb-solid: #C80C0C; --xb-on-solid: #FFFFFF;
+  --xb-good: #4ADE9C; --xb-good-fill: #0B7A52; --xb-good-tint: #07291D;
+  --xb-bad: #FF8585; --xb-bad-fill: #C22424; --xb-bad-tint: #390A0E;
+  color: var(--xb-ink); direction: rtl; text-align: start;
+  width: 100%; max-width: 42rem; margin-inline: auto;
+}
+html[data-theme="light"] .xb {
+  --xb-surface: #FFFFFF; --xb-raised: #EEF9F6; --xb-sheet-bg: #F7FCFB;
+  --xb-ink: #072B25; --xb-muted: #3B645C; --xb-line: rgba(7,43,37,.17);
+  --xb-accent: #0B6B5A; --xb-solid: #0B6B5A;
+  --xb-good: #05603F; --xb-good-fill: #047857; --xb-good-tint: #DCFCE9;
+  --xb-bad: #9F1C1C; --xb-bad-fill: #B91C1C; --xb-bad-tint: #FEE4E4;
+}
+.xb button { font-family: inherit; cursor: pointer; }
+.xb button:disabled { cursor: default; }
+.xb button:focus-visible, .xb textarea:focus-visible { outline: 2px solid var(--xb-accent); outline-offset: 2px; }
+.xb svg { flex-shrink: 0; }
+
+/* top bar */
+.xb-bar { display: flex; align-items: center; gap: .75rem; }
+.xb-icon-btn { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 999px; border: 1px solid var(--xb-line); background: var(--xb-surface); color: var(--xb-ink); }
+.xb-title { flex: 1; min-width: 0; }
+.xb-title h2 { font-size: .9rem; font-weight: 800; line-height: 1.5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xb-title p, .xb-muted { font-size: .75rem; font-weight: 700; color: var(--xb-muted); font-variant-numeric: tabular-nums; }
+.xb-chip { min-height: 32px; display: inline-flex; align-items: center; gap: .3rem; padding-inline: .65rem; border-radius: 999px; border: 1px solid var(--xb-line); background: var(--xb-surface); font-size: .75rem; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.xb-clock { min-width: 58px; height: 44px; justify-content: center; font-size: 1.05rem; }
+.xb-clock[data-low="true"] { background: var(--xb-bad-tint); border-color: var(--xb-bad-fill); color: var(--xb-bad); }
+
+/* progress: one tick per question, then the draining clock line */
+.xb-ticks { display: flex; gap: 2px; margin-top: .85rem; height: 8px; align-items: flex-end; }
+.xb-ticks i { flex: 1; height: 4px; border-radius: 2px; background: var(--xb-line); transition: height .2s, background-color .2s; }
+.xb-ticks i[data-s="done"] { background: var(--xb-muted); }
+.xb-ticks i[data-s="now"] { background: var(--xb-accent); height: 8px; }
+.xb-time { height: 3px; margin-top: 6px; border-radius: 3px; overflow: hidden; }
+.xb-time i { display: block; height: 100%; background: var(--xb-accent); transform-origin: right; transition: transform .9s linear; }
+
+/* question sheet */
+.xb-sheet { background: var(--xb-surface); border: 1px solid var(--xb-line); border-radius: 16px; padding: 1.15rem; display: flex; flex-direction: column; gap: 1rem; }
+.xb-question { font-size: 1.15rem; font-weight: 800; line-height: 1.85; white-space: pre-wrap; text-wrap: pretty; }
+.xb-context { background: var(--xb-raised); border: 1px solid var(--xb-line); border-radius: 12px; padding: .85rem 1rem; font-size: .9rem; font-weight: 500; line-height: 1.9; white-space: pre-wrap; max-height: 11rem; overflow-y: auto; }
+.xb-context b { display: block; font-size: .75rem; color: var(--xb-accent); font-weight: 800; }
+.xb-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem; border-top: 1px solid var(--xb-line); padding-top: .5rem; }
+.xb-link { min-height: 44px; display: inline-flex; align-items: center; gap: .4rem; padding-inline: .25rem; background: none; border: 0; color: var(--xb-muted); font-size: .78rem; font-weight: 800; }
+.xb-link:hover { color: var(--xb-ink); }
+.xb-link.is-help { color: var(--xb-accent); }
+
+/* options: answer-sheet bubbles */
+.xb-options { display: flex; flex-direction: column; gap: .6rem; margin-top: .9rem; }
+.xb-opt { width: 100%; min-height: 60px; display: flex; align-items: center; gap: .85rem; padding: .7rem .9rem; border-radius: 14px; border: 1px solid var(--xb-line); background: var(--xb-surface); color: var(--xb-ink); text-align: start; font-size: .98rem; font-weight: 700; line-height: 1.7; transition: border-color .15s, background-color .15s, transform .1s; }
+button.xb-opt:not(:disabled):hover { border-color: var(--xb-accent); background: var(--xb-raised); }
+button.xb-opt:not(:disabled):active { transform: scale(.99); }
+.xb-opt > span:nth-child(2) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.xb-bubble { width: 36px; height: 36px; flex-shrink: 0; display: grid; place-items: center; border-radius: 999px; border: 2px solid var(--xb-muted); font-weight: 900; font-size: .9rem; line-height: 1; }
+.xb-tag { font-size: .72rem; font-weight: 900; white-space: nowrap; }
+.xb-opt[data-state="picked"] { border-color: var(--xb-accent); background: var(--xb-raised); }
+.xb-opt[data-state="picked"] .xb-bubble { background: var(--xb-solid); border-color: var(--xb-solid); color: var(--xb-on-solid); }
+.xb-opt[data-state="good"] { border-color: var(--xb-good-fill); background: var(--xb-good-tint); }
+.xb-opt[data-state="good"] .xb-bubble { background: var(--xb-good-fill); border-color: var(--xb-good-fill); color: #fff; }
+.xb-opt[data-state="good"] .xb-tag { color: var(--xb-good); }
+.xb-opt[data-state="bad"] { border-color: var(--xb-bad-fill); background: var(--xb-bad-tint); }
+.xb-opt[data-state="bad"] .xb-bubble { background: var(--xb-bad-fill); border-color: var(--xb-bad-fill); color: #fff; }
+.xb-opt[data-state="bad"] .xb-tag { color: var(--xb-bad); }
+.xb-opt[data-state="dim"] { color: var(--xb-muted); background: var(--xb-raised); }
+.xb-tf { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin-top: .9rem; }
+.xb-tf .xb-opt { flex-direction: column; justify-content: center; min-height: 128px; gap: .6rem; font-size: 1.2rem; font-weight: 900; }
+.xb-tf .xb-opt > span:nth-child(2) { flex: 0; }
+.xb-tf .xb-bubble { width: 48px; height: 48px; }
+
+/* buttons */
+.xb-btn { min-height: 52px; width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: .5rem; padding: .65rem 1rem; border-radius: 14px; border: 1px solid var(--xb-line); background: var(--xb-surface); color: var(--xb-ink); font-size: .95rem; font-weight: 900; }
+.xb-btn:hover:not(:disabled) { border-color: var(--xb-accent); }
+.xb-btn.is-primary { background: var(--xb-solid); border-color: var(--xb-solid); color: var(--xb-on-solid); }
+.xb-btn:disabled { background: transparent; color: var(--xb-muted); }
+.xb-write { background: var(--xb-surface); border: 1px solid var(--xb-line); border-radius: 16px; overflow: hidden; }
+.xb-write:focus-within { border-color: var(--xb-accent); }
+.xb-write div { display: flex; justify-content: space-between; padding: .6rem 1rem 0; }
+.xb .xb-write textarea { width: 100%; min-height: 170px; background: transparent; border: 0; padding: .6rem 1rem 1rem; color: var(--xb-ink); font: inherit; line-height: 1.9; resize: vertical; }
+.xb-write textarea::placeholder { color: var(--xb-muted); }
+
+/* result */
+.xb-score { text-align: center; padding: 1.5rem 1.15rem 1.25rem; }
+.xb-score h2 { font-size: 1.6rem; font-weight: 900; line-height: 1.5; }
+.xb-score .xb-pct { font-size: 5rem; font-weight: 900; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.xb-score .xb-pct small { font-size: 1.75rem; color: var(--xb-accent); margin-inline-start: .15rem; }
+.xb-counts { display: flex; justify-content: center; gap: 1.5rem; margin-top: 0; font-size: .85rem; font-weight: 800; }
+.xb-counts strong { font-size: 1.35rem; font-weight: 900; margin-inline-end: .35rem; }
+.xb-good { color: var(--xb-good); } .xb-bad { color: var(--xb-bad); }
+.xb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: .5rem; }
+.xb-cell { aspect-ratio: 1; min-height: 44px; border-radius: 999px; border: 2px solid var(--xb-good-fill); background: var(--xb-good-tint); color: var(--xb-good); font-weight: 900; font-size: .85rem; font-variant-numeric: tabular-nums; }
+.xb-cell[data-wrong="true"] { border-color: var(--xb-bad-fill); background: var(--xb-bad-fill); color: #fff; }
+
+/* answers review */
+.xb-overlay { position: fixed; inset: 0; z-index: 120; display: flex; justify-content: center; align-items: flex-end; background: rgba(3,0,0,.75); }
+.xb-panel { max-width: 42rem; height: 94dvh; display: flex; flex-direction: column; background: var(--xb-sheet-bg); border: 1px solid var(--xb-line); border-radius: 18px 18px 0 0; overflow: hidden; }
+@media (min-width: 640px) { .xb-overlay { align-items: center; } .xb-panel { height: 88vh; border-radius: 18px; } }
+.xb-head { padding: .85rem 1rem; border-bottom: 1px solid var(--xb-line); display: flex; flex-direction: column; gap: .7rem; }
+.xb-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; }
+.xb-tabs button { min-height: 44px; border-radius: 10px; border: 1px solid var(--xb-line); background: transparent; color: var(--xb-muted); font-weight: 800; font-size: .85rem; }
+.xb-tabs button[aria-pressed="true"] { background: var(--xb-solid); border-color: var(--xb-solid); color: var(--xb-on-solid); }
+.xb-list { flex: 1; overflow-y: auto; padding: 1rem; display: flex; flex-direction: column; gap: 1.25rem; overscroll-behavior: contain; }
+.xb-item { display: flex; flex-direction: column; gap: .5rem; scroll-margin-top: .75rem; padding-bottom: 1.25rem; border-bottom: 1px solid var(--xb-line); }
+.xb-item:last-child { border-bottom: 0; }
+.xb-item .xb-opt { min-height: 48px; font-size: .9rem; padding-block: .45rem; }
+.xb-item .xb-bubble { width: 30px; height: 30px; font-size: .8rem; }
+.xb-item h4 { font-size: 1rem; font-weight: 800; line-height: 1.85; white-space: pre-wrap; }
+.xb-panel footer { padding: .75rem 1rem calc(.75rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--xb-line); }
+html[data-theme="light"] .xb .xb-write textarea { background: transparent !important; border: 0 !important; box-shadow: none !important; }
+
+/* ---- Motion ----
+   Question: card then options; direction (up) says "you moved forward".
+   Result: card lands, numbers count, ring draws, counts follow. */
+.xb { --xb-out-ease: cubic-bezier(.16,1,.3,1); --xb-spring: cubic-bezier(.3,1.25,.6,1); }
+@keyframes xbUp { from { opacity: 0; transform: translateY(12px); } }
+@keyframes xbLeave { to { opacity: 0; transform: translateY(-12px); } }
+@keyframes xbFade { from { opacity: 0; } }
+@keyframes xbGrow { 50% { transform: scale(1.02); } }
+@keyframes xbGlow { 0% { opacity: .9; transform: scale(1); } 100% { opacity: 0; transform: scale(1.03, 1.14); } }
+@keyframes xbDraw { from { stroke-dashoffset: 1; } }
+@keyframes xbShake { 8%, 42%, 75% { transform: translateX(-6px); } 25%, 58%, 92% { transform: translateX(6px); } }
+@keyframes xbBeat { 45% { transform: scale(1.08); } }
+@keyframes xbLand { from { opacity: 0; transform: translateY(24px) scale(.96); } }
+@keyframes xbSheetUp { from { transform: translateY(40px); opacity: 0; } }
+
+/* 1 + 4: question in / out */
+.xb-in .xb-sheet { animation: xbUp var(--xb-in-ms, .26s) ease-out backwards; }
+.xb-in :is(.xb-options, .xb-tf) > * { animation: xbUp .22s ease-out backwards; animation-delay: calc(140ms + var(--i, 0) * 40ms); }
+.xb-out { animation: xbLeave .2s ease-out forwards; }
+
+.xb button.xb-opt:not(:disabled):active, .xb .xb-btn:not(:disabled):active, .xb .xb-cell:active, .xb .xb-icon-btn:active { transform: scale(.97); }
+.xb .xb-btn { transition: transform .1s, border-color .15s; }
+
+/* 2: right answer */
+.xb .xb-opt[data-state="good"] { position: relative; }
+.xb :is(.xb-options, .xb-tf) .xb-opt[data-state="good"] { animation: xbGrow .18s ease-out; }
+.xb :is(.xb-options, .xb-tf) .xb-opt[data-state="good"]::after { content: ''; position: absolute; inset: -1px; border: 2px solid var(--xb-good-fill); border-radius: inherit; pointer-events: none; opacity: 0; animation: xbGlow .45s ease-out; }
+.xb .xb-draw path { stroke-dasharray: 1; animation: xbDraw .2s ease-out backwards; }
+
+/* 3: wrong answer: felt, not shouted */
+.xb :is(.xb-options, .xb-tf) .xb-opt[data-state="bad"] { background: color-mix(in srgb, var(--xb-bad-fill) 12%, var(--xb-surface)); animation: xbShake .18s linear; }
+
+/* 5: last 10 seconds only */
+.xb-ticks i { transition: height .24s, background-color .24s; }
+.xb-clock[data-low="true"] { color: color-mix(in srgb, var(--xb-bad) var(--xb-heat), var(--xb-ink)); border-color: color-mix(in srgb, var(--xb-bad-fill) var(--xb-heat), var(--xb-line)); background: color-mix(in srgb, var(--xb-bad-tint) var(--xb-heat), var(--xb-surface)); }
+.xb-clock[data-low="true"] span { animation: xbBeat .4s ease-in-out; }
+
+/* 6: result card lands */
+.xb-score { animation: xbLand .3s var(--xb-spring) backwards; }
+/* 8: ring */
+.xb-ring { position: relative; width: 208px; height: 208px; margin-inline: auto; }
+.xb-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.xb-ring circle { fill: none; stroke-width: 10; }
+.xb-ring .track { stroke: var(--xb-line); }
+.xb-ring .arc { stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: var(--xb-left); animation: xbDraw .9s var(--xb-out-ease) .15s backwards; }
+.xb-ring[data-level="high"] .arc { stroke: #10B981; }
+.xb-ring[data-level="mid"] .arc { stroke: #F59E0B; }
+.xb-ring[data-level="low"] .arc { stroke: #EF4444; }
+.xb-ring > div { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.xb-ring .xb-pct { font-size: 3.6rem; }
+/* 9: right / wrong counts, one after the other */
+.xb-counts > * { display: inline-flex; align-items: center; gap: .35rem; animation: xbUp .24s ease-out backwards; animation-delay: calc(800ms + var(--i) * 80ms); }
+.xb-counts strong { margin: 0; }
+.xb-fade { animation: xbFade .4s ease-out backwards; }
+/* 12: only the first six stagger */
+.xb .xb-stagger { animation: xbUp .22s ease-out backwards; animation-delay: calc(var(--n) * 30ms); }
+
+.xb-overlay { animation: xbFade .2s ease-out backwards; }
+.xb-panel { animation: xbSheetUp .32s var(--xb-out-ease) backwards; }
+
+/* Reduced motion: colours and final numbers only. */
+@media (prefers-reduced-motion: reduce) {
+  .xb, .xb *, .xb *::after, .xb-overlay { animation: none !important; transition: none !important; }
+}

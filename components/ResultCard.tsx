@@ -1,10 +1,10 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { ExamResult, Question } from '../types';
-import { hasParts, partsAnswerSummary, QuestionPartsReadOnly } from './QuestionParts';
 import ConfettiBurst from './ConfettiBurst';
-import Glossy3DObject from './Glossy3DObject';
-import { AccordionReveal } from './MotionPrimitives';
+import AnswersReview from './AnswersReview';
+import { CheckIcon, CrossIcon, FlagIcon } from './ExamIcons';
+import './exam-ui.css';
 import { prefersReducedMotion } from '../utils/motion';
 import QuestionReportSheet from './QuestionReportSheet';
 
@@ -84,17 +84,14 @@ const ResultCard: React.FC<ResultCardProps> = ({
       return;
     }
 
-    // 18. Grade Gauge Reveal: 850ms sweep with slight overshoot settling flat
-    const totalDuration = 850;
+    // Numbers count up over 800ms and slow down at the end.
+    const totalDuration = 800;
     const startTs = performance.now();
     let rafId = 0;
 
     const tick = (now: number) => {
       const t = Math.min(1, (now - startTs) / totalDuration);
-      // Slight overshoot around t=0.82 then settle cleanly at 1.0
-      const c1 = 1.15;
-      const c3 = c1 + 1;
-      const eased = 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+      const eased = 1 - Math.pow(1 - t, 3);
       const current = Math.max(0, Math.min(100, Math.round(end * eased)));
       setDisplayScore(t >= 1 ? end : current);
 
@@ -118,167 +115,57 @@ const ResultCard: React.FC<ResultCardProps> = ({
 
   const getMoodConfig = (p: number) => {
     if (p >= 90) return {
-      objectType: 'trophy' as const,
       title: "عبقري!",
       msg: "دماغك ألماظ.. استمر على المستوى الأسطوري ده!",
-      ringStroke: "#FF4B4B",
     };
     if (p >= 75) return {
-      objectType: 'crown' as const,
       title: "يا جامد!",
       msg: "أداء عالي جداً.. فاضل تكّة بسيطة وتبقى التوب.",
-      ringStroke: "#FF4B4B",
     };
     if (p >= 50) return {
-      objectType: 'star' as const,
       title: "مش بطال",
       msg: "عدّيت المرحلة بنجاح.. بس محتاج تركيز أكتر المرة الجاية.",
-      ringStroke: "#D90D0D",
     };
     if (p >= 30) return {
-      objectType: 'target' as const,
       title: "محتاج تذاكر",
       msg: "البداية مش موفقة، بس تقدر تمتحن على أخطائك وتعوّض فوراً.",
-      ringStroke: "#D90D0D",
     };
     return {
-      objectType: 'shield' as const,
       title: "لسه بتسخّن",
       msg: "النتيجة محتاجة مراجعة، راجع بنك الأسئلة وجرّب تاني!",
-      ringStroke: "#8A0A0A",
     };
   };
 
   const mood = getMoodConfig(actualPercentage);
-  const [showMistakes, setShowMistakes] = useState(false);
-  const [showBreakdown, setShowBreakdown] = useState(false);
+  // Answers review: null = closed. `focusId` scrolls to the tapped question.
+  const [review, setReview] = useState<{ filter: 'wrong' | 'all'; focusId?: string } | null>(null);
   // «بلّغ عن سؤال» from the results page: pick a question, then the same report
   // sheet the exam uses.
   const [showReportPicker, setShowReportPicker] = useState(false);
   const [reportQuestion, setReportQuestion] = useState<Question | null>(null);
   const [reportedIds, setReportedIds] = useState<string[]>([]);
 
-  const radius = 84;
-  const circumference = 2 * Math.PI * radius;
-  const strokeDashoffset = circumference - (displayScore / 100) * circumference;
+  const wrongList = result.details.wrongQuestions || [];
+  const wrongById = new Map(wrongList.map((w) => [w.question.id, w.userAnswer]));
+  const allQuestions = examQuestions.length ? examQuestions : wrongList.map((w) => w.question);
 
   return (
-    <div className="w-full max-w-2xl mx-auto animate-pop-spring text-right py-2 sm:py-4 px-1 sm:px-2 pb-safe">
-      <ConfettiBurst
-        active={countingDone && actualPercentage >= 50}
-        intensity={actualPercentage >= 85 ? 'high' : 'normal'}
-      />
+    <div className="xb py-2 sm:py-4 px-1 sm:px-2 pb-safe">
+      {/* Passing only, once, about 1.5s. Failing gets no celebration. */}
+      <ConfettiBurst active={countingDone && result.isPassed && !prefersReducedMotion()} fade={0.0145} />
 
-      {/* Mistakes Modal (Mobile Bottom Sheet / Desktop Modal) */}
-      {showMistakes &&
+      {review &&
         createPortal(
-          <div className="fixed inset-0 z-[120] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[#0D0102]/90 backdrop-blur-md animate-fade-in">
-            <div className="red-glass-panel holo-border rounded-t-2xl sm:rounded-2xl w-full max-w-2xl max-h-[88dvh] sm:max-h-[85vh] overflow-hidden flex flex-col shadow-2xl animate-sheet-up sm:animate-card-3d-in pb-safe sm:pb-0">
-              <div className="sm:hidden flex justify-center pt-2.5 pb-1 bg-[#2A0306]/90">
-                <span className="w-12 h-1.5 rounded-full bg-[#FF4B4B]/45" />
-              </div>
-              <div className="p-4 sm:p-6 border-b border-[#FF4B4B]/25 flex justify-between items-center bg-[#2A0306]/90">
-                <h3 className="text-lg sm:text-2xl font-black text-white flex items-center gap-2.5">
-                  <span className="text-[#FF4B4B]">✦</span>
-                  <span>أخطاء وقعت فيها ({result.details.wrongCount})</span>
-                </h3>
-                <button
-                  onClick={() => setShowMistakes(false)}
-                  className="touch-press p-2 sm:p-2.5 bg-[#0D0102]/70 hover:bg-[#D90D0D] border border-[#FF4B4B]/30 rounded-2xl text-white transition-all cursor-pointer"
-                >
-                  ✕
-                </button>
-              </div>
-
-              <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-3.5 sm:space-y-4 text-right custom-scrollbar">
-                {result.details.wrongQuestions && result.details.wrongQuestions.length > 0 ? (
-                  result.details.wrongQuestions.map((wq, idx) => (
-                    <div key={idx} className="bg-[#2A0306]/65 rounded-2xl p-4 sm:p-5 border border-[#FF4B4B]/25">
-                      <div className="flex gap-3 mb-3 items-start">
-                        <span className="bg-[#F4F0F0] text-[#8A0A0A] w-7 h-7 sm:w-8 sm:h-8 rounded-xl flex items-center justify-center font-black shrink-0 text-xs sm:text-sm">
-                          {idx + 1}
-                        </span>
-                        <p className="text-sm sm:text-base text-white font-bold leading-relaxed">{wq.question.text || wq.question.context}</p>
-                      </div>
-
-                      {hasParts(wq.question) && (
-                        <div className="pr-9 sm:pr-11 mb-3">
-                          <QuestionPartsReadOnly question={wq.question} answer={wq.userAnswer} showKey />
-                        </div>
-                      )}
-
-                      <div className="grid gap-2 sm:gap-2.5 pr-9 sm:pr-11">
-                        <div className="flex items-center gap-2 text-[#FF4B4B] font-bold bg-[#0D0102]/75 p-2.5 sm:p-3 rounded-xl border border-[#FF4B4B]/35 text-xs sm:text-sm">
-                          <span>✕ إجابتك:</span>
-                          <span>
-                            {hasParts(wq.question)
-                              ? partsAnswerSummary(wq.question, wq.userAnswer)
-                              : wq.userAnswer === 'TIMEOUT'
-                              ? 'انتهى الوقت'
-                              : !wq.userAnswer
-                                ? 'لم يتم الإجابة'
-                                : wq.question.type === 'TF'
-                                  ? (wq.userAnswer === 'true' ? 'صح' : 'خطأ')
-                                  : (wq.question.options ? wq.question.options[parseInt(wq.userAnswer)] : wq.userAnswer)}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-2 text-[#8A0A0A] font-black bg-[#F4F0F0] p-2.5 sm:p-3 rounded-xl text-xs sm:text-sm">
-                          <span>✓ الصح:</span>
-                          <span>
-                            {hasParts(wq.question)
-                              ? partsAnswerSummary(wq.question, wq.question.correctAnswer)
-                              : wq.question.type === 'TF'
-                              ? (wq.question.correctAnswer === 'true' ? 'صح' : 'خطأ')
-                              : (wq.question.options ? wq.question.options[parseInt(wq.question.correctAnswer)] : wq.question.correctAnswer)}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Reporting a question right from the review list */}
-                      <div className="pr-9 sm:pr-11 pt-2 flex justify-end">
-                        {reportedIds.includes(wq.question.id) ? (
-                          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-300/90">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                              <polyline points="20 6 9 17 4 12" />
-                            </svg>
-                            <span>وصلنا بلاغك عن السؤال ده</span>
-                          </span>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => setReportQuestion(wq.question)}
-                            className="touch-press inline-flex items-center gap-1.5 min-h-[36px] px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-[#D9C2C2]/70 hover:text-[#FF8D8D] hover:bg-white/[0.04] border border-transparent hover:border-[#FF4B4B]/25 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4B4B]"
-                          >
-                            <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                              <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
-                              <line x1="4" x2="4" y1="22" y2="15" />
-                            </svg>
-                            <span>السؤال ده غلط؟</span>
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  ))
-                ) : (
-                  <div className="text-center py-12">
-                    <div className="w-20 h-20 mx-auto mb-3">
-                      <Glossy3DObject type="trophy" className="w-full h-full" />
-                    </div>
-                    <p className="text-xl font-black text-white">ماشاء الله.. مفيش أي أخطاء!</p>
-                  </div>
-                )}
-              </div>
-
-              <div className="p-3.5 sm:p-4 border-t border-[#FF4B4B]/20 bg-[#2A0306]/90">
-                <button
-                  onClick={() => setShowMistakes(false)}
-                  className="touch-press main-cta-btn shine-sweep w-full py-3.5 text-base sm:text-lg cursor-pointer"
-                >
-                  تمام، فهمت
-                </button>
-              </div>
-            </div>
-          </div>,
+          <AnswersReview
+            questions={allQuestions}
+            wrongById={wrongById}
+            filter={review.filter}
+            focusId={review.focusId}
+            onFilter={(filter) => setReview({ filter })}
+            onClose={() => setReview(null)}
+            reportedIds={reportedIds}
+            onReport={setReportQuestion}
+          />,
           document.body
         )}
 
@@ -393,208 +280,92 @@ const ResultCard: React.FC<ResultCardProps> = ({
         }
       />
 
-      {/* Main Result Card */}
-      <div className="red-glass-panel holo-border rounded-2xl p-5 sm:p-8 md:p-10 relative overflow-hidden">
-        <div
-          className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full blur-[95px] opacity-55"
-          style={{ background: 'radial-gradient(circle, #D90D0D 0%, transparent 72%)' }}
-        />
-
-        <div className="relative z-10 flex flex-col items-center text-center">
-          {/* Glossy 3D Trophy / Emblem */}
-          <div className="w-24 h-24 sm:w-28 sm:h-28 mb-2 animate-float-slow">
-            <Glossy3DObject type={mood.objectType} className="w-full h-full" />
+      <div className="flex flex-col gap-3">
+        <section className="xb-sheet xb-score">
+          <div className={result.isPassed ? undefined : 'xb-fade'}>
+            <h2>{mood.title}</h2>
+            <p className="xb-muted">{mood.msg}</p>
           </div>
-
-          <p className="text-xs sm:text-sm font-medium text-[#E8D6D6]">نتيجة الامتحان</p>
-          <h2 className="text-3xl sm:text-4xl font-black mb-1 text-white">
-            <span className="red-glow-underline">{mood.title}</span>
-          </h2>
-          <p className="text-[#E8D6D6] font-medium text-xs sm:text-sm md:text-base max-w-md mt-2 mb-6">
-            {mood.msg}
-          </p>
-          {isMistakesExam && result.details.wrongCount > 0 && (
-            <div className="mb-5 px-4 py-2.5 rounded-2xl bg-[#2A0306]/85 border border-[#FF4B4B]/40 text-xs sm:text-sm font-bold text-[#E8D6D6] max-w-md">
-              محتاج تجيب <span className="text-white font-black">100%</span> في امتحان الأخطاء — الإعادة هتمتحنك في كل أخطائك ({retryAllMistakesCount} سؤال) مع بعض من جديد.
-            </div>
-          )}
-
-          {/* 18. Grade Gauge Reveal (10% ticks + red->amber->green band + 850ms sweep) */}
-          <div className="relative w-40 h-40 sm:w-52 sm:h-52 flex items-center justify-center mb-5 sm:mb-6">
-            <svg className="w-36 h-36 sm:w-48 sm:h-48 -rotate-90 drop-shadow-[0_0_24px_rgba(255,75,75,0.35)]" viewBox="0 0 200 200">
-              <circle
-                cx="100"
-                cy="100"
-                r={radius}
-                stroke="rgba(255, 255, 255, 0.12)"
-                strokeWidth="14"
-                fill="rgba(13, 1, 2, 0.78)"
-              />
-              {/* 10% mark ticks around the gauge */}
-              {Array.from({ length: 10 }).map((_, idx) => {
-                const angle = (idx * 36 * Math.PI) / 180;
-                const x1 = 100 + Math.cos(angle) * (radius - 10);
-                const y1 = 100 + Math.sin(angle) * (radius - 10);
-                const x2 = 100 + Math.cos(angle) * (radius + 10);
-                const y2 = 100 + Math.sin(angle) * (radius + 10);
-                return (
-                  <line
-                    key={idx}
-                    x1={x1}
-                    y1={y1}
-                    x2={x2}
-                    y2={y2}
-                    stroke="rgba(255, 255, 255, 0.28)"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                  />
-                );
-              })}
-              <circle
-                cx="100"
-                cy="100"
-                r={radius}
-                stroke={
-                  displayScore >= 80
-                    ? '#10B981'
-                    : displayScore >= 50
-                    ? '#F59E0B'
-                    : '#FF4B4B'
-                }
-                strokeWidth="14"
-                strokeLinecap="round"
-                fill="transparent"
-                strokeDasharray={circumference}
-                strokeDashoffset={strokeDashoffset}
-                style={{ transition: 'stroke 180ms ease' }}
-              />
+          <div
+            className="xb-ring"
+            data-level={actualPercentage > 75 ? 'high' : actualPercentage >= 50 ? 'mid' : 'low'}
+            role="img"
+            aria-label={`نتيجتك ${actualPercentage}%، ${result.totalScore} من ${result.maxScore}`}
+          >
+            <svg viewBox="0 0 120 120" aria-hidden="true">
+              <circle className="track" cx="60" cy="60" r="52" />
+              {actualPercentage > 0 && (
+                <circle className="arc" cx="60" cy="60" r="52" pathLength={1} style={{ '--xb-left': 1 - actualPercentage / 100 } as React.CSSProperties} />
+              )}
             </svg>
-
-            <div className="absolute inset-0 flex flex-col items-center justify-center">
-              <div className="flex items-baseline gap-0.5">
-                <span className="text-4xl sm:text-5xl md:text-6xl font-black text-white tracking-tight">
-                  {displayScore}
-                </span>
-                <span className="text-xl sm:text-2xl font-black text-[#FF4B4B]">%</span>
-              </div>
-              <span className="text-[10px] sm:text-[11px] font-bold text-[#E8D6D6]/80 mt-0.5 sm:mt-1">
-                {result.totalScore} من {result.maxScore}
+            <div aria-hidden="true">
+              <span className="xb-pct">{displayScore}<small>%</small></span>
+              <span className="xb-muted">
+                {actualPercentage ? Math.round((result.totalScore * displayScore) / actualPercentage) : result.totalScore} من {result.maxScore}
               </span>
             </div>
           </div>
-
-          {/* Linear Progress Thermometer */}
-          <div className="w-full max-w-md mb-5 sm:mb-7">
-            <div className="relative w-full h-3 sm:h-3.5 bg-[#0D0102] rounded-full overflow-hidden border border-[#FF4B4B]/30">
-              <div
-                className="h-full bg-gradient-to-r from-[#8A0A0A] via-[#D90D0D] to-[#FF4B4B] rounded-full transition-all duration-300 shadow-[0_0_14px_#FF4B4B]"
-                style={{ width: `${displayScore}%` }}
-              />
-            </div>
-            <div className="flex justify-between text-[10px] font-bold text-[#E8D6D6]/65 mt-1.5 px-1">
-              <span>0%</span>
-              <span>النجاح 50%</span>
-              <span>100%</span>
-            </div>
+          <div className="xb-counts">
+            <span className="xb-good" style={{ '--i': 0 } as React.CSSProperties}><CheckIcon /><strong>{result.details.correctCount}</strong>صح</span>
+            <span className="xb-bad" style={{ '--i': 1 } as React.CSSProperties}><CrossIcon /><strong>{result.details.wrongCount}</strong>غلط</span>
           </div>
+        </section>
 
-          {/* Stats Grid */}
-          <div className="grid grid-cols-3 gap-2.5 sm:gap-3 w-full mb-6 sm:mb-8">
-            <div className="bg-[#F4F0F0] rounded-2xl p-3 sm:p-4 flex flex-col items-center shadow-lg">
-              <span className="text-xl sm:text-3xl font-black text-[#8A0A0A]">{result.details.correctCount}</span>
-              <span className="text-[10px] sm:text-[11px] font-black text-[#8A0A0A] mt-0.5">إجابة صح ✓</span>
-            </div>
-            <div className="bg-[#2A0306]/85 border border-[#FF4B4B]/40 rounded-2xl p-3 sm:p-4 flex flex-col items-center">
-              <span className="text-xl sm:text-3xl font-black text-[#FF4B4B]">{result.details.wrongCount}</span>
-              <span className="text-[10px] sm:text-[11px] font-bold text-[#E8D6D6] mt-0.5">إجابة غلط ✕</span>
-            </div>
-            <div className="bg-[#6E0508]/50 border border-[#FF4B4B]/35 rounded-2xl p-3 sm:p-4 flex flex-col items-center">
-              <span className="text-xl sm:text-3xl font-black text-white">{result.maxScore}</span>
-              <span className="text-[10px] sm:text-[11px] font-bold text-[#E8D6D6] mt-0.5">الكلية ✦</span>
-            </div>
-          </div>
+        {isMistakesExam && result.details.wrongCount > 0 && (
+          <p className="xb-context">
+            محتاج تجيب 100% في امتحان الأخطاء — الإعادة هتمتحنك في كل أخطائك ({retryAllMistakesCount} سؤال) مع بعض من جديد.
+          </p>
+        )}
 
-          {/* Accordion Reveal: Quick Performance Breakdown */}
-          <div className="w-full mb-5 text-right">
-            <button
-              type="button"
-              onClick={() => setShowBreakdown((v) => !v)}
-              aria-expanded={showBreakdown}
-              className="w-full flex items-center justify-between px-4 py-2.5 rounded-xl bg-[#2A0306]/70 border border-[#FF4B4B]/25 text-xs font-black text-[#E8D6D6] hover:text-white cursor-pointer transition-colors"
-            >
-              <span>ملخص الأداء التفصيلي</span>
-              <span className={`transition-transform duration-200 ${showBreakdown ? 'rotate-180' : ''}`}>▾</span>
+        {examQuestions.length > 0 && (
+          <section className="xb-sheet">
+            <div>
+              <h3 className="font-black">ورقة إجابتك</h3>
+              <p className="xb-muted">دوس على رقم السؤال تشوف إجابته</p>
+            </div>
+            <div className="xb-grid">
+              {examQuestions.map((q, i) => {
+                const wrong = wrongById.has(q.id);
+                return (
+                  <button
+                    key={`${q.id}-${i}`}
+                    type="button"
+                    className={i < 6 ? 'xb-cell xb-stagger' : 'xb-cell'}
+                    data-wrong={wrong}
+                    style={{ '--n': i } as React.CSSProperties}
+                    aria-label={`سؤال ${i + 1}: ${wrong ? 'غلط' : 'صح'}`}
+                    onClick={() => setReview({ filter: wrong ? 'wrong' : 'all', focusId: q.id })}
+                  >
+                    {i + 1}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {result.details.wrongCount > 0 && (
+          <>
+            <button type="button" className="xb-btn is-primary" onClick={onStartMistakesExam}>
+              {isMistakesExam ? `أعد أخطائك كلها (${retryAllMistakesCount})` : 'امتحن أخطائك'}
             </button>
-            <AccordionReveal open={showBreakdown}>
-              <div className="mt-2 rounded-xl bg-[#0D0102]/65 border border-[#FF4B4B]/20 p-3.5 space-y-2 text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-[#E8D6D6]/75">نسبة الدقة</span>
-                  <span className="font-black text-white tabular-nums">{actualPercentage}% ({result.details.correctCount} من {result.maxScore})</span>
-                </div>
-                <div className="w-full h-2 rounded-full bg-white/10 overflow-hidden" dir="ltr">
-                  <div
-                    className={`h-full rounded-full ${actualPercentage >= 80 ? 'bg-emerald-400' : actualPercentage >= 50 ? 'bg-amber-400' : 'bg-[#FF4B4B]'}`}
-                    style={{ width: `${actualPercentage}%` }}
-                  />
-                </div>
-                {result.details.wrongCount > 0 && (
-                  <p className="text-[11px] text-[#E8D6D6]/80">
-                    لديك {result.details.wrongCount} أسئلة تحتاج مراجعة — يمكنك عرضها كاملة أو إعادة امتحان أخطائك.
-                  </p>
-                )}
-              </div>
-            </AccordionReveal>
-          </div>
-
-          {/* Action Buttons */}
-          <div className="flex flex-col gap-3 sm:gap-3.5 w-full">
-            {result.details.wrongCount > 0 && (
-              <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5">
-                <button
-                  onClick={onStartMistakesExam}
-                  className="touch-press main-cta-btn shine-sweep shine-auto py-3.5 sm:py-4 px-3 sm:px-6 text-sm sm:text-lg flex justify-center items-center gap-1.5 sm:gap-2 cursor-pointer"
-                >
-                  <span>
-                    {isMistakesExam
-                      ? `أعد أخطائك كلها (${retryAllMistakesCount})`
-                      : 'امتحن أخطائك'}
-                  </span>
-                  <span>←</span>
-                </button>
-                <button
-                  onClick={() => setShowMistakes(true)}
-                  className="touch-press py-3.5 sm:py-4 px-3 sm:px-6 rounded-2xl neon-glow-btn-primary shine-sweep font-black text-sm sm:text-lg flex justify-center items-center gap-1.5 sm:gap-2 cursor-pointer"
-                >
-                  <span>عرض أخطائك</span>
-                  <span>✕</span>
-                </button>
-              </div>
-            )}
-
-            {examQuestions.length > 0 && (
-              <button
-                onClick={() => setShowReportPicker(true)}
-                className="touch-press py-3 px-6 rounded-2xl bg-[#2A0306]/60 hover:bg-[#6E0508]/50 border border-[#FF4B4B]/25 text-[#E8D6D6] hover:text-white font-black text-sm sm:text-base transition-all flex justify-center items-center gap-2 w-full cursor-pointer"
-              >
-                <span className="inline-flex text-[#FF8D8D]">
-                  <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
-                      <line x1="4" x2="4" y1="22" y2="15" />
-                    </svg>
-                </span>
-                <span>بلّغ عن سؤال في الامتحان</span>
-              </button>
-            )}
-
-            <button
-              onClick={onRestart}
-              className="touch-press py-3.5 sm:py-4 px-6 rounded-2xl bg-[#2A0306]/75 hover:bg-[#6E0508]/60 border border-[#FF4B4B]/35 text-white font-black text-base sm:text-lg transition-all flex justify-center items-center gap-2.5 group w-full cursor-pointer"
-            >
-              <span>نجرّب تاني؟</span>
-              <span className="group-hover:rotate-180 transition-transform duration-500">↻</span>
+            <button type="button" className="xb-btn" onClick={() => setReview({ filter: 'wrong' })}>
+              عرض أخطائك
             </button>
-          </div>
-        </div>
+          </>
+        )}
+        {result.details.wrongCount === 0 && allQuestions.length > 0 && (
+          <button type="button" className="xb-btn" onClick={() => setReview({ filter: 'all' })}>
+            مراجعة الإجابات
+          </button>
+        )}
+        <button type="button" className="xb-btn" onClick={onRestart}>نجرّب تاني؟</button>
+        {examQuestions.length > 0 && (
+          <button type="button" className="xb-link justify-center" onClick={() => setShowReportPicker(true)}>
+            <FlagIcon />
+            بلّغ عن سؤال في الامتحان
+          </button>
+        )}
       </div>
     </div>
   );

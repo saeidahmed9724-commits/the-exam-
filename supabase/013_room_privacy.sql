@@ -60,9 +60,9 @@ begin
     end if;
 
   elsif v_privacy = 'approval' then
+    -- the newest answer decides: approved lets them in, refused stays refused
     select * into v_req from public.friend_join_requests
      where room_code = v_code and from_key = v_player
-       and status in ('pending','approved')
      order by created_ms desc limit 1;
     if not found then
       insert into public.friend_join_requests(room_code, from_key, host_key, status, created_ms)
@@ -70,6 +70,9 @@ begin
       returning * into v_req;
       perform public.friend_notify(coalesce(v_room->>'hostId',''), 'join_request',
         jsonb_build_object('roomCode', v_code, 'requestId', v_req.id::text));
+    end if;
+    if v_req.status = 'refused' then
+      return jsonb_build_object('ok', false, 'error', 'refused', 'requestId', v_req.id::text);
     end if;
     if v_req.status <> 'approved' then
       return jsonb_build_object('ok', false, 'error', 'pending_approval', 'requestId', v_req.id::text);

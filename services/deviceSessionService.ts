@@ -121,13 +121,15 @@ export function reportDeviceExam(
 /** Admin only: every browser this student has used, plus the review flags. */
 export async function fetchStudentDevices(
   accessKey: string,
-  studentId: string
+  studentId: string | null,
+  profileKey?: string
 ): Promise<{ sessions: DeviceSessionRow[]; flags: DeviceFlags } | null> {
-  if (!supabase || !accessKey || !studentId) return null;
+  if (!supabase || !accessKey || (!studentId && !profileKey)) return null;
   try {
     const { data, error } = await supabase.rpc('admin_student_devices', {
       p_key: accessKey,
-      p_student_id: studentId,
+      p_student_id: studentId || null,
+      p_profile_key: profileKey || null,
     });
     if (error) return null;
     const payload = data as { sessions?: DeviceSessionRow[]; flags?: DeviceFlags } | null;

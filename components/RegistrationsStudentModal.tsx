@@ -91,10 +91,14 @@ const RegistrationsStudentModal: React.FC<Props> = ({
 
   // Device sessions are read only when this tab is opened.
   useEffect(() => {
-    if (tab !== 'devices' || !accessKey || !student.row.id) return;
+    if (tab !== 'devices' || !accessKey) return;
     let alive = true;
     setDevicesBusy(true);
-    void fetchStudentDevices(accessKey, String(student.row.id)).then((res) => {
+    void fetchStudentDevices(
+      accessKey,
+      student.row.id ? String(student.row.id) : null,
+      student.profileKey
+    ).then((res) => {
       if (!alive) return;
       setDeviceRows(res?.sessions ?? []);
       setDeviceFlags(res?.flags ?? null);
@@ -103,7 +107,7 @@ const RegistrationsStudentModal: React.FC<Props> = ({
     return () => {
       alive = false;
     };
-  }, [tab, accessKey, student.row.id]);
+  }, [tab, accessKey, student.row.id, student.profileKey]);
 
   useEffect(() => {
     setTab(initialTab);
@@ -654,6 +658,12 @@ const RegistrationsStudentModal: React.FC<Props> = ({
 
               {devicesBusy && (
                 <p className="text-xs font-bold text-[#E8D6D6]/70 p-2">بيحمّل بيانات الأجهزة…</p>
+              )}
+
+              {!deviceRows && !devicesBusy && (
+                <p className="text-xs font-bold text-[#E8D6D6]/70 p-3 rounded-xl bg-[#0D0102]/60 border border-[#FF4B4B]/20">
+                  افتح التاب تاني لو البيانات مظهرتش — القراءة محتاجة مفتاح لوحة الإدارة.
+                </p>
               )}
 
               {deviceRows && deviceRows.length === 0 && !devicesBusy && (

@@ -27,7 +27,7 @@ type FriendEntry = { name: string; committee: string; profileKey: string; addedA
 type FriendRequest = { id: string; fromName: string; fromCommittee: string; fromProfileKey: string; createdAt: string };
 import { CopyCheckButton, StreakIgnitionFlame } from './MotionPrimitives';
 import { validateCommittee, validateName } from '../services/studentValidation';
-import { buildProfileKey, formatDurationAr, recordExamAttemptToProfile } from '../services/profileService';
+import { buildProfileKey, formatDurationAr, profileKeyOf, recordExamAttemptToProfile } from '../services/profileService';
 import { getSubjectsForGrade } from '../services/siteSettings';
 import {
   CHALLENGE_JOIN_ERRORS,
@@ -106,7 +106,7 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
   onProfileAttemptAdded,
 }) => {
   const myKey = useMemo(
-    () => buildProfileKey(identity.name, identity.committee),
+    () => profileKeyOf(identity),
     [identity.name, identity.committee]
   );
 
@@ -245,6 +245,17 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
     }, 10000);
     return () => clearInterval(t);
   }, [room, myKey]);
+
+  // The countdown is a clock, not an event: the moment its start time passes the
+  // screen moves itself to the match, so a missed update can never freeze it on
+  // «استعد! يبدأ التحدي الآن...».
+  useEffect(() => {
+    if (!room || room.status !== 'COUNTDOWN' || !room.startedAtMs) return;
+    if (nowMs < room.startedAtMs) return;
+    setRoom((prev) =>
+      prev && prev.status === 'COUNTDOWN' ? { ...prev, status: 'PLAYING' } : prev
+    );
+  }, [nowMs, room?.status, room?.startedAtMs]);
 
   // Live ticker during COUNTDOWN / PLAYING
   useEffect(() => {

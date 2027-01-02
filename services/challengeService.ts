@@ -18,7 +18,7 @@ import {
   supabase,
   supabaseEnabled,
 } from './supabaseService';
-import { buildProfileKey } from './profileService';
+import { buildProfileKey, profileKeyOf } from './profileService';
 import {
   RoomApiError,
   cacheRoom,
@@ -321,7 +321,7 @@ export function normalizeRoomCode(raw: string): string {
 export function challengePlayerId(identity: StudentIdentity): string {
   const committee = Number(identity.committee);
   const guest = !Number.isFinite(committee) || committee < 1 || committee > 26;
-  return guest ? guestPlayerId() : buildProfileKey(identity.name, identity.committee);
+  return guest ? guestPlayerId() : profileKeyOf(identity);
 }
 
 function isGuestIdentityValue(identity: StudentIdentity): boolean {
@@ -917,9 +917,13 @@ export function subscribeToChallengeRoom(params: {
         params.onConnectionState?.({ online: true, roomFound: false });
         return;
       }
-      cacheRoom(snapshot);
+      // The countdown ends on the clock. If the server says COUNTDOWN but the
+      // start time has passed, treat it as PLAYING right here instead of waiting
+      // for a state change that nobody writes.
+      const live = await promoteRoomIfCountdownElapsed(snapshot);
+      cacheRoom(live);
       params.onConnectionState?.({ online: true, roomFound: true });
-      params.onRoomUpdate(applyOnlineState(snapshot));
+      params.onRoomUpdate(applyOnlineState(live));
     } catch (error) {
       if (!active) return;
       const code = error instanceof RoomApiError ? error.code : 'server_error';

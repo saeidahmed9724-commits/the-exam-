@@ -1,5 +1,5 @@
 import { supabase, supabaseEnabled } from './supabaseService';
-import { buildProfileKey } from './profileService';
+import { profileKeyOf } from './profileService';
 import { StudentIdentity } from './registrationService';
 
 /**
@@ -121,7 +121,7 @@ export function identityOf(identity: StudentIdentity | null | undefined): Friend
   return {
     name: identity.name,
     committee: identity.committee,
-    profileKey: buildProfileKey(identity.name, identity.committee),
+    profileKey: profileKeyOf(identity),
   };
 }
 

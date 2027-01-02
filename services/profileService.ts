@@ -68,6 +68,18 @@ export function formatDurationAr(totalSeconds: number): string {
   return secs > 0 ? `${mins} د ${secs} ث` : `${mins} د`;
 }
 
+/**
+ * The key that identifies this person. A profile minted at registration carries
+ * its key; an identity from before that (or from an old link) falls back to the
+ * name+committee key, which is what the site used to do.
+ */
+export function profileKeyOf(identity: StudentIdentity | null | undefined): string {
+  if (!identity) return '';
+  const stored = (identity.profileKey || '').trim();
+  if (stored) return stored;
+  return buildProfileKey(identity.name, identity.committee);
+}
+
 export function buildProfileKey(name: string, committee: string): string {
   const cleanName = name.trim().replace(/\s+/g, ' ').toLowerCase();
   const cleanComm = committee.trim();
@@ -93,7 +105,7 @@ function createEmptyProfile(identity: StudentIdentity): StudentProfileData {
   const fromAndroidBrowser = isAndroidMobileBrowser();
   if (fromAndroidBrowser) markAndroidBrowserSeen();
   return {
-    key: buildProfileKey(identity.name, identity.committee),
+    key: profileKeyOf(identity),
     name: identity.name.trim(),
     committee: identity.committee.trim(),
     branch: identity.branch ?? null,
@@ -108,7 +120,7 @@ function createEmptyProfile(identity: StudentIdentity): StudentProfileData {
 }
 
 export function loadLocalStudentProfile(identity: StudentIdentity): StudentProfileData {
-  const expectedKey = buildProfileKey(identity.name, identity.committee);
+  const expectedKey = profileKeyOf(identity);
   try {
     const raw = localStorage.getItem(LOCAL_PROFILE_KEY);
     if (raw) {
@@ -260,7 +272,9 @@ export async function updateProfileIdentity(
   nextIdentity: StudentIdentity
 ): Promise<StudentProfileData> {
   const oldProfile = loadLocalStudentProfile(oldIdentity);
-  const newKey = buildProfileKey(nextIdentity.name, nextIdentity.committee);
+  // Editing keeps the profile this person already has. The key only changes
+  // when they never had one (an old identity from before keys were stored).
+  const newKey = profileKeyOf(oldIdentity) || profileKeyOf(nextIdentity);
   const now = new Date().toISOString();
 
   let targetRemote: StudentProfileData | null = null;

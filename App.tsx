@@ -99,8 +99,7 @@ import {
   loadLocalStudentProfile,
   recordExamAttemptToProfile,
   syncStudentProfileOnEntry,
-  updateProfileIdentity,
-} from './services/profileService';
+  updateProfileIdentity, profileKeyOf } from './services/profileService';
 import { dismissChallengeInvitation, fetchMyChallengeInvitations, loadActiveChallengeSession } from './services/challengeService';
 import {
   fetchCalendarEvents,
@@ -627,7 +626,7 @@ const App: React.FC = () => {
       setStudentModeration(null);
       return;
     }
-    const myKey = buildProfileKey(studentIdentity.name, studentIdentity.committee);
+    const myKey = profileKeyOf(studentIdentity);
     let cancelled = false;
 
     const refreshMod = async () => {
@@ -688,7 +687,7 @@ const App: React.FC = () => {
 
   const handleAcknowledgeWarning = async (warningId: string) => {
     if (!studentIdentity) return;
-    const myKey = buildProfileKey(studentIdentity.name, studentIdentity.committee);
+    const myKey = profileKeyOf(studentIdentity);
     const updated = await acknowledgeStudentWarning(myKey, warningId);
     if (updated) setStudentModeration(updated);
   };
@@ -792,8 +791,13 @@ const App: React.FC = () => {
     }
 
     const prevIdentity = studentIdentity;
-    // Editing the name/branch must not throw away the grade picked once.
-    nextIdentity = { ...nextIdentity, grade: studentIdentity.grade ?? null };
+    // Editing the name/branch must not throw away the grade picked once, and it
+    // must not mint a second profile: the key stays the one they registered with.
+    nextIdentity = {
+      ...nextIdentity,
+      grade: studentIdentity.grade ?? null,
+      profileKey: studentIdentity.profileKey || profileKeyOf(studentIdentity),
+    };
     saveIdentity(nextIdentity);
     setStudentIdentity(nextIdentity);
     if (nextIdentity.branch === 'BANKS' || nextIdentity.branch === 'PROJECTS') {
@@ -904,7 +908,7 @@ const App: React.FC = () => {
     }
     const activeSess = loadActiveChallengeSession();
     if (activeSess && challengeIdentity) {
-      const myK = buildProfileKey(challengeIdentity.name, challengeIdentity.committee);
+      const myK = profileKeyOf(challengeIdentity);
       if (activeSess.profileKey === myK) {
         setStep(AppStep.CHALLENGE);
       }
@@ -913,7 +917,7 @@ const App: React.FC = () => {
 
   useEffect(() => {
     if (!studentIdentity || step === AppStep.CHALLENGE) return;
-    const myK = buildProfileKey(studentIdentity.name, studentIdentity.committee);
+    const myK = profileKeyOf(studentIdentity);
     const checkInvites = async () => {
       const invs = await fetchMyChallengeInvitations(myK);
       if (invs.length > 0) {
@@ -2238,8 +2242,12 @@ const App: React.FC = () => {
       {!isAndroidBrowserBlocked && !challengeIdentity && !(challengeJoinCode && !guestJoinDismissed) && (
         <StudentIdentityGate
           onSave={(identity) => {
-            saveIdentity(identity);
-            setStudentIdentity(identity);
+            const withKey = {
+              ...identity,
+              profileKey: identity.profileKey || buildProfileKey(identity.name, identity.committee),
+            };
+            saveIdentity(withKey);
+            setStudentIdentity(withKey);
             void recordGeneralVisitorEntry(identity, false);
             if (identity.branch === 'BANKS' || identity.branch === 'PROJECTS') {
               setSelectedBranch(identity.branch);
@@ -3414,7 +3422,7 @@ const App: React.FC = () => {
                 type="button"
                 onClick={() => {
                   if (studentIdentity) {
-                    const myK = buildProfileKey(studentIdentity.name, studentIdentity.committee);
+                    const myK = profileKeyOf(studentIdentity);
                     void dismissChallengeInvitation(myK, pendingChallengeInvite.id);
                   }
                   setPendingChallengeInvite(null);
@@ -3433,7 +3441,7 @@ const App: React.FC = () => {
                 onClick={() => {
                   const code = pendingChallengeInvite.roomCode;
                   if (studentIdentity) {
-                    const myK = buildProfileKey(studentIdentity.name, studentIdentity.committee);
+                    const myK = profileKeyOf(studentIdentity);
                     void dismissChallengeInvitation(myK, pendingChallengeInvite.id);
                   }
                   setPendingChallengeInvite(null);

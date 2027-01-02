@@ -8,6 +8,12 @@ export type StudentBranchChoice = Grade3Branch | 'OTHER';
 export interface StudentIdentity {
   name: string;
   committee: string;
+  /**
+   * The stable profile key minted at first registration. Editing the name or
+   * the committee updates the data but keeps this, so the same person keeps one
+   * profile, one Friend ID, one set of friends and one row in the admin list.
+   */
+  profileKey?: string | null;
   branch?: StudentBranchChoice | null;
   /** The grade the student picked once; the site stops asking after this. */
   grade?: Grade | null;

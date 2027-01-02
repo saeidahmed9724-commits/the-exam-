@@ -60,6 +60,7 @@ import RegistrationsAnalyticsTab from './RegistrationsAnalyticsTab';
 import RegistrationsRatingsTab from './RegistrationsRatingsTab';
 import RegistrationsReportsTab from './RegistrationsReportsTab';
 import RegistrationsVisitorsTab from './RegistrationsVisitorsTab';
+import RegistrationsSocialTab from './RegistrationsSocialTab';
 import RegistrationsIdentityChangesPanel from './RegistrationsIdentityChangesPanel';
 import RegistrationsStudentModal, { StudentModalTab } from './RegistrationsStudentModal';
 import {
@@ -91,7 +92,7 @@ import {
 const REFRESH_MS = 30000;
 const PAGE_SIZE = 25;
 
-type MainTab = 'students' | 'analytics' | 'ratings' | 'visitors' | 'reports';
+type MainTab = 'students' | 'analytics' | 'ratings' | 'visitors' | 'reports' | 'friends' | 'challenges';
 type FilterPreset =
   | 'all'
   | 'active24h'
@@ -1014,6 +1015,18 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
                     count: openReportsCount,
                     icon: <IconWarning className="size-4" />,
                   },
+                  {
+                    id: 'friends',
+                    label: 'نشاط الأصدقاء',
+                    count: 0,
+                    icon: <IconUsers className="size-4" />,
+                  },
+                  {
+                    id: 'challenges',
+                    label: 'نشاط التحدي',
+                    count: 0,
+                    icon: <IconChart className="size-4" />,
+                  },
                 ] as { id: MainTab; label: string; count: number; icon: React.ReactNode }[]
               ).map((tab, idx, arr) => {
                 const isActive = mainTab === tab.id;
@@ -1185,6 +1198,14 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
 
             {mainTab === 'visitors' && (
               <RegistrationsVisitorsTab visitors={mergedVisitorsList} />
+            )}
+
+            {mainTab === 'friends' && (
+              <RegistrationsSocialTab accessKey={accessKey} mode="friends" />
+            )}
+
+            {mainTab === 'challenges' && (
+              <RegistrationsSocialTab accessKey={accessKey} mode="challenges" />
             )}
 
             {/* «بلاغات الأسئلة» lives here now: the private link's key authorises it. */}

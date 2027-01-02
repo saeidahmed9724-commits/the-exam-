@@ -97,7 +97,7 @@ import {
   syncStudentProfileOnEntry,
   updateProfileIdentity,
 } from './services/profileService';
-import { dismissChallengeInvitation, fetchMyChallengeInvitations, loadActiveChallengeSession } from './services/challengeService';
+import { dismissChallengeInvitation, fetchMyChallengeInvitations, loadActiveChallengeSession, challengePlayerId } from './services/challengeService';
 import {
   fetchCalendarEvents,
   getDaysLeftBadge,
@@ -885,7 +885,7 @@ const App: React.FC = () => {
     }
     const activeSess = loadActiveChallengeSession();
     if (activeSess && challengeIdentity) {
-      const myK = buildProfileKey(challengeIdentity.name, challengeIdentity.committee);
+      const myK = challengePlayerId(challengeIdentity);
       if (activeSess.profileKey === myK) {
         setStep(AppStep.CHALLENGE);
       }

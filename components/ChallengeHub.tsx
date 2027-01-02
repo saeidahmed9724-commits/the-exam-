@@ -36,6 +36,7 @@ import { getSubjectsForGrade } from '../services/siteSettings';
 import {
   CHALLENGE_JOIN_ERRORS,
   buildUserDisplayOptions,
+  challengePlayerId,
   clearActiveChallengeSession,
   fetchChallengeRoom,
   probeServerConnection,
@@ -106,8 +107,9 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
   onExit,
   onProfileAttemptAdded,
 }) => {
+  // The server's seat id for this player (guests get a device-stable id).
   const myKey = useMemo(
-    () => buildProfileKey(identity.name, identity.committee),
+    () => challengePlayerId(identity),
     [identity.name, identity.committee]
   );
 

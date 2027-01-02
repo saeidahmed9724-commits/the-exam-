@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import {
+  fetchStudentFriends,
   fetchStudentIdentityHistory,
   IdentityChangeRecord,
+  StudentFriendsPayload,
 } from '../services/registrationService';
 import { formatDurationAr } from '../services/profileService';
 import { getActiveMistakes, getMasteredMistakesCount } from '../services/adaptiveMistakesService';
@@ -26,7 +28,7 @@ import {
 } from '../services/moderationService';
 import { branchBadgeClass, branchLabel } from '../utils/branchLabels';
 
-export type StudentModalTab = 'overview' | 'identity' | 'history' | 'mistakes' | 'telemetry';
+export type StudentModalTab = 'overview' | 'identity' | 'history' | 'mistakes' | 'telemetry' | 'friends';
 
 interface Props {
   student: EnrichedStudent;
@@ -58,9 +60,30 @@ const RegistrationsStudentModal: React.FC<Props> = ({
   onClose,
 }) => {
   const [tab, setTab] = useState<StudentModalTab>(initialTab);
+  // Friends are only fetched when this profile asks for them, so the list of
+  // 200+ students stays fast.
+  const [friendsData, setFriendsData] = useState<StudentFriendsPayload | null>(null);
+  const [friendsError, setFriendsError] = useState<string | null>(null);
+  const [friendsBusy, setFriendsBusy] = useState(false);
   const [identityHistory, setIdentityHistory] = useState<IdentityChangeRecord[]>([]);
   const [identityHistoryLoading, setIdentityHistoryLoading] = useState(false);
   const [identityHistoryError, setIdentityHistoryError] = useState('');
+
+  useEffect(() => {
+    if (tab !== 'friends' || !accessKey || !student.profileKey) return;
+    let alive = true;
+    setFriendsBusy(true);
+    setFriendsError(null);
+    void fetchStudentFriends(accessKey, student.profileKey).then((res) => {
+      if (!alive) return;
+      if (res.error || !res.data) setFriendsError(res.error || 'مش قادر أجيب الأصدقاء');
+      else setFriendsData(res.data);
+      setFriendsBusy(false);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [tab, accessKey, student.profileKey]);
 
   useEffect(() => {
     setTab(initialTab);
@@ -183,6 +206,7 @@ const RegistrationsStudentModal: React.FC<Props> = ({
                 { id: 'identity', label: 'تعديلات البيانات' },
                 { id: 'history', label: 'المحاولات والخطوات' },
                 { id: 'mistakes', label: 'الأخطاء المتكررة' },
+                { id: 'friends', label: 'الأصدقاء' },
                 { id: 'telemetry', label: 'الجهاز والشبكة' },
               ] as { id: StudentModalTab; label: string }[]
             ).map((t) => (
@@ -466,6 +490,121 @@ const RegistrationsStudentModal: React.FC<Props> = ({
               </div>
             );
           })()}
+
+          {tab === 'friends' && (
+            <div className="space-y-3">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div className="p-3 rounded-xl bg-[#0D0102]/70 border border-[#FF4B4B]/20 text-center">
+                  <div className="text-xl font-black text-white tabular-nums">{friendsData?.friends.length ?? 0}</div>
+                  <div className="text-[11px] text-[#E8D6D6]/75">أصدقاء</div>
+                </div>
+                <div className="p-3 rounded-xl bg-[#0D0102]/70 border border-[#FF4B4B]/20 text-center">
+                  <div className="text-xl font-black text-[#FF4B4B] tabular-nums">{friendsData?.incoming.length ?? 0}</div>
+                  <div className="text-[11px] text-[#E8D6D6]/75">طلبات واردة</div>
+                </div>
+                <div className="p-3 rounded-xl bg-[#0D0102]/70 border border-[#FF4B4B]/20 text-center">
+                  <div className="text-xl font-black text-[#FFD6D6] tabular-nums">{friendsData?.outgoing.length ?? 0}</div>
+                  <div className="text-[11px] text-[#E8D6D6]/75">طلبات مبعوتة</div>
+                </div>
+                <div className="p-3 rounded-xl bg-[#0D0102]/70 border border-[#FF4B4B]/20 text-center">
+                  <div className="text-xl font-black text-[#E8D6D6] tabular-nums">
+                    {(friendsData?.blocked.length ?? 0) + (friendsData?.blockedBy.length ?? 0)}
+                  </div>
+                  <div className="text-[11px] text-[#E8D6D6]/75">حظر</div>
+                </div>
+              </div>
+
+              <div className="px-3 py-2 rounded-xl bg-[#0D0102]/60 border border-[#FF4B4B]/20 flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold text-[#E8D6D6]/70">معرف الصديق (Friend ID)</span>
+                <span className="text-xs font-black text-white font-mono">{friendsData?.user?.friendId || '—'}</span>
+              </div>
+
+              {friendsBusy && <p className="text-xs font-bold text-[#E8D6D6]/70 p-2">بيحمّل الأصدقاء…</p>}
+              {friendsError && (
+                <p className="text-xs font-black text-[#FFB3B3] bg-[#2A0306] border border-[#FF4B4B]/40 rounded-xl p-2.5">
+                  {friendsError}
+                </p>
+              )}
+
+              {!friendsBusy && !friendsError && (
+                <>
+                  <div className="space-y-1.5">
+                    <p className="text-[11px] font-black text-[#E8D6D6]/70">أصدقاء ({friendsData?.friends.length ?? 0})</p>
+                    {(friendsData?.friends.length ?? 0) === 0 && (
+                      <p className="text-[11px] font-bold text-[#E8D6D6]/50">مفيش أصدقاء لسه.</p>
+                    )}
+                    {friendsData?.friends.map((f) => (
+                      <div key={f.profileKey} className="flex items-center justify-between gap-2 rounded-xl bg-[#0D0102]/70 border border-[#FF4B4B]/20 px-3 py-2">
+                        <span className="min-w-0">
+                          <span className="block text-xs font-black text-white truncate">
+                            {f.name} {f.favorite && <span className="text-[10px]">⭐</span>}
+                          </span>
+                          <span className="block text-[10px] font-bold text-[#E8D6D6]/55 font-mono">{f.friendId}</span>
+                        </span>
+                        <span className="text-[10px] font-bold text-[#E8D6D6]/45 shrink-0">
+                          {f.sinceMs ? fmtDate(new Date(f.sinceMs).toISOString()) : ''}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+
+                  {(friendsData?.incoming.length ?? 0) > 0 && (
+                    <div className="space-y-1.5">
+                      <p className="text-[11px] font-black text-[#E8D6D6]/70">طلبات واردة (مستنية رد الطالب)</p>
+                      {friendsData?.incoming.map((r) => (
+                        <div key={r.id} className="flex items-center justify-between gap-2 rounded-xl bg-[#2A0306]/70 border border-[#FF4B4B]/30 px-3 py-2">
+                          <span className="min-w-0">
+                            <span className="block text-xs font-black text-white truncate">{r.name}</span>
+                            <span className="block text-[10px] font-bold text-[#E8D6D6]/55 font-mono">{r.friendId}</span>
+                          </span>
+                          <span className="text-[10px] font-black text-[#FFB3B3] shrink-0">⏳ معلّق</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {(friendsData?.outgoing.length ?? 0) > 0 && (
+                    <div className="space-y-1.5">
+                      <p className="text-[11px] font-black text-[#E8D6D6]/70">طلبات مبعوتة (مستنية رد الطرف التاني)</p>
+                      {friendsData?.outgoing.map((r) => (
+                        <div key={r.id} className="flex items-center justify-between gap-2 rounded-xl bg-[#0D0102]/70 border border-[#FF4B4B]/20 px-3 py-2">
+                          <span className="min-w-0">
+                            <span className="block text-xs font-black text-white truncate">{r.name}</span>
+                            <span className="block text-[10px] font-bold text-[#E8D6D6]/55 font-mono">{r.friendId}</span>
+                          </span>
+                          <span className="text-[10px] font-black text-[#E8D6D6]/60 shrink-0">⏳ معلّق</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {((friendsData?.blocked.length ?? 0) + (friendsData?.blockedBy.length ?? 0)) > 0 && (
+                    <div className="space-y-1.5">
+                      <p className="text-[11px] font-black text-[#E8D6D6]/70">حظر</p>
+                      {friendsData?.blocked.map((b) => (
+                        <div key={'b' + b.profileKey} className="flex items-center justify-between gap-2 rounded-xl bg-[#0D0102]/70 border border-[#FF4B4B]/25 px-3 py-2">
+                          <span className="min-w-0">
+                            <span className="block text-xs font-black text-white truncate">{b.name}</span>
+                            <span className="block text-[10px] font-bold text-[#E8D6D6]/55 font-mono">{b.friendId}</span>
+                          </span>
+                          <span className="text-[10px] font-black text-[#FFB3B3] shrink-0">حظره</span>
+                        </div>
+                      ))}
+                      {friendsData?.blockedBy.map((b) => (
+                        <div key={'bb' + b.profileKey} className="flex items-center justify-between gap-2 rounded-xl bg-[#0D0102]/70 border border-[#FF4B4B]/25 px-3 py-2">
+                          <span className="min-w-0">
+                            <span className="block text-xs font-black text-white truncate">{b.name}</span>
+                            <span className="block text-[10px] font-bold text-[#E8D6D6]/55 font-mono">{b.friendId}</span>
+                          </span>
+                          <span className="text-[10px] font-black text-[#FFB3B3] shrink-0">حاظره</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          )}
 
           {tab === 'telemetry' && (
             <div className="space-y-3 text-xs">

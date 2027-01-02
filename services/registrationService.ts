@@ -202,6 +202,45 @@ export async function fetchRegistrations(
   return { data: data as RegistrationsPayload };
 }
 
+export interface StudentFriendRow {
+  profileKey: string;
+  name: string;
+  friendId: string;
+  committee?: string;
+  sinceMs?: number;
+  favorite?: boolean;
+  id?: string;
+  createdMs?: number;
+}
+
+export interface StudentFriendsPayload {
+  ok: boolean;
+  user: { profileKey: string; friendId: string; name: string; presence: string; presenceVisible: boolean } | null;
+  friends: StudentFriendRow[];
+  incoming: StudentFriendRow[];
+  outgoing: StudentFriendRow[];
+  blocked: StudentFriendRow[];
+  blockedBy: StudentFriendRow[];
+}
+
+/** One student's friendships for the private registrations page. */
+export async function fetchStudentFriends(
+  key: string,
+  profileKey: string
+): Promise<{ data?: StudentFriendsPayload; error?: string }> {
+  if (!supabase) return { error: 'قاعدة البيانات مش متظبطة' };
+  const { data, error } = await supabase.rpc('admin_student_friends', {
+    p_key: key,
+    p_profile_key: profileKey,
+  });
+  if (error) {
+    const msg = error.message || '';
+    if (msg.includes('unauthorized')) return { error: 'الرابط مش صح' };
+    return { error: msg };
+  }
+  return { data: data as StudentFriendsPayload };
+}
+
 export interface IdentityChangeRecord {
   id: string;
   old_name: string;

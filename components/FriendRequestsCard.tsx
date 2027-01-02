@@ -10,6 +10,27 @@ import { useFriends } from '../hooks/useFriends';
  * thumb-sized buttons: incoming requests can be accepted or refused right here,
  * and a request can be sent by name or Friend ID without opening another page.
  */
+const COLLAPSE_KEY = 'exam_friend_requests_collapsed_v1';
+
+/** Closed by default; whatever the student chose sticks for the session. */
+function readCollapsed(): boolean {
+  try {
+    const raw = localStorage.getItem(COLLAPSE_KEY);
+    if (raw === null) return true;
+    return raw === '1';
+  } catch {
+    return true;
+  }
+}
+
+function writeCollapsed(value: boolean): void {
+  try {
+    localStorage.setItem(COLLAPSE_KEY, value ? '1' : '0');
+  } catch {
+    /* ignore */
+  }
+}
+
 const FriendRequestsCard: React.FC<{
   identity: StudentIdentity;
   onOpenFriends: () => void;
@@ -19,7 +40,7 @@ const FriendRequestsCard: React.FC<{
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState<boolean>(() => readCollapsed());
 
   useEffect(() => {
     if (!msg) return;
@@ -62,7 +83,13 @@ const FriendRequestsCard: React.FC<{
       <div className="red-glass-panel holo-border rounded-2xl p-3 sm:p-4 space-y-2.5 text-right">
         <button
           type="button"
-          onClick={() => setCollapsed((v) => !v)}
+          onClick={() =>
+            setCollapsed((v) => {
+              const next = !v;
+              writeCollapsed(next);
+              return next;
+            })
+          }
           className="w-full flex items-center justify-between gap-2 cursor-pointer"
         >
           <span className="flex items-center gap-2">

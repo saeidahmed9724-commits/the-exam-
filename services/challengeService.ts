@@ -19,6 +19,16 @@ import {
   supabaseEnabled,
 } from './supabaseService';
 import { buildProfileKey } from './profileService';
+import {
+  RoomApiError,
+  cacheRoom,
+  clearSeat,
+  guestPlayerId,
+  loadSeat,
+  readCachedRoom,
+  roomApi,
+  saveSeat,
+} from './roomApi';
 import { gradeEssayQuestions } from './geminiService';
 import { StudentIdentity } from './registrationService';
 
@@ -38,6 +48,17 @@ const ABANDON_MS = 15 * 60 * 1000;
  */
 export type ChallengeJoinErrorCode =
   | 'invalid_code'
+  | 'not_yours'
+  | 'not_host'
+  | 'need_players'
+  | 'not_all_ready'
+  | 'someone_offline'
+  | 'invite_not_found'
+  | 'invite_expired'
+  | 'busy'
+  | 'server_error'
+  | 'no_questions'
+  | 'offline'
   | 'not_found'
   | 'closed'
   | 'started'
@@ -81,6 +102,50 @@ export const CHALLENGE_JOIN_ERRORS: Record<ChallengeJoinErrorCode, { title: stri
     body: 'جرّبت أكواد كتير في وقت قصير. استنى دقيقة وجرّب تاني.',
   },
   network: {
+    title: 'النت قطع',
+    body: 'مش قادر أوصل للسيرفر دلوقتي. اتأكد من النت وجرّب تاني.',
+  },
+  not_yours: {
+    title: 'المقعد مش مقعدك',
+    body: 'الجلسة دي مش بتاعتك. ارجع للغرفة من نفس الجهاز أو ادخل من جديد.',
+  },
+  not_host: {
+    title: 'ده لصاحب الغرفة بس',
+    body: 'الإجراء ده متاح لصاحب الغرفة فقط.',
+  },
+  need_players: {
+    title: 'محتاج لاعبين',
+    body: 'لازم لاعبين على الأقل عشان يبدأ التحدي.',
+  },
+  not_all_ready: {
+    title: 'مستنيين الاستعداد',
+    body: 'في لاعبين لسه ما ضغطوش «جاهز».',
+  },
+  someone_offline: {
+    title: 'في لاعب مش متصل',
+    body: 'في لاعب في الغرفة مش متصل دلوقتي — استنى يرجع أو استبعده.',
+  },
+  invite_not_found: {
+    title: 'الدعوة مش موجودة',
+    body: 'الدعوة دي اتلغت أو اتبعتت لحد تاني.',
+  },
+  invite_expired: {
+    title: 'الدعوة انتهت',
+    body: 'صلاحية الدعوة خلصت. اطلب من صاحبك يبعتها تاني.',
+  },
+  busy: {
+    title: 'الغرفة بتتحدث',
+    body: 'في حد بيعمل تحديث في نفس اللحظة — جرّب تاني بعد لحظة.',
+  },
+  server_error: {
+    title: 'حصلت مشكلة',
+    body: 'مش قادر أكمل العملية دلوقتي — جرّب تاني.',
+  },
+  no_questions: {
+    title: 'مفيش أسئلة كفاية',
+    body: 'البنك مفيهوش أسئلة كفاية للمادة دي.',
+  },
+  offline: {
     title: 'النت قطع',
     body: 'مش قادر أوصل للسيرفر دلوقتي. اتأكد من النت وجرّب تاني.',
   },
@@ -233,6 +298,333 @@ export function pickChallengeQuestions(params: {
 }
 
 // ---------- Room Persistence & Local Fallback ----------
+/** Turns «١٢٣٤٥٦», a pasted code, or a pasted invite link into the 6-digit code. */
+export function normalizeRoomCode(raw: string): string {
+  const digits = String(raw || '')
+    .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06f0));
+  const match = digits.match(/(\d{6})/);
+  return match ? match[1] : '';
+}
+
+/** The stable id this player is known by on the server. */
+export function challengePlayerId(identity: StudentIdentity): string {
+  const committee = Number(identity.committee);
+  const guest = !Number.isFinite(committee) || committee < 1 || committee > 26;
+  return guest ? guestPlayerId() : buildProfileKey(identity.name, identity.committee);
+}
+
+function isGuestIdentityValue(identity: StudentIdentity): boolean {
+  const committee = Number(identity.committee);
+  return !Number.isFinite(committee) || committee < 1 || committee > 26;
+}
+
+function errorText(code: string): string {
+  const known = CHALLENGE_JOIN_ERRORS[code as ChallengeJoinErrorCode];
+  return known ? known.body : 'حصلت مشكلة غير متوقعة — جرّب تاني.';
+}
+
+/**
+ * The server owns the room. A read goes to the API; the local cache is only
+ * painted while the request is in flight, never used as the answer when the
+ * network is down (that is what the reconnect state is for).
+ */
+export async function fetchChallengeRoom(code: string): Promise<ChallengeRoom | null> {
+  const clean = normalizeRoomCode(code);
+  if (!clean) return null;
+  try {
+    const res = await roomApi({ action: 'snapshot', code: clean });
+    const room = (res.room as unknown as ChallengeRoom) || null;
+    if (room) cacheRoom(room);
+    return room;
+  } catch {
+    return null;
+  }
+}
+
+/** Display cache only — the room itself is written by the server. */
+export async function persistChallengeRoom(room: ChallengeRoom): Promise<void> {
+  cacheRoom(room);
+}
+
+export async function createChallengeRoom(params: {
+  hostIdentity: StudentIdentity;
+  maxPlayers: 2 | 3 | 4;
+  grade: Grade;
+  gradeTitle: string;
+  subjectId: Subject | 'ALL';
+  subjectTitle: string;
+  lessonFilter: 'ALL' | 'IMPORTANT';
+  difficulty: ChallengeDifficulty;
+  questionCount: number;
+  durationMinutes: number;
+  questionSeconds?: number;
+  allQuestions: Record<Grade, Question[]>;
+}): Promise<{ room?: ChallengeRoom; error?: string; errorCode?: string }> {
+  await syncServerClockOffset();
+  const questions = pickChallengeQuestions({
+    allQuestions: params.allQuestions,
+    grade: params.grade,
+    subjectId: params.subjectId,
+    lessonFilter: params.lessonFilter,
+    difficulty: params.difficulty,
+    count: params.questionCount + 4,
+  });
+
+  if (questions.length < 2) {
+    return {
+      error: 'لا توجد أسئلة كافية لهذه المادة/الصف لإنشاء تحدي (الحد الأدنى سؤالان).',
+      errorCode: 'no_questions',
+    };
+  }
+
+  const playerId = challengePlayerId(params.hostIdentity);
+  // Same id for every tap inside a 5-second window: a double tap or a slow
+  // network returns the room that already exists instead of a second one.
+  const requestId = `${playerId}:${Math.floor(Date.now() / 5000)}`;
+
+  try {
+    const res = await roomApi({
+      action: 'create',
+      playerId,
+      requestId,
+      name: params.hostIdentity.name,
+      committee: params.hostIdentity.committee,
+      guest: isGuestIdentityValue(params.hostIdentity),
+      maxPlayers: params.maxPlayers,
+      settings: {
+        grade: params.grade,
+        gradeTitle: params.gradeTitle,
+        subjectId: params.subjectId,
+        subjectTitle: params.subjectTitle,
+        lessonFilter: params.lessonFilter,
+        difficulty: params.difficulty,
+        questionCount: Math.min(params.questionCount, questions.length),
+        durationMinutes: params.durationMinutes,
+        questionSeconds: Math.max(10, Math.round(params.questionSeconds ?? 30)),
+      },
+      questions,
+    });
+    const room = res.room as unknown as ChallengeRoom;
+    if (res.you) saveSeat(room.code, res.you);
+    cacheRoom(room);
+    saveActiveChallengeSession({
+      code: room.code,
+      round: room.round,
+      profileKey: playerId,
+      answers: {},
+      updatedAt: getSyncedNowMs(),
+    });
+    return { room };
+  } catch (error) {
+    const code = error instanceof RoomApiError ? error.code : 'server_error';
+    return { error: errorText(code), errorCode: code };
+  }
+}
+
+export async function joinChallengeRoom(params: {
+  code: string;
+  identity: StudentIdentity;
+}): Promise<{ room?: ChallengeRoom; error?: string; errorCode?: ChallengeJoinErrorCode }> {
+  const nowAttempt = Date.now();
+  while (recentJoinAttempts.length > 0 && nowAttempt - recentJoinAttempts[0] > 60_000) {
+    recentJoinAttempts.shift();
+  }
+  if (recentJoinAttempts.length >= 12) {
+    return {
+      error: 'تم تجاوز الحد المسموح لمحاولات إدخال الكود. انتظر دقيقة وحاول مجدداً.',
+      errorCode: 'rate_limited',
+    };
+  }
+  recentJoinAttempts.push(nowAttempt);
+
+  const code = normalizeRoomCode(params.code);
+  if (!code) {
+    return { error: 'أدخل كود غرفة مكون من 6 أرقام.', errorCode: 'invalid_code' };
+  }
+
+  const playerId = challengePlayerId(params.identity);
+  const seat = loadSeat(code);
+  try {
+    const res = await roomApi({
+      action: 'join',
+      code,
+      playerId,
+      name: params.identity.name,
+      committee: params.identity.committee,
+      guest: isGuestIdentityValue(params.identity),
+      session: seat?.session,
+    });
+    const room = res.room as unknown as ChallengeRoom;
+    if (res.you) saveSeat(code, res.you);
+    cacheRoom(room);
+    const previous = loadActiveChallengeSession();
+    saveActiveChallengeSession({
+      code: room.code,
+      round: room.round,
+      profileKey: playerId,
+      answers:
+        previous && previous.code === room.code && previous.round === room.round
+          ? previous.answers || {}
+          : {},
+      updatedAt: getSyncedNowMs(),
+    });
+    return { room };
+  } catch (error) {
+    const errCode = (error instanceof RoomApiError ? error.code : 'server_error') as ChallengeJoinErrorCode;
+    return { error: errorText(errCode), errorCode: errCode };
+  }
+}
+
+async function roomMutation(
+  action: string,
+  code: string,
+  playerId: string,
+  extra: Record<string, unknown> = {}
+): Promise<{ room?: ChallengeRoom; error?: string; detail?: string }> {
+  const seat = loadSeat(code);
+  if (!seat) return { error: 'not_yours' };
+  try {
+    const res = await roomApi({ action, code, playerId, session: seat.session, ...extra });
+    const room = (res.room as unknown as ChallengeRoom) || undefined;
+    if (room) cacheRoom(room);
+    return { room };
+  } catch (error) {
+    const errCode = error instanceof RoomApiError ? error.code : 'server_error';
+    return {
+      error: errCode,
+      detail: error instanceof RoomApiError ? error.detail : undefined,
+    };
+  }
+}
+
+/** Idempotent by construction now: the server sets the flag once. */
+export async function setParticipantReady(
+  code: string,
+  profileKey: string,
+  ready: boolean
+): Promise<ChallengeRoom | null> {
+  const res = await roomMutation('ready', code, profileKey, { ready });
+  return res.room ?? null;
+}
+
+export async function toggleParticipantReady(
+  code: string,
+  profileKey: string
+): Promise<ChallengeRoom | null> {
+  const room = await fetchChallengeRoom(code);
+  if (!room || room.status !== 'LOBBY') return room;
+  const me = room.participants.find((p) => p.profileKey === profileKey);
+  const res = await roomMutation('ready', code, profileKey, { ready: me?.phase !== 'READY' });
+  return res.room ?? null;
+}
+
+export async function kickChallengeParticipant(
+  code: string,
+  hostKey: string,
+  targetKey: string
+): Promise<ChallengeRoom | null> {
+  const res = await roomMutation('kick', code, hostKey, { targetId: targetKey });
+  return res.room ?? null;
+}
+
+export async function startChallengeCountdown(
+  code: string,
+  hostKey: string
+): Promise<{ room?: ChallengeRoom; error?: string; errorCode?: string }> {
+  await syncServerClockOffset();
+  const res = await roomMutation('start', code, hostKey);
+  if (res.error) {
+    return { error: errorText(res.error), errorCode: res.error };
+  }
+  return { room: res.room };
+}
+
+/** COUNTDOWN → PLAYING is a clock fact, so it is derived locally, never written. */
+export async function promoteRoomIfCountdownElapsed(
+  room: ChallengeRoom
+): Promise<ChallengeRoom> {
+  const now = getSyncedNowMs();
+  if (room.status === 'COUNTDOWN' && room.startedAtMs && now >= room.startedAtMs) {
+    return { ...room, status: 'PLAYING' };
+  }
+  return room;
+}
+
+export async function updateParticipantProgress(
+  code: string,
+  profileKey: string,
+  answeredCount: number
+): Promise<ChallengeRoom | null> {
+  const res = await roomMutation('heartbeat', code, profileKey, { answeredCount });
+  return res.room ?? null;
+}
+
+/** Answers are published with the final submit; nothing is written per tap. */
+export async function publishParticipantAnswers(
+  code: string,
+  profileKey: string,
+  answers: Record<string, string>
+): Promise<ChallengeRoom | null> {
+  const session = loadActiveChallengeSession();
+  if (session && session.code === code) {
+    saveActiveChallengeSession({ ...session, answers, updatedAt: getSyncedNowMs() });
+  }
+  void profileKey;
+  return null;
+}
+
+export async function gradeAndSubmitChallengeAttempt(params: {
+  code: string;
+  profileKey: string;
+  answers: Record<string, string>;
+  withdrawn?: boolean;
+}): Promise<ChallengeRoom | null> {
+  // The server grades the paper this player was actually shown.
+  const cached = readCachedRoom(params.code);
+  const paperIds = cached ? getPlayerPaper(cached, params.profileKey).map((q) => q.id) : [];
+  const res = await roomMutation('submit', params.code, params.profileKey, {
+    answers: params.answers,
+    paperIds,
+    withdrawn: Boolean(params.withdrawn),
+  });
+  return res.room ?? null;
+}
+
+export async function leaveChallengeRoom(
+  code: string,
+  profileKey: string
+): Promise<ChallengeRoom | null> {
+  const res = await roomMutation('leave', code, profileKey);
+  clearActiveChallengeSession();
+  clearSeat(code);
+  return res.room ?? null;
+}
+
+export async function triggerChallengeRematch(
+  code: string,
+  hostKey: string,
+  allQuestions: Record<Grade, Question[]>
+): Promise<{ room?: ChallengeRoom; error?: string }> {
+  const room = await fetchChallengeRoom(code);
+  if (!room) return { error: 'الغرفة غير موجودة.' };
+  const freshQuestions = pickChallengeQuestions({
+    allQuestions,
+    grade: room.grade,
+    subjectId: room.subjectId,
+    lessonFilter: room.lessonFilter,
+    difficulty: room.difficulty,
+    count: room.questionCount,
+  });
+  if (freshQuestions.length < 2) {
+    return { error: 'لا توجد أسئلة كافية لإعادة التحدي.' };
+  }
+  const res = await roomMutation('rematch', code, hostKey, { questions: freshQuestions });
+  if (res.error) return { error: errorText(res.error) };
+  return { room: res.room };
+}
+
+
 function saveLocalRoom(room: ChallengeRoom): void {
   try {
     localStorage.setItem(`${ROOM_PREFIX}${room.code}`, JSON.stringify(room));
@@ -259,34 +651,7 @@ export function isRoomAbandoned(room: ChallengeRoom, nowMs: number): boolean {
   return room.participants.every((p) => (p.lastHeartbeatMs || 0) < nowMs - ABANDON_MS);
 }
 
-export async function fetchChallengeRoom(code: string): Promise<ChallengeRoom | null> {
-  const cleanCode = code.trim();
-  if (!/^\d{6}$/.test(cleanCode)) return null;
-  if (supabaseEnabled) {
-    const remote = await loadAppState<ChallengeRoom | null>(`${ROOM_PREFIX}${cleanCode}`);
-    if (remote && remote.code === cleanCode) {
-      // An empty lobby (everyone closed the app and never came back) closes
-      // itself the next time anyone looks at it, so old rooms stop piling up.
-      if (!sweptRoomCodes.has(cleanCode) && isRoomAbandoned(remote, getSyncedNowMs())) {
-        sweptRoomCodes.add(cleanCode);
-        const closed: ChallengeRoom = { ...remote, status: 'CLOSED' };
-        saveLocalRoom(closed);
-        await saveAppState(`${ROOM_PREFIX}${cleanCode}`, closed);
-        return closed;
-      }
-      saveLocalRoom(remote);
-      return remote;
-    }
-  }
-  return loadLocalRoom(cleanCode);
-}
 
-export async function persistChallengeRoom(room: ChallengeRoom): Promise<void> {
-  saveLocalRoom(room);
-  if (supabaseEnabled) {
-    await saveAppState(`${ROOM_PREFIX}${room.code}`, room);
-  }
-}
 
 function generateSixDigitCode(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
@@ -334,211 +699,7 @@ export function clearActiveChallengeSession(): void {
 }
 
 // ---------- Room Operations ----------
-export async function createChallengeRoom(params: {
-  hostIdentity: StudentIdentity;
-  maxPlayers: 2 | 3 | 4;
-  grade: Grade;
-  gradeTitle: string;
-  subjectId: Subject | 'ALL';
-  subjectTitle: string;
-  lessonFilter: 'ALL' | 'IMPORTANT';
-  difficulty: ChallengeDifficulty;
-  questionCount: number;
-  durationMinutes: number;
-  /** Fixed seconds per question; every player shares this clock. */
-  questionSeconds?: number;
-  allQuestions: Record<Grade, Question[]>;
-}): Promise<{ room?: ChallengeRoom; error?: string }> {
-  await syncServerClockOffset();
-  const questions = pickChallengeQuestions({
-    allQuestions: params.allQuestions,
-    grade: params.grade,
-    subjectId: params.subjectId,
-    lessonFilter: params.lessonFilter,
-    difficulty: params.difficulty,
-    // A few extra questions ride along so each player's paper can differ a
-    // little while still overlapping.
-    count: params.questionCount + 4,
-  });
 
-  if (questions.length < 2) {
-    return {
-      error: 'لا توجد أسئلة كافية لهذه المادة/الصف لإنشاء تحدي (الحد الأدنى سؤالان).',
-    };
-  }
-
-  // Generate unique 6-digit code
-  let code = generateSixDigitCode();
-  for (let i = 0; i < 4; i++) {
-    const existing = await fetchChallengeRoom(code);
-    if (!existing || existing.status === 'CLOSED') break;
-    code = generateSixDigitCode();
-  }
-
-  const now = getSyncedNowMs();
-  const hostKey = buildProfileKey(params.hostIdentity.name, params.hostIdentity.committee);
-
-  const hostParticipant: ChallengeParticipant = {
-    profileKey: hostKey,
-    name: params.hostIdentity.name,
-    committee: params.hostIdentity.committee,
-    isHost: true,
-    isOnline: true,
-    phase: 'WAITING',
-    answeredCount: 0,
-    score: null,
-    maxScore: null,
-    durationSeconds: null,
-    finishedAtMs: null,
-    joinedAtMs: now,
-    lastHeartbeatMs: now,
-  };
-
-  const room: ChallengeRoom = {
-    code,
-    round: 1,
-    hostKey,
-    status: 'LOBBY',
-    maxPlayers: params.maxPlayers,
-    grade: params.grade,
-    gradeTitle: params.gradeTitle,
-    subjectId: params.subjectId,
-    subjectTitle: params.subjectTitle,
-    lessonFilter: params.lessonFilter,
-    difficulty: params.difficulty,
-    questionCount: Math.min(params.questionCount, questions.length),
-    durationSeconds: Math.max(60, Math.round(params.durationMinutes * 60)),
-    questionSeconds: Math.max(10, Math.round(params.questionSeconds ?? 30)),
-    questionStartAtMs: null,
-    questionIds: questions.map((q) => q.id),
-    questionsSnapshot: questions,
-    createdAtMs: now,
-    expiresAtMs: now + ROOM_TTL_MS,
-    countdownStartAtMs: null,
-    startedAtMs: null,
-    endsAtMs: null,
-    participants: [hostParticipant],
-    kickedKeys: [],
-  };
-
-  await persistChallengeRoom(room);
-  saveActiveChallengeSession({
-    code: room.code,
-    round: room.round,
-    profileKey: hostKey,
-    answers: {},
-    updatedAt: now,
-  });
-  return { room };
-}
-
-export async function joinChallengeRoom(params: {
-  code: string;
-  identity: StudentIdentity;
-}): Promise<{ room?: ChallengeRoom; error?: string; errorCode?: ChallengeJoinErrorCode }> {
-  // Client-side join attempt guard (prevents rapid code brute-forcing in browser; DB RPC enforces server-side)
-  const nowAttempt = Date.now();
-  while (recentJoinAttempts.length > 0 && nowAttempt - recentJoinAttempts[0] > 60_000) {
-    recentJoinAttempts.shift();
-  }
-  if (recentJoinAttempts.length >= 12) {
-    return {
-      error: 'تم تجاوز الحد المسموح لمحاولات إدخال الكود. انتظر دقيقة وحاول مجدداً.',
-      errorCode: 'rate_limited',
-    };
-  }
-  recentJoinAttempts.push(nowAttempt);
-
-  await syncServerClockOffset();
-  const cleanCode = params.code.trim();
-  if (!/^\d{6}$/.test(cleanCode)) {
-    return { error: 'أدخل كود غرفة مكون من 6 أرقام.', errorCode: 'invalid_code' };
-  }
-
-  const room = await fetchChallengeRoom(cleanCode);
-  const now = getSyncedNowMs();
-  if (!room) {
-    return { error: 'كود الغرفة غير موجود.', errorCode: 'not_found' };
-  }
-  if (room.status === 'CLOSED' || now > room.expiresAtMs) {
-    return {
-      error: 'كود التحدي منتهي الصلاحية أو تم إغلاق الغرفة.',
-      errorCode: 'closed',
-    };
-  }
-
-  const myKey = buildProfileKey(params.identity.name, params.identity.committee);
-  if (room.kickedKeys.includes(myKey)) {
-    return {
-      error: 'تم استبعادك من هذه الغرفة ولا يمكنك الانضمام مجدداً.',
-      errorCode: 'kicked',
-    };
-  }
-
-  const existingPlayer = room.participants.find((p) => p.profileKey === myKey);
-  if (existingPlayer) {
-    // Allow automatic reconnect ONLY if match is ongoing and local session exists OR reconnect safely
-    if (room.status === 'PLAYING' || room.status === 'COUNTDOWN') {
-      const updated: ChallengeRoom = {
-        ...room,
-        participants: room.participants.map((p) =>
-          p.profileKey === myKey ? { ...p, isOnline: true, lastHeartbeatMs: now } : p
-        ),
-      };
-      await persistChallengeRoom(updated);
-      return { room: updated };
-    }
-    return {
-      error: 'لا يمكن دخول نفس الحساب مرتين في نفس الغرفة.',
-      errorCode: 'duplicate',
-    };
-  }
-
-  if (room.status !== 'LOBBY') {
-    return {
-      error: 'التحدي قد بدأ بالفعل، لا يمكن الانضمام بعد البداية.',
-      errorCode: 'started',
-    };
-  }
-
-  if (room.participants.length >= room.maxPlayers) {
-    return {
-      error: `الغرفة ممتلئة بالفعل (الحد الأقصى ${room.maxPlayers} طلاب).`,
-      errorCode: 'full',
-    };
-  }
-
-  const newcomer: ChallengeParticipant = {
-    profileKey: myKey,
-    name: params.identity.name,
-    committee: params.identity.committee,
-    isHost: false,
-    isOnline: true,
-    phase: 'WAITING',
-    answeredCount: 0,
-    score: null,
-    maxScore: null,
-    durationSeconds: null,
-    finishedAtMs: null,
-    joinedAtMs: now,
-    lastHeartbeatMs: now,
-  };
-
-  const updated: ChallengeRoom = {
-    ...room,
-    participants: [...room.participants, newcomer],
-  };
-
-  await persistChallengeRoom(updated);
-  saveActiveChallengeSession({
-    code: updated.code,
-    round: updated.round,
-    profileKey: myKey,
-    answers: {},
-    updatedAt: now,
-  });
-  return { room: updated };
-}
 
 /**
  * Set this player's ready state explicitly (idempotent) and confirm it stuck.
@@ -546,59 +707,6 @@ export async function joinChallengeRoom(params: {
  * (fetch -> edit -> persist is not atomic), which left the host's tap reading
  * as Waiting and needed a second tap. Re-read after writing and retry.
  */
-export async function setParticipantReady(
-  code: string,
-  profileKey: string,
-  ready: boolean
-): Promise<ChallengeRoom | null> {
-  const wanted = ready ? 'READY' : 'WAITING';
-  // Ready is sticky: another player's write carries a whole-room snapshot that
-  // may predate ours, which used to wipe our READY (host then saw "everyone
-  // ready" locally while the server still had someone Waiting). Remember every
-  // READY we have seen, and rewrite the room until it sticks.
-  const knownReady = new Set<string>();
-
-  for (let attempt = 0; attempt < 4; attempt++) {
-    const room = await fetchChallengeRoom(code);
-    if (!room) return null;
-    if (room.status !== 'LOBBY') return room;
-    room.participants.forEach((p) => {
-      if (p.phase === 'READY') knownReady.add(p.profileKey);
-    });
-
-    const now = getSyncedNowMs();
-    const updated: ChallengeRoom = {
-      ...room,
-      participants: room.participants.map((p) =>
-        p.profileKey === profileKey
-          ? {
-              ...p,
-              phase: wanted as ChallengeParticipant['phase'],
-              isOnline: true,
-              lastHeartbeatMs: now,
-            }
-          : {
-              ...p,
-              phase: (knownReady.has(p.profileKey)
-                ? 'READY'
-                : p.phase) as ChallengeParticipant['phase'],
-            }
-      ),
-    };
-    await persistChallengeRoom(updated);
-
-    const after = await fetchChallengeRoom(code);
-    if (!after) return updated;
-    const mine = after.participants.find((p) => p.profileKey === profileKey);
-    const lostOther = [...knownReady].some(
-      (k) =>
-        k !== profileKey &&
-        after.participants.find((p) => p.profileKey === k)?.phase !== 'READY'
-    );
-    if (mine && mine.phase === wanted && !lostOther) return after;
-  }
-  return await fetchChallengeRoom(code);
-}
 
 /**
  * Keeps this player's seat alive. A room whose seats all go quiet is treated as
@@ -642,134 +750,10 @@ export async function probeServerConnection(): Promise<boolean> {
   }
 }
 
-export async function toggleParticipantReady(
-  code: string,
-  profileKey: string
-): Promise<ChallengeRoom | null> {
-  const room = await fetchChallengeRoom(code);
-  if (!room || room.status !== 'LOBBY') return room;
 
-  const updated: ChallengeRoom = {
-    ...room,
-    participants: room.participants.map((p) =>
-      p.profileKey === profileKey
-        ? {
-            ...p,
-            phase: p.phase === 'READY' ? 'WAITING' : 'READY',
-            isOnline: true,
-            lastHeartbeatMs: getSyncedNowMs(),
-          }
-        : p
-    ),
-  };
-  await persistChallengeRoom(updated);
-  return updated;
-}
 
-export async function kickChallengeParticipant(
-  code: string,
-  hostKey: string,
-  targetKey: string
-): Promise<ChallengeRoom | null> {
-  const room = await fetchChallengeRoom(code);
-  if (!room || room.status !== 'LOBBY' || room.hostKey !== hostKey || targetKey === hostKey) {
-    return room;
-  }
 
-  const updated: ChallengeRoom = {
-    ...room,
-    kickedKeys: Array.from(new Set([...room.kickedKeys, targetKey])),
-    participants: room.participants.filter((p) => p.profileKey !== targetKey),
-  };
-  await persistChallengeRoom(updated);
-  return updated;
-}
 
-export async function startChallengeCountdown(
-  code: string,
-  hostKey: string
-): Promise<{ room?: ChallengeRoom; error?: string }> {
-  await syncServerClockOffset();
-  const room = await fetchChallengeRoom(code);
-  if (!room) return { error: 'الغرفة غير موجودة.' };
-  if (room.hostKey !== hostKey) return { error: 'الهوست فقط يقدر يبدأ التحدي.' };
-  if (room.status !== 'LOBBY') return { error: 'التحدي بدأ بالفعل.' };
-  if (room.participants.length < 2) {
-    return { error: 'يجب وجود مشاركين (2 على الأقل) لبدء التحدي.' };
-  }
-
-  const allReady = room.participants.every((p) => p.phase === 'READY');
-  if (!allReady) {
-    return { error: 'يجب أن يضغط جميع المشاركين على زر "مستعد" أولاً.' };
-  }
-
-  const now = getSyncedNowMs();
-  const startedAtMs = now + COUNTDOWN_DURATION_MS;
-  const questionSeconds = Math.max(10, Math.round(room.questionSeconds || 30));
-  const endsAtMs = startedAtMs + questionSeconds * 1000 * Math.max(1, room.questionsSnapshot.length);
-
-  const updated: ChallengeRoom = {
-    ...room,
-    status: 'COUNTDOWN',
-    countdownStartAtMs: now,
-    startedAtMs,
-    endsAtMs,
-    questionSeconds,
-    questionStartAtMs: startedAtMs,
-    participants: room.participants.map((p) => ({
-      ...p,
-      phase: 'PLAYING',
-      answeredCount: 0,
-      score: null,
-      maxScore: null,
-      durationSeconds: null,
-      finishedAtMs: null,
-    })),
-  };
-  await persistChallengeRoom(updated);
-  return { room: updated };
-}
-
-export async function promoteRoomIfCountdownElapsed(
-  room: ChallengeRoom
-): Promise<ChallengeRoom> {
-  const now = getSyncedNowMs();
-  if (room.status === 'COUNTDOWN' && room.startedAtMs && now >= room.startedAtMs) {
-    const updated: ChallengeRoom = { ...room, status: 'PLAYING' };
-    await persistChallengeRoom(updated);
-    return updated;
-  }
-  if (room.status === 'PLAYING' && room.endsAtMs && now >= room.endsAtMs) {
-    // Time expired — mark remaining unfinished as finished (auto-submit handled by clients)
-    const anyStillPlaying = room.participants.some((p) => p.phase === 'PLAYING');
-    if (!anyStillPlaying) {
-      const updated: ChallengeRoom = { ...room, status: 'FINISHED' };
-      await persistChallengeRoom(updated);
-      return updated;
-    }
-  }
-  return room;
-}
-
-export async function updateParticipantProgress(
-  code: string,
-  profileKey: string,
-  answeredCount: number
-): Promise<ChallengeRoom | null> {
-  const room = await fetchChallengeRoom(code);
-  if (!room || (room.status !== 'PLAYING' && room.status !== 'COUNTDOWN')) return room;
-  const now = getSyncedNowMs();
-  const updated: ChallengeRoom = {
-    ...room,
-    participants: room.participants.map((p) =>
-      p.profileKey === profileKey
-        ? { ...p, answeredCount, isOnline: true, lastHeartbeatMs: now }
-        : p
-    ),
-  };
-  await persistChallengeRoom(updated);
-  return updated;
-}
 
 /**
  * The shared question clock. Every player reads the same numbers, so nobody
@@ -791,224 +775,9 @@ export function getChallengeQuestionClock(
 }
 
 /** Publish this player's answers so the end screen can compare everyone. */
-export async function publishParticipantAnswers(
-  code: string,
-  profileKey: string,
-  answers: Record<string, string>
-): Promise<ChallengeRoom | null> {
-  const room = await fetchChallengeRoom(code);
-  if (!room) return null;
-  const now = getSyncedNowMs();
-  const updated: ChallengeRoom = {
-    ...room,
-    participants: room.participants.map((p) =>
-      p.profileKey === profileKey
-        ? { ...p, answers: { ...answers }, isOnline: true, lastHeartbeatMs: now }
-        : p
-    ),
-  };
-  await persistChallengeRoom(updated);
-  return updated;
-}
 
-export async function gradeAndSubmitChallengeAttempt(params: {
-  code: string;
-  profileKey: string;
-  answers: Record<string, string>;
-  withdrawn?: boolean;
-}): Promise<ChallengeRoom | null> {
-  await syncServerClockOffset();
-  const room = await fetchChallengeRoom(params.code);
-  if (!room) return null;
 
-  const existingP = room.participants.find((p) => p.profileKey === params.profileKey);
-  if (!existingP) return room;
-  if (existingP.phase === 'FINISHED' || existingP.phase === 'WITHDRAWN') {
-    return room;
-  }
 
-  const now = getSyncedNowMs();
-  const clampedFinish = room.endsAtMs ? Math.min(now, room.endsAtMs) : now;
-  const startMs = room.startedAtMs || room.createdAtMs;
-  const durationSeconds = Math.max(1, Math.round((clampedFinish - startMs) / 1000));
-
-  let score = 0;
-  let maxScore = 0;
-
-  const essays: Question[] = [];
-  const essayAnswers: { questionId: string; answer: string }[] = [];
-
-  // Grade against this player's own paper, not the shared pool: each player only
-  // ever sees `questionCount` questions, so the pool's extra questions must not
-  // inflate the denominator (4/14 instead of 4/10).
-  const myPaper = getPlayerPaper(room, params.profileKey);
-
-  myPaper.forEach((q) => {
-    const uAns = (params.answers[q.id] || '').trim();
-    if (q.type === 'ESSAY') {
-      maxScore += 10;
-      essays.push(q);
-      essayAnswers.push({ questionId: q.id, answer: uAns });
-    } else {
-      maxScore += 1;
-      if (uAns && q.correctAnswer && uAns === q.correctAnswer.trim()) {
-        score += 1;
-      }
-    }
-  });
-
-  if (essays.length > 0 && !params.withdrawn) {
-    try {
-      const graded = await gradeEssayQuestions(essays, essayAnswers);
-      graded.forEach((g) => {
-        score += g.score;
-      });
-    } catch {
-      // ignore essay grading error
-    }
-  }
-
-  const nextParticipants = room.participants.map((p) =>
-    p.profileKey === params.profileKey
-      ? {
-          ...p,
-          phase: (params.withdrawn ? 'WITHDRAWN' : 'FINISHED') as ChallengeParticipant['phase'],
-          answeredCount: Object.keys(params.answers).filter((k) => Boolean(params.answers[k])).length,
-          score,
-          maxScore,
-          durationSeconds,
-          finishedAtMs: clampedFinish,
-          isOnline: !params.withdrawn,
-          lastHeartbeatMs: now,
-        }
-      : p
-  );
-
-  const allDone = nextParticipants.every(
-    (p) => p.phase === 'FINISHED' || p.phase === 'WITHDRAWN'
-  );
-
-  const updated: ChallengeRoom = {
-    ...room,
-    status: allDone ? 'FINISHED' : room.status,
-    participants: nextParticipants,
-  };
-  await persistChallengeRoom(updated);
-  return updated;
-}
-
-export async function leaveChallengeRoom(
-  code: string,
-  profileKey: string
-): Promise<ChallengeRoom | null> {
-  const room = await fetchChallengeRoom(code);
-  clearActiveChallengeSession();
-  if (!room) return null;
-
-  if (room.status === 'LOBBY') {
-    const remaining = room.participants.filter((p) => p.profileKey !== profileKey);
-    if (remaining.length === 0) {
-      const closed: ChallengeRoom = {
-        ...room,
-        status: 'CLOSED',
-        participants: [],
-      };
-      await persistChallengeRoom(closed);
-      return closed;
-    }
-
-    // Transfer host automatically if Host left before match start
-    let nextHostKey = room.hostKey;
-    if (room.hostKey === profileKey) {
-      nextHostKey = remaining[0].profileKey;
-    }
-
-    const updated: ChallengeRoom = {
-      ...room,
-      hostKey: nextHostKey,
-      participants: remaining.map((p) => ({
-        ...p,
-        isHost: p.profileKey === nextHostKey,
-      })),
-    };
-    await persistChallengeRoom(updated);
-    return updated;
-  }
-
-  if (room.status === 'COUNTDOWN' || room.status === 'PLAYING') {
-    // Mark as withdrawn and let remaining players continue; if all gone -> FINISHED/CLOSED
-    const savedSess = loadActiveChallengeSession();
-    const graded = await gradeAndSubmitChallengeAttempt({
-      code,
-      profileKey,
-      answers: savedSess?.answers || {},
-      withdrawn: true,
-    });
-    if (!graded) return graded;
-    // Everyone left the match: the room is empty, so close it instead of
-    // leaving a half-played room behind.
-    const anybodyLeft = graded.participants.some((p) => p.phase !== 'WITHDRAWN');
-    if (!anybodyLeft) {
-      const closed: ChallengeRoom = { ...graded, status: 'CLOSED' };
-      await persistChallengeRoom(closed);
-      return closed;
-    }
-    return graded;
-  }
-
-  return room;
-}
-
-export async function triggerChallengeRematch(
-  code: string,
-  hostKey: string,
-  allQuestions: Record<Grade, Question[]>
-): Promise<{ room?: ChallengeRoom; error?: string }> {
-  const room = await fetchChallengeRoom(code);
-  if (!room) return { error: 'الغرفة غير موجودة.' };
-  if (room.hostKey !== hostKey) return { error: 'الهوست فقط يقدر يبدأ تحدي جديد.' };
-
-  const freshQuestions = pickChallengeQuestions({
-    allQuestions,
-    grade: room.grade,
-    subjectId: room.subjectId,
-    lessonFilter: room.lessonFilter,
-    difficulty: room.difficulty,
-    count: room.questionCount,
-  });
-
-  if (freshQuestions.length < 2) {
-    return { error: 'لا توجد أسئلة كافية لإعادة التحدي.' };
-  }
-
-  const now = getSyncedNowMs();
-  const nextRound = room.round + 1;
-
-  const updated: ChallengeRoom = {
-    ...room,
-    round: nextRound,
-    status: 'LOBBY',
-    questionIds: freshQuestions.map((q) => q.id),
-    questionsSnapshot: freshQuestions,
-    countdownStartAtMs: null,
-    startedAtMs: null,
-    endsAtMs: null,
-    expiresAtMs: now + ROOM_TTL_MS,
-    participants: room.participants.map((p) => ({
-      ...p,
-      phase: 'WAITING',
-      answeredCount: 0,
-      score: null,
-      maxScore: null,
-      durationSeconds: null,
-      finishedAtMs: null,
-      lastHeartbeatMs: now,
-    })),
-  };
-
-  await persistChallengeRoom(updated);
-  return { room: updated };
-}
 
 // ---------- Standings & Tie-Breaking Ranking ----------
 export function computeChallengeStandings(room: ChallengeRoom): ChallengeStanding[] {
@@ -1086,20 +855,26 @@ export function subscribeToChallengeRoom(params: {
 
   const pullAndEmit = async () => {
     if (!active) return;
-    let room = await fetchChallengeRoom(params.code);
-    if (!active) return;
-    if (!room) {
-      // Distinguish "no such room" from "we cannot reach the server": only the
-      // second one is a dropped connection the player should be told about.
-      const online = await probeServerConnection();
+    try {
+      const res = await roomApi({ action: 'snapshot', code: params.code });
       if (!active) return;
-      params.onConnectionState?.({ online, roomFound: false });
-      return;
+      const snapshot = res.room as unknown as ChallengeRoom | undefined;
+      if (!snapshot) {
+        params.onConnectionState?.({ online: true, roomFound: false });
+        return;
+      }
+      cacheRoom(snapshot);
+      params.onConnectionState?.({ online: true, roomFound: true });
+      params.onRoomUpdate(applyOnlineState(snapshot));
+    } catch (error) {
+      if (!active) return;
+      const code = error instanceof RoomApiError ? error.code : 'server_error';
+      if (code === 'offline' || code === 'server_error') {
+        params.onConnectionState?.({ online: false, roomFound: false });
+      } else {
+        params.onConnectionState?.({ online: true, roomFound: false });
+      }
     }
-    room = await promoteRoomIfCountdownElapsed(room);
-    if (!active) return;
-    params.onConnectionState?.({ online: true, roomFound: true });
-    params.onRoomUpdate(applyOnlineState(room));
   };
 
   let channel: ReturnType<NonNullable<typeof supabase>['channel']> | null = null;
@@ -1139,7 +914,7 @@ export function subscribeToChallengeRoom(params: {
   }, 2200);
   // Keep this player's seat alive so the room is not mistaken for empty.
   const beatTimer = setInterval(() => {
-    void heartbeatParticipant(params.code, params.myParticipant.profileKey);
+    void roomMutation('heartbeat', params.code, params.myParticipant.profileKey).catch(() => undefined);
   }, 10000);
 
   return {

@@ -644,7 +644,12 @@ export async function gradeAndSubmitChallengeAttempt(params: {
   const essays: Question[] = [];
   const essayAnswers: { questionId: string; answer: string }[] = [];
 
-  room.questionsSnapshot.forEach((q) => {
+  // Grade against this player's own paper, not the shared pool: each player only
+  // ever sees `questionCount` questions, so the pool's extra questions must not
+  // inflate the denominator (4/14 instead of 4/10).
+  const myPaper = getPlayerPaper(room, params.profileKey);
+
+  myPaper.forEach((q) => {
     const uAns = (params.answers[q.id] || '').trim();
     if (q.type === 'ESSAY') {
       maxScore += 10;

@@ -248,7 +248,9 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
     if (!myParticipant || myParticipant.phase !== 'PLAYING') return;
 
     const roundToken = `${room.code}:${room.round}`;
-    if (nowMs >= room.endsAtMs && autoSubmittedRoundRef.current !== roundToken) {
+    // Read the synced clock fresh: a throttled/backgrounded tab can leave the
+    // `nowMs` state behind, and the round then never auto-submits.
+    if (getSyncedNowMs() >= room.endsAtMs && autoSubmittedRoundRef.current !== roundToken) {
       autoSubmittedRoundRef.current = roundToken;
       void handleSubmitMatch(true);
     }

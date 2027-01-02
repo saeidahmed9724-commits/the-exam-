@@ -41,6 +41,8 @@ import {
   toggleParticipantReady,
   triggerChallengeRematch,
   updateParticipantProgress,
+  getChallengeQuestionClock,
+  publishParticipantAnswers,
 } from '../services/challengeService';
 import ConfettiBurst from './ConfettiBurst';
 import Glossy3DObject from './Glossy3DObject';
@@ -387,6 +389,9 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
 
   const handleSelectAnswer = (qId: string, canonicalVal: string) => {
     if (!room || room.status !== 'PLAYING') return;
+    // One answer per question: the correction is shown straight away, so the
+    // pick locks the moment it is made.
+    if (answers[qId]) return;
     const nextAnswers = { ...answers, [qId]: canonicalVal };
     setAnswers(nextAnswers);
     saveActiveChallengeSession({
@@ -397,7 +402,7 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
       updatedAt: getSyncedNowMs(),
     });
     const answeredCount = Object.keys(nextAnswers).filter((k) => Boolean(nextAnswers[k])).length;
-    void updateParticipantProgress(room.code, myKey, answeredCount).then((updated) => {
+    void publishParticipantAnswers(room.code, myKey, nextAnswers).then((updated) => {
       if (updated) setRoom(updated);
       subRef.current?.notifyPeers('progress');
     });
@@ -622,6 +627,86 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
           </div>
         </div>
 
+        {/* Who played whom + the mistakes they had in common */}
+        {(() => {
+          const players = room.participants.filter((p) => p.phase !== 'WITHDRAWN');
+          const answerLabel = (q: Question, val?: string) => {
+            if (!val) return 'متروك';
+            if (q.type === 'TF') return val === 'true' ? 'صح' : 'غلط';
+            if (q.type === 'MCQ') return q.options?.[Number(val)] ?? val;
+            return val;
+          };
+          const rows = room.questionsSnapshot.map((q, idx) => {
+            const entries = players.map((p) => ({
+              name: p.name,
+              value: p.answers?.[q.id],
+              right: (p.answers?.[q.id] || '').trim() === (q.correctAnswer || '').trim(),
+            }));
+            const wrong = entries.filter((e) => !e.right).length;
+            return { q, idx, entries, wrong, allWrong: entries.length > 0 && wrong === entries.length };
+          });
+          const shared = rows.filter((r) => r.wrong >= 2);
+          const allWrong = rows.filter((r) => r.allWrong);
+
+          return (
+            <div className="red-glass-panel rounded-2xl p-4 sm:p-6 space-y-3">
+              <h3 className="text-base sm:text-lg font-black text-white">مين لعب مع مين</h3>
+              <p className="text-xs sm:text-sm font-bold text-[#E8D6D6]">
+                {players.map((p) => p.name).join(' ضد ')}
+              </p>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1">
+                {players.map((p) => {
+                  const right = rows.filter(
+                    (r) => (p.answers?.[r.q.id] || '').trim() === (r.q.correctAnswer || '').trim()
+                  ).length;
+                  return (
+                    <div key={p.profileKey} className="rounded-xl border border-[#FF4B4B]/25 bg-[#0D0102]/70 p-2.5 text-xs">
+                      <p className="font-black text-white truncate">{p.name}</p>
+                      <p className="font-bold text-[#E8D6D6]/85">صح {right} من {rows.length}</p>
+                      <p className="font-bold text-[#E8D6D6]/60">
+                        غلط/متروك {rows.length - right}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <h4 className="text-sm font-black text-[#FF8D8D] pt-1">أخطاء مشتركة</h4>
+              {shared.length === 0 ? (
+                <p className="text-xs font-bold text-[#E8D6D6]/70">مفيش سؤال غلطوا فيه اتنين أو أكتر.</p>
+              ) : (
+                <div className="space-y-2">
+                  {shared.map((r) => (
+                    <div key={r.q.id} className="rounded-xl border border-[#FF4B4B]/30 bg-[#2A0306]/50 p-3 space-y-1.5">
+                      <p className="text-xs font-black text-[#FF4B4B]">
+                        سؤال {r.idx + 1}
+                        {r.allWrong ? ' — غلطوا فيه كلكم' : ` — غلطوا فيه ${r.wrong}`}
+                      </p>
+                      <p className="text-sm font-bold text-white leading-relaxed">{r.q.text}</p>
+                      <div className="space-y-1">
+                        {r.entries.map((e) => (
+                          <p key={e.name} className={`text-[11px] font-bold ${e.right ? 'text-emerald-300' : 'text-[#FFB4B4]'}`}>
+                            {e.name}: {answerLabel(r.q, e.value)}
+                          </p>
+                        ))}
+                        <p className="text-[11px] font-black text-emerald-300">
+                          الصح: {answerLabel(r.q, r.q.correctAnswer)}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {allWrong.length > 0 && (
+                <p className="text-[11px] font-bold text-[#E8D6D6]/70">
+                  {allWrong.length} سؤال غلطوا فيه كل اللاعبين — غالباً صياغة السؤال أو المفتاح محتاج مراجعة.
+                </p>
+              )}
+            </div>
+          );
+        })()}
+
         {/* Review Answers (Only unlocked after match ends!) */}
         {showReview && (
           <div className="red-glass-panel rounded-2xl p-4 sm:p-6 space-y-3">
@@ -692,13 +777,32 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
   if (room && room.status === 'PLAYING') {
     const me = room.participants.find((p) => p.profileKey === myKey);
     const totalQ = room.questionsSnapshot.length;
-    const currentQ = room.questionsSnapshot[Math.min(currentQIdx, Math.max(0, totalQ - 1))];
-    const remainingSeconds = Math.max(
-      0,
-      Math.floor(((room.endsAtMs || nowMs) - nowMs) / 1000)
-    );
-    const isUrgent = remainingSeconds <= 30;
+    const clock = getChallengeQuestionClock(room, nowMs);
+    const qIdx = Math.min(clock.index, Math.max(0, totalQ - 1));
+    const currentQ = room.questionsSnapshot[qIdx];
+    const remainingSeconds = Math.ceil(clock.remainingMs / 1000);
+    const isUrgent = remainingSeconds <= 10;
     const answeredCount = Object.keys(answers).filter((k) => Boolean(answers[k])).length;
+    const myPick = currentQ ? answers[currentQ.id] : undefined;
+    const correctLabel = currentQ
+      ? currentQ.type === 'TF'
+        ? currentQ.correctAnswer === 'true'
+          ? 'صح'
+          : 'غلط'
+        : currentQ.options?.[Number(currentQ.correctAnswer)] ?? String(currentQ.correctAnswer)
+      : '';
+    const pickedLabel = currentQ
+      ? currentQ.type === 'TF'
+        ? myPick === 'true'
+          ? 'صح'
+          : myPick === 'false'
+            ? 'غلط'
+            : ''
+        : myPick !== undefined
+          ? currentQ.options?.[Number(myPick)] ?? myPick
+          : ''
+      : '';
+    const pickedRight = Boolean(myPick) && myPick === currentQ?.correctAnswer;
 
     return (
       <div className="w-full max-w-4xl mx-auto flex flex-col gap-4 py-2 px-1 sm:px-2 pb-safe text-right">
@@ -796,30 +900,11 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
               {/* Question Navigator Pills */}
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#FF4B4B]/20 pb-3">
                 <span className="text-xs sm:text-sm font-black text-white">
-                  سؤال {currentQIdx + 1} من {totalQ}
+                  سؤال {qIdx + 1} من {totalQ}
                 </span>
-                <div className="flex flex-wrap gap-1.5">
-                  {room.questionsSnapshot.map((qItem, idx) => {
-                    const isAns = Boolean(answers[qItem.id]);
-                    const isCur = idx === currentQIdx;
-                    return (
-                      <button
-                        key={qItem.id}
-                        type="button"
-                        onClick={() => setCurrentQIdx(idx)}
-                        className={`w-7 h-7 rounded-lg text-[11px] font-black cursor-pointer transition-all ${
-                          isCur
-                            ? 'bg-[#F4F0F0] text-[#8A0A0A] scale-110'
-                            : isAns
-                              ? 'bg-[#D90D0D] text-white'
-                              : 'bg-[#2A0306] border border-[#FF4B4B]/25 text-[#E8D6D6]'
-                        }`}
-                      >
-                        {idx + 1}
-                      </button>
-                    );
-                  })}
-                </div>
+                <span className="text-[11px] font-bold text-[#E8D6D6]/75">
+                  السؤال بيتغير لوحده لكل اللاعبين — {remainingSeconds} ثانية
+                </span>
               </div>
 
               {/* Question Body */}
@@ -894,6 +979,27 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
                   className={`${inputClass} h-28`}
                   placeholder="اكتب إجابتك هنا..."
                 />
+              )}
+
+              {/* Instant correction for this question */}
+              {myPick !== undefined && (
+                <div
+                  className={`rounded-2xl border p-3.5 space-y-1 ${
+                    pickedRight
+                      ? 'border-emerald-400/55 bg-emerald-950/45'
+                      : 'border-[#FF4B4B]/55 bg-[#3D060B]'
+                  }`}
+                  role="status"
+                  aria-live="polite"
+                >
+                  <p className={`text-sm font-black ${pickedRight ? 'text-emerald-300' : 'text-[#FF8D8D]'}`}>
+                    {pickedRight ? 'إجابتك صح ✓' : 'إجابتك غلط ✕'}
+                  </p>
+                  <p className="text-xs font-bold text-[#F4E6E6]">إجابتك: {pickedLabel || '—'}</p>
+                  {!pickedRight && (
+                    <p className="text-xs font-bold text-white">الإجابة الصح: {correctLabel}</p>
+                  )}
+                </div>
               )}
 
               {/* Navigation & Submit */}

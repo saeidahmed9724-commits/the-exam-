@@ -260,6 +260,8 @@ export async function createChallengeRoom(params: {
   difficulty: ChallengeDifficulty;
   questionCount: number;
   durationMinutes: number;
+  /** Fixed seconds per question; every player shares this clock. */
+  questionSeconds?: number;
   allQuestions: Record<Grade, Question[]>;
 }): Promise<{ room?: ChallengeRoom; error?: string }> {
   await syncServerClockOffset();
@@ -319,6 +321,8 @@ export async function createChallengeRoom(params: {
     difficulty: params.difficulty,
     questionCount: questions.length,
     durationSeconds: Math.max(60, Math.round(params.durationMinutes * 60)),
+    questionSeconds: Math.max(10, Math.round(params.questionSeconds ?? 30)),
+    questionStartAtMs: null,
     questionIds: questions.map((q) => q.id),
     questionsSnapshot: questions,
     createdAtMs: now,
@@ -494,7 +498,8 @@ export async function startChallengeCountdown(
 
   const now = getSyncedNowMs();
   const startedAtMs = now + COUNTDOWN_DURATION_MS;
-  const endsAtMs = startedAtMs + room.durationSeconds * 1000;
+  const questionSeconds = Math.max(10, Math.round(room.questionSeconds || 30));
+  const endsAtMs = startedAtMs + questionSeconds * 1000 * Math.max(1, room.questionsSnapshot.length);
 
   const updated: ChallengeRoom = {
     ...room,
@@ -502,6 +507,8 @@ export async function startChallengeCountdown(
     countdownStartAtMs: now,
     startedAtMs,
     endsAtMs,
+    questionSeconds,
+    questionStartAtMs: startedAtMs,
     participants: room.participants.map((p) => ({
       ...p,
       phase: 'PLAYING',
@@ -550,6 +557,46 @@ export async function updateParticipantProgress(
     participants: room.participants.map((p) =>
       p.profileKey === profileKey
         ? { ...p, answeredCount, isOnline: true, lastHeartbeatMs: now }
+        : p
+    ),
+  };
+  await persistChallengeRoom(updated);
+  return updated;
+}
+
+/**
+ * The shared question clock. Every player reads the same numbers, so nobody
+ * runs ahead: question i is open from questionStartAtMs + i * questionSeconds.
+ */
+export function getChallengeQuestionClock(
+  room: ChallengeRoom,
+  nowMs: number
+): { index: number; total: number; remainingMs: number; perQuestionMs: number; finished: boolean } {
+  const total = Math.max(1, room.questionsSnapshot.length);
+  const perQuestionMs = Math.max(10, Math.round(room.questionSeconds || 30)) * 1000;
+  const start = room.questionStartAtMs ?? room.startedAtMs ?? nowMs;
+  const elapsed = Math.max(0, nowMs - start);
+  const rawIndex = Math.floor(elapsed / perQuestionMs);
+  const finished = rawIndex >= total;
+  const index = Math.min(rawIndex, total - 1);
+  const remainingMs = finished ? 0 : Math.max(0, perQuestionMs - (elapsed - index * perQuestionMs));
+  return { index, total, remainingMs, perQuestionMs, finished };
+}
+
+/** Publish this player's answers so the end screen can compare everyone. */
+export async function publishParticipantAnswers(
+  code: string,
+  profileKey: string,
+  answers: Record<string, string>
+): Promise<ChallengeRoom | null> {
+  const room = await fetchChallengeRoom(code);
+  if (!room) return null;
+  const now = getSyncedNowMs();
+  const updated: ChallengeRoom = {
+    ...room,
+    participants: room.participants.map((p) =>
+      p.profileKey === profileKey
+        ? { ...p, answers: { ...answers }, isOnline: true, lastHeartbeatMs: now }
         : p
     ),
   };

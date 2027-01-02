@@ -316,6 +316,9 @@ export interface ChallengeParticipant {
   finishedAtMs: number | null;
   joinedAtMs: number;
   lastHeartbeatMs: number;
+  /** What this player picked, question id -> canonical answer. Published so the
+   *  end screen can show every player's answer and the shared mistakes. */
+  answers?: Record<string, string>;
 }
 
 export interface ChallengeRoom {
@@ -340,6 +343,11 @@ export interface ChallengeRoom {
   countdownStartAtMs: number | null;
   startedAtMs: number | null;
   endsAtMs: number | null;
+  /** Fixed seconds every player gets on each question. */
+  questionSeconds: number;
+  /** When question 1 opened (server clock). Everyone derives the current
+   *  question and the remaining seconds from this one number. */
+  questionStartAtMs: number | null;
   participants: ChallengeParticipant[];
   kickedKeys: string[];
 }

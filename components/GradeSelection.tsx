@@ -143,6 +143,7 @@ const GradeSelection: React.FC<GradeSelectionProps> = ({
   siteSettings = DEFAULT_SITE_SETTINGS,
   studentsToday = null,
   nextExam = null,
+  friendsSlot,
 }) => {
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const activeExam = nextExam;

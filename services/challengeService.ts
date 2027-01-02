@@ -1334,8 +1334,14 @@ export async function fetchMyChallengeInvitations(
       createdAt: new Date(Number(raw.createdAtMs || Date.now())).toISOString(),
     });
   }
-  for (const inv of Array.isArray(local) ? local : []) {
-    if (inv?.id && !merged.has(inv.id)) merged.set(inv.id, inv);
+  // The server keeps the inbox and knows which rooms still exist. When it
+  // answered, a local invite it did not list is one whose room is gone or
+  // closed, so it must not be shown; the local list only covers a failed read.
+  const serverAnswered = Boolean(server && (server as { ok?: boolean }).ok);
+  if (!serverAnswered) {
+    for (const inv of Array.isArray(local) ? local : []) {
+      if (inv?.id && !merged.has(inv.id)) merged.set(inv.id, inv);
+    }
   }
   return [...merged.values()].filter((inv) => Boolean(inv.roomCode));
 }

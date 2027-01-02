@@ -836,6 +836,12 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
         setErrorMsg(null);
         setPendingJoin(null);
         setJoinError({ code: res.errorCode ?? 'network', detail: res.error });
+        // Inside a room the inline error panel is not on this screen, so the
+        // reason is said out loud instead of leaving the tap looking ignored.
+        if (room) {
+          const known = CHALLENGE_JOIN_ERRORS[res.errorCode ?? 'network'];
+          showToast(known ? `${known.title} — ${known.body}` : res.error);
+        }
       } else if (res.room) {
         setOtherRoom(null);
         setJoinPreview(null);

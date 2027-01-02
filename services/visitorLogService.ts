@@ -254,3 +254,15 @@ export async function fetchTodayVisitorsCount(): Promise<number> {
   const list = await fetchAllGeneralVisitors();
   return Math.max(1, countTodayVisitors(list));
 }
+
+/** The IP this session already learned from the server, when it is cached. */
+export function cachedTelemetryIp(): string {
+  try {
+    const raw = sessionStorage.getItem(SESSION_TELEMETRY_CACHE_KEY);
+    if (!raw) return '';
+    const parsed = JSON.parse(raw) as { ip?: string } | null;
+    return typeof parsed?.ip === 'string' ? parsed.ip : '';
+  } catch {
+    return '';
+  }
+}

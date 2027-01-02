@@ -18,6 +18,7 @@ import { supabase } from './supabaseService';
 import { StudentIdentity } from './registrationService';
 import { getBrowserId, readDeviceFacts, DeviceFacts } from './deviceInfo';
 import { profileKeyOf } from './profileService';
+import { cachedTelemetryIp } from './visitorLogService';
 
 export interface DeviceSessionRow {
   browserId: string;
@@ -86,6 +87,7 @@ export function reportDeviceSession(identity: StudentIdentity | null): void {
           dpr: facts.dpr,
           userAgent: facts.userAgent,
         },
+        p_ip: cachedTelemetryIp() || null,
         p_student_id: identity.id || null,
         p_new_session: true,
       });

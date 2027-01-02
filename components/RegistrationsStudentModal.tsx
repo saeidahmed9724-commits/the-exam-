@@ -692,7 +692,7 @@ const RegistrationsStudentModal: React.FC<Props> = ({
                       <div className="min-w-0">
                         <p className="font-black text-white text-sm">
                           {d.manufacturer || 'جهاز'} · {d.os}
-                          {d.osVersion ? ` ${d.osVersion}` : ''}
+                          {d.osVersion && !d.os.includes(d.osVersion) ? ` ${d.osVersion}` : ''}
                         </p>
                         <p className="text-[11px] font-bold text-[#E8D6D6]/65 mt-0.5">
                           {d.browser}

@@ -1760,6 +1760,8 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
             </div>
           )}
 
+          {friendsPanel}
+
           {/* Join By 6-Digit Code Card */}
           <div className="red-glass-panel rounded-2xl p-4 sm:p-6 space-y-3">
             <h2 className="text-base sm:text-lg font-black text-white">

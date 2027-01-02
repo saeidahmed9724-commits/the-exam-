@@ -338,3 +338,158 @@ export async function detectDevice(): Promise<StudentDeviceInfo> {
 export function detectDeviceLabelSync(): string {
   return detectDeviceSync().label;
 }
+
+/* ------------------------------------------------------------------ facts ---
+ * Everything the spec asks for, in one object, with the honesty built in:
+ *   modelExact      only when the browser really exposes the model
+ *   modelCandidates the possible models when it does not (iOS), never confirmed
+ *   detectionMethod 'ua-ch' | 'ua' | 'estimated' | 'unknown'
+ */
+
+export type DetectionMethod = 'ua-ch' | 'ua' | 'estimated' | 'unknown';
+
+export interface DeviceFacts {
+  manufacturer: string;
+  modelExact: string | null;
+  modelCandidates: string[];
+  detectionMethod: DetectionMethod;
+  deviceType: DeviceKind;
+  os: string;
+  osVersion: string;
+  browser: string;
+  browserVersion: string;
+  screenW: number;
+  screenH: number;
+  dpr: number;
+  userAgent: string;
+}
+
+/** Random per-browser id. Created once, never derived from the device or the IP. */
+const BROWSER_ID_KEY = 'exam_browser_id_v1';
+
+export function getBrowserId(): string {
+  if (typeof localStorage === 'undefined') return '';
+  try {
+    const existing = localStorage.getItem(BROWSER_ID_KEY);
+    if (existing && /^[0-9a-f-]{16,64}$/i.test(existing)) return existing;
+    const fresh =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `${Date.now().toString(16)}-${Math.random().toString(16).slice(2)}-${Math.random().toString(16).slice(2)}`;
+    localStorage.setItem(BROWSER_ID_KEY, fresh);
+    return fresh;
+  } catch {
+    return '';
+  }
+}
+
+function detectBrowserVersion(ua: string): string {
+  const patterns: RegExp[] = [
+    /EdgA?\/([0-9.]+)/i,
+    /OPR\/([0-9.]+)/i,
+    /SamsungBrowser\/([0-9.]+)/i,
+    /FxiOS\/([0-9.]+)/i,
+    /Firefox\/([0-9.]+)/i,
+    /CriOS\/([0-9.]+)/i,
+    /Chrome\/([0-9.]+)/i,
+    /Version\/([0-9.]+).*Safari/i,
+  ];
+  for (const re of patterns) {
+    const m = ua.match(re);
+    if (m) return m[1];
+  }
+  return '';
+}
+
+function detectOsVersion(os: string): string {
+  const parts = os.split(' ');
+  return parts.length > 1 ? parts.slice(1).join(' ') : '';
+}
+
+/** Splits the iPhone screen table's "iPhone 14 Pro/15/15 Pro/16" into models. */
+function iphoneCandidates(): string[] {
+  if (typeof window === 'undefined' || !window.screen) return [];
+  const screenW = Math.round(window.screen.width || 0);
+  const screenH = Math.round(window.screen.height || 0);
+  if (!screenW || !screenH) return [];
+  const w = Math.min(screenW, screenH);
+  const h = Math.max(screenW, screenH);
+  const dpr = Math.round((window.devicePixelRatio || 1) * 100) / 100;
+  const sameSize = IPHONE_SCREENS.filter((entry) => entry.w === w && entry.h === h);
+  const match = sameSize.find((entry) => Math.abs(entry.dpr - dpr) < 0.15) || sameSize[0];
+  if (!match) return [];
+  return match.models
+    .split('/')
+    .map((part, index) => {
+      const trimmed = part.trim();
+      return index === 0 ? trimmed : `iPhone ${trimmed}`;
+    })
+    .filter(Boolean);
+}
+
+/** Reads every field the admin panel shows, without ever guessing silently. */
+export async function readDeviceFacts(): Promise<DeviceFacts> {
+  const ua = readUserAgent();
+  const isApp = isAndroidAppUserAgent(ua);
+  const base = await detectDevice();
+  const osVersion = detectOsVersion(base.os);
+  const screenW = typeof window !== 'undefined' ? Math.round(window.screen?.width || 0) : 0;
+  const screenH = typeof window !== 'undefined' ? Math.round(window.screen?.height || 0) : 0;
+  const dpr = typeof window !== 'undefined' ? Math.round((window.devicePixelRatio || 1) * 100) / 100 : 1;
+
+  let modelExact: string | null = null;
+  let modelCandidates: string[] = [];
+  let detectionMethod: DetectionMethod = 'unknown';
+  let manufacturer = base.brand;
+
+  const kind: DeviceKind = base.kind;
+  const androidish = kind === 'android' || kind === 'tablet';
+  const appleMobile = kind === 'ios' || (kind === 'tablet' && base.brand === 'Apple');
+
+  if (androidish) {
+    const hints = await readHighEntropyAndroidModel(ua);
+    const code = hints || base.modelCode;
+    if (code) {
+      const marketing = lookupName(code);
+      modelExact = marketing || formatBrandAndCode(base.brand, code);
+      detectionMethod = hints ? 'ua-ch' : 'ua';
+    }
+    if (!manufacturer && modelExact) manufacturer = brandFromCode(code) || '';
+  } else if (appleMobile) {
+    manufacturer = 'Apple';
+    if (kind !== 'ios') {
+      modelExact = 'iPad';
+      detectionMethod = 'ua';
+    } else {
+      // iOS Safari never reports the hardware model: candidates only.
+      modelCandidates = iphoneCandidates();
+      detectionMethod = modelCandidates.length ? 'estimated' : 'unknown';
+    }
+  } else if (base.kind === 'desktop') {
+    detectionMethod = 'ua';
+    modelExact = `${base.browser} · ${base.os}`;
+  }
+
+  return {
+    manufacturer,
+    modelExact,
+    modelCandidates,
+    detectionMethod,
+    deviceType: base.kind,
+    os: base.os,
+    osVersion,
+    browser: base.browser,
+    browserVersion: detectBrowserVersion(ua),
+    screenW,
+    screenH,
+    dpr,
+    userAgent: ua,
+  };
+}
+
+/** One line for the student's own profile, marked when it is only a guess. */
+export function describeFacts(facts: DeviceFacts): string {
+  if (facts.modelExact) return facts.modelExact;
+  if (facts.modelCandidates.length) return `${facts.modelCandidates.join(' / ')} (تقريبي)`;
+  return 'جهاز غير معروف';
+}

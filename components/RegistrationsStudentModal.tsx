@@ -5,6 +5,7 @@ import {
   IdentityChangeRecord,
   StudentFriendsPayload,
 } from '../services/registrationService';
+import { fetchStudentDevices, DeviceSessionRow, DeviceFlags } from '../services/deviceSessionService';
 import { formatDurationAr } from '../services/profileService';
 import { getActiveMistakes, getMasteredMistakesCount } from '../services/adaptiveMistakesService';
 import StudentActivityTrail from './StudentActivityTrail';
@@ -28,7 +29,7 @@ import {
 } from '../services/moderationService';
 import { branchBadgeClass, branchLabel } from '../utils/branchLabels';
 
-export type StudentModalTab = 'overview' | 'identity' | 'history' | 'mistakes' | 'telemetry' | 'friends';
+export type StudentModalTab = 'overview' | 'identity' | 'history' | 'mistakes' | 'telemetry' | 'friends' | 'devices';
 
 interface Props {
   student: EnrichedStudent;
@@ -65,6 +66,9 @@ const RegistrationsStudentModal: React.FC<Props> = ({
   const [friendsData, setFriendsData] = useState<StudentFriendsPayload | null>(null);
   const [friendsError, setFriendsError] = useState<string | null>(null);
   const [friendsBusy, setFriendsBusy] = useState(false);
+  const [deviceRows, setDeviceRows] = useState<DeviceSessionRow[] | null>(null);
+  const [deviceFlags, setDeviceFlags] = useState<DeviceFlags | null>(null);
+  const [devicesBusy, setDevicesBusy] = useState(false);
   const [identityHistory, setIdentityHistory] = useState<IdentityChangeRecord[]>([]);
   const [identityHistoryLoading, setIdentityHistoryLoading] = useState(false);
   const [identityHistoryError, setIdentityHistoryError] = useState('');
@@ -84,6 +88,22 @@ const RegistrationsStudentModal: React.FC<Props> = ({
       alive = false;
     };
   }, [tab, accessKey, student.profileKey]);
+
+  // Device sessions are read only when this tab is opened.
+  useEffect(() => {
+    if (tab !== 'devices' || !accessKey || !student.row.id) return;
+    let alive = true;
+    setDevicesBusy(true);
+    void fetchStudentDevices(accessKey, String(student.row.id)).then((res) => {
+      if (!alive) return;
+      setDeviceRows(res?.sessions ?? []);
+      setDeviceFlags(res?.flags ?? null);
+      setDevicesBusy(false);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [tab, accessKey, student.row.id]);
 
   useEffect(() => {
     setTab(initialTab);
@@ -207,6 +227,7 @@ const RegistrationsStudentModal: React.FC<Props> = ({
                 { id: 'history', label: 'المحاولات والخطوات' },
                 { id: 'mistakes', label: 'الأخطاء المتكررة' },
                 { id: 'friends', label: 'الأصدقاء' },
+                { id: 'devices', label: 'معلومات الجهاز' },
                 { id: 'telemetry', label: 'الجهاز والشبكة' },
               ] as { id: StudentModalTab; label: string }[]
             ).map((t) => (
@@ -602,6 +623,144 @@ const RegistrationsStudentModal: React.FC<Props> = ({
                     </div>
                   )}
                 </>
+              )}
+            </div>
+          )}
+
+          {tab === 'devices' && (
+            <div className="space-y-3 text-xs">
+              {deviceFlags && (
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    ['متصفح جديد', deviceFlags.newBrowser],
+                    ['جلسات متزامنة', deviceFlags.concurrentSessions],
+                    ['نفس الامتحان من جلستين', deviceFlags.sameExamTwoSessions],
+                    ['تغيير الجلسة وسط الامتحان', deviceFlags.sessionChangedMidExam],
+                  ].map(([label, on]) => (
+                    <span
+                      key={String(label)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-black border ${
+                        on
+                          ? 'bg-[#2A0306] border-[#FF4B4B]/60 text-[#FFB4B4]'
+                          : 'bg-[#0D0102]/60 border-[#FF4B4B]/15 text-[#E8D6D6]/45'
+                      }`}
+                    >
+                      {on ? '⚠ ' : ''}
+                      {label}
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              {devicesBusy && (
+                <p className="text-xs font-bold text-[#E8D6D6]/70 p-2">بيحمّل بيانات الأجهزة…</p>
+              )}
+
+              {deviceRows && deviceRows.length === 0 && !devicesBusy && (
+                <p className="text-xs font-bold text-[#E8D6D6]/70 p-3 rounded-xl bg-[#0D0102]/60 border border-[#FF4B4B]/20">
+                  مفيش أجهزة مسجلة للطالب ده لحد الآن — هتتسجل تلقائيًا من أول فتحة جاية.
+                </p>
+              )}
+
+              {(deviceRows || []).map((d) => {
+                const exact = Boolean(d.modelExact);
+                const candidates = Array.isArray(d.modelCandidates) ? d.modelCandidates : [];
+                const methodLabel =
+                  d.detectionMethod === 'ua-ch'
+                    ? 'من المتصفح (Client Hints) — دقيق'
+                    : d.detectionMethod === 'ua'
+                      ? 'من المتصفح (User-Agent) — دقيق'
+                      : d.detectionMethod === 'estimated'
+                        ? 'تقديري من أبعاد الشاشة'
+                        : 'غير معروف';
+                return (
+                  <div
+                    key={d.browserId}
+                    className="p-3.5 rounded-xl bg-[#0D0102]/70 border border-[#FF4B4B]/20 space-y-2.5"
+                  >
+                    <div className="flex items-start justify-between gap-2 flex-wrap">
+                      <div className="min-w-0">
+                        <p className="font-black text-white text-sm">
+                          {d.manufacturer || 'جهاز'} · {d.os}
+                          {d.osVersion ? ` ${d.osVersion}` : ''}
+                        </p>
+                        <p className="text-[11px] font-bold text-[#E8D6D6]/65 mt-0.5">
+                          {d.browser}
+                          {d.browserVersion ? ` ${d.browserVersion}` : ''}
+                          {d.deviceType ? ` · ${d.deviceType}` : ''}
+                        </p>
+                      </div>
+                      <span
+                        className={`px-2 py-0.5 rounded-md text-[10px] font-black border ${
+                          exact
+                            ? 'bg-emerald-950/60 border-emerald-400/60 text-emerald-300'
+                            : 'bg-amber-950/50 border-amber-400/60 text-amber-200'
+                        }`}
+                      >
+                        {exact ? 'موديل مؤكد' : candidates.length ? 'موديل تقديري' : 'موديل غير معروف'}
+                      </span>
+                    </div>
+
+                    <div className="rounded-lg bg-[#2A0306]/40 border border-[#FF4B4B]/15 p-2.5 space-y-1">
+                      <p className="text-[11px] font-bold text-[#E8D6D6]/70">الموديل</p>
+                      {exact ? (
+                        <p className="font-black text-white">{d.modelExact}</p>
+                      ) : candidates.length ? (
+                        <p className="font-black text-amber-200">
+                          الموديلات المحتملة: {candidates.join(' / ')}
+                        </p>
+                      ) : (
+                        <p className="font-bold text-[#E8D6D6]/60">المتصفح مش بيوفر الموديل</p>
+                      )}
+                      <p className="text-[10px] font-bold text-[#E8D6D6]/55">طريقة التحديد: {methodLabel}</p>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px]">
+                      <div>
+                        <span className="text-[#E8D6D6]/55 block">الشاشة</span>
+                        <span className="font-bold text-white" dir="ltr">
+                          {d.screenW || '—'}×{d.screenH || '—'} @{d.dpr ?? '—'}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-[#E8D6D6]/55 block">عدد الجلسات</span>
+                        <span className="font-bold text-white tabular-nums">{d.sessionCount}</span>
+                      </div>
+                      <div>
+                        <span className="text-[#E8D6D6]/55 block">امتحانات من المتصفح ده</span>
+                        <span className="font-bold text-white tabular-nums">{d.examCount}</span>
+                      </div>
+                      <div>
+                        <span className="text-[#E8D6D6]/55 block">أول زيارة</span>
+                        <span className="font-bold text-white">
+                          {d.firstSeen ? new Date(d.firstSeen).toLocaleString('ar-EG') : '—'}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-[#E8D6D6]/55 block">آخر نشاط</span>
+                        <span className="font-bold text-white">
+                          {d.lastSeen ? new Date(d.lastSeen).toLocaleString('ar-EG') : '—'}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-[#E8D6D6]/55 block">IP (أول / آخر)</span>
+                        <span className="font-bold text-white" dir="ltr">
+                          {d.ipFirst || '—'} / {d.ipLast || '—'}
+                        </span>
+                      </div>
+                    </div>
+
+                    <p className="text-[10px] font-mono text-[#E8D6D6]/45 break-all" dir="ltr">
+                      {d.browserId}
+                    </p>
+                  </div>
+                );
+              })}
+
+              {deviceRows && deviceRows.length > 1 && (
+                <p className="text-[11px] font-bold text-[#E8D6D6]/60">
+                  سجل الأجهزة السابقة: {deviceRows.length - 1} متصفح/جهاز قبل الحالي.
+                </p>
               )}
             </div>
           )}

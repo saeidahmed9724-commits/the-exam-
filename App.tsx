@@ -60,6 +60,7 @@ function persistDismissedIdentityFix(id: string): void {
     /* ignore */
   }
 }
+import { reportDeviceSession, reportDeviceExam } from './services/deviceSessionService';
 import { loadIdentity, saveIdentity, recordSignin, recordStudentIdentityChange, StudentBranchChoice, StudentIdentity, loadGuestIdentity, saveGuestIdentity, clearGuestIdentity } from './services/registrationService';
 import { logActivity, resumeActivity } from './services/activityService';
 import { isTestName } from './services/testIdentity';
@@ -571,6 +572,8 @@ const App: React.FC = () => {
     void syncStudentProfileOnEntry(studentIdentity, true).then((prof) => {
       setStudentProfile(prof);
     });
+    // Device session: fire-and-forget, never blocks the page or the exam.
+    reportDeviceSession(studentIdentity);
     void recordSignin(studentIdentity).then((id) => {
       if (!id || id === studentIdentity.id) return;
       const next = { ...studentIdentity, id };
@@ -1461,7 +1464,12 @@ const App: React.FC = () => {
     return newArr;
   };
 
+  /** Same key for the start and the end of one exam, so a browser's exams line up. */
+  const examDeviceKey = (mode: ExamMode | null) =>
+    `${selectedGrade || ''}:${selectedSubject || ''}:${mode || ''}`;
+
   const startExam = (mode: ExamMode) => {
+    if (studentIdentity) reportDeviceExam(studentIdentity, examDeviceKey(mode), 'start');
     setIsMistakesExam(false);
     setMistakesExamPool([]);
     setExamMode(mode);
@@ -1722,6 +1730,7 @@ const App: React.FC = () => {
         }
       );
 
+      reportDeviceExam(studentIdentity, examDeviceKey(examMode), 'end');
       void recordExamAttemptToProfile(studentIdentity, attempt, nextAdaptiveMistakes).then((updated) => {
         setStudentProfile(updated);
       });

@@ -230,6 +230,21 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
           if (
             prevMe &&
             nextMe &&
+            nextRoom.status === 'LOBBY' &&
+            prevMe.phase === 'READY' &&
+            nextMe.phase !== 'READY'
+          ) {
+            void reassertMyReady(nextRoom.code);
+            return {
+              ...nextRoom,
+              participants: nextRoom.participants.map((p) =>
+                p.profileKey === myKey ? { ...p, phase: 'READY' } : p
+              ),
+            };
+          }
+          if (
+            prevMe &&
+            nextMe &&
             (nextMe.lastHeartbeatMs || 0) < (prevMe.lastHeartbeatMs || 0)
           ) {
             return {
@@ -427,6 +442,23 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
     }
   };
 
+  // Another player's lobby write carries a whole-room snapshot that can predate
+  // ours and wipe our READY. Re-assert it whenever the server hands us back a
+  // room that says we are not ready any more.
+  const reassertReadyRef = useRef(false);
+  const reassertMyReady = async (code: string) => {
+    if (reassertReadyRef.current) return;
+    reassertReadyRef.current = true;
+    try {
+      const fixed = await setParticipantReady(code, myKey, true);
+      if (fixed) setRoom(fixed);
+    } finally {
+      setTimeout(() => {
+        reassertReadyRef.current = false;
+      }, 1500);
+    }
+  };
+
   const handleToggleReady = async () => {
     if (!room) return;
     const meNow = room.participants.find((p) => p.profileKey === myKey);
@@ -455,7 +487,14 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
   const handleStartMatch = async () => {
     if (!room) return;
     setErrorMsg(null);
-    const res = await startChallengeCountdown(room.code, myKey);
+    let res = await startChallengeCountdown(room.code, myKey);
+    if (res.error && res.error.includes('مستعد')) {
+      // A stale lobby write can hide someone's READY from the server. Our own
+      // ready write re-publishes every READY we can see, so repair then retry.
+      const repaired = await setParticipantReady(room.code, myKey, true);
+      if (repaired) setRoom(repaired);
+      res = await startChallengeCountdown(room.code, myKey);
+    }
     if (res.error) {
       setErrorMsg(res.error);
     } else if (res.room) {

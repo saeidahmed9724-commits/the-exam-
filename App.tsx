@@ -34,6 +34,7 @@ const RegistrationsView = lazyWithRetry(() => import('./components/Registrations
 const StudentProfileView = lazyWithRetry(() => import('./components/StudentProfileView'));
 const MistakesQueueView = lazyWithRetry(() => import('./components/MistakesQueueView'));
 const ChallengeHub = lazyWithRetry(() => import('./components/ChallengeHub'));
+const ChallengeGuestJoin = lazyWithRetry(() => import('./components/ChallengeGuestJoin'));
 const CalendarModal = lazyWithRetry(() => import('./components/CalendarModal'));
 const QuizAnswersView = lazyWithRetry(() => import('./components/QuizAnswersView'));
 const SiteRating = lazyWithRetry(() => import('./components/SiteRating'));
@@ -55,7 +56,7 @@ function persistDismissedIdentityFix(id: string): void {
     /* ignore */
   }
 }
-import { loadIdentity, saveIdentity, recordSignin, recordStudentIdentityChange, StudentBranchChoice, StudentIdentity } from './services/registrationService';
+import { loadIdentity, saveIdentity, recordSignin, recordStudentIdentityChange, StudentBranchChoice, StudentIdentity, loadGuestIdentity, saveGuestIdentity, clearGuestIdentity } from './services/registrationService';
 import { logActivity, resumeActivity } from './services/activityService';
 import { isTestName } from './services/testIdentity';
 
@@ -510,6 +511,13 @@ const App: React.FC = () => {
 
   // Student identity (name + committee number), saved once per device
   const [studentIdentity, setStudentIdentity] = useState<StudentIdentity | null>(() => loadIdentity());
+  // A challenge guest: opened an invite link and only typed a name. Kept apart
+  // from the full identity so the grade/branch gate is untouched.
+  const [guestIdentity, setGuestIdentity] = useState<StudentIdentity | null>(() =>
+    loadGuestIdentity()
+  );
+  const [guestJoinDismissed, setGuestJoinDismissed] = useState(false);
+  const challengeIdentity = studentIdentity ?? guestIdentity;
   const [studentProfile, setStudentProfile] = useState<StudentProfileData | null>(() => {
     const id = loadIdentity();
     return id ? loadLocalStudentProfile(id) : null;
@@ -871,18 +879,18 @@ const App: React.FC = () => {
   const [pendingChallengeInvite, setPendingChallengeInvite] = useState<ChallengeInvitation | null>(null);
 
   useEffect(() => {
-    if (challengeJoinCode && studentIdentity) {
+    if (challengeJoinCode && challengeIdentity) {
       setStep(AppStep.CHALLENGE);
       return;
     }
     const activeSess = loadActiveChallengeSession();
-    if (activeSess && studentIdentity) {
-      const myK = buildProfileKey(studentIdentity.name, studentIdentity.committee);
+    if (activeSess && challengeIdentity) {
+      const myK = buildProfileKey(challengeIdentity.name, challengeIdentity.committee);
       if (activeSess.profileKey === myK) {
         setStep(AppStep.CHALLENGE);
       }
     }
-  }, [challengeJoinCode, studentIdentity]);
+  }, [challengeJoinCode, challengeIdentity]);
 
   useEffect(() => {
     if (!studentIdentity || step === AppStep.CHALLENGE) return;
@@ -2191,7 +2199,24 @@ const App: React.FC = () => {
           />
         )}
 
-      {!isAndroidBrowserBlocked && !studentIdentity && (
+      {!isAndroidBrowserBlocked &&
+        !challengeIdentity &&
+        challengeJoinCode &&
+        !guestJoinDismissed && (
+          <Suspense fallback={null}>
+            <ChallengeGuestJoin
+              code={challengeJoinCode}
+              onJoin={(identity) => {
+                saveGuestIdentity(identity);
+                setGuestIdentity(identity);
+                setStep(AppStep.CHALLENGE);
+              }}
+              onFullSignup={() => setGuestJoinDismissed(true)}
+            />
+          </Suspense>
+        )}
+
+      {!isAndroidBrowserBlocked && !challengeIdentity && !(challengeJoinCode && !guestJoinDismissed) && (
         <StudentIdentityGate
           onSave={(identity) => {
             saveIdentity(identity);
@@ -2509,9 +2534,9 @@ const App: React.FC = () => {
           />
         )}
 
-        {step === AppStep.CHALLENGE && studentIdentity && (
+        {step === AppStep.CHALLENGE && challengeIdentity && (
           <ChallengeHub
-            identity={studentIdentity}
+            identity={challengeIdentity}
             allQuestions={allQuestions}
             siteSettings={siteSettings}
             initialJoinCode={challengeJoinCode}
@@ -2520,10 +2545,16 @@ const App: React.FC = () => {
               if (typeof window !== 'undefined' && window.location.search.includes('challenge=')) {
                 window.history.replaceState({}, '', window.location.pathname);
               }
+              // A guest has no home yet: drop the guest seat so the normal
+              // registration gate comes back.
+              if (!studentIdentity) {
+                clearGuestIdentity();
+                setGuestIdentity(null);
+              }
               goHome();
             }}
             onProfileAttemptAdded={() => {
-              setStudentProfile(loadLocalStudentProfile(studentIdentity));
+              if (studentIdentity) setStudentProfile(loadLocalStudentProfile(studentIdentity));
             }}
           />
         )}

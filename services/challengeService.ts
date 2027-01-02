@@ -29,6 +29,62 @@ const LOCAL_HISTORY_KEY = 'exam_challenge_history_v1';
 const ACTIVE_SESSION_KEY = 'exam_active_challenge_session_v1';
 const ROOM_TTL_MS = 2 * 60 * 60 * 1000; // 2 hours
 const COUNTDOWN_DURATION_MS = 5000;
+/** A lobby whose every player has been silent this long is treated as empty. */
+const ABANDON_MS = 15 * 60 * 1000;
+
+/**
+ * Distinct join failures, so the screen can show the right message and the
+ * right next button instead of one generic «حصل خطأ».
+ */
+export type ChallengeJoinErrorCode =
+  | 'invalid_code'
+  | 'not_found'
+  | 'closed'
+  | 'started'
+  | 'full'
+  | 'kicked'
+  | 'duplicate'
+  | 'rate_limited'
+  | 'network';
+
+export const CHALLENGE_JOIN_ERRORS: Record<ChallengeJoinErrorCode, { title: string; body: string }> = {
+  invalid_code: {
+    title: 'الكود مش مظبوط',
+    body: 'كود الغرفة 6 أرقام. راجع الكود اللي وصلك وجرّب تاني.',
+  },
+  not_found: {
+    title: 'الغرفة مش موجودة',
+    body: 'مفيش غرفة بالكود ده. اتأكد من الكود، أو اطلب من صاحبك يبعتلك رابط الدعوة تاني.',
+  },
+  closed: {
+    title: 'الغرفة اتقفلت',
+    body: 'الغرفة دي خلصت أو اتقفلت لأن كل اللاعبين خرجوا. اعمل غرفة جديدة وابعت الرابط لأصحابك.',
+  },
+  started: {
+    title: 'التحدي بدأ بالفعل',
+    body: 'الغرفة دي بدأت ومينفعش تنضم في نص التحدي. اعمل غرفة جديدة أو استنى الجولة اللي بعدها.',
+  },
+  full: {
+    title: 'الغرفة كاملة',
+    body: 'الغرفة وصلت لأقصى عدد لاعبين. اعمل غرفة جديدة وابعت الرابط.',
+  },
+  kicked: {
+    title: 'تم استبعادك',
+    body: 'الهوست استبعدك من الغرفة دي، مينفعش ترجع لنفس الغرفة.',
+  },
+  duplicate: {
+    title: 'انت في الغرفة بالفعل',
+    body: 'نفس الاسم داخل الغرفة من جهاز تاني. كمّل من الجهاز الأول أو غيّر اسمك.',
+  },
+  rate_limited: {
+    title: 'محاولات كتير',
+    body: 'جرّبت أكواد كتير في وقت قصير. استنى دقيقة وجرّب تاني.',
+  },
+  network: {
+    title: 'النت قطع',
+    body: 'مش قادر أوصل للسيرفر دلوقتي. اتأكد من النت وجرّب تاني.',
+  },
+};
 
 let serverClockOffsetMs = 0;
 let clockSyncedOnce = false;
@@ -194,12 +250,30 @@ function loadLocalRoom(code: string): ChallengeRoom | null {
   }
 }
 
+const sweptRoomCodes = new Set<string>();
+
+/** True when nobody is left in a room that has not started yet. */
+export function isRoomAbandoned(room: ChallengeRoom, nowMs: number): boolean {
+  if (room.status !== 'LOBBY') return false;
+  if (room.participants.length === 0) return true;
+  return room.participants.every((p) => (p.lastHeartbeatMs || 0) < nowMs - ABANDON_MS);
+}
+
 export async function fetchChallengeRoom(code: string): Promise<ChallengeRoom | null> {
   const cleanCode = code.trim();
   if (!/^\d{6}$/.test(cleanCode)) return null;
   if (supabaseEnabled) {
     const remote = await loadAppState<ChallengeRoom | null>(`${ROOM_PREFIX}${cleanCode}`);
     if (remote && remote.code === cleanCode) {
+      // An empty lobby (everyone closed the app and never came back) closes
+      // itself the next time anyone looks at it, so old rooms stop piling up.
+      if (!sweptRoomCodes.has(cleanCode) && isRoomAbandoned(remote, getSyncedNowMs())) {
+        sweptRoomCodes.add(cleanCode);
+        const closed: ChallengeRoom = { ...remote, status: 'CLOSED' };
+        saveLocalRoom(closed);
+        await saveAppState(`${ROOM_PREFIX}${cleanCode}`, closed);
+        return closed;
+      }
       saveLocalRoom(remote);
       return remote;
     }
@@ -361,35 +435,44 @@ export async function createChallengeRoom(params: {
 export async function joinChallengeRoom(params: {
   code: string;
   identity: StudentIdentity;
-}): Promise<{ room?: ChallengeRoom; error?: string }> {
+}): Promise<{ room?: ChallengeRoom; error?: string; errorCode?: ChallengeJoinErrorCode }> {
   // Client-side join attempt guard (prevents rapid code brute-forcing in browser; DB RPC enforces server-side)
   const nowAttempt = Date.now();
   while (recentJoinAttempts.length > 0 && nowAttempt - recentJoinAttempts[0] > 60_000) {
     recentJoinAttempts.shift();
   }
   if (recentJoinAttempts.length >= 12) {
-    return { error: 'تم تجاوز الحد المسموح لمحاولات إدخال الكود. انتظر دقيقة وحاول مجدداً.' };
+    return {
+      error: 'تم تجاوز الحد المسموح لمحاولات إدخال الكود. انتظر دقيقة وحاول مجدداً.',
+      errorCode: 'rate_limited',
+    };
   }
   recentJoinAttempts.push(nowAttempt);
 
   await syncServerClockOffset();
   const cleanCode = params.code.trim();
   if (!/^\d{6}$/.test(cleanCode)) {
-    return { error: 'أدخل كود غرفة مكون من 6 أرقام.' };
+    return { error: 'أدخل كود غرفة مكون من 6 أرقام.', errorCode: 'invalid_code' };
   }
 
   const room = await fetchChallengeRoom(cleanCode);
   const now = getSyncedNowMs();
   if (!room) {
-    return { error: 'كود الغرفة غير موجود.' };
+    return { error: 'كود الغرفة غير موجود.', errorCode: 'not_found' };
   }
   if (room.status === 'CLOSED' || now > room.expiresAtMs) {
-    return { error: 'كود التحدي منتهي الصلاحية أو تم إغلاق الغرفة.' };
+    return {
+      error: 'كود التحدي منتهي الصلاحية أو تم إغلاق الغرفة.',
+      errorCode: 'closed',
+    };
   }
 
   const myKey = buildProfileKey(params.identity.name, params.identity.committee);
   if (room.kickedKeys.includes(myKey)) {
-    return { error: 'تم استبعادك من هذه الغرفة ولا يمكنك الانضمام مجدداً.' };
+    return {
+      error: 'تم استبعادك من هذه الغرفة ولا يمكنك الانضمام مجدداً.',
+      errorCode: 'kicked',
+    };
   }
 
   const existingPlayer = room.participants.find((p) => p.profileKey === myKey);
@@ -405,15 +488,24 @@ export async function joinChallengeRoom(params: {
       await persistChallengeRoom(updated);
       return { room: updated };
     }
-    return { error: 'لا يمكن دخول نفس الحساب مرتين في نفس الغرفة.' };
+    return {
+      error: 'لا يمكن دخول نفس الحساب مرتين في نفس الغرفة.',
+      errorCode: 'duplicate',
+    };
   }
 
   if (room.status !== 'LOBBY') {
-    return { error: 'التحدي قد بدأ بالفعل، لا يمكن الانضمام بعد البداية.' };
+    return {
+      error: 'التحدي قد بدأ بالفعل، لا يمكن الانضمام بعد البداية.',
+      errorCode: 'started',
+    };
   }
 
   if (room.participants.length >= room.maxPlayers) {
-    return { error: `الغرفة ممتلئة بالفعل (الحد الأقصى ${room.maxPlayers} طلاب).` };
+    return {
+      error: `الغرفة ممتلئة بالفعل (الحد الأقصى ${room.maxPlayers} طلاب).`,
+      errorCode: 'full',
+    };
   }
 
   const newcomer: ChallengeParticipant = {
@@ -506,6 +598,48 @@ export async function setParticipantReady(
     if (mine && mine.phase === wanted && !lostOther) return after;
   }
   return await fetchChallengeRoom(code);
+}
+
+/**
+ * Keeps this player's seat alive. A room whose seats all go quiet is treated as
+ * empty and closes itself (see isRoomAbandoned), so an idle-but-open room stays
+ * open and an abandoned one does not.
+ */
+export async function heartbeatParticipant(
+  code: string,
+  profileKey: string
+): Promise<ChallengeRoom | null> {
+  const room = await fetchChallengeRoom(code);
+  if (!room) return null;
+  if (room.status === 'CLOSED' || room.status === 'FINISHED') return room;
+  const me = room.participants.find((p) => p.profileKey === profileKey);
+  if (!me) return room;
+  const now = getSyncedNowMs();
+  if (now - (me.lastHeartbeatMs || 0) < 5000) return room;
+  const updated: ChallengeRoom = {
+    ...room,
+    participants: room.participants.map((p) =>
+      p.profileKey === profileKey ? { ...p, isOnline: true, lastHeartbeatMs: now } : p
+    ),
+  };
+  await persistChallengeRoom(updated);
+  return updated;
+}
+
+/** Is the server reachable right now? Drives the «انقطع الاتصال» banner. */
+export async function probeServerConnection(): Promise<boolean> {
+  if (!supabaseEnabled) return true;
+  const creds = getSupabaseCredentials();
+  if (!creds) return true;
+  try {
+    const res = await fetch(`${creds.url}/rest/v1/app_state?select=key&limit=1`, {
+      headers: { apikey: creds.anonKey, Authorization: `Bearer ${creds.anonKey}` },
+      cache: 'no-store',
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
 }
 
 export async function toggleParticipantReady(
@@ -804,12 +938,22 @@ export async function leaveChallengeRoom(
   if (room.status === 'COUNTDOWN' || room.status === 'PLAYING') {
     // Mark as withdrawn and let remaining players continue; if all gone -> FINISHED/CLOSED
     const savedSess = loadActiveChallengeSession();
-    return gradeAndSubmitChallengeAttempt({
+    const graded = await gradeAndSubmitChallengeAttempt({
       code,
       profileKey,
       answers: savedSess?.answers || {},
       withdrawn: true,
     });
+    if (!graded) return graded;
+    // Everyone left the match: the room is empty, so close it instead of
+    // leaving a half-played room behind.
+    const anybodyLeft = graded.participants.some((p) => p.phase !== 'WITHDRAWN');
+    if (!anybodyLeft) {
+      const closed: ChallengeRoom = { ...graded, status: 'CLOSED' };
+      await persistChallengeRoom(closed);
+      return closed;
+    }
+    return graded;
   }
 
   return room;
@@ -919,6 +1063,8 @@ export function subscribeToChallengeRoom(params: {
   myParticipant: { profileKey: string; name: string; committee: string };
   onRoomUpdate: (room: ChallengeRoom) => void;
   onBroadcastSignal?: (event: string, payload: any) => void;
+  /** Fired on every poll so the screen can show «انقطع الاتصال» and recover. */
+  onConnectionState?: (state: { online: boolean; roomFound: boolean }) => void;
 }): {
   notifyPeers: (event?: string, payload?: any) => void;
   unsubscribe: () => void;
@@ -941,9 +1087,18 @@ export function subscribeToChallengeRoom(params: {
   const pullAndEmit = async () => {
     if (!active) return;
     let room = await fetchChallengeRoom(params.code);
-    if (!room || !active) return;
+    if (!active) return;
+    if (!room) {
+      // Distinguish "no such room" from "we cannot reach the server": only the
+      // second one is a dropped connection the player should be told about.
+      const online = await probeServerConnection();
+      if (!active) return;
+      params.onConnectionState?.({ online, roomFound: false });
+      return;
+    }
     room = await promoteRoomIfCountdownElapsed(room);
     if (!active) return;
+    params.onConnectionState?.({ online: true, roomFound: true });
     params.onRoomUpdate(applyOnlineState(room));
   };
 
@@ -982,6 +1137,10 @@ export function subscribeToChallengeRoom(params: {
   const pollTimer = setInterval(() => {
     void pullAndEmit();
   }, 2200);
+  // Keep this player's seat alive so the room is not mistaken for empty.
+  const beatTimer = setInterval(() => {
+    void heartbeatParticipant(params.code, params.myParticipant.profileKey);
+  }, 10000);
 
   return {
     notifyPeers: (event = 'updated', data = {}) => {
@@ -997,6 +1156,7 @@ export function subscribeToChallengeRoom(params: {
     unsubscribe: () => {
       active = false;
       clearInterval(pollTimer);
+      clearInterval(beatTimer);
       if (channel && supabase) {
         void supabase.removeChannel(channel);
       }

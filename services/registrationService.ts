@@ -54,6 +54,84 @@ export function loadIdentity(): StudentIdentity | null {
   return null;
 }
 
+/**
+ * Challenge guest: someone who opened an invite link and only typed a name.
+ * They can play right away; a committee number is only needed for the friends
+ * list. The guest seat lives under its own key so it never counts as a full
+ * registration and the grade/branch gate stays exactly as it was.
+ */
+const GUEST_KEY = 'exam_challenge_guest_v1';
+
+function guestToken(): string {
+  let digits = '';
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    const arr = new Uint32Array(6);
+    crypto.getRandomValues(arr);
+    digits = Array.from(arr, (n) => String(n % 10)).join('');
+  } else {
+    digits = String(Math.floor(100000 + Math.random() * 900000));
+  }
+  // 9xxxxx is outside the real committee range (1..26), so a guest key can never
+  // collide with a registered student.
+  return `9${digits.slice(0, 5)}`;
+}
+
+export function makeGuestIdentity(rawName: string, committee?: string): StudentIdentity {
+  const name = rawName.trim().replace(/\s+/g, ' ');
+  const cleanCommittee = (committee || '').trim();
+  return {
+    name,
+    committee: cleanCommittee ? cleanCommittee : guestToken(),
+    branch: null,
+    grade: null,
+    id: null,
+  };
+}
+
+export function isGuestIdentity(identity: StudentIdentity | null | undefined): boolean {
+  if (!identity) return false;
+  const n = Number(identity.committee);
+  return !Number.isFinite(n) || n < 1 || n > 26;
+}
+
+export function saveGuestIdentity(identity: StudentIdentity): void {
+  try {
+    localStorage.setItem(GUEST_KEY, JSON.stringify(identity));
+  } catch {
+    /* ignore */
+  }
+}
+
+export function loadGuestIdentity(): StudentIdentity | null {
+  try {
+    const raw = localStorage.getItem(GUEST_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed.name !== 'string' || typeof parsed.committee !== 'string') {
+      return null;
+    }
+    const name = parsed.name.trim();
+    if (!name) return null;
+    return {
+      name,
+      committee: parsed.committee.trim(),
+      branch: null,
+      grade: null,
+      id: null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function clearGuestIdentity(): void {
+  try {
+    localStorage.removeItem(GUEST_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
 /** Saves the identity on this device. There is no edit path in the UI. */
 export function saveIdentity(identity: StudentIdentity): void {
   try {

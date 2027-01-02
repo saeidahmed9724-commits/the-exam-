@@ -216,6 +216,31 @@ begin
       return jsonb_build_object('ok', false, 'error', 'kicked');
     end if;
 
+    -- One active room per player: joining a different room asks first, and the
+    -- switch only happens when the caller confirms (p_force).
+    select * into v_idx from app_state where key = 'challenge_player::'||v_player;
+    if found and coalesce(v_idx.value->>'code','') <> '' and (v_idx.value->>'code') <> v_code then
+      select * into v_row from app_state where key = 'challenge_room::'||(v_idx.value->>'code');
+      if found and (v_row.value->>'status') in ('LOBBY','COUNTDOWN','PLAYING')
+         and v_now < coalesce((v_row.value->>'expiresAtMs')::bigint,0)
+         and exists (select 1 from jsonb_array_elements(v_row.value->'players') p where p->>'id' = v_player)
+         and not coalesce((p_payload->>'force')::boolean,false) then
+        return jsonb_build_object('ok', false, 'error', 'other_room',
+          'otherCode', v_idx.value->>'code',
+          'otherSubject', v_row.value->'settings'->>'subjectTitle',
+          'otherStatus', v_row.value->>'status');
+      end if;
+      if found and coalesce((p_payload->>'force')::boolean,false) then
+        -- leave the old room before taking the new seat
+        v_new := jsonb_set(v_row.value, '{players}', coalesce((
+          select jsonb_agg(case when p->>'id' = v_player then
+            jsonb_set(jsonb_set(p, '{phase}', '"WITHDRAWN"'), '{lastSeenMs}', '0'::jsonb) else p end)
+          from jsonb_array_elements(v_row.value->'players') p), '[]'::jsonb));
+        update app_state set value = v_new, updated_at = now()
+          where key = 'challenge_room::'||(v_idx.value->>'code');
+      end if;
+    end if;
+
     -- already seated: reconnect in place, never a second seat
     select p into v_me from jsonb_array_elements(v_room->'players') p where p->>'id' = v_player;
     if v_me is not null then

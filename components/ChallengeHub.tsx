@@ -36,8 +36,11 @@ import { getSubjectsForGrade } from '../services/siteSettings';
 import {
   CHALLENGE_JOIN_ERRORS,
   buildUserDisplayOptions,
+  challengePlayerId,
   clearActiveChallengeSession,
   fetchChallengeRoom,
+  normalizeRoomCode,
+  roomAction,
   probeServerConnection,
   type ChallengeJoinErrorCode,
   computeChallengeStandings,
@@ -130,6 +133,18 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
   /** A room he is still inside from an earlier visit (app closed mid-lobby). */
   const [resumeRoom, setResumeRoom] = useState<ChallengeRoom | null>(null);
   const [connectionLost, setConnectionLost] = useState(false);
+  /** A confirmed room switch: the player is seated somewhere else. */
+  const [otherRoom, setOtherRoom] = useState<{
+    code: string;
+    subjectTitle: string;
+    status: string;
+    targetCode: string;
+  } | null>(null);
+  /** Room preview shown before a join is confirmed. */
+  const [joinPreview, setJoinPreview] = useState<ChallengeRoom | null>(null);
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [invitePicked, setInvitePicked] = useState<string[]>([]);
+  const [inviteBusy, setInviteBusy] = useState(false);
   const connectionWasLostRef = useRef(false);
   const [busy, setBusy] = useState(false);
 
@@ -609,6 +624,14 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
   // ---------- Handlers ----------
   const handleCreateRoom = async () => {
     setErrorMsg(null);
+    if (resumeRoom) {
+      const leaveIt = window.confirm(
+        `عندك غرفة شغالة (${resumeRoom.code}) — لو عملت غرفة جديدة هتقفلها. تحب تكمل؟`
+      );
+      if (!leaveIt) return;
+      await leaveChallengeRoom(resumeRoom.code, myKey);
+      setResumeRoom(null);
+    }
     setBusy(true);
     try {
       const gradeTitle =
@@ -646,18 +669,26 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
     }
   };
 
-  const handleJoinByCode = async (overrideCode?: string) => {
+  const handleJoinByCode = async (overrideCode?: string, forceJoin = false) => {
     setErrorMsg(null);
     setBusy(true);
     try {
+      const target = overrideCode || joinCodeInput;
       const res = await joinChallengeRoom({
-        code: overrideCode || joinCodeInput,
+        code: target,
         identity,
+        force: Boolean(forceJoin),
       });
-      if (res.error) {
+      if (res.error && res.otherRoom) {
+        setErrorMsg(null);
+        setJoinError(null);
+        setOtherRoom({ ...res.otherRoom, targetCode: normalizeRoomCode(target) });
+      } else if (res.error) {
         setErrorMsg(null);
         setJoinError({ code: res.errorCode ?? 'network', detail: res.error });
       } else if (res.room) {
+        setOtherRoom(null);
+        setJoinPreview(null);
         setJoinError(null);
         setResumeRoom(null);
         const saved = loadActiveChallengeSession();
@@ -671,6 +702,27 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
         setRoom(res.room);
         subRef.current?.notifyPeers('joined');
       }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** Show who is in the room and what it is before the player commits. */
+  const handlePreviewRoom = async () => {
+    const code = normalizeRoomCode(joinCodeInput);
+    if (!code) {
+      setJoinError({ code: 'invalid_code' });
+      return;
+    }
+    setBusy(true);
+    try {
+      const found = await fetchChallengeRoom(code);
+      if (!found) {
+        setJoinError({ code: 'not_found' });
+        return;
+      }
+      setJoinError(null);
+      setJoinPreview(found);
     } finally {
       setBusy(false);
     }
@@ -857,6 +909,31 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
       recordedRoundRef.current = null;
       setRoom(res.room);
       subRef.current?.notifyPeers('rematch');
+    }
+  };
+
+  const handleInvitePicked = async () => {
+    if (!room || invitePicked.length === 0) return;
+    setInviteBusy(true);
+    try {
+      const targets = friends
+        .filter((f) => invitePicked.includes(f.profileKey))
+        .map((f) => ({ id: f.profileKey, name: f.name, committee: f.committee }));
+          const res = await roomAction('invite', room.code, myKey, { targets });
+      if (res.room) setRoom(res.room);
+      if (res.error) {
+        showToast(res.error === 'full' ? 'الغرفة كاملة — مفيش مكان لحد جديد' : 'مش قادر أبعت الدعوات دلوقتي');
+      } else {
+        showToast(
+          targets.length === 1
+            ? `اتبعتت دعوة لـ ${targets[0].name} 📨`
+            : `اتبعتت ${targets.length} دعوات 📨`
+        );
+        setInviteOpen(false);
+        setInvitePicked([]);
+      }
+    } finally {
+      setInviteBusy(false);
     }
   };
 
@@ -1844,6 +1921,27 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
             })}
           </div>
 
+          {room.participants.length < room.maxPlayers && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {Array.from({ length: room.maxPlayers - room.participants.length }).map((_, i) => (
+                <div
+                  key={`empty-${i}`}
+                  className="rounded-2xl p-3.5 border border-dashed border-[#FF4B4B]/30 bg-[#0D0102]/40 flex items-center gap-3"
+                >
+                  <div className="w-10 h-10 rounded-xl border border-dashed border-[#FF4B4B]/35 flex items-center justify-center text-[#FF4B4B]/70 font-black">
+                    ＋
+                  </div>
+                  <div>
+                    <p className="text-xs font-black text-[#E8D6D6]/70">مكان فاضي</p>
+                    <p className="text-[10px] font-bold text-[#E8D6D6]/50">
+                      ابعت رابط الدعوة أو دعوة صديق
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
           {errorMsg && (
             <p className="text-xs font-black text-[#FF4B4B] bg-[#2A0306] p-3 rounded-xl">
               {errorMsg}
@@ -1876,6 +1974,17 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
                 </button>
               )}
             </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setInvitePicked([]);
+                setInviteOpen(true);
+              }}
+              className="touch-press px-4 py-2.5 rounded-xl bg-[#D90D0D] hover:bg-[#FF4B4B] text-white text-xs font-black cursor-pointer"
+            >
+              👥 دعوة الأصدقاء
+            </button>
 
             <button
               type="button"
@@ -1991,6 +2100,173 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
         </div>
       )}
 
+      {/* Room preview: who is inside and what the room is, before joining. */}
+      {joinPreview && (
+        <div className="red-glass-panel holo-border rounded-2xl p-4 sm:p-5 space-y-3 border border-[#FF4B4B]/40">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-black text-white">
+              غرفة <span className="font-mono">{joinPreview.code}</span> — {joinPreview.subjectTitle}
+            </h3>
+            <span className="text-[11px] font-black text-[#E8D6D6]/75">
+              {joinPreview.gradeTitle} • {joinPreview.questionCount} سؤال
+            </span>
+          </div>
+          <p className="text-xs font-bold text-[#E8D6D6]/85">
+            صاحب الغرفة:{' '}
+            {joinPreview.participants.find((p) => p.profileKey === joinPreview.hostKey)?.name || '—'}{' '}
+            • {joinPreview.participants.length}/{joinPreview.maxPlayers} لاعب •{' '}
+            {joinPreview.participants
+              .filter((p) => p.profileKey !== joinPreview.hostKey)
+              .map((p) => p.name)
+              .join('، ') || 'لسه لوحده'}
+          </p>
+          {joinPreview.status !== 'LOBBY' && (
+            <p className="text-[11px] font-black text-[#FF8D8D]">
+              الغرفة دي بدأت التحدي بالفعل — مينفعش تنضم دلوقتي.
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => void handleJoinByCode(joinPreview.code)}
+              className="touch-press main-cta-btn shine-sweep px-5 py-2.5 text-xs font-black cursor-pointer"
+            >
+              دخول الغرفة ←
+            </button>
+            <button
+              type="button"
+              onClick={() => setJoinPreview(null)}
+              className="touch-press px-4 py-2.5 rounded-xl bg-[#2A0306] border border-[#FF4B4B]/30 text-[#E8D6D6] text-xs font-black cursor-pointer"
+            >
+              إلغاء
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* One active room: switching is a decision the player makes. */}
+      {otherRoom && (
+        <div className="fixed inset-0 z-[160] flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-[#0D0102]/85 backdrop-blur-sm" />
+          <div className="red-glass-panel holo-border rounded-2xl p-5 w-full max-w-md space-y-4 relative text-right">
+            <h3 className="text-base font-black text-white">انت في غرفة تانية</h3>
+            <p className="text-xs font-bold text-[#E8D6D6]/85">
+              أنت موجود حاليًا في غرفة{' '}
+              <span className="font-mono font-black text-white">{otherRoom.code}</span>
+              {otherRoom.subjectTitle ? ` (${otherRoom.subjectTitle})` : ''} — هل تريد مغادرتها
+              والانضمام إلى الغرفة الجديدة؟
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const target = otherRoom.targetCode;
+                  setOtherRoom(null);
+                  void handleJoinByCode(target, true);
+                }}
+                className="touch-press main-cta-btn shine-sweep px-4 py-2.5 text-xs font-black cursor-pointer"
+              >
+                الانتقال للغرفة الجديدة ←
+              </button>
+              <button
+                type="button"
+                onClick={() => setOtherRoom(null)}
+                className="touch-press px-4 py-2.5 rounded-xl bg-[#2A0306] border border-[#FF4B4B]/30 text-[#E8D6D6] text-xs font-black cursor-pointer"
+              >
+                البقاء في الغرفة الحالية
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Invite friends: connected first, pick several, send once. */}
+      {inviteOpen && room && (
+        <div className="fixed inset-0 z-[160] flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div
+            className="absolute inset-0 bg-[#0D0102]/88 backdrop-blur-sm"
+            onClick={() => setInviteOpen(false)}
+          />
+          <div className="red-glass-panel holo-border rounded-t-2xl sm:rounded-2xl p-4 sm:p-5 w-full max-w-md space-y-3 relative text-right max-h-[85vh] overflow-y-auto">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-base font-black text-white">👥 دعوة أصدقاء للغرفة</h3>
+              <button
+                type="button"
+                onClick={() => setInviteOpen(false)}
+                aria-label="إغلاق"
+                className="px-2 py-1 rounded-lg bg-[#0D0102] border border-[#FF4B4B]/35 text-[#FF4B4B] text-xs font-black cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+            {friends.length === 0 ? (
+              <p className="text-xs font-bold text-[#E8D6D6]/70">
+                لسه مفيش أصحاب في لستتك. ضيفهم من كارت «أصحابي» وابعتلهم الدعوة بعدها.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {[...friends]
+                  .sort(
+                    (a, b) =>
+                      Number(onlineKeys.includes(b.profileKey)) -
+                      Number(onlineKeys.includes(a.profileKey))
+                  )
+                  .map((f) => {
+                    const online = onlineKeys.includes(f.profileKey);
+                    const picked = invitePicked.includes(f.profileKey);
+                    return (
+                      <button
+                        key={f.profileKey}
+                        type="button"
+                        onClick={() =>
+                          setInvitePicked((prev) =>
+                            prev.includes(f.profileKey)
+                              ? prev.filter((k) => k !== f.profileKey)
+                              : [...prev, f.profileKey]
+                          )
+                        }
+                        className={`w-full flex items-center justify-between gap-2 rounded-xl border p-2.5 cursor-pointer ${
+                          picked
+                            ? 'bg-[#D90D0D]/25 border-[#FF4B4B]/70'
+                            : 'bg-[#0D0102]/70 border-[#FF4B4B]/25'
+                        }`}
+                      >
+                        <span className="text-xs font-black text-white">
+                          {online ? '🟢' : '⚪'} {f.name}{' '}
+                          {commLabel(f.committee) && (
+                            <span className="text-[#E8D6D6]/60">{commLabel(f.committee)}</span>
+                          )}
+                        </span>
+                        <span
+                          className={`w-5 h-5 rounded-md border flex items-center justify-center text-[11px] font-black ${
+                            picked
+                              ? 'bg-[#F4F0F0] text-[#8A0A0A] border-white'
+                              : 'border-[#FF4B4B]/40 text-transparent'
+                          }`}
+                        >
+                          ✓
+                        </span>
+                      </button>
+                    );
+                  })}
+              </div>
+            )}
+            <button
+              type="button"
+              disabled={invitePicked.length === 0 || inviteBusy}
+              onClick={() => void handleInvitePicked()}
+              className="touch-press main-cta-btn shine-sweep w-full py-3 text-sm font-black cursor-pointer disabled:opacity-40"
+            >
+              {inviteBusy
+                ? 'ببعت…'
+                : invitePicked.length > 0
+                  ? `ابعت الدعوات (${invitePicked.length}) 📨`
+                  : 'اختار صديق واحد على الأقل'}
+            </button>
+          </div>
+        </div>
+      )}
+
       {joinError && (
         <div className="red-glass-panel holo-border rounded-2xl p-4 sm:p-5 space-y-3 border border-[#FF4B4B]/50">
           <div className="flex items-start gap-3">
@@ -2071,8 +2347,17 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
                 </span>
               </div>
               <p className="text-xs font-bold text-[#E8D6D6]/85">
-                {resumeRoom.subjectTitle} • {resumeRoom.participants.length}{' '}
-                {resumeRoom.participants.length === 1 ? 'لاعب' : 'لاعبين'} في الغرفة — مستنيينك.
+                {resumeRoom.subjectTitle} • {resumeRoom.participants.length}/{resumeRoom.maxPlayers}{' '}
+                لاعب •{' '}
+                {resumeRoom.status === 'LOBBY'
+                  ? 'في انتظار البدء'
+                  : resumeRoom.status === 'PLAYING' || resumeRoom.status === 'COUNTDOWN'
+                    ? 'التحدي شغال'
+                    : 'خلصت'}
+              </p>
+              <p className="text-[11px] font-bold text-[#E8D6D6]/70">
+                صاحب الغرفة:{' '}
+                {resumeRoom.participants.find((p) => p.profileKey === resumeRoom.hostKey)?.name || '—'}
               </p>
               <div className="flex flex-wrap gap-2">
                 <button
@@ -2103,7 +2388,12 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
           {/* Pending Invitations Inbox */}
           {invitations.length > 0 && (
             <div className="red-glass-panel holo-border rounded-2xl p-4 space-y-3">
-              <h3 className="text-sm font-black text-white">📨 دعوات تحدي موجهة لك</h3>
+              <h3 className="text-sm font-black text-white">
+                📨 دعوات تحدي موجهة لك
+                <span className="mr-2 px-2 py-0.5 rounded-lg bg-[#D90D0D] text-[11px] font-black text-white">
+                  {invitations.length}
+                </span>
+              </h3>
               {invitations.map((inv) => (
                 <div
                   key={inv.id}
@@ -2163,10 +2453,10 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
               <button
                 type="button"
                 disabled={busy}
-                onClick={() => void handleJoinByCode()}
+                onClick={() => void handlePreviewRoom()}
                 className="touch-press main-cta-btn shine-sweep flex-1 py-3 text-sm font-black cursor-pointer"
               >
-                انضمام للغرفة الآن ←
+                شوف الغرفة وانضم ←
               </button>
             </div>
           </div>

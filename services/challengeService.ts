@@ -48,6 +48,8 @@ const ABANDON_MS = 15 * 60 * 1000;
  */
 export type ChallengeJoinErrorCode =
   | 'invalid_code'
+  | 'other_room'
+  | 'not_in_room'
   | 'not_yours'
   | 'not_host'
   | 'need_players'
@@ -148,6 +150,14 @@ export const CHALLENGE_JOIN_ERRORS: Record<ChallengeJoinErrorCode, { title: stri
   offline: {
     title: 'النت قطع',
     body: 'مش قادر أوصل للسيرفر دلوقتي. اتأكد من النت وجرّب تاني.',
+  },
+  other_room: {
+    title: 'انت في غرفة تانية',
+    body: 'أنت موجود حاليًا في غرفة أخرى، هل تريد مغادرتها والانضمام إلى الغرفة الجديدة؟',
+  },
+  not_in_room: {
+    title: 'مش في الغرفة',
+    body: 'مقعدك في الغرفة دي مش موجود — ادخل من جديد.',
   },
 };
 
@@ -425,7 +435,14 @@ export async function createChallengeRoom(params: {
 export async function joinChallengeRoom(params: {
   code: string;
   identity: StudentIdentity;
-}): Promise<{ room?: ChallengeRoom; error?: string; errorCode?: ChallengeJoinErrorCode }> {
+  /** Confirmed switch: leave the current room and take this seat. */
+  force?: boolean;
+}): Promise<{
+  room?: ChallengeRoom;
+  error?: string;
+  errorCode?: ChallengeJoinErrorCode;
+  otherRoom?: { code: string; subjectTitle: string; status: string };
+}> {
   const nowAttempt = Date.now();
   while (recentJoinAttempts.length > 0 && nowAttempt - recentJoinAttempts[0] > 60_000) {
     recentJoinAttempts.shift();
@@ -454,6 +471,7 @@ export async function joinChallengeRoom(params: {
       committee: params.identity.committee,
       guest: isGuestIdentityValue(params.identity),
       session: seat?.session,
+      force: Boolean(params.force),
     });
     const room = res.room as unknown as ChallengeRoom;
     if (res.you) saveSeat(code, res.you);
@@ -472,7 +490,18 @@ export async function joinChallengeRoom(params: {
     return { room };
   } catch (error) {
     const errCode = (error instanceof RoomApiError ? error.code : 'server_error') as ChallengeJoinErrorCode;
-    return { error: errorText(errCode), errorCode: errCode };
+    const extra = error instanceof RoomApiError ? (error.extra || {}) : {};
+    return {
+      error: errorText(errCode),
+      errorCode: errCode,
+      otherRoom: extra.otherCode
+        ? {
+            code: String(extra.otherCode),
+            subjectTitle: String(extra.otherSubject || ''),
+            status: String(extra.otherStatus || ''),
+          }
+        : undefined,
+    };
   }
 }
 
@@ -509,6 +538,9 @@ async function roomMutation(
   }
   return { error: 'not_yours' };
 }
+
+/** One room action straight through the engine (used by the invite window). */
+export const roomAction = roomMutation;
 
 /** Idempotent by construction now: the server sets the flag once. */
 export async function setParticipantReady(

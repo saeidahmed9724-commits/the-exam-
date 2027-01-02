@@ -118,10 +118,13 @@ export interface RoomApiResponse {
 export class RoomApiError extends Error {
   code: string;
   detail?: string;
-  constructor(code: string, detail?: string) {
+  /** Extra fields the engine returned with the error (e.g. the other room). */
+  extra?: Record<string, unknown>;
+  constructor(code: string, detail?: string, extra?: Record<string, unknown>) {
     super(code);
     this.code = code;
     this.detail = detail;
+    this.extra = extra;
   }
 }
 
@@ -141,7 +144,9 @@ export async function roomApi(payload: Record<string, unknown>): Promise<RoomApi
     if (error instanceof RoomApiError) throw error;
     throw new RoomApiError('offline');
   }
-  const res = (data || {}) as RoomApiResponse;
-  if (!res.ok) throw new RoomApiError(res.error || 'server_error', res.detail ?? undefined);
+  const res = (data || {}) as RoomApiResponse & Record<string, unknown>;
+  if (!res.ok) {
+    throw new RoomApiError(res.error || 'server_error', res.detail ?? undefined, res);
+  }
   return res;
 }

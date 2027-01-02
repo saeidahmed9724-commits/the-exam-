@@ -482,20 +482,32 @@ async function roomMutation(
   playerId: string,
   extra: Record<string, unknown> = {}
 ): Promise<{ room?: ChallengeRoom; error?: string; detail?: string }> {
-  const seat = loadSeat(code);
-  if (!seat) return { error: 'not_yours' };
-  try {
-    const res = await roomApi({ action, code, playerId, session: seat.session, ...extra });
-    const room = (res.room as unknown as ChallengeRoom) || undefined;
-    if (room) cacheRoom(room);
-    return { room };
-  } catch (error) {
-    const errCode = error instanceof RoomApiError ? error.code : 'server_error';
-    return {
-      error: errCode,
-      detail: error instanceof RoomApiError ? error.detail : undefined,
-    };
+  // A tap can land a beat before this device finished storing its seat token
+  // (right after joining). Wait for the token instead of dropping the action.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const seat = loadSeat(code);
+    if (!seat) {
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      continue;
+    }
+    try {
+      const res = await roomApi({ action, code, playerId, session: seat.session, ...extra });
+      const room = (res.room as unknown as ChallengeRoom) || undefined;
+      if (room) cacheRoom(room);
+      return { room };
+    } catch (error) {
+      const errCode = error instanceof RoomApiError ? error.code : 'server_error';
+      if (errCode === 'not_yours' && attempt < 2) {
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        continue;
+      }
+      return {
+        error: errCode,
+        detail: error instanceof RoomApiError ? error.detail : undefined,
+      };
+    }
   }
+  return { error: 'not_yours' };
 }
 
 /** Idempotent by construction now: the server sets the flag once. */

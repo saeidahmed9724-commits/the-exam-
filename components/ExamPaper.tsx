@@ -26,6 +26,17 @@ interface ExamPaperProps {
 // Visual State Machine Phases
 type ViewState = 'enter' | 'idle' | 'feedback' | 'exit' | 'gap';
 
+/**
+ * «معطيات المسألة» is for the given data of a problem. A correction note
+ * («التصحيح: …») is the answer, not premises: it must never render here,
+ * especially not before the student answers.
+ */
+function hasPremises(context?: string | null): boolean {
+  const text = (context || '').trim();
+  if (!text) return false;
+  return !/^[«"'\s]*(?:ال)?تصحيح\s*[:：]?/.test(text);
+}
+
 const ExamPaper: React.FC<ExamPaperProps> = ({ 
   questions, currentSectionTitle, answers, onAnswer, onNext, onExit, isLastSection, totalQuestionsCount, timerSeconds, blindMode = false
 }) => {
@@ -657,7 +668,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
             </div>
           )}
 
-          {currentQ.context && (
+          {hasPremises(currentQ.context) && (
             <div className="xb-context custom-scrollbar">
               <b>معطيات المسألة</b>
               {currentQ.context}

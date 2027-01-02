@@ -1,6 +1,7 @@
 import { Grade, Grade3Branch } from '../types';
 import { supabase } from './supabaseService';
 import { isTestName } from './testIdentity';
+import { buildProfileKey } from './profileService';
 import { validateCommittee, validateName } from './studentValidation';
 
 export type StudentBranchChoice = Grade3Branch | 'OTHER';
@@ -160,6 +161,8 @@ export async function recordSignin(identity: StudentIdentity): Promise<string | 
     const { data, error } = await supabase.rpc('register_signin', {
       p_name: identity.name,
       p_committee: identity.committee,
+      // The stable key minted at registration: an edit keeps the same row.
+      p_profile_key: identity.profileKey || buildProfileKey(identity.name, identity.committee),
     });
     if (error) {
       console.warn('signin record failed', error.message);

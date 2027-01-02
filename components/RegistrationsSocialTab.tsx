@@ -321,7 +321,7 @@ const RegistrationsSocialTab: React.FC<{ accessKey: string; mode: 'friends' | 'c
                       );
                     })}
                   </div>
-                  <svg viewBox="0 0 320 150" className="w-full h-36" role="img" aria-label="شبكة الصداقات">
+                  <svg viewBox="0 0 320 150" className="w-full h-auto" role="img" aria-label="شبكة الصداقات">
                     {cluster.members.map((m, i) => {
                       const angle = (2 * Math.PI * i) / Math.max(1, cluster.members.length);
                       const x = 160 + Math.cos(angle) * 110;

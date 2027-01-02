@@ -1018,16 +1018,14 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
                   {
                     id: 'friends',
                     label: 'نشاط الأصدقاء',
-                    count: 0,
                     icon: <IconUsers className="size-4" />,
                   },
                   {
                     id: 'challenges',
                     label: 'نشاط التحدي',
-                    count: 0,
                     icon: <IconChart className="size-4" />,
                   },
-                ] as { id: MainTab; label: string; count: number; icon: React.ReactNode }[]
+                ] as { id: MainTab; label: string; count?: number; icon: React.ReactNode }[]
               ).map((tab, idx, arr) => {
                 const isActive = mainTab === tab.id;
                 return (
@@ -1049,15 +1047,17 @@ const RegistrationsView: React.FC<{ accessKey?: string; siteSettings?: SiteSetti
                   >
                     {tab.icon}
                     <span>{tab.label}</span>
-                    <span
-                      className={`px-1.5 py-0.5 rounded-md text-[10px] font-black tabular-nums ${
-                        isActive
-                          ? 'bg-[#8A0A0A]/12 text-[#8A0A0A]'
-                          : 'bg-white/8 text-[#E8D6D6]/80'
-                      }`}
-                    >
-                      {tab.count}
-                    </span>
+                    {typeof tab.count === 'number' && (
+                      <span
+                        className={`px-1.5 py-0.5 rounded-md text-[10px] font-black tabular-nums ${
+                          isActive
+                            ? 'bg-[#8A0A0A]/12 text-[#8A0A0A]'
+                            : 'bg-white/8 text-[#E8D6D6]/80'
+                        }`}
+                      >
+                        {tab.count}
+                      </span>
+                    )}
                   </button>
                 );
               })}

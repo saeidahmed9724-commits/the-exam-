@@ -114,7 +114,7 @@ const RegistrationsStudentModal: React.FC<Props> = ({
   }, [initialTab, student.profileKey]);
 
   useEffect(() => {
-    if (tab !== 'identity' || !accessKey) return;
+    if (!accessKey) return;
     let cancelled = false;
     setIdentityHistoryLoading(true);
     void fetchStudentIdentityHistory(accessKey, student.row.name, student.row.committee).then((result) => {
@@ -126,7 +126,7 @@ const RegistrationsStudentModal: React.FC<Props> = ({
     return () => {
       cancelled = true;
     };
-  }, [tab, accessKey, student.profileKey, student.row.name, student.row.committee]);
+  }, [accessKey, student.profileKey, student.row.name, student.row.committee]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -210,6 +210,11 @@ const RegistrationsStudentModal: React.FC<Props> = ({
                 <span>·</span>
                 <span>آخر ظهور: {fmtDate(row.last_seen)}</span>
               </div>
+              {identityHistory.length > 0 && (
+                <p className="text-[11px] font-black text-amber-300">
+                  غيّر اسمه من «{identityHistory[0].old_name}» إلى «{identityHistory[0].new_name}» — {fmtDate(identityHistory[0].created_at)}
+                </p>
+              )}
             </div>
 
             <button
@@ -391,10 +396,11 @@ const RegistrationsStudentModal: React.FC<Props> = ({
               ) : (
                 <div className="space-y-2">
                   {identityHistory.map((change) => (
-                    <article key={change.id} className="p-3 rounded-xl bg-[#0D0102]/70 border border-[#FF4B4B]/20 space-y-1.5">
+                    <article key={change.id} className="p-3 rounded-xl bg-[#0D0102]/70 border border-[#FF4B4B]/20 space-y-1">
                       <div className="text-[10px] text-[#E8D6D6]/70">{fmtDate(change.created_at)}</div>
-                      <div className="text-xs text-[#E8D6D6]/85">من {change.old_name} · لجنة #{change.old_committee}</div>
-                      <div className="text-xs font-black text-white">إلى {change.new_name} · لجنة #{change.new_committee}</div>
+                      <div className="text-xs font-black text-white">
+                        غيّر اسمه من «{change.old_name}» · لجنة #{change.old_committee} إلى «{change.new_name}» · لجنة #{change.new_committee}
+                      </div>
                     </article>
                   ))}
                 </div>

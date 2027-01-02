@@ -454,11 +454,14 @@ async function recordIdentityChange(
     return res.status(200).json({ ok: true, recorded: false });
   }
 
-  const [oldStudentId, newStudentId] = await Promise.all([
-    findStudentId(oldName, oldCommittee),
-    findStudentId(newName, newCommittee),
-  ]);
-  if (!oldStudentId || !newStudentId) return res.status(200).json({ ok: true, recorded: false });
+  // One profile per student: an edit keeps the same row and only renames it,
+  // so the old name no longer resolves to a row of its own. That is the normal
+  // case now, and it is still a name change worth recording — the same student
+  // id carries it. Only an edit whose new identity matches no row at all is
+  // dropped, because there is nothing to attach it to.
+  const newStudentId = await findStudentId(newName, newCommittee);
+  if (!newStudentId) return res.status(200).json({ ok: true, recorded: false });
+  const oldStudentId = (await findStudentId(oldName, oldCommittee)) || newStudentId;
 
   const id = crypto.randomUUID();
   const createdAt = new Date().toISOString();

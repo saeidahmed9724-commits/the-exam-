@@ -1,0 +1,5 @@
+-- "لعبت معاهم" labelled the last result from the opponent's side: it compared
+-- their score against mine but wrote the outcome as if it were mine, so a win
+-- showed as a loss. This replaces friends_api with the comparison the right way
+-- round. Run the whole of supabase/006_friends.sql again after this file, or run
+-- this file alone - it contains the corrected function.

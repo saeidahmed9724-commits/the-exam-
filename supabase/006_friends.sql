@@ -582,8 +582,8 @@ begin
                'friendId', coalesce(u.friend_id, ''), 'avatar', coalesce(u.avatar, ''),
                'lastMs', opp.last_ms, 'matches', opp.matches,
                'lastResult', (
-                 select case when o2.score > m2.score then 'win'
-                             when o2.score < m2.score then 'loss' else 'draw' end
+                 select case when m2.score > o2.score then 'win'
+                             when m2.score < o2.score then 'loss' else 'draw' end
                    from public.friend_match_rows o2
                    join public.friend_match_rows m2 on m2.room_key = o2.room_key and m2.player_key = v_me_key
                   where o2.player_key = opp.player_key

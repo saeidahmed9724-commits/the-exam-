@@ -38,6 +38,7 @@ import {
   buildUserDisplayOptions,
   clearActiveChallengeSession,
   fetchChallengeRoom,
+  probeServerConnection,
   type ChallengeJoinErrorCode,
   computeChallengeStandings,
   computeMyChallengeMetrics,
@@ -330,6 +331,47 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
     return () => {
       sub.unsubscribe();
       subRef.current = null;
+    };
+  }, [room?.code, myKey, identity.name, identity.committee]);
+
+  // Dropped connection watch. The room poll falls back to the local copy when
+  // the server is unreachable, so the network has to be probed on its own: the
+  // banner goes up within a few seconds and the room is rejoined by itself.
+  useEffect(() => {
+    if (!room?.code) return;
+    let cancelled = false;
+    const roomCode = room.code;
+
+    const markLost = () => {
+      connectionWasLostRef.current = true;
+      setConnectionLost(true);
+    };
+    const markBack = () => {
+      if (!connectionWasLostRef.current) return;
+      connectionWasLostRef.current = false;
+      setConnectionLost(false);
+      showToast('رجعت أونلاين ✅ — كمّل من نفس السؤال');
+      void joinChallengeRoom({ code: roomCode, identity }).then((res) => {
+        if (res.room) setRoom(res.room);
+      });
+    };
+    const check = async () => {
+      const online = await probeServerConnection();
+      if (cancelled) return;
+      if (online) markBack();
+      else markLost();
+    };
+
+    const onOffline = () => markLost();
+    const onOnline = () => void check();
+    window.addEventListener('offline', onOffline);
+    window.addEventListener('online', onOnline);
+    const timer = window.setInterval(() => void check(), 8000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      window.removeEventListener('offline', onOffline);
+      window.removeEventListener('online', onOnline);
     };
   }, [room?.code, myKey, identity.name, identity.committee]);
 

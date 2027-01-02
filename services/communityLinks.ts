@@ -10,6 +10,18 @@ export const COMMUNITY_GROUP_URL =
 // Old links that used to sit in the settings (updates channel + personal number).
 const LEGACY_WHATSAPP_MARKERS = ['CQ2Q9tCKEya23tC89UCNEE', '201225854231'];
 
+// The admin's own WhatsApp (Saeid, the person responsible for the platform).
+// Used ONLY by the blocked-screen «تواصل مع الإدارة» button: a blocked student
+// writes to him directly, not to the community group.
+export const ADMIN_WHATSAPP_NUMBER = '201225854231';
+export const ADMIN_WHATSAPP_URL = `https://wa.me/${ADMIN_WHATSAPP_NUMBER}`;
+const ADMIN_CONTACT_TEXT = 'السلام عليكم، حسابي موقوف على منصة الامتحان وأحتاج مراجعة الحظر.';
+
+/** Blocked-screen contact link: his chat, with a short prefilled line. */
+export function adminContactUrl(): string {
+  return `${ADMIN_WHATSAPP_URL}?text=${encodeURIComponent(ADMIN_CONTACT_TEXT)}`;
+}
+
 /**
  * Returns the group invite for any stored WhatsApp link that is empty or one of
  * the legacy ones, so a stale saved setting can never send students elsewhere.

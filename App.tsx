@@ -131,7 +131,7 @@ import {
 } from './services/questionNoticeService';
 import { loadAppState, saveAppState, saveExamResult, supabase, supabaseEnabled, getSupabaseCredentials } from './services/supabaseService';
 import { DEFAULT_SITE_SETTINGS, getSubjectsForGrade, mergeSiteSettings } from './services/siteSettings';
-import { communityGroupUrl } from './services/communityLinks';
+import { adminContactUrl, communityGroupUrl } from './services/communityLinks';
 import {
   loadLocalStudyResources,
   resolveStudyResourceUrl,
@@ -2038,17 +2038,15 @@ const App: React.FC = () => {
               )}
             </div>
 
-            {siteSettings.header.whatsappUrl && (
-              <a
-                href={communityGroupUrl(siteSettings.header.whatsappUrl)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="touch-press main-cta-btn shine-sweep w-full py-3 text-xs sm:text-sm font-black inline-flex items-center justify-center gap-2"
-              >
-                <span>التواصل مع الإدارة لمراجعة الحظر</span>
-                <span>←</span>
-              </a>
-            )}
+            <a
+              href={adminContactUrl()}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="touch-press main-cta-btn shine-sweep w-full py-3 text-xs sm:text-sm font-black inline-flex items-center justify-center gap-2"
+            >
+              <span>التواصل مع الإدارة لمراجعة الحظر</span>
+              <span>←</span>
+            </a>
 
             {!hideAdminEntryOnAndroid && (
               <div className="pt-2 flex justify-center">

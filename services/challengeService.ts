@@ -460,29 +460,52 @@ export async function setParticipantReady(
   ready: boolean
 ): Promise<ChallengeRoom | null> {
   const wanted = ready ? 'READY' : 'WAITING';
-  let latest: ChallengeRoom | null = null;
-  for (let attempt = 0; attempt < 3; attempt++) {
+  // Ready is sticky: another player's write carries a whole-room snapshot that
+  // may predate ours, which used to wipe our READY (host then saw "everyone
+  // ready" locally while the server still had someone Waiting). Remember every
+  // READY we have seen, and rewrite the room until it sticks.
+  const knownReady = new Set<string>();
+
+  for (let attempt = 0; attempt < 4; attempt++) {
     const room = await fetchChallengeRoom(code);
     if (!room) return null;
-    latest = room;
     if (room.status !== 'LOBBY') return room;
+    room.participants.forEach((p) => {
+      if (p.phase === 'READY') knownReady.add(p.profileKey);
+    });
+
     const now = getSyncedNowMs();
     const updated: ChallengeRoom = {
       ...room,
       participants: room.participants.map((p) =>
         p.profileKey === profileKey
-          ? { ...p, phase: wanted as ChallengeParticipant['phase'], isOnline: true, lastHeartbeatMs: now }
-          : p
+          ? {
+              ...p,
+              phase: wanted as ChallengeParticipant['phase'],
+              isOnline: true,
+              lastHeartbeatMs: now,
+            }
+          : {
+              ...p,
+              phase: (knownReady.has(p.profileKey)
+                ? 'READY'
+                : p.phase) as ChallengeParticipant['phase'],
+            }
       ),
     };
     await persistChallengeRoom(updated);
+
     const after = await fetchChallengeRoom(code);
     if (!after) return updated;
-    latest = after;
     const mine = after.participants.find((p) => p.profileKey === profileKey);
-    if (!mine || mine.phase === wanted) return after;
+    const lostOther = [...knownReady].some(
+      (k) =>
+        k !== profileKey &&
+        after.participants.find((p) => p.profileKey === k)?.phase !== 'READY'
+    );
+    if (mine && mine.phase === wanted && !lostOther) return after;
   }
-  return latest;
+  return await fetchChallengeRoom(code);
 }
 
 export async function toggleParticipantReady(

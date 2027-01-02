@@ -40,6 +40,7 @@ import {
   startChallengeCountdown,
   subscribeToChallengeRoom,
   syncServerClockOffset,
+  setParticipantReady,
   toggleParticipantReady,
   triggerChallengeRematch,
   updateParticipantProgress,
@@ -219,6 +220,26 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
               answers: {},
               updatedAt: getSyncedNowMs(),
             });
+          }
+          if (!prev || prev.code !== nextRoom.code) return nextRoom;
+          // Ignore a snapshot that is older than what we already hold for
+          // ourselves: a concurrent write from another player used to flip the
+          // local player back to Waiting right after they tapped «مستعد».
+          const prevMe = prev.participants.find((p) => p.profileKey === myKey);
+          const nextMe = nextRoom.participants.find((p) => p.profileKey === myKey);
+          if (
+            prevMe &&
+            nextMe &&
+            (nextMe.lastHeartbeatMs || 0) < (prevMe.lastHeartbeatMs || 0)
+          ) {
+            return {
+              ...nextRoom,
+              participants: nextRoom.participants.map((p) =>
+                p.profileKey === myKey
+                  ? { ...p, phase: prevMe.phase, lastHeartbeatMs: prevMe.lastHeartbeatMs }
+                  : p
+              ),
+            };
           }
           return nextRoom;
         });
@@ -408,10 +429,17 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
 
   const handleToggleReady = async () => {
     if (!room) return;
-    const updated = await toggleParticipantReady(room.code, myKey);
-    if (updated) {
-      setRoom(updated);
-      subRef.current?.notifyPeers('ready_changed');
+    const meNow = room.participants.find((p) => p.profileKey === myKey);
+    const target = meNow?.phase !== 'READY';
+    setBusy(true);
+    try {
+      const updated = await setParticipantReady(room.code, myKey, target);
+      if (updated) {
+        setRoom(updated);
+        subRef.current?.notifyPeers('ready_changed');
+      }
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -506,7 +534,13 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
     setShowReview(false);
   };
 
-  const handleShareResult = async (players: number, myRank: number, myScore: number, myMax: number) => {
+  const handleShareResult = async (
+    players: number,
+    myRank: number,
+    myScore: number,
+    myMax: number,
+    placeLabel?: string
+  ) => {
     if (!room) return;
     const firstName = (identity.name || '').trim().split(' ')[0] || 'طالب';
     const outcome = await shareResultImage({
@@ -515,6 +549,7 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
       total: myMax,
       rank: myRank,
       players,
+      placeLabel,
       subjectTitle: room.subjectTitle,
     });
     if (outcome === 'downloaded') showToast('الصورة اتحملت على جهازك — ابعتها لصحابك');
@@ -577,6 +612,34 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
     const iWon = me?.rank === 1 && me.phase !== 'WITHDRAWN';
     const isHost = room.hostKey === myKey;
 
+    // Joint places: two players level on score + time share the rank, and the
+    // badge reads «الأول مكرر» / «الثاني مكرر» (same medal, marked as repeated).
+    const ordinalOf = (n: number) =>
+      ['الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس', 'السادس'][n - 1] ?? `#${n}`;
+    const placeOf = (s: {
+      phase: string;
+      rank: number;
+      displayPosition: number;
+      tieCount: number;
+    }) => {
+      if (s.phase === 'WITHDRAWN') return { badge: '🚫 منسحب', plain: 'منسحب' };
+      const medal = ['🥇', '🥈', '🥉'][s.rank - 1] ?? `#${s.rank}`;
+      const ord = ordinalOf(s.displayPosition);
+      const joint = s.tieCount > 1;
+      return {
+        badge: `${medal} ${ord}${joint ? ' مكرر' : ''}`,
+        plain: `${ord}${joint ? ' مكرر' : ''}`,
+      };
+    };
+    const playersCount = standings.filter((s) => s.phase !== 'WITHDRAWN').length;
+    const myPlace = me ? placeOf(me) : { badge: '', plain: '' };
+    const myTied = Boolean(me && me.tieCount > 1 && me.phase !== 'WITHDRAWN');
+    const sharePlaceText = me
+      ? myTied
+        ? `تعادل — ${myPlace.plain} من ${playersCount}`
+        : `المركز ${me.rank} من ${playersCount}`
+      : '';
+
     return (
       <div className="w-full max-w-4xl mx-auto flex flex-col gap-5 py-3 px-1 sm:px-2 pb-safe text-right">
         {iWon && <ConfettiBurst active={true} />}
@@ -590,7 +653,13 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
             غرفة #{room.code} • الجولة {room.round}
           </span>
           <h1 className="text-2xl sm:text-4xl font-black text-white">
-            {iWon ? '🏆 مبروك! أنت بطل التحدي!' : '🏁 انتهى التحدي — الترتيب النهائي'}
+            {iWon
+              ? myTied
+                ? '🏆 تعادل! أنت من الأوائل'
+                : '🏆 مبروك! أنت بطل التحدي!'
+              : myTied
+                ? '🏁 انتهى التحدي — تعادل في المركز'
+                : '🏁 انتهى التحدي — الترتيب النهائي'}
           </h1>
           <p className="text-xs sm:text-sm text-[#E8D6D6]">
             {room.subjectTitle} • {room.gradeTitle}
@@ -599,16 +668,7 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
           {/* Standings Table / Cards */}
           <div className="space-y-2.5 text-right max-w-2xl mx-auto pt-2">
             {standings.map((s) => {
-              const medal =
-                s.phase === 'WITHDRAWN'
-                  ? '🚫 منسحب'
-                  : s.rank === 1
-                    ? '🥇 الأول'
-                    : s.rank === 2
-                      ? '🥈 الثاني'
-                      : s.rank === 3
-                        ? '🥉 الثالث'
-                        : `#${s.rank} الرابع`;
+              const medal = placeOf(s).badge;
               const isMe = s.profileKey === myKey;
 
               return (
@@ -674,10 +734,11 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
               type="button"
               onClick={() =>
                 void handleShareResult(
-                  standings.filter((s) => s.phase !== 'WITHDRAWN').length,
+                  playersCount,
                   me?.rank ?? 1,
                   me?.score ?? 0,
-                  me?.maxScore ?? room.questionCount
+                  me?.maxScore ?? room.questionCount,
+                  sharePlaceText
                 )
               }
               className="touch-press px-5 py-3 rounded-2xl bg-[#D90D0D] hover:bg-[#FF4B4B] text-white text-xs sm:text-sm font-black cursor-pointer"

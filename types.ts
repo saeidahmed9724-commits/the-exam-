@@ -355,6 +355,10 @@ export interface ChallengeRoom {
 export interface ChallengeStanding extends ChallengeParticipant {
   rank: number;
   percentage: number;
+  /** 1-based position in the sorted list (differs from rank only inside a tie). */
+  displayPosition: number;
+  /** How many players share this player's rank (1 = no tie). */
+  tieCount: number;
 }
 
 export interface ChallengeHistoryEntry {

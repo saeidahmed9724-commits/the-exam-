@@ -12,6 +12,8 @@ export interface ResultCardInput {
   total: number;
   rank: number;
   players: number;
+  /** Pre-built place wording, e.g. «المركز 1 من 2» or «تعادل — الأول مكرر من 2». */
+  placeLabel?: string;
   subjectTitle: string;
 }
 
@@ -19,8 +21,12 @@ export function isIosCanvasBlocked(): boolean {
   return typeof document !== 'undefined' && document.documentElement.classList.contains('ios-mobile');
 }
 
+function placeOf(input: ResultCardInput): string {
+  return input.placeLabel || `المركز ${input.rank} من ${input.players}`;
+}
+
 export function buildResultShareText(input: ResultCardInput): string {
-  return `${input.firstName} جاب ${input.score} من ${input.total} في تحدي «${input.subjectTitle}» على EXAM COMMUNITY — المركز ${input.rank} من ${input.players}`;
+  return `${input.firstName} جاب ${input.score} من ${input.total} في تحدي «${input.subjectTitle}» على EXAM COMMUNITY — ${placeOf(input)}`;
 }
 
 export async function buildResultImage(input: ResultCardInput): Promise<Blob | null> {
@@ -88,7 +94,7 @@ export async function buildResultImage(input: ResultCardInput): Promise<Blob | n
 
   ctx.fillStyle = '#F4E6E6';
   ctx.font = '800 44px Cairo, "Segoe UI", sans-serif';
-  ctx.fillText(`المركز ${input.rank} من ${input.players}`, cx, cy + 300);
+  ctx.fillText(placeOf(input), cx, cy + 300);
 
   ctx.fillStyle = '#D9C2C2';
   ctx.font = '700 32px Cairo, "Segoe UI", sans-serif';

@@ -448,6 +448,43 @@ export async function joinChallengeRoom(params: {
   return { room: updated };
 }
 
+/**
+ * Set this player's ready state explicitly (idempotent) and confirm it stuck.
+ * Two players tapping «مستعد» at the same moment used to lose one write
+ * (fetch -> edit -> persist is not atomic), which left the host's tap reading
+ * as Waiting and needed a second tap. Re-read after writing and retry.
+ */
+export async function setParticipantReady(
+  code: string,
+  profileKey: string,
+  ready: boolean
+): Promise<ChallengeRoom | null> {
+  const wanted = ready ? 'READY' : 'WAITING';
+  let latest: ChallengeRoom | null = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const room = await fetchChallengeRoom(code);
+    if (!room) return null;
+    latest = room;
+    if (room.status !== 'LOBBY') return room;
+    const now = getSyncedNowMs();
+    const updated: ChallengeRoom = {
+      ...room,
+      participants: room.participants.map((p) =>
+        p.profileKey === profileKey
+          ? { ...p, phase: wanted as ChallengeParticipant['phase'], isOnline: true, lastHeartbeatMs: now }
+          : p
+      ),
+    };
+    await persistChallengeRoom(updated);
+    const after = await fetchChallengeRoom(code);
+    if (!after) return updated;
+    latest = after;
+    const mine = after.participants.find((p) => p.profileKey === profileKey);
+    if (!mine || mine.phase === wanted) return after;
+  }
+  return latest;
+}
+
 export async function toggleParticipantReady(
   code: string,
   profileKey: string
@@ -822,23 +859,30 @@ export function computeChallengeStandings(room: ChallengeRoom): ChallengeStandin
     return durA - durB;
   });
 
+  const isSamePlace = (a: ChallengeParticipant, b: ChallengeParticipant) =>
+    (a.score ?? 0) === (b.score ?? 0) &&
+    (a.durationSeconds ?? 999999) === (b.durationSeconds ?? 999999) &&
+    (a.phase === 'WITHDRAWN') === (b.phase === 'WITHDRAWN');
+
   const result: ChallengeStanding[] = [];
   let currentRank = 1;
 
   sorted.forEach((p, idx) => {
     if (idx > 0) {
       const prev = sorted[idx - 1];
-      const sameScore = (p.score ?? 0) === (prev.score ?? 0);
-      const sameDuration = (p.durationSeconds ?? 999999) === (prev.durationSeconds ?? 999999);
-      const sameWithdrawn = (p.phase === 'WITHDRAWN') === (prev.phase === 'WITHDRAWN');
-      if (!(sameScore && sameDuration && sameWithdrawn)) {
-        currentRank = idx + 1;
-      }
+      if (!isSamePlace(p, prev)) currentRank = idx + 1;
     }
     const maxS = p.maxScore || room.questionCount || 1;
+    // Tie group around this player (equal score + equal time), used to label
+    // joint places as «الأول مكرر» / «الثاني مكرر».
+    let tieCount = 1;
+    for (let i = idx - 1; i >= 0 && isSamePlace(sorted[i], sorted[i + 1]); i--) tieCount++;
+    for (let i = idx + 1; i < sorted.length && isSamePlace(sorted[i], sorted[i - 1]); i++) tieCount++;
     result.push({
       ...p,
       rank: currentRank,
+      displayPosition: idx + 1,
+      tieCount,
       percentage: Math.round(((p.score ?? 0) / maxS) * 100),
     });
   });

@@ -13,7 +13,17 @@ import {
 } from '../types';
 import { StudentIdentity } from '../services/registrationService';
 import { shareResultImage } from '../utils/shareResultImage';
-import { addFriend, loadFriends, removeFriend, subscribeToPresence, type FriendEntry } from '../services/friendsService';
+import {
+  acceptFriendRequest,
+  declineFriendRequest,
+  fetchFriends,
+  fetchIncomingRequests,
+  removeFriend,
+  sendFriendRequest,
+  subscribeToPresence,
+  type FriendEntry,
+  type FriendRequest,
+} from '../services/friendsService';
 import { CopyCheckButton, StreakIgnitionFlame } from './MotionPrimitives';
 import { validateCommittee, validateName } from '../services/studentValidation';
 import { buildProfileKey, formatDurationAr, recordExamAttemptToProfile } from '../services/profileService';
@@ -123,6 +133,7 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
   const [inviteName, setInviteName] = useState('');
   const [inviteComm, setInviteComm] = useState('');
   const [friends, setFriends] = useState<FriendEntry[]>([]);
+  const [friendRequests, setFriendRequests] = useState<FriendRequest[]>([]);
   const [onlineKeys, setOnlineKeys] = useState<string[]>([]);
   const [friendName, setFriendName] = useState('');
   const [friendComm, setFriendComm] = useState('');
@@ -335,9 +346,24 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
     }
   }, [room?.status, room?.code, room?.round, myKey]);
 
-  // Friends live on this device; presence comes from the same Realtime socket.
+  // Friends live on the server (so they follow the student between devices);
+  // presence comes from the same Realtime socket.
   useEffect(() => {
-    setFriends(loadFriends(myKey));
+    let active = true;
+    const load = () => {
+      void fetchFriends(myKey).then((list) => {
+        if (active) setFriends(list);
+      });
+      void fetchIncomingRequests(myKey).then((list) => {
+        if (active) setFriendRequests(list);
+      });
+    };
+    load();
+    const t = setInterval(load, 12000);
+    return () => {
+      active = false;
+      clearInterval(t);
+    };
   }, [myKey]);
 
   useEffect(() => {
@@ -350,12 +376,36 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
     return off;
   }, [myKey, identity?.name]);
 
-  const handleAddFriend = () => {
-    const next = addFriend(myKey, friendName, friendComm);
-    setFriends(next);
-    setFriendName('');
-    setFriendComm('');
-    showToast('اتضاف لصحابك — هتشوفه أونلاين لما يفتح الموقع');
+  const meIdent = { name: identity.name, committee: identity.committee, profileKey: myKey };
+
+  const handleAddFriend = async () => {
+    const result = await sendFriendRequest(meIdent, friendName, friendComm);
+    if (result === 'sent') {
+      setFriendName('');
+      setFriendComm('');
+      showToast('اتبعت طلب الصداقة — هيبقى صاحبك أول ما يوافق 📨');
+    } else if (result === 'already_friends') {
+      showToast('ده صاحبك خلاص ✅');
+    } else if (result === 'already_asked') {
+      showToast('انت بعتله طلب خلاص — مستني موافقته');
+    } else if (result === 'self') {
+      showToast('ده انت 😅');
+    } else {
+      showToast('مش عارف أبعت الطلب دلوقتي — جرّب تاني');
+    }
+  };
+
+  const handleAcceptFriend = async (req: FriendRequest) => {
+    const list = await acceptFriendRequest(meIdent, req);
+    setFriends(list);
+    setFriendRequests((prev) => prev.filter((r) => r.id !== req.id));
+    showToast(`${req.fromName} بقى صاحبك ✅`);
+  };
+
+  const handleDeclineFriend = async (req: FriendRequest) => {
+    const list = await declineFriendRequest(myKey, req.id);
+    setFriendRequests(list);
+    showToast('اترفض الطلب');
   };
 
   const handleInviteFriend = async (friend: FriendEntry) => {
@@ -404,6 +454,8 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
         subjectTitle: activeRoom.subjectTitle,
         gradeTitle: activeRoom.gradeTitle,
       });
+      // An invitation is also a friendship nudge: they get a request to accept.
+      void sendFriendRequest(meIdent, friend.name, friend.committee);
       showToast(`غرفة ${activeRoom.code} اتفتحت واتبعتت دعوة لـ ${friend.name} 📨`);
     } finally {
       setBusy(false);
@@ -688,6 +740,38 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
             </span>
           </div>
 
+          {friendRequests.length > 0 && (
+            <div className="space-y-2 rounded-xl border border-[#FF4B4B]/40 bg-[#D90D0D]/15 p-2.5">
+              <p className="text-[11px] font-black text-white">📨 طلبات صداقة مستنية موافقتك</p>
+              {friendRequests.map((r) => (
+                <div
+                  key={r.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#0D0102]/70 p-2"
+                >
+                  <span className="text-xs font-black text-white">
+                    {r.fromName} <span className="text-[#E8D6D6]/60">#{r.fromCommittee}</span>
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => void handleAcceptFriend(r)}
+                      className="touch-press px-3 py-1.5 rounded-lg bg-[#F4F0F0] text-[#8A0A0A] text-[11px] font-black cursor-pointer"
+                    >
+                      قبول ✅
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleDeclineFriend(r)}
+                      className="touch-press px-2.5 py-1.5 rounded-lg bg-[#2A0306] border border-[#FF4B4B]/25 text-[#E8D6D6] text-[11px] font-black cursor-pointer"
+                    >
+                      رفض
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <input
               type="text"
@@ -706,17 +790,17 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
             />
             <button
               type="button"
-              onClick={handleAddFriend}
+              onClick={() => void handleAddFriend()}
               disabled={Boolean(validateName(friendName)) || Boolean(validateCommittee(friendComm))}
               className="touch-press px-4 py-2.5 rounded-xl bg-[#2A0306] border border-[#FF4B4B]/40 text-white text-xs font-black cursor-pointer disabled:opacity-40"
             >
-              ضيف صاحبك ＋
+              ابعت طلب صداقة ＋
             </button>
           </div>
 
           {friends.length === 0 ? (
             <p className="text-[11px] font-bold text-[#E8D6D6]/60">
-              ضيف أصحابك مرة واحدة، وبعد كده تدعوهم بضغطة من غير كود.
+              ابعت طلب صداقة بالاسم ورقم اللجنة. أول ما يوافق، يبقى في لستتك على أي جهاز وتدعوه بضغطة من غير كود.
             </p>
           ) : (
             <div className="space-y-2">
@@ -740,7 +824,7 @@ const ChallengeHub: React.FC<ChallengeHubProps> = ({
                       </button>
                       <button
                         type="button"
-                        onClick={() => setFriends(removeFriend(myKey, f.profileKey))}
+                        onClick={() => void removeFriend(meIdent, f.profileKey).then(setFriends)}
                         className="touch-press px-2.5 py-1.5 rounded-lg bg-[#2A0306] border border-[#FF4B4B]/25 text-[#E8D6D6] text-[11px] font-black cursor-pointer"
                       >
                         حذف

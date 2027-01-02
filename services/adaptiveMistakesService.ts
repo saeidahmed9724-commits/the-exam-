@@ -269,6 +269,22 @@ export function buildAdaptiveExamSelection(params: {
   const allTfs = uniquePool.filter((q) => q.type === 'TF');
   const allEssays = uniquePool.filter((q) => q.type === 'ESSAY');
 
+  // «الكل» asks for the whole bank in one attempt: every question the student
+  // can see in the subject, each row exactly as it sits in the bank. The
+  // quota split and the content dedupe exist to pick a shorter exam, and both
+  // silently drop rows here, so the full-bank request skips them.
+  if (customCount >= pool.length && pool.length > 0) {
+    return {
+      selectedMcqs: pool.filter((q) => q.type === 'MCQ'),
+      selectedTfs: pool.filter((q) => q.type === 'TF'),
+      selectedEssays: pool
+        .filter((q) => q.type === 'ESSAY')
+        .slice(0, mode === 'FULL' ? (isEnglishGrade2 ? (includeEssayQuestions ? 2 : 0) : allEssays.length) : undefined),
+      dueMistakesIncludedCount: 0,
+      totalQuestionsCount: pool.length,
+    };
+  }
+
   let targetMcq = 0;
   let targetTf = 0;
   let targetEssay = 0;

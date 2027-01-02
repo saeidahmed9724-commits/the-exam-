@@ -8,6 +8,7 @@ import { findQuestionHelper } from '../data/helperGuides';
 import { hasParts, isPartsAnswerCorrect } from './QuestionParts';
 import { LiquidProgressBar, StreakIgnitionFlame } from './MotionPrimitives';
 import { useMagneticButton } from '../utils/motion';
+import './exam-motion.css';
 
 interface ExamPaperProps {
   questions: Question[];
@@ -472,8 +473,8 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
   }
 
   let animClass = "";
-  if (viewState === 'enter') animClass = "animate-card-3d-in";
-  else if (viewState === 'exit') animClass = "animate-card-3d-out";
+  if (viewState === 'enter') animClass = "xm-in";
+  else if (viewState === 'exit') animClass = "xm-out";
   
   const isFeedbackPhase = viewState === 'feedback' || viewState === 'exit';
   const currentAnswer = answers.find(a => a.questionId === currentQ.id)?.answer;
@@ -631,7 +632,13 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
                   />
                 </svg>
                 <span className={`text-xs sm:text-sm font-black tabular-nums ${timerTheme.text}`}>
-                  {questionSeconds === 0 ? 'مفتوح' : `${timeLeft}ث`}
+                  <span
+                    key={timeLeft <= 10 ? timeLeft : 'calm'}
+                    className={questionSeconds > 0 && timeLeft <= 10 ? 'xm-low' : undefined}
+                    style={{ '--xm-heat': `${Math.min(100, (11 - timeLeft) * 10)}%` } as React.CSSProperties}
+                  >
+                    {questionSeconds === 0 ? 'مفتوح' : `${timeLeft}ث`}
+                  </span>
                 </span>
               </div>
             )}
@@ -844,7 +851,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
         </section>
 
         {/* --- OPTIONS (Accessible SelectionCards with Crisp Semantic States) --- */}
-        <div className="flex flex-col gap-2.5 sm:gap-3 relative">
+        <div className="xm-opts flex flex-col gap-2.5 sm:gap-3 relative">
           {/* Multi-statement MCQ: one numbered question, statements I / II / III */}
           {currentQ.type === 'MCQ' && parts && (
             <div className="flex flex-col gap-3 sm:gap-3.5">
@@ -900,7 +907,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
                               <span className="exam-opt-status px-2.5 py-1 rounded-full bg-emerald-700 border border-emerald-300/70 text-white text-xs font-black shrink-0">صح</span>
                             );
                           } else if (isSelected && !isCorrect) {
-                            cardClass += 'exam-opt-wrong bg-[#3D060B] border-[#FF4B4B] text-white animate-shake motion-reduce:animate-none z-10';
+                            cardClass += 'exam-opt-wrong bg-[#3D060B] border-[#FF4B4B] text-white z-10';
                             badgeClass += 'bg-[#B91C1C] border-[#FF7070] text-white';
                             statusBadge = (
                               <span className="exam-opt-status px-2.5 py-1 rounded-full bg-[#B91C1C]/90 border border-[#FF7070]/80 text-white text-xs font-black shrink-0">خطأ</span>
@@ -993,14 +1000,14 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
                   statusBadge = (
                     <span className="exam-opt-status px-2.5 py-1 rounded-full bg-emerald-700 border border-emerald-300/70 text-white text-xs font-black inline-flex items-center gap-1 shrink-0">
                       <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                        <polyline points="20 6 9 17 4 12" />
+                        <polyline pathLength={1} points="20 6 9 17 4 12" />
                       </svg>
                       <span>صح</span>
                     </span>
                   );
                 } else if (isSelected && !isCorrect) {
                   cardClass +=
-                    'exam-opt-wrong bg-[#3D060B] border-[#FF4B4B] text-white animate-shake motion-reduce:animate-none z-10 shadow-[0_8px_24px_rgba(255,75,75,0.3)]';
+                    'exam-opt-wrong bg-[#3D060B] border-[#FF4B4B] text-white z-10 shadow-[0_8px_24px_rgba(255,75,75,0.3)]';
                   badgeClass += 'bg-[#B91C1C] border-[#FF7070] text-white';
                   statusBadge = (
                     <span className="exam-opt-status px-2.5 py-1 rounded-full bg-[#B91C1C]/90 border border-[#FF7070]/80 text-white text-xs font-black inline-flex items-center gap-1 shrink-0">
@@ -1017,7 +1024,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
                   statusBadge = (
                     <span className="exam-opt-status px-2.5 py-1 rounded-full bg-emerald-700 border border-emerald-300/65 text-white text-xs font-black inline-flex items-center gap-1 shrink-0">
                       <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                        <polyline points="20 6 9 17 4 12" />
+                        <polyline pathLength={1} points="20 6 9 17 4 12" />
                       </svg>
                       <span>الصح</span>
                     </span>
@@ -1031,6 +1038,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
               return (
                 <button
                   key={valStr}
+                  style={{ '--i': optIdx } as React.CSSProperties}
                   type="button"
                   disabled={isFeedbackPhase}
                   aria-pressed={isSelected}
@@ -1048,7 +1056,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
 
           {/* TF Options (Unbiased symmetric SelectionCards) */}
           {currentQ.type === 'TF' && (
-            <div className="grid grid-cols-2 gap-3.5 items-stretch w-full pt-1">
+            <div className="xm-tf grid grid-cols-2 gap-3.5 items-stretch w-full pt-1">
               {(['true', 'false'] as const).map((valStr) => {
                 const label = valStr === 'true' ? 'صح' : 'خطأ';
                 const isSelected = currentAnswer === valStr;
@@ -1081,7 +1089,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
                     iconWell += 'bg-emerald-700 border-emerald-300 text-white';
                   } else if (isSelected && !isCorrect) {
                     btnClass +=
-                      'exam-opt-wrong bg-[#3D060B] border-[#FF4B4B] text-white animate-shake motion-reduce:animate-none shadow-[0_10px_30px_rgba(255,75,75,0.32)]';
+                      'exam-opt-wrong bg-[#3D060B] border-[#FF4B4B] text-white shadow-[0_10px_30px_rgba(255,75,75,0.32)]';
                     iconWell += 'bg-[#B91C1C] border-[#FF7070] text-white';
                   } else if (isCorrect) {
                     btnClass += 'exam-opt-correct bg-emerald-950/75 border-emerald-400/80 text-white';
@@ -1095,6 +1103,7 @@ const ExamPaper: React.FC<ExamPaperProps> = ({
                 return (
                   <button
                     key={valStr}
+                    style={{ '--i': valStr === 'true' ? 0 : 1 } as React.CSSProperties}
                     type="button"
                     disabled={isFeedbackPhase}
                     aria-pressed={isSelected}

@@ -1,0 +1,39 @@
+/* Motion only: layered on the existing exam design, no layout or colour redesign. */
+@keyframes xmUp { from { opacity: 0; transform: translateY(12px); } }
+@keyframes xmLeave { to { opacity: 0; transform: translateY(-12px); } }
+@keyframes xmGrow { 50% { transform: scale(1.02); } }
+@keyframes xmGlow { from { opacity: .9; } to { opacity: 0; transform: scale(1.03, 1.14); } }
+@keyframes xmDraw { from { stroke-dashoffset: var(--xm-from, 1); } }
+@keyframes xmShake { 8%, 42%, 75% { transform: translateX(-6px); } 25%, 58%, 92% { transform: translateX(6px); } }
+@keyframes xmBeat { 45% { transform: scale(1.08); } }
+@keyframes xmLand { from { opacity: 0; transform: translateY(24px) scale(.96); } }
+@keyframes xmFade { from { opacity: 0; } }
+
+/* question in / out */
+.xm-in > section { animation: xmUp .24s ease-out backwards; }
+.xm-in .xm-opts > *, .xm-in .xm-opts .xm-tf > * { animation: xmUp .22s ease-out backwards; animation-delay: calc(140ms + var(--i, 0) * 40ms); }
+.xm-in .xm-opts > .xm-tf { animation: none; }
+.xm-out { animation: xmLeave .2s ease-out forwards; }
+
+/* right answer */
+.xm-opts .exam-opt-correct { position: relative; animation: xmGrow .18s ease-out; }
+.xm-opts .exam-opt-correct::after { content: ''; position: absolute; inset: -1px; border: 2px solid #10B981; border-radius: inherit; pointer-events: none; opacity: 0; animation: xmGlow .45s ease-out; }
+.exam-opt-correct .exam-opt-status polyline { stroke-dasharray: 1; animation: xmDraw .2s ease-out backwards; }
+/* wrong answer: felt, not shouted */
+.xm-opts .exam-opt-wrong { animation: xmShake .18s linear; }
+html:not([data-theme="light"]) .xm-opts .exam-opt-wrong { background: rgba(255, 75, 75, .12); box-shadow: none; }
+
+/* last ten seconds */
+.xm-low { display: inline-block; animation: xmBeat .4s ease-in-out; color: color-mix(in srgb, #FF4B4B var(--xm-heat), currentColor); }
+
+/* result */
+.xm-land { animation: xmLand .3s cubic-bezier(.3,1.25,.6,1) backwards; }
+.xm-arc { animation: xmDraw .9s cubic-bezier(.16,1,.3,1) .15s backwards; }
+.xm-counts > * { animation: xmUp .24s ease-out backwards; animation-delay: calc(800ms + var(--i) * 80ms); }
+.xm-fade { animation: xmFade .4s ease-out backwards; }
+.xm-row { animation: xmUp .22s ease-out backwards; animation-delay: calc(var(--n) * 30ms); }
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.xm-in, .xm-out, .xm-land), :is(.xm-in, .xm-land) *, .xm-in *::after { animation: none !important; }
+  .xm-row, .xm-arc, .xm-fade, .xm-low { animation: none !important; }
+}

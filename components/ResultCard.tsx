@@ -7,6 +7,7 @@ import Glossy3DObject from './Glossy3DObject';
 import { AccordionReveal } from './MotionPrimitives';
 import { prefersReducedMotion } from '../utils/motion';
 import QuestionReportSheet from './QuestionReportSheet';
+import './exam-motion.css';
 
 interface ResultCardProps {
   result: ExamResult;
@@ -85,16 +86,14 @@ const ResultCard: React.FC<ResultCardProps> = ({
     }
 
     // 18. Grade Gauge Reveal: 850ms sweep with slight overshoot settling flat
-    const totalDuration = 850;
+    const totalDuration = 800;
     const startTs = performance.now();
     let rafId = 0;
 
     const tick = (now: number) => {
       const t = Math.min(1, (now - startTs) / totalDuration);
       // Slight overshoot around t=0.82 then settle cleanly at 1.0
-      const c1 = 1.15;
-      const c3 = c1 + 1;
-      const eased = 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+      const eased = 1 - Math.pow(1 - t, 3); // slows down at the end
       const current = Math.max(0, Math.min(100, Math.round(end * eased)));
       setDisplayScore(t >= 1 ? end : current);
 
@@ -160,13 +159,13 @@ const ResultCard: React.FC<ResultCardProps> = ({
 
   const radius = 84;
   const circumference = 2 * Math.PI * radius;
-  const strokeDashoffset = circumference - (displayScore / 100) * circumference;
+  const strokeDashoffset = circumference - (actualPercentage / 100) * circumference;
 
   return (
     <div className="w-full max-w-2xl mx-auto animate-pop-spring text-right py-2 sm:py-4 px-1 sm:px-2 pb-safe">
       <ConfettiBurst
-        active={countingDone && actualPercentage >= 50}
-        intensity={actualPercentage >= 85 ? 'high' : 'normal'}
+        active={countingDone && result.isPassed && !prefersReducedMotion()}
+        fade={0.0145}
       />
 
       {/* Mistakes Modal (Mobile Bottom Sheet / Desktop Modal) */}
@@ -193,7 +192,7 @@ const ResultCard: React.FC<ResultCardProps> = ({
               <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-3.5 sm:space-y-4 text-right custom-scrollbar">
                 {result.details.wrongQuestions && result.details.wrongQuestions.length > 0 ? (
                   result.details.wrongQuestions.map((wq, idx) => (
-                    <div key={idx} className="bg-[#2A0306]/65 rounded-2xl p-4 sm:p-5 border border-[#FF4B4B]/25">
+                    <div key={idx} style={{ '--n': idx } as React.CSSProperties} className={`${idx < 6 ? 'xm-row' : ''} bg-[#2A0306]/65 rounded-2xl p-4 sm:p-5 border border-[#FF4B4B]/25`}>
                       <div className="flex gap-3 mb-3 items-start">
                         <span className="bg-[#F4F0F0] text-[#8A0A0A] w-7 h-7 sm:w-8 sm:h-8 rounded-xl flex items-center justify-center font-black shrink-0 text-xs sm:text-sm">
                           {idx + 1}
@@ -394,7 +393,7 @@ const ResultCard: React.FC<ResultCardProps> = ({
       />
 
       {/* Main Result Card */}
-      <div className="red-glass-panel holo-border rounded-2xl p-5 sm:p-8 md:p-10 relative overflow-hidden">
+      <div className="xm-land red-glass-panel holo-border rounded-2xl p-5 sm:p-8 md:p-10 relative overflow-hidden">
         <div
           className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full blur-[95px] opacity-55"
           style={{ background: 'radial-gradient(circle, #D90D0D 0%, transparent 72%)' }}
@@ -410,7 +409,7 @@ const ResultCard: React.FC<ResultCardProps> = ({
           <h2 className="text-3xl sm:text-4xl font-black mb-1 text-white">
             <span className="red-glow-underline">{mood.title}</span>
           </h2>
-          <p className="text-[#E8D6D6] font-medium text-xs sm:text-sm md:text-base max-w-md mt-2 mb-6">
+          <p className={`text-[#E8D6D6] font-medium text-xs sm:text-sm md:text-base max-w-md mt-2 mb-6 ${result.isPassed ? '' : 'xm-fade'}`}>
             {mood.msg}
           </p>
           {isMistakesExam && result.details.wrongCount > 0 && (
@@ -455,9 +454,9 @@ const ResultCard: React.FC<ResultCardProps> = ({
                 cy="100"
                 r={radius}
                 stroke={
-                  displayScore >= 80
+                  actualPercentage > 75
                     ? '#10B981'
-                    : displayScore >= 50
+                    : actualPercentage >= 50
                     ? '#F59E0B'
                     : '#FF4B4B'
                 }
@@ -466,7 +465,8 @@ const ResultCard: React.FC<ResultCardProps> = ({
                 fill="transparent"
                 strokeDasharray={circumference}
                 strokeDashoffset={strokeDashoffset}
-                style={{ transition: 'stroke 180ms ease' }}
+                className="xm-arc"
+                style={{ '--xm-from': circumference } as React.CSSProperties}
               />
             </svg>
 
@@ -499,16 +499,16 @@ const ResultCard: React.FC<ResultCardProps> = ({
           </div>
 
           {/* Stats Grid */}
-          <div className="grid grid-cols-3 gap-2.5 sm:gap-3 w-full mb-6 sm:mb-8">
-            <div className="bg-[#F4F0F0] rounded-2xl p-3 sm:p-4 flex flex-col items-center shadow-lg">
+          <div className="xm-counts grid grid-cols-3 gap-2.5 sm:gap-3 w-full mb-6 sm:mb-8">
+            <div style={{ '--i': 0 } as React.CSSProperties} className="bg-[#F4F0F0] rounded-2xl p-3 sm:p-4 flex flex-col items-center shadow-lg">
               <span className="text-xl sm:text-3xl font-black text-[#8A0A0A]">{result.details.correctCount}</span>
               <span className="text-[10px] sm:text-[11px] font-black text-[#8A0A0A] mt-0.5">إجابة صح ✓</span>
             </div>
-            <div className="bg-[#2A0306]/85 border border-[#FF4B4B]/40 rounded-2xl p-3 sm:p-4 flex flex-col items-center">
+            <div style={{ '--i': 1 } as React.CSSProperties} className="bg-[#2A0306]/85 border border-[#FF4B4B]/40 rounded-2xl p-3 sm:p-4 flex flex-col items-center">
               <span className="text-xl sm:text-3xl font-black text-[#FF4B4B]">{result.details.wrongCount}</span>
               <span className="text-[10px] sm:text-[11px] font-bold text-[#E8D6D6] mt-0.5">إجابة غلط ✕</span>
             </div>
-            <div className="bg-[#6E0508]/50 border border-[#FF4B4B]/35 rounded-2xl p-3 sm:p-4 flex flex-col items-center">
+            <div style={{ '--i': 2 } as React.CSSProperties} className="bg-[#6E0508]/50 border border-[#FF4B4B]/35 rounded-2xl p-3 sm:p-4 flex flex-col items-center">
               <span className="text-xl sm:text-3xl font-black text-white">{result.maxScore}</span>
               <span className="text-[10px] sm:text-[11px] font-bold text-[#E8D6D6] mt-0.5">الكلية ✦</span>
             </div>
